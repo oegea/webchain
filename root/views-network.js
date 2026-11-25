@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, sym, num, cred, amt, money, pct, plain, day, when, feeHint, th, who, table, tabs, tiles } from './state.js';
+import { node, st, sym, num, cred, amt, money, pct, plain, day, when, feeHint, th, who, table, tabs, tiles, help } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
   ${tabs('network', cur, [['', t('network.tab.validators')], ['gov', t('network.tab.gov')], ['costs', t('network.tab.costs')]])}`;
@@ -13,8 +13,8 @@ function proposalCard(p, meta, me, myPower) {
   const yes = total ? (p.yes / total) * 100 : 0;
   const no = total ? (p.no / total) * 100 : 0;
   const change = p.kind === 'params'
-    ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: <b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
-    : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: <b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: <b>${p.data.symbol}</b></li></ul>`
+    ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
+    : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
       : html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`;
   const mine = me ? p.votes[me] : undefined;
   return html`<div class="card prop ${p.status}">
@@ -87,14 +87,15 @@ export const views = {
         </form>`;
     }
 
-    const [all, stakes] = await Promise.all([node.get('validators', 'root'), node.list('stake:', 'root', 1000)]);
-    // stake:<nodo>:<staker> → quién puso el stake de cada nodo
+    const [all, stakes] = await Promise.all([node.get('validators', 'root'), node.list('stakers:', 'root', 1000)]);
+    // stakers:<nodo> → { staker: importe }: quién puso el stake de cada nodo
     const backers = {};
-    for (const s of stakes) { const [, n, staker] = s.key.split(':'); (backers[n] ??= []).push([staker, s.value]); }
-    const mine = me ? stakes.filter((s) => s.key.endsWith(':' + me)) : [];
+    for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
+    const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
     return html`${head('')}
       ${tiles([[t('validators.count'), num(S.validators.length)], [t('supply.staked'), amt(S.supply.staked)], [t('validators.yield'), `${p.rewardBps / 100} %`], [t('validators.min'), amt(p.minStake)]])}
       <div class="card"><b>${t('validators.what.title')}</b><p class="hint">${t('validators.what.text', { rate: p.rewardBps / 100, rest: 100 - p.burnPct })}</p></div>
+      ${help('help.stake')}
       <h2>${t('validators.nodes')}</h2>
       ${table([t('col.node'), t('col.stake'), t('validators.weight'), '', t('validators.backers')], Object.entries(all).sort((a, b) => b[1] - a[1]).map(([n, s]) => [
     html`${who(n)}${n === S.node ? html` <span class="tag">${t('validators.this')}</span>` : ''}`, amt(s), s >= p.minStake ? pct(s, S.totalStake) : '—',
@@ -108,7 +109,7 @@ export const views = {
         <button class="primary" name="op" value="stake">${t('validators.stake')}</button><button class="ghost" name="op" value="unstake">${t('validators.unstake')}</button>
       </form>
       <p class="hint">${t('validators.form.help')}</p>
-      ${mine.length ? html`<h2>${t('validators.yours')}</h2>${table([t('col.node'), t('col.amount')], mine.map((s) => [who(s.key.split(':')[1]), amt(s.value)]))}` : ''}
+      ${mine.length ? html`<h2>${t('validators.yours')}</h2>${table([t('col.node'), t('col.amount')], mine.map(([n, v]) => [who(n), amt(v)]))}<p class="hint">${t('validators.yours.help', { rate: p.rewardBps / 100 })}</p>` : ''}
       <h2>${t('validators.add')}</h2>
       <div class="card"><p class="hint">${t('validators.add.1')}</p><pre>webchain join ${location.origin}\nwebchain start</pre><p class="hint">${t('validators.add.2')}</p></div>`;
   },
@@ -126,12 +127,15 @@ export const views = {
         <div class="big">${cred(accounts[i].balance)} <small>${sym()}</small></div>
         ${accounts[i].staked ? html`<small>${t('wallets.staked', { amount: money(accounts[i].staked) })}</small>` : ''}
         <button class="addrline" data-act="copy" data-value="${w.address}" data-what="${t('common.address_copied')}" title="${t('common.copy_address')}"><code>${w.address.slice(0, 12)}…${w.address.slice(-6)}</code>${icon('copy')}</button>
-        <div class="row">${on ? html`<button class="primary small" data-act="send">${icon('send')} ${t('common.send')}</button><button class="ghost small" data-act="receive">${icon('receive')} ${t('common.receive')}</button>` : html`<button class="primary small" data-act="use" data-address="${w.address}">${t('wallets.enter')}</button>`}
-          <span class="grow"></span>
-          <a class="btn ghost small icon" href="#/address/${w.address}" title="${t('home.see_moves')}">${icon('eye')}</a>
-          <button class="ghost small icon" data-act="rename" data-address="${w.address}" title="${t('rename.title')}">${icon('edit')}</button>
-          <button class="ghost small icon" data-act="showKey" data-address="${w.address}" title="${t('wallets.see_key')}">${icon('key')}</button>
-          <button class="ghost small icon" data-act="remove" data-address="${w.address}" title="${t('remove.ok')}">${icon('trash')}</button></div></div>`; })}</div>
+        <div class="wactions">
+          <div class="main">${on ? html`<button class="primary small" data-act="send">${icon('send')} ${t('common.send')}</button><button class="ghost small" data-act="receive">${icon('receive')} ${t('common.receive')}</button>` : html`<button class="primary small" data-act="use" data-address="${w.address}">${t('wallets.enter')}</button>`}</div>
+          <div class="tools">
+            <a class="btn ghost small icon" href="#/address/${w.address}" title="${t('home.see_moves')}" aria-label="${t('home.see_moves')}">${icon('eye')}</a>
+            <button class="ghost small icon" data-act="rename" data-address="${w.address}" title="${t('rename.title')}" aria-label="${t('rename.title')}">${icon('edit')}</button>
+            <button class="ghost small icon" data-act="showKey" data-address="${w.address}" title="${t('wallets.see_key')}" aria-label="${t('wallets.see_key')}">${icon('key')}</button>
+            <button class="ghost small icon" data-act="remove" data-address="${w.address}" title="${t('remove.ok')}" aria-label="${t('remove.ok')}">${icon('trash')}</button>
+          </div></div></div>`; })}</div>
+      ${help('help.wallets')}
       <h2>${t('wallets.add')}</h2>
       <div class="options">
         <button class="option" data-act="create">${icon('plus')}<b>${t('wallets.opt.new')}</b><small>${t(hasPhrase ? 'wallets.opt.new.help' : 'wallets.opt.new.help0')}</small></button>

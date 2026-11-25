@@ -36,8 +36,9 @@ La wallet fundadora recibe los tokens iniciales y nada más.
 
 El token (nombre y símbolo configurables al crear la red) tiene 6 decimales. Cada operación paga
 `comisión base + cómputo × precio del cómputo`; el cómputo se mide igual en todos los nodos. Una parte de cada
-pago se destruye y el resto va al validador que propone el bloque. Los validadores que firman ganan además un
-rendimiento anual sobre su stake, proporcional al tiempo: es la única forma de crear tokens nuevos.
+pago se destruye y el resto va al validador que propone el bloque. Además, por cada nodo que firma se emite un
+rendimiento anual sobre su stake, proporcional al tiempo, que cobra **quien puso ese stake** (no quien opera el
+nodo): es la única forma de crear tokens nuevos.
 
 Con los valores por defecto (`src/params.js`) una operación corriente cuesta unas 0,0004, publicar 100 KB cuesta
 0,1 y un nombre largo 0,3 al mes.
@@ -61,10 +62,25 @@ export function sign({ name, msg }) {
 ```
 
 Se ejecuta en un intérprete de JavaScript compilado a WebAssembly (QuickJS), sin acceso a ficheros, red ni
-procesos. Dispone de `db.get/set/del`, `ctx` (`sender`, `time`, `height`…), `fail(código, datos)` y
-`emit(tipo, datos)`. `Date` y `Math.random` son deterministas. El cómputo y la memoria están limitados.
+procesos. Dispone de `db.get/set/del`, `ctx` (`sender`, `value`, `owner`, `time`, `height`…), `fail(mensaje)`,
+`pay(destino, importe)`, `balanceOf(cuenta)` y `emit(tipo, datos)`. `Date` y `Math.random` son deterministas. El cómputo y la memoria están limitados.
 
 La lógica del root está en `root/logic/`, un fichero por tema (tokens, stake, nombres, apps, gobierno).
+
+### Cobrar desde una app
+
+Una operación puede llevar un pago adjunto y firmado. Llega al saldo de la app antes de ejecutar su lógica, que
+lo ve en `ctx.value` y decide: reenviarlo con `pay()`, anotar que ese usuario ha pagado… Si la lógica rechaza la
+operación, el pago no se hace. Una app no puede anotar movimientos de tokens por su cuenta ni gastar más de lo
+que tiene. Ejemplo completo en `examples/club/` (cuota de entrada y tablón solo para socios).
+
+```js
+export function join() {
+  if (ctx.value < 2_000_000) fail('La cuota son 2 tokens.');
+  pay(ctx.owner, ctx.value);
+  db.set('member:' + ctx.sender, { since: ctx.time });
+}
+```
 
 ### Web de un servicio
 
@@ -72,12 +88,17 @@ La lógica del root está en `root/logic/`, un fichero por tema (tokens, stake, 
 import * as wc from '/_/client.js';
 const entradas = await wc.list('entry:');            // lectura directa, gratis
 await wc.request('sign', { name, msg });             // abre la wallet del usuario para que firme
+await wc.request('join', {}, { value: wc.tokens(2) });   // con un pago adjunto
+const { address } = await wc.account();              // qué wallet usa, sin firmar nada
 ```
 
 Las apps se sirven por ruta (`nodo/nombre/`), en el mismo dominio que la wallet. Para que no puedan tocarla, el
 nodo las envía con una política que hace que el navegador las ejecute en un origen aislado: sin acceso al
 almacenamiento del dominio ni a las páginas del root, y sin poder conectar con nada fuera de la red. A cambio,
 una app no dispone de `localStorage` ni cookies: su estado vive en su almacén. Ejemplo en `examples/guestbook/`.
+
+La web del nodo incluye una guía completa para quien quiere publicar (Apps → Cómo crear una app), y para
+publicar basta arrastrar la carpeta de la app: se empaqueta en el navegador y se revisa antes de confirmar.
 
 ### Idiomas
 
@@ -133,7 +154,7 @@ npm test
 | `src/client.js` | Librería cliente (navegador y Node), servida en `/_/client.js` |
 | `src/params.js` | Constantes del núcleo y ajustes de red con sus valores por defecto |
 | `root/logic/` | Reglas de la red, un fichero por tema |
-| `root/*.js` | Web del root: `app.js` (arranque), `state.js`, `flows.js`, `views-*.js`, `vault.js`, `hd.js`, `ui.js` |
+| `root/*.js` | Web del root: `app.js` (arranque), `state.js`, `flows.js`, `views-*.js`, `vault.js`, `hd.js`, `zip.js`, `ui.js` |
 | `root/i18n/` | Textos por idioma |
 | `bin/webchain.js` | CLI |
 
@@ -143,6 +164,6 @@ npm test
 - Vuelta atrás de emergencia si una versión aprobada del root sale defectuosa.
 - Descubrimiento de pares autenticado y límites de tráfico por nodo.
 - Alquiler periódico del almacenamiento; hoy se paga una vez al publicar o escribir.
-- Pagos desde la lógica de un servicio (hoy solo el root mueve tokens) y llamadas entre servicios.
+- Llamadas entre servicios.
 - Instantáneas de estado: un nodo nuevo re-ejecuta toda la cadena, y el historial se mantiene en memoria.
 - Verificación en el cliente de lo que sirve un nodo (pruebas de estado).

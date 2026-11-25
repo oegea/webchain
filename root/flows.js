@@ -3,6 +3,7 @@
 import * as wc from '/_/client.js';
 import * as hd from './hd.js';
 import * as V from './vault.js';
+import * as zip from './zip.js';
 import { t } from './i18n.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
 import { node, st, RE, sym, num, cred, money, parseAmount, feeHint, errOf, who, labelOf, directory, plain } from './state.js';
@@ -259,11 +260,76 @@ async function pickZip({ title, text, options, service }) {
   return { bytes, service: v.service || undefined, args: { codeHash: await wc.sha256(bytes), size: bytes.length }, blob: wc.toBase64(bytes) };
 }
 
-async function publishFlow({ service } = {}) {
+// ── Publicar una app soltando su carpeta, sus ficheros o un .zip ────────────
+const IGNORED = /(^|\/)(\.[^/]*|node_modules|Thumbs\.db)(\/|$)/;
+
+/** Ficheros de un arrastre (carpetas incluidas) → [{ path, file }]. */
+export async function filesFromDrop(dataTransfer) {
+  const entries = [...dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.length) return [...dataTransfer.files].map((file) => ({ path: file.name, file }));
+  const out = [];
+  const walk = async (entry, prefix) => {
+    if (entry.isFile) out.push({ path: prefix + entry.name, file: await new Promise((ok, no) => entry.file(ok, no)) });
+    else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      for (;;) { // readEntries entrega el contenido por tandas
+        const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+        if (!batch.length) break;
+        for (const e of batch) await walk(e, prefix + entry.name + '/');
+      }
+    }
+  };
+  for (const e of entries) await walk(e, '');
+  return out;
+}
+export const filesFromInput = (input) => [...input.files].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
+
+// Deja listo el paquete: si es un .zip se usa tal cual; si son ficheros, se empaquetan aquí.
+async function buildPackage(list) {
+  let files = list.filter((f) => !IGNORED.test(f.path));
+  if (!files.length) throw new Error(t('drop.nothing'));
+  if (files.length === 1 && /\.zip$/i.test(files[0].path)) {
+    const bytes = new Uint8Array(await files[0].file.arrayBuffer());
+    let entries;
+    try { entries = zip.inspect(bytes); } catch { throw new Error(t('err.bad_zip')); }
+    return { bytes, entries };
+  }
+  // Si todo cuelga de una misma carpeta (se arrastró la carpeta), esa carpeta es la raíz de la app.
+  const first = files[0].path.split('/')[0];
+  if (files.every((f) => f.path.includes('/') && f.path.split('/')[0] === first)) files = files.map((f) => ({ ...f, path: f.path.slice(first.length + 1) }));
+  const packed = await Promise.all(files.map(async (f) => ({ path: f.path, bytes: new Uint8Array(await f.file.arrayBuffer()) })));
+  return { bytes: await zip.pack(packed), entries: packed.map((f) => ({ name: f.path, size: f.bytes.length })) };
+}
+
+/** Revisa lo que se va a publicar (qué trae, cuánto pesa y cuánto cuesta) y lo publica. */
+export async function publishFiles(list, service) {
   await ensureActive();
-  const mine = (await directory()).filter((a) => a.owner === st.active.address);
-  const z = await pickZip({ title: t(service ? 'publish.update_title' : 'publish.title'), text: t('publish.text'), service, options: mine.length ? [['', t('publish.new')], ...mine.map((a) => [a.id, t('publish.update', { app: a.label })])] : [] });
-  const r = await tx('root', 'deploy', z.service ? { ...z.args, service: z.service } : z.args, z.blob);
+  note('busy', t('drop.packing'));
+  let pkg;
+  try { pkg = await buildPackage(list); } finally { note(null); }
+  const p = st.S.params;
+  const names = pkg.entries.map((e) => e.name);
+  const hasWeb = names.includes('index.html');
+  const hasLogic = names.some((n) => n === 'logic.js' || /^logic\/[^/]+\.js$/.test(n));
+  if (!hasWeb && !hasLogic) throw new Error(t(names.some((n) => /(^|\/)index\.html$/.test(n)) ? 'drop.nested' : 'err.missing_entry'));
+  if (pkg.bytes.length > p.maxZipKb * 1024) throw new Error(t('publish.too_big', { max: num(p.maxZipKb) }));
+  const kb = Math.ceil(pkg.bytes.length / 1024);
+  const mine = service ? [] : (await directory()).filter((a) => a.owner === st.active.address);
+  const check = (ok, text) => html`<li class="${ok ? 'yes' : 'no'}">${icon(ok ? 'check' : 'spark')}<span>${text}</span></li>`;
+  const v = await ask({
+    title: t(service ? 'publish.update_title' : 'publish.title'), ok: t('publish.ok_cost', { cost: money(kb * p.storagePerKb + feeHint()) }),
+    body: html`<ul class="checks">
+        ${check(hasWeb, t(hasWeb ? 'drop.has_web' : 'drop.no_web'))}
+        ${check(hasLogic, t(hasLogic ? 'drop.has_logic' : 'drop.no_logic'))}
+        ${check(true, t('drop.size', { n: num(names.length), kb: num(kb) }))}
+      </ul>
+      <details class="help"><summary>${t('drop.files_list')}</summary><ul class="filelist">${pkg.entries.slice(0, 200).map((e) => html`<li><code>${e.name}</code><small>${num(e.size)} B</small></li>`)}</ul></details>`,
+    fields: mine.length ? [{ name: 'service', label: t('publish.what'), type: 'select', value: '', options: [['', t('publish.new')], ...mine.map((a) => [a.id, t('publish.update', { app: a.label })])] }] : [],
+  });
+  if (!v) throw cancel();
+  const target = service || v.service || undefined;
+  const args = { codeHash: await wc.sha256(pkg.bytes), size: pkg.bytes.length };
+  const r = await tx('root', 'deploy', target ? { ...args, service: target } : args, wc.toBase64(pkg.bytes));
   location.hash = '#/app/' + r.service;
 }
 
@@ -304,6 +370,21 @@ export const forms = {
     await tx('root', 'name_rent', { name, days: Number(v.days), auto: v.auto === 'on' });
   },
   async point(v) { await tx('root', 'name_point', { name: v.name, target: v.target || null }); },
+  // Buscador del libro: una wallet, una operación, un bloque o el nombre de una app.
+  async find(v) {
+    const q = v.q.trim();
+    if (!q) throw cancel();
+    if (RE.wallet.test(q)) location.hash = '#/address/' + q;
+    else if (/^#?\d+$/.test(q)) location.hash = '#/block/' + q.replace('#', '');
+    else if (RE.hash.test(q)) location.hash = '#/tx/' + q;
+    else if (RE.service.test(q)) location.hash = '#/app/' + q;
+    else {
+      const { service } = await node.api('resolve/' + encodeURIComponent(q.toLowerCase()));
+      if (!service) throw new Error(t('ledger.not_found', { q }));
+      location.hash = '#/app/' + service;
+    }
+    throw keep();
+  },
   async stake(v) {
     const amount = parseAmount(v.amount);
     if (!amount) throw new Error(t('send.bad_amount'));
@@ -338,7 +419,7 @@ export const acts = {
   remove: removeFlow,
   send: sendFlow,
   receive: receiveFlow,
-  publish: publishFlow,
+  publish: () => { location.hash = '#/apps'; throw keep(); },
   proposeToken,
   proposeUpgrade,
   use: ({ address }) => unlock(address),

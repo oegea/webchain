@@ -5,12 +5,13 @@ import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
 import { node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound } from './state.js';
-import { forms, acts } from './flows.js';
+import { forms, acts, publishFiles, filesFromDrop, filesFromInput } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
+import { views as dev } from './views-dev.js';
 
-const views = { ...home, ...ledger, ...network };
+const views = { ...home, ...ledger, ...network, ...dev };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
@@ -53,7 +54,7 @@ document.addEventListener('click', (ev) => {
     ev.preventDefault();
     // Dentro de un diálogo solo se permite copiar; el resto de acciones se lanzan desde la página.
     if (b.closest('dialog')) { if (b.dataset.act === 'copy') copyText(b.dataset.value, b.dataset.what); return; }
-    return run(b, () => acts[b.dataset.act](b.dataset));
+    return run(b.tagName === 'BUTTON' ? b : null, () => acts[b.dataset.act](b.dataset));
   }
   if (ev.target.closest('#lang')) {
     const codes = Object.keys(LANGS);
@@ -62,11 +63,33 @@ document.addEventListener('click', (ev) => {
     return refresh(false);
   }
   if (ev.target.closest('#theme')) { prefs.set('wc.theme', isDark() ? 'light' : 'dark'); applyTheme(); return paintChrome(); }
+  const jump = ev.target.closest('[data-scroll]');
+  if (jump) { ev.preventDefault(); return document.getElementById(jump.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   // Filas de actividad: toda la fila abre la operación, salvo que se pulse un enlace de dentro.
   const row = ev.target.closest('[data-href]');
   if (row && !ev.target.closest('a')) location.hash = row.dataset.href;
 });
-// Buscador de la portada: filtra las apps mientras escribes. Nombres: disponibilidad y precio al vuelo.
+
+// Publicar soltando una carpeta o un .zip (o eligiéndolos).
+document.addEventListener('dragover', (ev) => { const z = ev.target.closest?.('.drop'); if (z) { ev.preventDefault(); z.classList.add('over'); } });
+document.addEventListener('dragleave', (ev) => { const z = ev.target.closest?.('.drop'); if (z && !z.contains(ev.relatedTarget)) z.classList.remove('over'); });
+document.addEventListener('drop', (ev) => {
+  const z = ev.target.closest?.('.drop');
+  if (!z) return;
+  ev.preventDefault();
+  z.classList.remove('over');
+  const dt = ev.dataTransfer;
+  run(null, async () => publishFiles(await filesFromDrop(dt), z.dataset.service || undefined));
+});
+document.addEventListener('change', (ev) => {
+  if (!ev.target.matches?.('.drop .pick') || !ev.target.files.length) return;
+  const list = filesFromInput(ev.target);
+  const service = ev.target.closest('.drop').dataset.service || undefined;
+  ev.target.value = '';
+  run(null, () => publishFiles(list, service));
+});
+
+// Filtros al escribir: apps de la portada, disponibilidad de un nombre y datos de una app.
 let typing;
 document.addEventListener('input', (ev) => {
   if (ev.target.id === 'goto') {
@@ -74,6 +97,12 @@ document.addEventListener('input', (ev) => {
     let shown = 0;
     for (const a of $$('#apps .app')) { const hit = a.dataset.name.toLowerCase().includes(q); a.hidden = !hit; if (hit) shown += 1; }
     if ($('#noapps')) $('#noapps').hidden = shown > 0 || !q;
+  }
+  if (ev.target.id === 'store-filter') {
+    const q = ev.target.value.trim().toLowerCase();
+    let shown = 0;
+    for (const r of $$('#records .record')) { const hit = r.dataset.text.includes(q); r.hidden = !hit; if (hit) shown += 1; }
+    $('#no-records').hidden = shown > 0;
   }
   if (ev.target.id === 'name-input' || ev.target.id === 'name-days') {
     clearTimeout(typing);
@@ -94,90 +123,127 @@ document.addEventListener('input', (ev) => {
 });
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
-const NAV = { app: 'apps', service: 'apps', store: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
+const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
+  document.title = `${t(TITLE[NAV[view] ?? view] ?? 'nav.home')} · webchain`;
   $('#pulse').innerHTML = out(html`<i></i>${t('chrome.block', { n: num(st.S.height) })}`);
   $('#pulse').title = t('chrome.pulse');
   $('#lang').textContent = getLang().toUpperCase();
   $('#lang').title = t('chrome.lang');
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
   $('#theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
+  $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
+    <a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
+    <a href="/_/api/status" target="_blank" rel="noopener">API</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');
   const me = st.active;
+  const list = V.wallets();
+  // Bloqueada: un clic la desbloquea. Sin wallets: lleva a crearla.
+  if (!me && list.length) { el.dataset.act = 'use'; el.dataset.address = V.remembered() && list.some((w) => w.address === V.remembered()) ? V.remembered() : list[0].address; } else { delete el.dataset.act; }
   if (me) {
     el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}</b></span>`);
     node.account(me.address).then((acc) => { if (st.active === me) el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}</b><small>${cred(acc.balance)} ${sym()}</small></span>`); });
   } else {
-    el.innerHTML = out(V.wallets().length ? html`${icon('lock')}<span>${t('chrome.locked')}</span>` : html`${icon('wallet')}<span>${t('chrome.create')}</span>`);
+    el.innerHTML = out(list.length ? html`${icon('lock')}<span>${t('chrome.unlock')}</span>` : html`${icon('wallet')}<span>${t('chrome.create')}</span>`);
   }
-  el.setAttribute('href', V.wallets().length ? '#/wallets' : '#/');
+  el.setAttribute('href', list.length ? '#/wallets' : '#/');
 }
 
 let painting = 0;
 let lastRoute = null;
 async function refresh(animate = true) {
   const turn = ++painting;
-  st.S = await node.status();
-  const [, view = '', ...args] = location.hash.replace(/^#/, '').split('?')[0].split('/');
-  let content;
-  try { content = await (views[view] ?? notFound)(...args.map(decodeURIComponent)); } catch (e) { content = html`<div class="card tip warn">${icon('shield')}<span>${t('common.load_failed')} ${errOf(e)}</span></div>`; }
-  if (turn !== painting) return;
-  const el = $('#view');
   const entering = animate && lastRoute !== location.hash;
-  lastRoute = location.hash;
-  el.innerHTML = out(content);
-  document.title = `webchain · ${st.S.token.name}`;
-  paintChrome(view);
-  if (entering) {
-    el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
-    scrollTo(0, 0);
-    $$('[data-count]', el).forEach((c) => countUp(c, cred));
+  if (entering) document.body.classList.add('loading');
+  try {
+    st.S = await node.status();
+    const [, view = '', ...args] = location.hash.replace(/^#/, '').split('?')[0].split('/');
+    let content;
+    try { content = await (views[view] ?? notFound)(...args.map(decodeURIComponent)); } catch (e) { content = html`<div class="card tip warn">${icon('shield')}<span>${t('common.load_failed')} ${errOf(e)}</span></div>`; }
+    if (turn !== painting) return;
+    const el = $('#view');
+    lastRoute = location.hash;
+    el.innerHTML = out(content);
+    paintChrome(view);
+    if (entering) {
+      el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+      scrollTo(0, 0);
+      $$('[data-count]', el).forEach((c) => countUp(c, cred));
+    }
+  } finally {
+    if (turn === painting) document.body.classList.remove('loading');
   }
 }
 
-// ── Modo firma: una app pide que el usuario firme una operación ─────────────
+// ── Ventana de la wallet: una app pide una firma, un pago o saber quién eres ─
 // Las apps corren en un origen aislado y no pueden demostrar quiénes son, así que aquí se muestra
-// exactamente QUÉ se firma (app, acción y datos) y se avisa si afecta al servicio root.
+// exactamente QUÉ se va a hacer (app, acción, datos y pago) y con qué wallet.
 function signMode() {
   document.body.classList.add('popup');
   let req = null;
   const reply = (ev, body) => { ev.source.postMessage({ type: 'webchain-result', id: req.id, ...body }, '*'); window.close(); };
   window.addEventListener('message', async (ev) => {
-    if (ev.data?.type !== 'webchain-sign' || req || ev.source !== window.opener) return;
+    if (req || ev.source !== window.opener || !['webchain-sign', 'webchain-account'].includes(ev.data?.type)) return;
     const d = ev.data;
-    if (typeof d.service !== 'string' || typeof d.method !== 'string' || !d.args || typeof d.args !== 'object') return;
+    const identify = d.type === 'webchain-account';
+    if (typeof d.service !== 'string') return;
+    if (!identify && (typeof d.method !== 'string' || !d.args || typeof d.args !== 'object' || (d.value !== undefined && (!Number.isSafeInteger(d.value) || d.value <= 0)))) return;
     req = d;
     st.S = await node.status();
     const names = (await node.list('name:', 'root', 1000)).filter((n) => n.value.target === req.service).map((n) => n.key.slice(5));
+    const appName = req.service === 'root' ? 'root' : names[0] ?? short(req.service);
     const list = V.wallets();
-    $('#view').innerHTML = out(html`
-      <h1>${t('sign.title')}</h1>
-      <p class="lead">${t('sign.lead', { app: req.service === 'root' ? 'root' : names[0] ?? short(req.service) })}</p>
-      ${req.service === 'root' ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.root_warning', { token: sym() })}</span></div>` : ''}
-      <div class="card"><dl class="kv"><dt>${t('sign.app')}</dt><dd>${names.length ? html`<b>${names.join(', ')}</b><br>` : ''}<span class="mono tiny">${req.service}</span></dd><dt>${t('sign.action')}</dt><dd><code>${req.method}</code></dd>
-        <dt>${t('sign.data')}</dt><dd><pre>${JSON.stringify(req.args, null, 2)}</pre></dd><dt>${t('common.fee')}</dt><dd>${t('sign.fee', { about: money(feeHint()), max: money(st.S.maxFee) })}</dd></dl></div>
-      ${list.length ? html`<form class="card" id="sign">
-        <label class="field"><span>${t('sign.with')}</span><select name="address">${list.map((w) => html`<option value="${w.address}" ${V.remembered() === w.address ? raw('selected') : ''}>${w.label} · ${short(w.address)}</option>`)}</select></label>
-        <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>
-        <p class="err" hidden></p>
-        <div class="actions"><button type="button" class="ghost" id="reject">${t('sign.no')}</button><button class="primary">${t('sign.yes')}</button></div></form>`
-    : html`<div class="card tip">${icon('wallet')}<span>${t('sign.no_wallet')} <a href="/" target="_blank">${t('sign.create')}</a></span></div>`}`);
+    const accounts = await Promise.all(list.map((w) => node.account(w.address)));
+    const value = req.value ?? 0;
+    const need = value + st.S.maxFee;
+    const pick = list.findIndex((w, i) => (identify || accounts[i].balance >= need) && w.address === V.remembered());
+    const first = pick >= 0 ? pick : list.findIndex((_, i) => identify || accounts[i].balance >= need);
+    const chooser = html`<div class="choices">${list.map((w, i) => {
+      const short_ = !identify && accounts[i].balance < need;
+      return html`<label class="choice ${short_ ? 'off' : ''}"><input type="radio" name="address" value="${w.address}" ${i === first ? raw('checked') : ''} ${short_ ? raw('disabled') : ''} required>
+        ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}</b><small>${short(w.address)}</small></span>
+        <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint())) })}</small>`}</span></label>`;
+    })}</div>`;
+    const head = html`<div class="signhead">${avatar(req.service, 'sq xl')}<div><small>${t('sign.app')}</small><b>${appName}</b><code class="tiny">${req.service}</code></div></div>`;
+    const none = html`<div class="card tip">${icon('wallet')}<span>${t('sign.no_wallet')} <a href="/" target="_blank">${t('sign.create')}</a></span></div>`;
+
+    if (identify) {
+      $('#view').innerHTML = out(html`${head}<h1>${t('signin.title')}</h1><p class="lead">${t('signin.lead', { app: appName })}</p>
+        ${list.length ? html`<form id="sign">${chooser}<div class="actions"><button type="button" class="ghost" id="reject">${t('common.cancel')}</button><button class="primary">${t('signin.ok')}</button></div></form>` : none}`);
+    } else {
+      $('#view').innerHTML = out(html`${head}<h1>${t(value ? 'sign.title_pay' : 'sign.title')}</h1>
+        <p class="lead">${t(value ? 'sign.lead_pay' : 'sign.lead', { app: appName })}</p>
+        ${req.service === 'root' ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.root_warning', { token: sym() })}</span></div>` : ''}
+        ${value ? html`<div class="card pay"><small>${t('sign.you_pay')}</small><div class="big">${cred(value)} <small>${sym()}</small></div><small>${t('sign.pay_to', { app: appName })}</small></div>` : ''}
+        <div class="card"><dl class="kv"><dt>${t('sign.action')}</dt><dd><code>${req.method}</code></dd>
+          ${Object.keys(req.args).length ? html`<dt>${t('sign.data')}</dt><dd><pre>${JSON.stringify(req.args, null, 2)}</pre></dd>` : ''}
+          <dt>${t('sign.cost')}</dt><dd>${value ? html`${t('sign.cost_pay', { pay: money(value), fee: money(feeHint()) })}<br><b>${t('sign.cost_total', { total: money(value + feeHint()) })}</b>` : html`<b>${t('common.about', { amount: money(feeHint()) })}</b>`}
+            <small>${t('sign.cost_max', { max: money(st.S.maxFee) })}</small></dd></dl></div>
+        ${list.length ? html`<form id="sign"><h2>${t('sign.with')}</h2>${chooser}
+          ${first < 0 ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.none_enough', { need: money(need) })}</span></div>` : html`
+          <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>`}
+          <p class="err" hidden></p>
+          <div class="actions"><button type="button" class="ghost" id="reject">${t('sign.no')}</button>${first < 0 ? '' : html`<button class="primary">${t(value ? 'sign.yes_pay' : 'sign.yes')}</button>`}</div></form>` : none}`);
+    }
     if (!list.length) return;
     $('#reject').onclick = () => reply(ev, { ok: false, error: 'not_signed' });
     $('#sign').onsubmit = async (e) => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(e.target));
+      if (identify) { V.remember(v.address); return reply(ev, { ok: true, address: v.address }); }
       const err = $('#sign .err');
       e.submitter.disabled = true;
       let vault;
       try { vault = await V.open(v.password); } catch { err.textContent = t('pw.wrong'); err.hidden = false; e.submitter.disabled = false; return; }
       try {
         note('busy', t('tx.confirming'));
-        const res = await node.call(vault.wallets.find((x) => x.address === v.address), req.service, req.method, req.args);
-        reply(ev, { ok: true, receipt: res.receipt });
+        const res = await node.call(vault.wallets.find((x) => x.address === v.address), req.service, req.method, req.args, undefined, req.value);
+        V.remember(v.address);
+        reply(ev, { ok: true, receipt: res.receipt, from: v.address });
       } catch (e2) {
         note('bad', errOf(e2));
         e.submitter.disabled = false;

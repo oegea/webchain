@@ -1,10 +1,40 @@
-// Vistas para USAR la red: portada, apps y nombres.
+// Vistas para USAR la red: portada, apps (con publicación arrastrando), nombres y los datos de una app.
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, RE, sym, num, cred, money, short, day, feeHint, th, who, appLink, feed, appCard, table, notFound, directory } from './state.js';
+import { node, st, RE, sym, num, cred, money, short, day, when, feeHint, th, who, appLink, feed, appCard, table, notFound, directory, crumbs, help } from './state.js';
 
 const steps3 = (prefix, vars = {}) => html`<div class="steps3">${[1, 2, 3].map((n) => html`<div class="card"><span class="n">${n}</span><b>${t(`${prefix}.${n}.title`)}</b><p>${th(`${prefix}.${n}.text`, vars)}</p></div>`)}</div>`;
+
+/** Zona para soltar la carpeta de una app o su .zip. Con "service", publica una versión nueva de esa app. */
+export const dropzone = (service) => html`<div class="drop" data-service="${service ?? ''}">
+  <span class="ic">${icon('up')}</span>
+  <b>${t(service ? 'drop.title_update' : 'drop.title')}</b>
+  <small>${t('drop.text')}</small>
+  <div class="cta">
+    <label class="btn primary">${icon('grid')} ${t('drop.folder')}<input type="file" class="pick" webkitdirectory hidden></label>
+    <label class="btn ghost">${t('drop.files')}<input type="file" class="pick" multiple hidden></label>
+  </div>
+</div>`;
+
+// Un valor guardado por una app, presentado para leerlo: campos con su nombre, fechas y wallets reconocibles.
+function showValue(v, depth = 0) {
+  if (v === null || v === undefined) return html`<span class="muted">—</span>`;
+  if (typeof v === 'boolean') return html`<span class="tag ${v ? 'ok' : ''}">${t(v ? 'store.yes' : 'store.no')}</span>`;
+  if (typeof v === 'number') return html`<span class="val num">${Number.isInteger(v) ? num(v) : v}</span>`;
+  if (typeof v === 'string') return RE.wallet.test(v) ? who(v) : html`<span class="val">${v}</span>`;
+  if (depth > 1) return html`<code class="tiny">${JSON.stringify(v)}</code>`;
+  if (Array.isArray(v)) return v.length ? html`<ol class="vlist">${v.slice(0, 50).map((x) => html`<li>${showValue(x, depth + 1)}</li>`)}</ol>` : html`<span class="muted">${t('store.empty_list')}</span>`;
+  // Un número con nombre de fecha (time, since, expires…) se muestra como fecha; el valor exacto queda en el JSON.
+  const isDate = (k, x) => typeof x === 'number' && x > 1e12 && x < 1e13 && /time|since|created|expires|updated|at$/i.test(k);
+  return html`<dl class="fields">${Object.entries(v).map(([k, x]) => html`<dt>${k}</dt><dd>${isDate(k, x) ? html`<span class="val">${when(x)}</span>` : showValue(x, depth + 1)}</dd>`)}</dl>`;
+}
+
+// La clave de una entrada: si lleva una wallet dentro (member:w…), se muestra con su nombre en vez de 65 caracteres.
+function showKey(key) {
+  const m = /^(.*?)(w[0-9a-f]{64})(.*)$/.exec(key);
+  return m ? html`<code>${m[1]}</code>${who(m[2])}${m[3] ? html`<code>${m[3]}</code>` : ''}` : html`<code>${key}</code>`;
+}
 
 export const views = {
   async ''() {
@@ -45,8 +75,9 @@ export const views = {
     return html`
       <section class="go"><h1>${t('home.where')}</h1>${search}</section>
       ${pending.length ? html`<div class="card tip">${icon('users')}<span>${t('home.pending_votes', { n: pending.length })}</span><a class="btn" href="#/network/gov">${t('home.review')}</a></div>` : ''}
+      ${me && acc.balance === 0 && !acc.staked ? html`<div class="card tip">${icon('receive')}<span><b>${t('home.empty.title')}</b> ${t('home.empty.text', { token: sym() })}</span><button class="btn" data-act="receive">${t('home.empty.cta')}</button></div>` : ''}
       <div class="split">
-        <div><h2>${t('nav.apps')}</h2>${appGrid}<p class="hint"><a href="#/apps">${t('home.all_apps')}</a> · <a href="#/apps" data-act="publish">${t('home.publish_yours')}</a></p></div>
+        <div><h2>${t('nav.apps')}</h2>${appGrid}<p class="hint"><a href="#/apps">${t('home.all_apps')}</a> · <a href="#/apps">${t('home.publish_yours')}</a></p></div>
         <aside>
           <h2>${t('home.your_wallet')}</h2>
           ${me ? html`<div class="card balance">
@@ -68,22 +99,25 @@ export const views = {
     const apps = await directory();
     const mine = st.active ? apps.filter((a) => a.owner === st.active.address) : [];
     return html`
-      <div class="head"><div><h1>${t('nav.apps')}</h1><p class="lead">${t('apps.lead')}</p></div><button class="primary" data-act="publish">${icon('plus')} ${t('apps.publish')}</button></div>
+      <div class="head"><div><h1>${t('nav.apps')}</h1><p class="lead">${t('apps.lead')}</p></div><a class="btn" href="#/dev">${icon('file')} ${t('apps.docs')}</a></div>
+      <h2>${t('apps.publish')}</h2>
+      ${dropzone()}
+      <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/dev">${t('apps.docs_link')}</a>` })}</p>
       ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app" href="#/app/${a.id}">${avatar(a.id, 'sq lg')}<span class="what"><b>${a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
       <h2>${t('apps.all')}</h2>
-      ${apps.length ? html`<div class="apps">${apps.map(appCard)}</div>` : html`<div class="card empty">${t('apps.none')}</div>`}
-      <h2>${t('apps.how')}</h2>${steps3('apps.step', { price: money(st.S.params.storagePerKb), index: html`<code>index.html</code>`, logic: html`<code>logic.js</code>` })}`;
+      ${apps.length ? html`<div class="apps">${apps.map(appCard)}</div>` : html`<div class="card empty">${t('apps.none')}</div>`}`;
   },
 
   async app(id) {
-    const v = RE.service.test(id) ? await node.get('svc:' + id, 'root') : null;
+    const v = RE.service.test(id ?? '') ? await node.get('svc:' + id, 'root') : null;
     if (!v) return notFound();
-    const [act, apps] = await Promise.all([node.api('activity?service=' + id), directory()]);
+    const [act, apps, acc] = await Promise.all([node.api('activity?service=' + id), directory(), node.account(id)]);
     const names = apps.names.filter((n) => n.target === id).map((n) => n.name);
     const isRoot = id === 'root';
     const mine = st.active?.address === v.owner;
     const path = `/${names[0] ?? id}/`;
     return html`
+      ${crumbs([[t('nav.apps'), '#/apps'], [isRoot ? t('app.root') : names[0] ?? short(id)]])}
       <div class="head"><div class="title">${avatar(id, 'sq xl')}<div><h1>${isRoot ? t('app.root') : names[0] ?? t('app.unnamed')}</h1><p class="lead mono">${id}</p></div></div>
         ${isRoot ? '' : html`<a class="btn primary" href="${path}">${t('common.open')} ${icon('arrow')}</a>`}</div>
       ${mine && !names.length ? html`<div class="card tip">${icon('tag')}<span>${th('app.tip', { url: html`<code>${location.host}${path}</code>` })}</span><a class="btn" href="#/names">${t('app.rent_name')}</a></div>` : ''}
@@ -91,10 +125,11 @@ export const views = {
         ${isRoot ? '' : html`<dt>${t('app.address')}</dt><dd>${[...names, id].map((n) => html`<a href="/${n}/">${location.host}/${n}/</a><br>`)}</dd>`}
         <dt>${t('app.by')}</dt><dd>${isRoot ? html`<a href="#/network/gov">${t('app.by_gov')}</a>` : who(v.owner)}</dd>
         <dt>${t('app.version')}</dt><dd>${v.version} · ${num(v.size)} bytes</dd>
-        <dt>${t('app.code')}</dt><dd class="mono tiny">${v.codeHash}</dd>
-        <dt>${t('app.data')}</dt><dd>${v.stores.map((d) => html`<a href="#/store/${d}">${t('app.see_data')}</a> `)}</dd></dl>
-        ${mine ? html`<div class="cta"><button class="ghost" data-act="publish" data-service="${id}">${icon('up')} ${t('app.new_version')}</button></div>` : ''}
+        ${isRoot ? '' : html`<dt>${t('app.balance')}</dt><dd>${money(acc.balance)}<small>${t('app.balance.help')}</small></dd>`}
+        <dt>${t('app.data')}</dt><dd>${v.stores.map((d) => html`<a class="btn small" href="#/store/${d}">${icon('eye')} ${t('app.see_data')}</a> `)}</dd>
+        <dt>${t('app.code')}</dt><dd class="mono tiny">${v.codeHash}<small>${t('app.code.help')}</small></dd></dl>
       </div>
+      ${mine ? html`<h2>${t('app.new_version')}</h2>${dropzone(id)}` : ''}
       <h2>${t('common.activity')}</h2>${feed(act.items, t('app.no_activity'))}`;
   },
 
@@ -116,27 +151,45 @@ export const views = {
         </div>
       </form>
       <p class="hint">${t('names.prices', { long: money(p.nameLong), mid: money(p.nameMid), short: money(p.nameShort) })}</p>
-      ${mine.length ? html`<h2>${t('names.yours')}</h2>${mine.map((n) => html`<div class="card name">
-        <div class="what"><a href="/${n.name}/"><b>${location.host}/${n.name}</b></a><small>${t('names.until', { date: day(n.expires) })} · ${t(n.auto ? 'names.renews' : 'names.no_renew')}</small></div>
+      ${help('help.names')}
+      ${mine.length ? html`<h2>${t('names.yours')}</h2>${mine.map((n) => html`<div class="card name ${n.target ? '' : 'todo'}">
+        <div class="what"><a href="/${n.name}/"><b>${location.host}/${n.name}</b></a><small>${t('names.until', { date: day(n.expires) })} · ${t(n.auto ? 'names.renews' : 'names.no_renew')}${n.target ? '' : html` · <b class="neg">${t('names.unpointed')}</b>`}</small></div>
         <form class="row" data-form="point"><input type="hidden" name="name" value="${n.name}">
           <select name="target" aria-label="${t('names.points_to')}"><option value="">${t('names.no_target')}</option>${myApps.map((a) => html`<option value="${a.id}" ${n.target === a.id ? raw('selected') : ''}>${a.label === n.name ? short(a.id) : a.label}</option>`)}
           ${n.target && !myApps.some((a) => a.id === n.target) ? html`<option value="${n.target}" selected>${short(n.target)}</option>` : ''}</select>
-          <button class="ghost small">${t('names.point')}</button></form>
+          <button class="${n.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
         <div class="row"><button class="ghost small" data-act="auto" data-name="${n.name}" data-auto="${n.auto ? '' : '1'}">${t(n.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="renew" data-name="${n.name}">${t('names.add_days')}</button></div>
       </div>`)}${myApps.length ? '' : html`<p class="hint">${t('names.no_apps')} <a href="#/apps">${t('home.publish_first')}</a></p>`}` : ''}
       <h2>${t('names.all')}</h2>
       ${table([t('col.name'), t('names.goes_to'), t('col.owner'), t('names.col_until')], apps.names.map((n) => [html`<a href="/${n.name}/"><b>${n.name}</b></a>`, n.target ? appLink(n.target) : '—', who(n.owner), html`${day(n.expires)}${n.auto ? ` · ${t('names.renews')}` : ''}`]), t('names.none'))}`;
   },
 
-  async store(id, prefix = '') {
-    const meta = await node.get('store:' + id, 'root');
+  // Los datos de una app: agrupados por tipo de clave, con buscador, y cada valor presentado para leerlo.
+  async store(id, group) {
+    const meta = RE.service.test(id ?? '') || /^d[0-9a-f]{24}$/.test(id ?? '') ? await node.get('store:' + id, 'root') : null;
     if (!meta) return notFound();
-    const items = await node.list(decodeURIComponent(prefix), id, 200);
+    const all = await node.list('', id, 1000);
+    const groupOf = (key) => (key.includes(':') ? key.split(':')[0] : t('store.loose'));
+    const groups = new Map();
+    for (const i of all) groups.set(groupOf(i.key), (groups.get(groupOf(i.key)) ?? 0) + 1);
+    const items = group ? all.filter((i) => groupOf(i.key) === group) : all;
+    const app = meta.services[0];
     return html`
+      ${crumbs([[t('nav.apps'), '#/apps'], [short(app), '#/app/' + app], [t('store.title')]])}
       <h1>${t('store.title')}</h1><p class="lead">${t('store.lead')} ${meta.services.map((s) => html`${appLink(s)} `)}</p>
-      <div class="card flush"><table><tr><th>${t('store.key')}</th><th>${t('store.value')}</th></tr>${items.map((i) => html`<tr><td class="mono">${i.key}</td><td class="wrap mono">${JSON.stringify(i.value)}</td></tr>`)}</table>
-      ${items.length ? '' : html`<div class="empty">${t('store.empty')}</div>`}</div>
-      ${items.length === 200 ? html`<p class="hint">${t('store.first200')}</p>` : ''}`;
+      ${all.length ? html`
+        <div class="chips filter">
+          <a class="chip ${group ? '' : 'on'}" href="#/store/${id}">${t('store.all')} <small>${num(all.length)}</small></a>
+          ${[...groups].sort().map(([g, n]) => html`<a class="chip ${group === g ? 'on' : ''}" href="#/store/${id}/${encodeURIComponent(g)}">${g} <small>${num(n)}</small></a>`)}
+        </div>
+        <div class="search slim">${icon('search')}<input id="store-filter" placeholder="${t('store.filter')}" autocomplete="off" spellcheck="false"></div>
+        <div class="records" id="records">${items.slice(0, 300).map((i) => html`<div class="card record" data-text="${`${i.key} ${JSON.stringify(i.value)}`.toLowerCase()}">
+          <div class="rkey">${showKey(i.key)}</div><div class="rval">${showValue(i.value)}</div>
+          <details><summary>JSON</summary><pre>${JSON.stringify(i.value, null, 2)}</pre></details></div>`)}</div>
+        <p class="hint" id="no-records" hidden>${t('store.no_match')}</p>
+        ${items.length > 300 ? html`<p class="hint">${t('store.first', { n: 300, total: num(items.length) })}</p>` : ''}`
+    : html`<div class="card empty">${t('store.empty')}</div>`}
+      <p><a class="hint" href="/_/api/store/${id}?limit=1000" target="_blank" rel="noopener">${icon('file')} ${t('ledger.raw')}</a></p>`;
   },
 };
 views.service = views.app;

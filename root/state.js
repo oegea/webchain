@@ -52,6 +52,7 @@ export function acct(a) {
   if (a === 'mint') return html`<a class="tag mint" href="#/ledger/moves/mint">${t('acct.mint')}</a>`;
   if (a === 'burn') return html`<a class="tag burn" href="#/ledger/moves/burn">${t('acct.burn')}</a>`;
   if (a?.startsWith('stake:')) return html`<a class="tag" href="#/ledger/moves/${a}">${t('acct.stake')}</a> ${who(a.slice(6))}`;
+  if (RE.service.test(a ?? '')) return html`<span class="tag">${t('acct.app')}</span> ${appLink(a)}`;
   return who(a);
 }
 
@@ -60,7 +61,7 @@ export function acct(a) {
 export function describe(e) {
   const { service, method, args: a } = e.tx;
   const r = e.receipt.result ?? {};
-  if (service !== 'root') return th('op.app', { app: appLink(service), method: html`<code>${method}</code>` });
+  if (service !== 'root') return th(e.tx.value ? 'op.app_pay' : 'op.app', { app: appLink(service), method: html`<code>${method}</code>`, amount: e.tx.value ? amt(e.tx.value) : '' });
   switch (method) {
     case 'transfer': return th('op.transfer', { amount: amt(a.amount), to: who(a.to) });
     case 'stake': return th('op.stake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
@@ -108,6 +109,10 @@ export const table = (head, rows, empty) => (rows.length
   ? html`<div class="card flush"><table><tr>${head.map((h) => html`<th>${h}</th>`)}</tr>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</table></div>`
   : html`<div class="card empty">${empty ?? t('common.nothing')}</div>`);
 export const tabs = (base, current, list) => html`<div class="tabs">${list.map(([id, label]) => html`<a href="#/${base}${id ? '/' + id : ''}" class="${current === id ? 'on' : ''}">${label}</a>`)}</div>`;
+/** Camino de vuelta: Libro › Bloque #5 › Operación. El último elemento es la página actual. */
+export const crumbs = (list) => html`<nav class="crumbs">${list.map(([label, href], i) => html`${i ? html`<span>›</span>` : ''}${href ? html`<a href="${href}">${label}</a>` : html`<b>${label}</b>`}`)}</nav>`;
+/** Explicación desplegable para quien quiere entender un concepto sin salir de la página. */
+export const help = (key) => html`<details class="help"><summary>${icon('spark')} ${t(key + '.q')}</summary><p>${t(key + '.a')}</p></details>`;
 export const notFound = () => html`<div class="card hero"><h1>${t('nf.title')}</h1><p class="lead">${t('nf.text')}</p><a class="btn" href="#/">${t('nf.home')}</a></div>`;
 
 /** Apps publicadas y nombres vigentes, cruzados. */
