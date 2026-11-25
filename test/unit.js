@@ -1,0 +1,102 @@
+// Pruebas del intérprete de lógica y del mantenimiento del root (sin red).
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { Kernel, voteBody } from '../src/kernel.js';
+import { runLogic } from '../src/vm.js';
+import { newWallet, sign, signTx } from '../src/crypto.js';
+import { zipDir } from '../src/blobs.js';
+
+const ok = (s) => console.log(`  ✓ ${s}`);
+const ctx = { sender: null, time: 1_700_000_000_000, height: 1, proposer: null, tx: 'ab'.repeat(32), seed: 'cd'.repeat(32), store: 's', stores: ['s'] };
+const run = (code, gasLimit = 100_000) => runLogic({ code, method: 'f', args: {}, ctx, stores: ['s'], read: () => undefined, gasLimit });
+
+console.log('\n▸ Intérprete de lógica');
+const iso = run(`export function f() { return [typeof require, typeof process, typeof fetch, typeof XMLHttpRequest, typeof setTimeout, typeof WebAssembly, typeof os, typeof std].join(); }`);
+assert.equal(iso.result, Array(8).fill('undefined').join());
+ok('sin acceso a ficheros, red, procesos ni temporizadores');
+
+const heavy = `export function f() { let x = 0; for (let i = 0; i < 300000; i++) x += i % 7; db.set('k', x); return [x, Math.random(), Math.random(), Date.now(), new Date().getTime()]; }`;
+const runs = [run(heavy), run(heavy), run(heavy)];
+assert.ok(runs[0].ok && runs[0].gas > 100, 'debe consumir cómputo medible');
+for (const r of runs) { assert.deepEqual(r.result, runs[0].result); assert.equal(r.gas, runs[0].gas); }
+assert.equal(runs[0].result[3], ctx.time);
+assert.equal(runs[0].result[4], ctx.time);
+ok(`misma entrada → mismo resultado y mismo coste (${runs[0].gas} unidades); reloj y azar deterministas`);
+
+for (const [what, code] of [
+  ['bucle infinito', `export function f() { for (;;) {} }`],
+  ['bucle infinito con try/catch', `export function f() { for (;;) { try { for (;;) {} } catch (e) {} } }`],
+  ['bomba de memoria', `export function f() { const a = []; for (;;) a.push('x'.repeat(1000000) + a.length); }`],
+  ['recursión infinita', `export function f() { return f(); }`],
+  ['escritura fuera de su almacén', `export function f() { db.set('bal:x', 1e9, 'root'); }`],
+  ['lógica asíncrona', `export function f() { return Promise.resolve(1); }`],
+  ['demasiados eventos', `export function f() { for (let i = 0; i < 1000; i++) emit('x', { i }); }`],
+]) {
+  const r = run(code);
+  assert.equal(r.ok, false, what);
+  assert.equal(r.writes.size, 0);
+  ok(`${what}: cortado (${r.error})`);
+}
+
+console.log('\n▸ Renovación automática de nombres');
+const DAY = 86_400_000;
+const owner = newWallet(), node = newWallet(), other = newWallet();
+const T0 = 1_800_000_000_000;
+const k = new Kernel({ chain: 'test', time: T0, founder: owner.address, alloc: { [owner.address]: 1e12, [other.address]: 1e12 }, validators: { [node.address]: 1e12 }, rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64') });
+const nonces = new Map();
+const call = (w, method, args) => { const n = (nonces.get(w.address) ?? 0) + 1; nonces.set(w.address, n); return signTx('test', { service: 'root', method, args, nonce: n }, w); };
+const block = (now, ...txs) => { const { block: b, exec } = k.build(txs, node.address, now); k.validate(b, { checkTime: false }); const sig = sign(voteBody('test', { t: 'precommit', height: b.height, round: 0, block: b.hash }), node); k.commit(b, exec, { round: 0, sigs: [{ from: node.address, sig }] }); return exec.receipts; };
+
+let r = block(T0 + 1000, call(owner, 'name_rent', { name: 'miapp', days: 1, auto: true }), call(other, 'name_rent', { name: 'manual', days: 1, auto: false }));
+assert.ok(r[0].ok && r[1].ok);
+const first = k.get('root', 'name:miapp').expires;
+const before = k.balance(owner.address);
+r = block(T0 + 1.5 * DAY, call(other, 'name_rent', { name: 'miapp', days: 1 }), call(owner, 'name_rent', { name: 'manual', days: 1 }));
+assert.equal(k.get('root', 'name:miapp').expires, first + DAY);
+assert.equal(before - k.balance(owner.address) - r[1].fee - r[1].result.cost, k.params().nameMid);
+assert.equal(r[0].error, 'name_taken');
+ok('el nombre con renovación automática se renueva solo y se cobra a su titular');
+const yearly = 1e12 * 0.05; // 5 % anual sobre el stake del nodo
+const earned = k.balance(node.address);
+assert.ok(earned >= Math.floor(yearly / 365) && earned < yearly / 365 + 1e6, `recompensa inesperada: ${earned}`);
+ok(`el validador gana ~5 % anual sobre su stake por el tiempo transcurrido (${(earned / 1e6).toFixed(2)} tokens en un día)`);
+assert.equal(r[1].ok, true);
+assert.equal(k.get('root', 'name:manual').owner, owner.address);
+ok('el nombre sin renovación caduca y otra wallet puede alquilarlo');
+console.log('');
+
+// ── Frase de 24 palabras: se compara con implementaciones de referencia ──
+{
+  console.log('▸ Frase de recuperación y derivación de cuentas');
+  const hd = await import('../root/hd.js');
+  const bip39 = await import('@scure/bip39');
+  const { wordlist } = await import('@scure/bip39/wordlists/english.js');
+  const { derivePath } = await import('ed25519-hd-key');
+  const wc = await import('../src/client.js');
+  const hex = (b) => Buffer.from(b).toString('hex');
+
+  const phrase = await hd.newMnemonic();
+  assert.equal(phrase.split(' ').length, 24);
+  assert.ok(bip39.validateMnemonic(phrase, wordlist));
+  assert.equal(await hd.checkMnemonic(`  ${phrase.toUpperCase()}  `), null);
+  const words = phrase.split(' ');
+  assert.ok([undefined, 'checksum'].includes((await hd.checkMnemonic([words[1], words[0], ...words.slice(2)].join(' ')))?.code));
+  assert.equal((await hd.checkMnemonic(words.slice(0, 23).join(' '))).code, 'length');
+  assert.equal((await hd.checkMnemonic([...words.slice(0, 23), 'webchain'].join(' '))).code, 'unknown');
+  ok('frases generadas válidas según la referencia BIP-39; se detectan errores al escribirlas');
+
+  const ref = bip39.generateMnemonic(wordlist, 256);
+  assert.equal(await hd.checkMnemonic(ref), null);
+  const seed = await hd.mnemonicToSeed(ref);
+  assert.equal(hex(seed), hex(bip39.mnemonicToSeedSync(ref)));
+  for (const n of [0, 1, 7]) {
+    const expected = derivePath(`m/44'/7765'/${n}'/0'`, hex(seed)).key;
+    assert.equal(hex(await hd.derivePath(seed, [44, 7765, n, 0])), hex(expected));
+    const w = await wc.walletFromSecret(await hd.accountSecret(ref, n));
+    assert.match(w.address, /^w[0-9a-f]{64}$/);
+  }
+  assert.notEqual(await hd.accountSecret(ref, 0), await hd.accountSecret(ref, 1));
+  assert.equal(await hd.accountSecret(ref, 3), await hd.accountSecret(`  ${ref}  `, 3));
+  ok('semilla y cuentas derivadas idénticas a las implementaciones de referencia (BIP-39 + SLIP-0010)');
+  console.log('');
+}

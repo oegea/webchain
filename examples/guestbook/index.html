@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Libro de visitas</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 0 16px; color: #16181d; background: #f6f7f9; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 140px; padding: 10px 12px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
+  ul { list-style: none; padding: 0; }
+  li { background: #fff; border: 1px solid #e4e7ec; border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+  small { color: #667085; display: block; }
+  #status { color: #667085; min-height: 1.5em; }
+</style>
+<h1>Libro de visitas</h1>
+<p>Esta web se ejecuta en tu navegador, aislada de tu wallet. Cada firma es una escritura validada por la red: una por wallet.</p>
+<form id="form">
+  <input name="name" placeholder="Tu nombre" maxlength="40">
+  <input name="msg" placeholder="Mensaje" maxlength="280" required>
+  <button>Firmar</button>
+</form>
+<p id="status"></p>
+<ul id="list"></ul>
+<script type="module">
+  import * as wc from '/_/client.js';
+
+  const $ = (id) => document.getElementById(id);
+
+  async function load() {
+    const items = await wc.list('entry:');
+    $('list').replaceChildren(...items.reverse().map(({ value }) => {
+      const li = document.createElement('li');
+      const who = document.createElement('small');
+      li.textContent = value.msg;
+      who.textContent = `${value.name} · ${new Date(value.time).toLocaleString('es-ES')} · ${value.wallet.slice(0, 10)}…`;
+      li.append(who);
+      return li;
+    }));
+    if (!items.length) $('list').innerHTML = '<li>Aún no hay firmas.</li>';
+  }
+
+  $('form').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const data = Object.fromEntries(new FormData(ev.target));
+    $('status').textContent = 'Confirma la firma en la ventana de tu wallet…';
+    try {
+      const receipt = await wc.request('sign', data); // la lógica (logic.js) decide si se acepta
+      if (!receipt.ok) throw new Error(receipt.error);
+      ev.target.reset();
+      $('status').textContent = 'Firmado.';
+      load();
+    } catch (e) {
+      $('status').textContent = 'No se pudo firmar: ' + e.message;
+    }
+  };
+
+  load();
+</script>
+</html>

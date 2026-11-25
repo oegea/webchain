@@ -1,0 +1,240 @@
+// Prueba de extremo a extremo: levanta una red local de varios nodos y recorre todo el sistema.
+//   npm test
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as wc from '../src/client.js'; // el mismo código de firma que usa el navegador
+
+const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
+const ROOT_DIR = fileURLToPath(new URL('../root', import.meta.url));
+const EXAMPLE = fileURLToPath(new URL('../examples/guestbook', import.meta.url));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'webchain-e2e-'));
+const PORT = Number(process.env.E2E_PORT ?? 9300);
+const nodes = {};
+const U = 1_000_000; // unidades por token
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const step = (s) => console.log(`\n▸ ${s}`);
+const ok = (s) => console.log(`  ✓ ${s}`);
+
+function make(name, i) {
+  const n = { name, dir: path.join(TMP, name), port: PORT + i, url: `http://localhost:${PORT + i}`, log: '' };
+  nodes[name] = n;
+  return n;
+}
+const cli = (n, ...args) => execFileSync('node', [BIN, '--dir', n.dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const api = async (n, p, body) => (await fetch(`${n.url}/_/api/${p}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined)).json();
+const status = (n) => api(n, 'status');
+
+async function start(n) {
+  n.proc = spawn('node', [BIN, 'start', '--dir', n.dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+  n.proc.stdout.on('data', (c) => { n.log += c; });
+  n.proc.stderr.on('data', (c) => { n.log += c; });
+  await until(async () => (await status(n)).chain, `arranque de ${n.name}`);
+  n.address = (await status(n)).node;
+}
+async function stop(n) {
+  if (!n.proc) return;
+  const gone = new Promise((r) => n.proc.once('exit', r));
+  n.proc.kill();
+  await gone;
+  n.proc = null;
+}
+async function until(fn, what, ms = 40_000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try { const v = await fn(); if (v) return v; } catch (e) { last = e; }
+    await sleep(200);
+  }
+  throw new Error(`tiempo agotado esperando: ${what}${last ? ` (${last.message})` : ''}`);
+}
+// Todos los nodos indicados llegan a la misma altura y al mismo hash de estado.
+async function converged(list, what) {
+  return until(async () => {
+    const s = await Promise.all(list.map(status));
+    return s.every((x) => x.height === s[0].height && x.results === s[0].results && x.height > 0) && s[0];
+  }, `convergencia: ${what}`);
+}
+
+async function main() {
+  const A = make('a', 1), B = make('b', 2), C = make('c', 3), D = make('d', 4), E = make('e', 5);
+  const all = [A, B, C, D];
+  const root = (...args) => cli(A, ...args); // la wallet fundadora vive en el directorio de A
+
+  step('Red nueva con un nodo, y tres nodos más que se unen');
+  cli(A, 'init', '--port', String(A.port));
+  await start(A);
+  for (const n of [B, C, D]) { cli(n, 'join', A.url, '--port', String(n.port)); await start(n); }
+  await until(async () => (await Promise.all(all.map(status))).every((s) => s.peers.length === 3), 'descubrimiento de pares');
+  ok('4 nodos conectados entre sí');
+
+  step('Stake: los nodos nuevos pasan a validar');
+  for (const n of [B, C, D]) root('stake', n.address, '1000000');
+  let s = await converged(all, 'tras el stake');
+  assert.equal(s.validators.length, 4);
+  root('transfer', B.address, '1000');
+  await converged(all, 'bloque con 4 validadores');
+  const blk = (await api(A, 'blocks?limit=1')).blocks[0];
+  assert.ok(blk.signers.length >= 3, 'el bloque debe llevar firmas de más de 2/3 del stake');
+  ok(`4 validadores; último bloque firmado por ${blk.signers.length}`);
+
+  step('Wallet creada con el código del navegador; envío de tokens');
+  const alice = await wc.newWallet();
+  const bob = await wc.newWallet();
+  assert.equal((await wc.walletFromSecret(alice.secret)).address, alice.address);
+  root('transfer', alice.address, '200000');
+  root('transfer', bob.address, '200000');
+  await converged(all, 'transferencias');
+  assert.equal((await api(D, 'account/' + alice.address)).balance, 200000 * U);
+  ok('saldo visible desde otro nodo');
+
+  step('Reglas del root: no se puede gastar lo que no se tiene');
+  const viaC = wc.connect(C.url);
+  const bad = await viaC.call(alice, 'root', 'transfer', { to: bob.address, amount: 10_000_000 * U });
+  assert.equal(bad.receipt.ok, false);
+  assert.equal(bad.receipt.error, 'insufficient_funds');
+  assert.equal((await api(A, 'account/' + alice.address)).balance, 200000 * U - bad.receipt.fee);
+  ok(`transferencia rechazada por la lógica; solo se cobró la comisión (${bad.receipt.fee})`);
+  const forged = await wc.signTx(s.chain, { service: 'root', method: 'transfer', args: { to: alice.address, amount: 5 }, nonce: 1 }, bob);
+  forged.args.amount = 5000; // manipulada tras firmar
+  assert.equal((await api(B, 'tx', { tx: forged })).error, 'bad_signature');
+  ok('transacción manipulada rechazada');
+
+  step('Servicio con web + lógica, publicado a través del nodo B');
+  const out = cli(A, 'deploy', EXAMPLE, '--node', B.url);
+  const svc = /s[0-9a-f]{24}/.exec(out)[0];
+  const store = /d[0-9a-f]{24}/.exec(out)[0];
+  await converged(all, 'despliegue');
+  const signed = await viaC.call(alice, svc, 'sign', { name: 'Alice', msg: 'hola red' });
+  assert.equal(signed.receipt.ok, true, signed.receipt.error);
+  assert.ok(signed.receipt.fee < 0.001 * U, `una escritura normal debe costar menos de 0,001 tokens (costó ${signed.receipt.fee / U})`);
+  await converged(all, 'firma del libro');
+  const entries = await wc.connect(D.url).list('entry:', store);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].value.wallet, alice.address);
+  ok(`escritura enviada por C, leída en D; costó ${signed.receipt.fee / U} tokens`);
+  const twice = await viaC.call(alice, svc, 'sign', { name: 'Alice', msg: 'otra vez' });
+  assert.match(twice.receipt.error, /ya ha firmado/);
+  const empty = await wc.connect(A.url).call(bob, svc, 'sign', { msg: '   ' });
+  assert.match(empty.receipt.error, /vacío/);
+  assert.equal((await wc.connect(B.url).list('entry:', store)).length, 1);
+  ok('la lógica del servicio rechaza las escrituras que incumplen sus reglas');
+  const hack = await viaC.call(bob, svc, 'nope', {});
+  assert.equal(hack.receipt.ok, false);
+  ok('no se pueden invocar métodos que la lógica no exporta');
+
+  step('Nombre de servicio y web servida por todos los nodos');
+  root('name', 'rent', 'guestbook', '--days', '2', '--auto');
+  root('name', 'point', 'guestbook', svc);
+  await converged(all, 'nombre');
+  for (const n of all) {
+    const page = await fetch(`${n.url}/guestbook/`);
+    assert.match(await page.text(), /Libro de visitas/);
+    const csp = page.headers.get('content-security-policy');
+    assert.match(csp, /connect-src 'self'/);
+    assert.match(csp, /sandbox allow-scripts/);
+    assert.doesNotMatch(csp, /allow-same-origin/);
+    assert.match(await (await fetch(`${n.url}/${svc}/`)).text(), /Libro de visitas/);
+    assert.deepEqual(await api(n, 'resolve/guestbook'), { service: svc, store });
+    const bare = await fetch(`${n.url}/guestbook`, { redirect: 'manual' });
+    assert.equal(bare.status, 308);
+    assert.equal(bare.headers.get('location'), '/guestbook/');
+    const home = await fetch(`${n.url}/`);
+    assert.match(await home.text(), /webchain/i);
+    assert.doesNotMatch(home.headers.get('content-security-policy'), /sandbox/);
+  }
+  assert.equal((await api(A, 'resolve/noexiste')).service, null);
+  ok('app servida por ruta en los 4 nodos, aislada de la wallet y con el exterior bloqueado');
+
+  step('Gobierno: los cambios los aprueban los stakers');
+  const denied = await viaC.call(alice, 'root', 'propose', { kind: 'params', data: { baseFee: 0 } });
+  assert.equal(denied.receipt.error, 'not_staker');
+  assert.equal((await viaC.call(alice, 'root', 'set_params', { baseFee: 0 })).receipt.error, 'no_method');
+  root('propose', 'params', '{"baseFee":250}'); // el fundador puso todo el stake: su voto basta
+  s = await converged(all, 'ajustes');
+  assert.equal(s.params.baseFee, 250);
+  assert.throws(() => root('propose', 'params', '{"burnPct":250}'), /fuera de los límites/);
+  ok('sin stake no se puede proponer; con más de 2/3 el cambio se aplica en toda la red');
+
+  step('Nueva versión del servicio root, aprobada por votación');
+  assert.equal((await viaC.call(alice, 'root', 'deploy', { codeHash: 'a'.repeat(64), size: 10, service: 'root' }, 'AAAAAAAAAAAAAA==')).receipt.ok, false);
+  root('propose', 'upgrade', ROOT_DIR);
+  await converged(all, 'actualización del root');
+  for (const n of all) assert.equal((await wc.connect(n.url).get('svc:root', 'root')).version, 2);
+  root('transfer', alice.address, '5');
+  await converged(all, 'operación con el root nuevo');
+  ok('todos los nodos pasan a ejecutar la versión 2 del root');
+
+  step('El libro: cada token se puede seguir');
+  const sup = await Promise.all(all.map((n) => api(n, 'supply')));
+  for (const x of sup) assert.deepEqual(x, sup[0]);
+  assert.equal(sup[0].minted.genesis + sup[0].minted.rewards - sup[0].burnedBy.fees - sup[0].burnedBy.services, sup[0].total);
+  assert.equal(sup[0].staked, 4_000_000 * U);
+  const led = await api(D, `ledger?limit=200&account=${alice.address}`);
+  const net = led.items.reduce((t, m) => t + (m.to === alice.address ? m.amount : -m.amount), 0);
+  assert.equal(net, (await api(A, 'account/' + alice.address)).balance);
+  const g = await api(C, 'block/0');
+  assert.deepEqual(g.moves.map((m) => m.why), ['genesis', 'genesis', 'stake']);
+  const last = await api(B, `block/${(await status(B)).height}`);
+  assert.ok(last.proposer && last.signers.length >= 3 && last.summary.fees > 0);
+  ok(`creado − destruido = existente (${sup[0].total / U}); el saldo de una wallet sale de sumar sus ${led.total} movimientos`);
+
+  step('Tolerancia a fallos: cae 1 de 4 validadores');
+  await stop(D);
+  root('transfer', alice.address, '10');
+  const three = await converged([A, B, C], 'con 3 de 4');
+  ok(`la red sigue confirmando (altura ${three.height})`);
+
+  step('Sin quórum: caen 2 de 4 validadores');
+  await stop(C);
+  const before = (await status(A)).height;
+  const stuck = await wc.signTx(s.chain, { service: 'root', method: 'transfer', args: { to: bob.address, amount: 7 }, nonce: (await api(A, 'account/' + alice.address)).next }, alice);
+  const pendingTx = api(A, 'tx', { tx: stuck });
+  await sleep(6000);
+  assert.equal((await status(A)).height, before);
+  assert.equal((await status(B)).height, before);
+  ok('con la mitad del stake no se confirma nada (ni se bifurca)');
+  await start(C);
+  const done = await pendingTx;
+  assert.equal(done.receipt?.ok, true, JSON.stringify(done));
+  ok('al volver un validador, la operación pendiente se confirma');
+
+  step('El nodo caído vuelve y se pone al día');
+  await start(D);
+  await converged(all, 'reincorporación de D');
+  ok('D recupera los bloques perdidos y coincide con el resto');
+
+  step('Un nodo nuevo se une tarde y reconstruye todo el estado');
+  cli(E, 'join', B.url, '--port', String(E.port));
+  await start(E);
+  s = await converged([...all, E], 'nodo E');
+  assert.equal((await wc.connect(E.url).list('entry:', store)).length, 1);
+  assert.match(await (await fetch(`${E.url}/guestbook/`)).text(), /Libro de visitas/);
+  assert.equal(s.validators.length, 4);
+  ok('E sirve la web y los datos sin ser validador');
+
+  step('Reinicio: el estado se reconstruye desde disco');
+  await stop(A);
+  await start(A);
+  s = await converged([...all, E], 'reinicio de A');
+  root('transfer', bob.address, '1');
+  s = await converged([...all, E], 'operación tras el reinicio');
+  ok(`5 nodos en altura ${s.height} con el mismo estado ${s.results.slice(0, 16)}…`);
+  console.log(`\nExisten ${s.supply.total / U} ${s.token.symbol} · destruidos ${s.supply.burned / U}\n\nTODO CORRECTO`);
+}
+
+let failed = false;
+try {
+  await main();
+} catch (e) {
+  failed = true;
+  console.error('\n✗ FALLO:', e.message, '\n', e.stack?.split('\n').slice(1, 4).join('\n'));
+  for (const n of Object.values(nodes)) console.error(`\n--- ${n.name} ---\n${n.log.split('\n').slice(-12).join('\n')}`);
+} finally {
+  for (const n of Object.values(nodes)) await stop(n);
+  fs.rmSync(TMP, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

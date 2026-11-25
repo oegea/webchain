@@ -1,0 +1,148 @@
+# webchain
+
+Red blockchain *HTTP-first*. Cada nodo responde por HTTP y sirve lo mismo: la web del servicio root
+(wallet, apps, libro y gobierno de la red), las apps publicadas y una API. Todo se gestiona desde la web.
+
+## Cómo funciona
+
+- **Wallet**: par de claves ed25519. Firma todo lo que cambia el estado. Las cuentas se derivan de una frase de
+  24 palabras (BIP-39 + SLIP-0010, ruta `m/44'/7765'/n'/0'`), y también se pueden añadir claves sueltas.
+- **Servicio (app)**: un `.zip` con una web estática (`index.html`), que se ejecuta en el navegador del visitante,
+  y opcionalmente una lógica (`logic.js` o una carpeta `logic/`), que ejecutan todos los validadores con cada escritura.
+- **Almacén de datos**: clave-valor adscrito a uno o varios servicios. Solo lo modifica la lógica de esos servicios.
+- **Nombre de servicio**: se alquila por días (con renovación automática opcional) y apunta a un servicio:
+  `<nodo>/nombre/`. Sin nombre, el servicio sigue accesible por su id: `<nodo>/<id>/`.
+- **Servicio root**: es un servicio más (`root/`). Su lógica lleva saldos, stake, nombres, servicios, ajustes y
+  gobierno; su web es lo que ves al entrar a un nodo. **No tiene dueño**: solo cambia por votación.
+
+Leer es gratis y no pasa por consenso. Escribir es una operación firmada: «la wallet W llama a la operación M del
+servicio S».
+
+### Consenso
+
+Proof of stake con finalidad inmediata (algoritmo de Tendermint): por cada bloque se sortea un proponente según
+su stake, los validadores re-ejecutan el bloque y votan en dos fases, y el bloque es definitivo con más de 2/3
+del stake. La red aguanta hasta 1/3 del stake caído; con menos de 2/3 activo se detiene sin bifurcarse.
+No se producen bloques si no hay operaciones.
+
+### Gobierno
+
+Nadie manda solo. Cambiar los ajustes de la red, el nombre del token o el propio servicio root requiere una
+propuesta aprobada por más de 2/3 de todo el stake. Cada wallet vota con el peso de lo que tiene en stake, y lo
+conserva aunque lo ponga en el nodo de otro: quien opera un nodo no vota por quienes le confían su stake.
+La wallet fundadora recibe los tokens iniciales y nada más.
+
+### Economía
+
+El token (nombre y símbolo configurables al crear la red) tiene 6 decimales. Cada operación paga
+`comisión base + cómputo × precio del cómputo`; el cómputo se mide igual en todos los nodos. Una parte de cada
+pago se destruye y el resto va al validador que propone el bloque. Los validadores que firman ganan además un
+rendimiento anual sobre su stake, proporcional al tiempo: es la única forma de crear tokens nuevos.
+
+Con los valores por defecto (`src/params.js`) una operación corriente cuesta unas 0,0004, publicar 100 KB cuesta
+0,1 y un nombre largo 0,3 al mes.
+
+### El libro
+
+Todo movimiento de tokens queda anotado: de qué cuenta a cuál, cuánto y por qué. Las cuentas son wallets, `mint`
+(emisión), `burn` (destrucción) y `stake:<nodo>`. Sumando los movimientos se obtiene exactamente el estado, y las
+pruebas lo comprueban. La web (pestaña Libro) y la API lo muestran por bloque, por operación y por cuenta.
+
+### Lógica de un servicio
+
+```js
+// logic.js — cada "export function" es una operación que una wallet puede firmar
+export function sign({ name, msg }) {
+  if (!msg) fail('empty_message');                          // rechazar: no se escribe nada
+  if (db.get('by:' + ctx.sender)) fail('already_signed');
+  db.set('by:' + ctx.sender, { name, msg, time: ctx.time });
+  return { ok: true };
+}
+```
+
+Se ejecuta en un intérprete de JavaScript compilado a WebAssembly (QuickJS), sin acceso a ficheros, red ni
+procesos. Dispone de `db.get/set/del`, `ctx` (`sender`, `time`, `height`…), `fail(código, datos)` y
+`emit(tipo, datos)`. `Date` y `Math.random` son deterministas. El cómputo y la memoria están limitados.
+
+La lógica del root está en `root/logic/`, un fichero por tema (tokens, stake, nombres, apps, gobierno).
+
+### Web de un servicio
+
+```js
+import * as wc from '/_/client.js';
+const entradas = await wc.list('entry:');            // lectura directa, gratis
+await wc.request('sign', { name, msg });             // abre la wallet del usuario para que firme
+```
+
+Las apps se sirven por ruta (`nodo/nombre/`), en el mismo dominio que la wallet. Para que no puedan tocarla, el
+nodo las envía con una política que hace que el navegador las ejecute en un origen aislado: sin acceso al
+almacenamiento del dominio ni a las páginas del root, y sin poder conectar con nada fuera de la red. A cambio,
+una app no dispone de `localStorage` ni cookies: su estado vive en su almacén. Ejemplo en `examples/guestbook/`.
+
+### Idiomas
+
+La red solo devuelve códigos de error estables; los textos los pone cada interfaz. La web y el CLI están en
+español e inglés (`root/i18n/`). Para añadir un idioma: copiar `es.js`, traducirlo y registrarlo en `root/i18n.js`.
+
+## Uso
+
+Requisitos: Node ≥ 22.7. `npm install`.
+
+```sh
+alias webchain="node bin/webchain.js"
+
+webchain init --token "Crédito" --symbol CRED    # red nueva: génesis, nodo validador y wallet fundadora
+webchain start                                   # http://localhost:8080
+webchain wallet export founder                   # clave privada para añadir la wallet fundadora en la web
+```
+
+A partir de ahí, desde la web: crear wallets, enviar, publicar apps, alquilar nombres, poner stake, proponer y
+votar cambios, y revisar el libro. El CLI ofrece lo mismo (`webchain --help`, `--lang en`).
+
+### Añadir nodos
+
+```sh
+webchain join http://localhost:8080 --dir .nodo2 --port 8081
+webchain start --dir .nodo2
+```
+
+El nodo nuevo descarga la cadena, la verifica re-ejecutándola y sirve la red de inmediato. Para que además valide,
+pon stake en su dirección. En producción, arranca cada nodo con su dirección pública: `--url https://nodo.com`.
+
+## Pruebas
+
+```sh
+npm test
+```
+
+| Fichero | Qué comprueba |
+| --- | --- |
+| `test/unit.js` | Aislamiento y determinismo del intérprete; renovaciones; recompensas; frase de 24 palabras contra implementaciones de referencia |
+| `test/root.js` | La lógica del root: libro que cuadra con el estado, stake, apps, nombres, gobierno por 2/3, token |
+| `test/i18n.js` | Mismas claves en todos los idiomas; ningún texto ni código de error sin traducir |
+| `test/e2e.js` | Red de 5 nodos en local: unión, stake, reglas, despliegue, gobierno, libro, caídas, pérdida de quórum, reinicio |
+
+## Código
+
+| Ruta | Qué es |
+| --- | --- |
+| `src/kernel.js` | Núcleo: estado, cobro del cómputo, ejecución y validación de bloques |
+| `src/vm.js` | Intérprete aislado y determinista para la lógica |
+| `src/consensus.js` | Consenso por stake |
+| `src/node.js` | Servidor HTTP, enrutado, API, índices del libro, cola de operaciones y red entre nodos |
+| `src/client.js` | Librería cliente (navegador y Node), servida en `/_/client.js` |
+| `src/params.js` | Constantes del núcleo y ajustes de red con sus valores por defecto |
+| `root/logic/` | Reglas de la red, un fichero por tema |
+| `root/*.js` | Web del root: `app.js` (arranque), `state.js`, `flows.js`, `views-*.js`, `vault.js`, `hd.js`, `ui.js` |
+| `root/i18n/` | Textos por idioma |
+| `bin/webchain.js` | CLI |
+
+## Pendiente
+
+- Penalización de stake (doble firma) y periodo de espera al retirarlo.
+- Vuelta atrás de emergencia si una versión aprobada del root sale defectuosa.
+- Descubrimiento de pares autenticado y límites de tráfico por nodo.
+- Alquiler periódico del almacenamiento; hoy se paga una vez al publicar o escribir.
+- Pagos desde la lógica de un servicio (hoy solo el root mueve tokens) y llamadas entre servicios.
+- Instantáneas de estado: un nodo nuevo re-ejecuta toda la cadena, y el historial se mantiene en memoria.
+- Verificación en el cliente de lo que sirve un nodo (pruebas de estado).
