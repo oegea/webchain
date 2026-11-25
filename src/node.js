@@ -69,8 +69,8 @@ export async function startNode({ dir, log = console.log }) {
   let consensus;
 
   // Anota un movimiento en el libro. Cuentas: wallet, "mint" (emisión), "burn" (destrucción), "stake:<nodo>".
-  function post(height, time, tx, { from, to, amount, why }) {
-    const e = { i: index.ledger.length, height, time, tx, from, to, amount, why };
+  function post(height, time, tx, { from, to, amount, why, node }) {
+    const e = { i: index.ledger.length, height, time, tx, from, to, amount, why, ...(node ? { node } : {}) };
     index.ledger.push(e);
     for (const a of new Set([from, to])) push(index.byAccount, a, e.i);
     if (from === 'mint') index.totals[why === 'reward' ? 'rewards' : 'genesis'] += amount;
@@ -91,7 +91,7 @@ export async function startNode({ dir, log = console.log }) {
   function indexBlock(block, exec, cm) {
     const before = index.ledger.length;
     const sum = { fees: 0, burned: 0, tips: 0, rewards: 0, minted: 0, moves: 0 };
-    for (const r of exec.rewards) { post(block.height, block.time, null, { from: 'mint', to: r.to, amount: r.amount, why: 'reward' }); sum.rewards += r.amount; sum.minted += r.amount; }
+    for (const r of exec.rewards) { post(block.height, block.time, null, { from: 'mint', to: r.to, amount: r.amount, why: 'reward', node: r.node }); sum.rewards += r.amount; sum.minted += r.amount; }
     for (const e of exec.events.filter(isMove)) { post(block.height, block.time, null, e); if (e.to === 'burn') sum.burned += e.amount; }
     block.txs.forEach((tx, i) => {
       const receipt = exec.receipts[i];
@@ -104,13 +104,15 @@ export async function startNode({ dir, log = console.log }) {
       post(block.height, block.time, receipt.tx, { from: tx.from, to: block.proposer, amount: receipt.tip, why: 'fee' });
       sum.fees += receipt.fee; sum.burned += receipt.burned; sum.tips += receipt.tip;
       const touched = new Set([tx.from, tx.args.to, tx.args.node]);
+      const apps = new Set();
       for (const e of (receipt.events ?? []).filter(isMove)) {
         post(block.height, block.time, receipt.tx, e);
         if (e.to === 'burn') sum.burned += e.amount;
         touched.add(e.from).add(e.to);
+        for (const a of [e.from, e.to]) if (/^s[0-9a-f]{24}$/.test(a)) apps.add(a);
       }
       for (const a of touched) if (RE.wallet.test(a)) push(index.byAddr, a, receipt.tx);
-      for (const s of new Set([tx.service, tx.args.service, tx.args.target, receipt.result?.service])) if (typeof s === 'string' && RE.service.test(s)) push(index.bySvc, s, receipt.tx);
+      for (const s of new Set([tx.service, tx.args.service, tx.args.target, receipt.result?.service, ...apps])) if (typeof s === 'string' && RE.service.test(s)) push(index.bySvc, s, receipt.tx);
     });
     sum.moves = index.ledger.length - before;
     index.blocks.push({
@@ -156,6 +158,7 @@ export async function startNode({ dir, log = console.log }) {
   function admit(tx) {
     if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
     if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
+    if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
     const hash = txHash(tx);
     if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
     if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw fail(400, 'tx_too_big');
@@ -165,7 +168,7 @@ export async function startNode({ dir, log = console.log }) {
     for (const t of pool.values()) if (t.from === tx.from) pending += 1;
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
-    if (kernel.balance(tx.from) < kernel.maxFee() * (pending + 1)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee() });
+    if (kernel.balance(tx.from) < kernel.maxFee() * (pending + 1) + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee() + (tx.value ?? 0) });
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
     pool.set(hash, tx);
     return { hash, isNew: true };
@@ -317,7 +320,7 @@ export async function startNode({ dir, log = console.log }) {
         genesisTime: kernel.genesis.time, founder: kernel.genesis.founder,
         node: wallet.address, url: myUrl, peers: [...peers], pending: pool.size,
         validators: [...kernel.validators].map(([address, stake]) => ({ address, stake })), totalStake: kernel.totalStake,
-        supply: supply(), params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
+        supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
       });
     }
     if (a === 'supply') return json(res, 200, supply());

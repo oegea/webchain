@@ -17,6 +17,7 @@ export const K = {
   VM_STACK: 256 * 1024,
   GAS_TICK: 10, // por cada tramo de CPU del intérprete
   GAS_CALL: 5, // por cada acceso al almacén
+  GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,
   MAX_VALUE: 64 * 1024,

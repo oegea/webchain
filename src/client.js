@@ -47,11 +47,12 @@ export async function walletFromSecret(secret) {
   return { address: 'w' + hex(unb64u(jwk.x)), secret: b64u(seed) };
 }
 
-export async function signTx(chain, { service, method, args = {}, nonce, blob }, wallet) {
+export async function signTx(chain, { service, method, args = {}, nonce, blob, value }, wallet) {
   const key = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: b64u(unhex(wallet.address.slice(1))), d: wallet.secret }, { name: 'Ed25519' }, false, ['sign']);
-  const body = { chain, service, method, args, from: wallet.address, nonce };
+  const body = { chain, service, method, args, from: wallet.address, nonce, value: value || undefined };
   const sig = hex(await crypto.subtle.sign({ name: 'Ed25519' }, key, enc.encode(canonical(body))));
   const tx = { service, method, args, from: wallet.address, nonce, sig };
+  if (value) tx.value = value; // pago adjunto, en unidades mínimas
   if (blob) tx.blob = blob;
   return tx;
 }
@@ -74,10 +75,10 @@ export function connect(base = rootOrigin) {
     get: async (key, s) => (await api(`store/${s ?? (await info()).store}/${encodeURIComponent(key)}`)).value,
     list: async (prefix = '', s, limit = 200) => (await api(`store/${s ?? (await info()).store}?prefix=${encodeURIComponent(prefix)}&limit=${limit}`)).items,
     /** Firma y envía una llamada a la lógica de un servicio. Devuelve el recibo cuando el bloque es definitivo. */
-    async call(wallet, svc, method, args = {}, blob) {
+    async call(wallet, svc, method, args = {}, blob, value) {
       chain ??= (await api('status')).chain;
       const { next } = await api('account/' + wallet.address);
-      const out = await api('tx', { tx: await signTx(chain, { service: svc, method, args, nonce: next, blob }, wallet) });
+      const out = await api('tx', { tx: await signTx(chain, { service: svc, method, args, nonce: next, blob, value }, wallet) });
       if (out.pending) throw Object.assign(new Error('pending'), { code: 'pending' });
       return out;
     },
@@ -101,25 +102,47 @@ export const get = (key, s) => node.get(key, s);
 export const list = (prefix, s, limit) => node.list(prefix, s, limit);
 export const status = () => node.status();
 
-// ── Para apps: pedir una firma a la wallet del usuario (ventana del servicio root) ──
+// ── Para apps: hablar con la wallet del usuario (una ventana del servicio root) ──
 
-/** Pide al usuario que firme una llamada a la lógica de este servicio. Debe invocarse desde un clic. */
-export function request(method, args = {}, svc) {
-  // La ventana se abre ya, dentro del clic; el servicio se resuelve mientras carga.
-  const popup = window.open(`${rootOrigin}/?sign=1`, 'webchain-wallet', 'width=460,height=680');
+/** Unidades mínimas por token, y conversión: tokens(2.5) → 2500000. Los importes viajan siempre en unidades. */
+export const UNIT = 1_000_000;
+export const tokens = (n) => Math.round(Number(n) * UNIT);
+export const balance = async (account) => (await node.account(account ?? (await info()).service)).balance;
+
+// Abre la ventana de la wallet, le envía una petición y espera su respuesta. Debe invocarse desde un clic.
+function askWallet(build) {
+  const popup = window.open(`${rootOrigin}/?sign=1`, 'webchain-wallet', 'width=480,height=720');
   return new Promise((resolve, reject) => {
     if (!popup) return reject(Object.assign(new Error('popup_blocked'), { code: 'popup_blocked' }));
     const id = crypto.randomUUID();
     const onMessage = async (ev) => {
       if (ev.source !== popup || ev.origin !== rootOrigin) return;
-      if (ev.data?.type === 'webchain-ready') popup.postMessage({ type: 'webchain-sign', id, service: svc ?? (await info()).service, method, args }, rootOrigin);
+      if (ev.data?.type === 'webchain-ready') popup.postMessage({ id, ...(await build()) }, rootOrigin);
       if (ev.data?.type === 'webchain-result' && ev.data.id === id) {
         cleanup();
-        if (ev.data.ok) resolve(ev.data.receipt); else reject(Object.assign(new Error(ev.data.error), { code: ev.data.error }));
+        if (ev.data.ok) resolve(ev.data); else reject(Object.assign(new Error(ev.data.error), { code: ev.data.error }));
       }
     };
     const watch = setInterval(() => { if (popup.closed) { cleanup(); reject(Object.assign(new Error('cancelled'), { code: 'cancelled' })); } }, 500);
     const cleanup = () => { clearInterval(watch); window.removeEventListener('message', onMessage); };
     window.addEventListener('message', onMessage);
   });
+}
+
+/**
+ * Pide al usuario que firme una operación de la lógica de este servicio.
+ *   await wc.request('sign', { msg })                              → guarda algo
+ *   await wc.request('join', {}, { value: wc.tokens(2) })          → con un pago adjunto de 2 tokens
+ * Devuelve el recibo, con "from": la wallet que firmó.
+ */
+export async function request(method, args = {}, opts = {}) {
+  if (typeof opts === 'string') opts = { service: opts };
+  const r = await askWallet(async () => ({ type: 'webchain-sign', service: opts.service ?? (await info()).service, method, args, value: opts.value || undefined }));
+  return { ...r.receipt, from: r.from };
+}
+
+/** Pide al usuario que diga con qué wallet está. Devuelve { address }. No firma ni cuesta nada. */
+export async function account() {
+  const r = await askWallet(async () => ({ type: 'webchain-account', service: (await info()).service }));
+  return { address: r.address };
 }

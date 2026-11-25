@@ -45,7 +45,8 @@ const T0 = 1_800_000_000_000;
 const k = new Kernel({ chain: 'test', time: T0, founder: owner.address, alloc: { [owner.address]: 1e12, [other.address]: 1e12 }, validators: { [node.address]: 1e12 }, rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64') });
 const nonces = new Map();
 const call = (w, method, args) => { const n = (nonces.get(w.address) ?? 0) + 1; nonces.set(w.address, n); return signTx('test', { service: 'root', method, args, nonce: n }, w); };
-const block = (now, ...txs) => { const { block: b, exec } = k.build(txs, node.address, now); k.validate(b, { checkTime: false }); const sig = sign(voteBody('test', { t: 'precommit', height: b.height, round: 0, block: b.hash }), node); k.commit(b, exec, { round: 0, sigs: [{ from: node.address, sig }] }); return exec.receipts; };
+let lastExec;
+const block = (now, ...txs) => { const { block: b, exec } = k.build(txs, node.address, now); lastExec = exec; k.validate(b, { checkTime: false }); const sig = sign(voteBody('test', { t: 'precommit', height: b.height, round: 0, block: b.hash }), node); k.commit(b, exec, { round: 0, sigs: [{ from: node.address, sig }] }); return exec.receipts; };
 
 let r = block(T0 + 1000, call(owner, 'name_rent', { name: 'miapp', days: 1, auto: true }), call(other, 'name_rent', { name: 'manual', days: 1, auto: false }));
 assert.ok(r[0].ok && r[1].ok);
@@ -53,13 +54,12 @@ const first = k.get('root', 'name:miapp').expires;
 const before = k.balance(owner.address);
 r = block(T0 + 1.5 * DAY, call(other, 'name_rent', { name: 'miapp', days: 1 }), call(owner, 'name_rent', { name: 'manual', days: 1 }));
 assert.equal(k.get('root', 'name:miapp').expires, first + DAY);
-assert.equal(before - k.balance(owner.address) - r[1].fee - r[1].result.cost, k.params().nameMid);
+const yieldEarned = lastExec.rewards.filter((x) => x.to === owner.address).reduce((t, x) => t + x.amount, 0); // el titular también es quien puso el stake
+assert.equal(before - k.balance(owner.address) - r[1].fee - r[1].result.cost + yieldEarned, k.params().nameMid);
+assert.ok(Math.abs(yieldEarned - Math.floor((1e12 * 0.05) / 365)) <= 1, 'un día al 5 % anual');
 assert.equal(r[0].error, 'name_taken');
 ok('el nombre con renovación automática se renueva solo y se cobra a su titular');
-const yearly = 1e12 * 0.05; // 5 % anual sobre el stake del nodo
-const earned = k.balance(node.address);
-assert.ok(earned >= Math.floor(yearly / 365) && earned < yearly / 365 + 1e6, `recompensa inesperada: ${earned}`);
-ok(`el validador gana ~5 % anual sobre su stake por el tiempo transcurrido (${(earned / 1e6).toFixed(2)} tokens en un día)`);
+
 assert.equal(r[1].ok, true);
 assert.equal(k.get('root', 'name:manual').owner, owner.address);
 ok('el nombre sin renovación caduca y otra wallet puede alquilarlo');
@@ -98,5 +98,31 @@ console.log('');
   assert.notEqual(await hd.accountSecret(ref, 0), await hd.accountSecret(ref, 1));
   assert.equal(await hd.accountSecret(ref, 3), await hd.accountSecret(`  ${ref}  `, 3));
   ok('semilla y cuentas derivadas idénticas a las implementaciones de referencia (BIP-39 + SLIP-0010)');
+  console.log('');
+}
+
+// ── Empaquetado en el navegador: lo que crea root/zip.js debe abrirlo el nodo ──
+{
+  console.log('▸ Publicar arrastrando una carpeta');
+  const zip = await import('../root/zip.js');
+  const { parseBlob, zipDir } = await import('../src/blobs.js');
+  const enc = new TextEncoder();
+  const files = [
+    { path: 'index.html', bytes: enc.encode('<h1>hola</h1>'.repeat(200)) },
+    { path: 'logic.js', bytes: enc.encode('export function f() { return 1; }') },
+    { path: 'img/ñandú.svg', bytes: enc.encode('<svg/>') },
+  ];
+  const packed = await zip.pack(files);
+  const parsed = parseBlob(Buffer.from(packed));
+  assert.deepEqual([...parsed.files.keys()].sort(), files.map((f) => f.path).sort());
+  for (const f of files) assert.equal(Buffer.from(parsed.files.get(f.path)).toString(), Buffer.from(f.bytes).toString());
+  assert.equal(parsed.logic, 'export function f() { return 1; }');
+  assert.ok(packed.length < files[0].bytes.length, 'debe ir comprimido');
+  ok('el .zip creado en el navegador lo abre el nodo, con el contenido intacto y comprimido');
+  assert.deepEqual(zip.inspect(packed).map((e) => [e.name, e.size]).sort(), files.map((f) => [f.path, f.bytes.length]).sort());
+  const real = zip.inspect(new Uint8Array(zipDir(fileURLToPath(new URL('../examples/club', import.meta.url)))));
+  assert.deepEqual(real.map((e) => e.name).sort(), ['index.html', 'logic.js']);
+  assert.throws(() => zip.inspect(enc.encode('esto no es un zip, aunque sea largo.')), /bad_zip/);
+  ok('se puede ver qué trae un .zip antes de publicarlo');
   console.log('');
 }

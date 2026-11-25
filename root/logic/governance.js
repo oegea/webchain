@@ -2,7 +2,7 @@
 // Nadie manda solo. Cambiar los ajustes, el token o el propio servicio root requiere una propuesta
 // aprobada por más de 2/3 de todo el stake. Cada staker vota con el peso de lo que tiene en stake.
 //
-//   prop:<n>   { id, by, kind, data, created, expires, status, votes, yes, no, total }
+//   prop:<n>   { id, by, kind, data, before, created, expires, status, votes, yes, no, total }
 //   kind:      "params"  { ajuste: valor, … }
 //              "token"   { name, symbol }
 //              "upgrade" { codeHash, size }  — versión nueva del root; el zip viaja con la propuesta
@@ -58,13 +58,14 @@ function cast(p, yes) {
 
 export function propose({ kind, data }) {
   if (power(ctx.sender) <= 0) fail('not_staker');
-  if (kind === 'params') checkParams(data);
-  else if (kind === 'token') data = checkToken(data);
+  let before;
+  if (kind === 'params') { checkParams(data); before = Object.fromEntries(Object.keys(data).map((k) => [k, params()[k]])); }
+  else if (kind === 'token') { data = checkToken(data); before = { name: db.get('token').name, symbol: db.get('token').symbol }; }
   else if (kind === 'upgrade') data = { codeHash: data.codeHash, size: data.size }; // el núcleo ya validó el zip
   else fail('bad_proposal');
   const id = db.get('gov:next') ?? 1;
   db.set('gov:next', id + 1);
-  return cast({ id, by: ctx.sender, kind, data, created: ctx.time, expires: ctx.time + params().voteDays * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: 0 }, true);
+  return cast({ id, by: ctx.sender, kind, data, before, created: ctx.time, expires: ctx.time + params().voteDays * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: 0 }, true);
 }
 
 export function vote({ id, yes }) {

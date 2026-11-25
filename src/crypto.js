@@ -37,13 +37,15 @@ export function verify(obj, sig, address) {
 }
 
 // Una transacción es siempre lo mismo: una wallet llama a un método de la lógica de un servicio.
-const txBody = (chain, tx) => ({ chain, service: tx.service, method: tx.method, args: tx.args, from: tx.from, nonce: tx.nonce });
+// "value" es un pago adjunto a la operación (opcional): va firmado, así que nadie puede cambiarlo.
+const txBody = (chain, tx) => ({ chain, service: tx.service, method: tx.method, args: tx.args, from: tx.from, nonce: tx.nonce, value: tx.value });
 
 export function signTx(chain, tx, wallet) {
   const t = { service: tx.service, method: tx.method, args: tx.args ?? {}, from: wallet.address, nonce: tx.nonce };
+  if (tx.value) t.value = tx.value;
   const signed = { ...t, sig: sign(txBody(chain, t), wallet) };
   if (tx.blob) signed.blob = tx.blob;
   return signed;
 }
 export const verifyTx = (chain, tx) => typeof tx.sig === 'string' && verify(txBody(chain, tx), tx.sig, tx.from);
-export const txHash = (tx) => sha256(canonical({ service: tx.service, method: tx.method, args: tx.args, from: tx.from, nonce: tx.nonce, sig: tx.sig }));
+export const txHash = (tx) => sha256(canonical({ service: tx.service, method: tx.method, args: tx.args, from: tx.from, nonce: tx.nonce, value: tx.value, sig: tx.sig }));

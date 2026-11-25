@@ -15,6 +15,10 @@ const db = Object.freeze({
 });
 // Rechaza la operación. "code" es un identificador estable; "detail", datos para explicarlo.
 function fail(code, detail) { throw new Error(detail === undefined ? String(code) : String(code) + ' ' + JSON.stringify(detail)); }
+// Envía tokens del saldo del servicio a una wallet o a otro servicio.
+function pay(to, amount) { __pay(String(to), amount); }
+// Saldo de cualquier cuenta (por defecto, el de este servicio).
+function balanceOf(account) { return __bal(String(account ?? ctx.service)); }
 // Deja constancia pública de algo que ha pasado (queda en el recibo de la operación).
 function emit(type, data) { __emit(JSON.stringify({ type: String(type), ...data })); }
 {
@@ -92,9 +96,36 @@ export function runLogic({ code, method, args, ctx, stores, read, gasLimit, syst
       const text = vm.getString(e);
       if (events.length >= K.MAX_EVENTS || text.length > K.MAX_EVENT) throw new Error('too_many_events');
       spend(K.GAS_CALL + text.length);
-      events.push(JSON.parse(text));
+      const event = JSON.parse(text);
+      // Los movimientos de tokens solo los anota el root o el propio núcleo: una app no puede inventárselos.
+      if (event.type === 'move' && ctx.service !== 'root') throw new Error('reserved_event');
+      events.push(event);
       return vm.undefined;
     });
+    // Saldos: viven en el almacén del root, y una app solo llega a ellos a través de estas dos funciones.
+    const balKey = (a) => `root/bal:${a}`;
+    const balOf = (a) => { const k = balKey(a); const v = writes.has(k) ? writes.get(k) : read(k); return v == null ? 0 : JSON.parse(v); };
+    define('__bal', (a) => {
+      spend(K.GAS_CALL);
+      const account = vm.getString(a);
+      if (!/^(w[0-9a-f]{64}|s[0-9a-f]{24})$/.test(account)) throw new Error('bad_recipient');
+      return vm.newNumber(balOf(account));
+    });
+    if (ctx.service !== 'root') {
+      define('__pay', (toH, amountH) => {
+        const to = vm.getString(toH);
+        const amount = vm.getNumber(amountH);
+        if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('bad_amount');
+        if (!/^(w[0-9a-f]{64}|s[0-9a-f]{24})$/.test(to)) throw new Error('bad_recipient');
+        spend(K.GAS_PAY);
+        const have = balOf(ctx.service);
+        if (have < amount) throw new Error('insufficient_funds ' + JSON.stringify({ missing: amount - have }));
+        writes.set(balKey(ctx.service), JSON.stringify(have - amount));
+        writes.set(balKey(to), JSON.stringify(balOf(to) + amount));
+        events.push({ type: 'move', from: ctx.service, to, amount, why: 'app' });
+        return vm.undefined;
+      });
+    }
     vm.newString(JSON.stringify(ctx)).consume((h) => vm.setProp(vm.global, '__ctx', h));
     vm.newString(JSON.stringify(args ?? {})).consume((h) => vm.setProp(vm.global, '__args', h));
 

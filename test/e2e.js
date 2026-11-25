@@ -10,6 +10,7 @@ import * as wc from '../src/client.js'; // el mismo código de firma que usa el 
 
 const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
 const ROOT_DIR = fileURLToPath(new URL('../root', import.meta.url));
+const CLUB = fileURLToPath(new URL('../examples/club', import.meta.url));
 const EXAMPLE = fileURLToPath(new URL('../examples/guestbook', import.meta.url));
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'webchain-e2e-'));
 const PORT = Number(process.env.E2E_PORT ?? 9300);
@@ -98,9 +99,9 @@ async function main() {
   assert.equal(bad.receipt.error, 'insufficient_funds');
   assert.equal((await api(A, 'account/' + alice.address)).balance, 200000 * U - bad.receipt.fee);
   ok(`transferencia rechazada por la lógica; solo se cobró la comisión (${bad.receipt.fee})`);
-  const forged = await wc.signTx(s.chain, { service: 'root', method: 'transfer', args: { to: alice.address, amount: 5 }, nonce: 1 }, bob);
-  forged.args.amount = 5000; // manipulada tras firmar
-  assert.equal((await api(B, 'tx', { tx: forged })).error, 'bad_signature');
+  const tampered = await wc.signTx(s.chain, { service: 'root', method: 'transfer', args: { to: alice.address, amount: 5 }, nonce: 1 }, bob);
+  tampered.args.amount = 5000; // manipulada tras firmar
+  assert.equal((await api(B, 'tx', { tx: tampered })).error, 'bad_signature');
   ok('transacción manipulada rechazada');
 
   step('Servicio con web + lógica, publicado a través del nodo B');
@@ -125,6 +126,26 @@ async function main() {
   const hack = await viaC.call(bob, svc, 'nope', {});
   assert.equal(hack.receipt.ok, false);
   ok('no se pueden invocar métodos que la lógica no exporta');
+
+  step('App de pago: la red verifica el cobro');
+  const club = /s[0-9a-f]{24}/.exec(cli(A, 'deploy', CLUB, '--node', C.url))[0];
+  await converged(all, 'despliegue del club');
+  const clubStore = (await wc.connect(A.url).get('svc:' + club, 'root')).stores[0];
+  const founderBefore = (await api(A, 'account/' + s.founder)).balance;
+  const short = await wc.connect(B.url).call(bob, club, 'join', { name: 'Bob' }, undefined, 1 * U);
+  assert.match(short.receipt.error, /cuota/);
+  assert.equal((await api(D, 'account/' + club)).balance, 0);
+  const paid = await wc.connect(D.url).call(bob, club, 'join', { name: 'Bob' }, undefined, 2 * U);
+  assert.equal(paid.receipt.ok, true, paid.receipt.error);
+  await converged(all, 'pago en el club');
+  assert.equal((await wc.connect(A.url).get('member:' + bob.address, clubStore)).name, 'Bob');
+  assert.ok((await api(C, 'account/' + s.founder)).balance - founderBefore >= 2 * U);
+  const trail = (await api(B, 'tx/' + paid.hash)).moves.filter((m) => m.why === 'app').map((m) => [m.from === bob.address ? 'bob' : 'club', m.to === club ? 'club' : 'titular', m.amount / U]);
+  assert.deepEqual(trail, [['bob', 'club', 2], ['club', 'titular', 2]]);
+  const forged = await wc.signTx(s.chain, { service: club, method: 'join', args: {}, nonce: (await api(A, 'account/' + alice.address)).next, value: 2 * U }, alice);
+  forged.value = 1; // rebajar el pago tras firmar invalida la firma
+  assert.equal((await api(A, 'tx', { tx: forged })).error, 'bad_signature');
+  ok('pago rechazado no se cobra; pago válido llega al titular, desbloquea al usuario y queda en el libro');
 
   step('Nombre de servicio y web servida por todos los nodos');
   root('name', 'rent', 'guestbook', '--days', '2', '--auto');
@@ -167,6 +188,13 @@ async function main() {
   root('transfer', alice.address, '5');
   await converged(all, 'operación con el root nuevo');
   ok('todos los nodos pasan a ejecutar la versión 2 del root');
+
+  step('Rendimiento del stake: para quien lo puso');
+  const rewards = (await api(A, 'ledger?limit=200&account=mint')).items.filter((m) => m.why === 'reward');
+  assert.ok(rewards.length > 0);
+  assert.ok(rewards.every((m) => m.to === s.founder), 'todo el stake lo puso la wallet fundadora');
+  assert.equal(new Set(rewards.map((m) => m.node)).size, 4, 'por el stake puesto en los 4 nodos');
+  ok('los nodos de otros no cobran el rendimiento del stake que yo puse en ellos');
 
   step('El libro: cada token se puede seguir');
   const sup = await Promise.all(all.map((n) => api(n, 'supply')));

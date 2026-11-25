@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Club</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 0 16px; color: #16181d; background: #f6f7f9; }
+  .card { background: #fff; border: 1px solid #e4e7ec; border-radius: 14px; padding: 18px; margin: 14px 0; }
+  input { padding: 10px 12px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
+  button.link { background: none; color: #4f46e5; padding: 0; }
+  ul { list-style: none; padding: 0; } li { padding: 8px 0; border-bottom: 1px solid #eee; }
+  small, #status { color: #667085; }
+</style>
+<h1>Club</h1>
+<p>Una app con zona de socios. Se entra pagando <b>2 tokens</b>; el pago lo comprueba la red, no esta web.</p>
+
+<div class="card" id="door">
+  <input id="name" placeholder="Tu nombre en el club" maxlength="30">
+  <button id="join">Hacerme socio · 2 tokens</button>
+  <p><button class="link" id="login">Ya soy socio</button></p>
+</div>
+<div class="card" id="inside" hidden>
+  <p id="hello"></p>
+  <input id="text" placeholder="Escribe en el tablón" maxlength="200">
+  <button id="post">Publicar</button>
+</div>
+<p id="status"></p>
+<h2>Tablón</h2>
+<ul id="board"></ul>
+<small id="count"></small>
+
+<script type="module">
+  import * as wc from '/_/client.js';
+
+  const $ = (id) => document.getElementById(id);
+  const say = (text) => { $('status').textContent = text; };
+
+  async function board() {
+    const posts = await wc.list('post:');
+    $('board').replaceChildren(...posts.reverse().map(({ value }) => Object.assign(document.createElement('li'), { textContent: `${value.by}: ${value.text}` })));
+    if (!posts.length) $('board').innerHTML = '<li>Aún no hay mensajes.</li>';
+    $('count').textContent = `${(await wc.get('count')) ?? 0} socios`;
+  }
+
+  // ¿Esta wallet es socia? Se lee del almacén de la app: es público y no cuesta nada.
+  async function enter(address) {
+    const member = await wc.get('member:' + address);
+    if (!member) return say('Esa wallet no es socia todavía.');
+    $('door').hidden = true;
+    $('inside').hidden = false;
+    $('hello').textContent = `Hola, ${member.name}. Eres el socio nº ${member.n}.`;
+    say('');
+  }
+
+  $('join').onclick = async () => {
+    say('Confirma el pago en la ventana de tu wallet…');
+    try {
+      const receipt = await wc.request('join', { name: $('name').value }, { value: wc.tokens(2) });
+      if (!receipt.ok) throw new Error(receipt.error);
+      await enter(receipt.from);
+      board();
+    } catch (e) { say('No se pudo: ' + e.message); }
+  };
+
+  $('login').onclick = async () => {
+    try { await enter((await wc.account()).address); } catch (e) { say('No se pudo: ' + e.message); }
+  };
+
+  $('post').onclick = async () => {
+    try {
+      const receipt = await wc.request('post', { text: $('text').value });
+      if (!receipt.ok) throw new Error(receipt.error);
+      $('text').value = '';
+      board();
+    } catch (e) { say('No se pudo: ' + e.message); }
+  };
+
+  board();
+</script>
+</html>

@@ -8,6 +8,7 @@ import { zipDir } from '../src/blobs.js';
 const ok = (s) => console.log(`  ✓ ${s}`);
 const U = 1_000_000;
 const ROOT_ZIP = zipDir(fileURLToPath(new URL('../root', import.meta.url)));
+const CLUB = zipDir(fileURLToPath(new URL('../examples/club', import.meta.url)));
 const GUESTBOOK = zipDir(fileURLToPath(new URL('../examples/guestbook', import.meta.url)));
 
 // Una red de bolsillo: un nodo validador y las wallets que haga falta.
@@ -16,25 +17,27 @@ function net({ token } = {}) {
   const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, token, alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
   const nonces = new Map();
   let now = k.time;
+  let last = null;
   const moves = []; // el libro, reconstruido a partir de los recibos
   for (const e of k.genesisEvents) if (e.type === 'move') moves.push(e);
   // Firma y ejecuta una operación en un bloque nuevo. Devuelve su recibo.
-  const call = (w, method, args = {}, { blob, service = 'root', after = 1000 } = {}) => {
+  const call = (w, method, args = {}, { blob, service = 'root', after = 1000, value } = {}) => {
     const n = (nonces.get(w.address) ?? 0) + 1;
-    const tx = signTx('test', { service, method, args, nonce: n, blob }, w);
+    const tx = signTx('test', { service, method, args, nonce: n, blob, value }, w);
     now += after;
     const { block, exec } = k.build([tx], node.address, now);
     if (!exec.receipts.length) return { ok: false, error: 'not_included' };
     nonces.set(w.address, n);
     k.validate(block, { checkTime: false });
     k.commit(block, exec, { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('test', { t: 'precommit', height: block.height, round: 0, block: block.hash }), node) }] });
+    last = exec;
     for (const r of exec.rewards) moves.push({ from: 'mint', to: r.to, amount: r.amount, why: 'reward' });
     const rc = exec.receipts[0];
     moves.push({ from: w.address, to: 'burn', amount: rc.burned, why: 'fee' }, { from: w.address, to: node.address, amount: rc.tip, why: 'fee' });
     for (const e of rc.events ?? []) if (e.type === 'move') moves.push(e);
     return rc;
   };
-  return { k, founder, node, call, moves, get: (key) => k.get('root', key) };
+  return { k, founder, node, call, moves, get: (key) => k.get('root', key), last: () => last };
 }
 
 console.log('\n▸ Tokens y libro de movimientos');
@@ -80,7 +83,7 @@ console.log('\n▸ Stake');
   assert.equal(r.result.validates, true);
   assert.equal(k.validators.size, 2);
   assert.equal(get('staked:' + other.address), 400 * U);
-  assert.equal(get(`stake:${node2.address}:${founder.address}`), 600 * U);
+  assert.deepEqual(get('stakers:' + node2.address), { [other.address]: 400 * U, [founder.address]: 600 * U });
   ok('varias wallets pueden poner stake en un mismo nodo; al llegar al mínimo, valida');
   assert.equal(call(other, 'unstake', { node: node2.address, amount: 401 * U }).error, 'not_your_stake');
   assert.equal(call(other, 'unstake', { node: node.address, amount: 1 }).error, 'not_your_stake');
@@ -92,6 +95,25 @@ console.log('\n▸ Stake');
   assert.equal(call(founder, 'unstake', { node: node2.address, amount: 600 * U }).ok, true);
   assert.equal(call(founder, 'unstake', { node: node.address, amount: 5000 * U }).error, 'last_validator');
   ok('la red no puede quedarse sin validadores');
+}
+
+console.log('\n▸ Rendimiento del stake');
+{
+  const { k, founder, node, call, last } = net();
+  const ana = newWallet();
+  call(founder, 'transfer', { to: ana.address, amount: 2000 * U });
+  call(ana, 'stake', { node: node.address, amount: 1250 * U }); // fundador 5000, Ana 1250 → 80 % / 20 %
+  call(founder, 'transfer', { to: ana.address, amount: 1 }); // el stake nuevo empieza a rendir desde el bloque siguiente
+  const nodeBefore = k.balance(node.address);
+  const r = call(founder, 'transfer', { to: ana.address, amount: 1 }, { after: 86_400_000 });
+  const rewards = last().rewards;
+  assert.deepEqual(rewards.map((x) => x.to).sort(), [ana.address, founder.address].sort());
+  const of = (w) => rewards.find((x) => x.to === w.address).amount;
+  assert.ok(Math.abs(of(founder) / of(ana) - 4) < 0.001, 'reparto proporcional al stake de cada uno');
+  const expected = Math.floor((6250 * U * 0.05) / 365);
+  assert.ok(Math.abs(of(founder) + of(ana) - expected) <= 2, `un día al 5 % anual sobre 6250: ${expected}`);
+  assert.equal(k.balance(node.address) - nodeBefore, r.tip, 'el operador del nodo solo cobra su parte de la comisión');
+  ok('el rendimiento va a quienes pusieron el stake, en proporción; el operador del nodo cobra las comisiones');
 }
 
 console.log('\n▸ Apps y nombres');
@@ -134,6 +156,59 @@ console.log('\n▸ Apps y nombres');
   assert.equal(call(founder, 'name_point', { name: 'tienda', target: service }).ok, true);
   assert.equal(get('name:tienda').target, service);
   ok('nombres: formato, precio por longitud, titularidad y destino');
+}
+
+console.log('\n▸ Pagos en apps');
+{
+  const { k, founder, call, moves } = net();
+  const ana = newWallet(), bob = newWallet();
+  call(founder, 'transfer', { to: ana.address, amount: 10 * U });
+  call(founder, 'transfer', { to: bob.address, amount: 1 * U });
+  const dep = call(founder, 'deploy', { codeHash: sha256(CLUB), size: CLUB.length }, { blob: CLUB.toString('base64') });
+  const club = dep.result.service;
+  const store = dep.result.store;
+  const ownerBefore = k.balance(founder.address);
+
+  let r = call(ana, 'join', { name: 'Ana' }, { service: club });
+  assert.match(r.error, /cuota/);
+  const anaBefore = k.balance(ana.address);
+  r = call(ana, 'join', { name: 'Ana' }, { service: club, value: 1 * U });
+  assert.match(r.error, /cuota/);
+  assert.equal(k.balance(ana.address), anaBefore - r.fee, 'un pago rechazado por la lógica no se cobra');
+  assert.equal(k.balance(club), 0);
+  ok('si la lógica de la app rechaza la operación, el pago adjunto no se hace');
+
+  r = call(bob, 'join', { name: 'Bob' }, { service: club, value: 2 * U });
+  assert.equal(r.error, 'insufficient_funds');
+  r = call(ana, 'join', { name: 'Ana' }, { service: club, value: 2 * U });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.events.map((e) => [e.from === ana.address ? 'ana' : 'club', e.to === club ? 'club' : 'owner', e.amount / U, e.why]), [['ana', 'club', 2, 'app'], ['club', 'owner', 2, 'app']]);
+  const gained = k.balance(founder.address) - ownerBefore; // la cuota, más unas décimas de rendimiento de su stake
+  assert.ok(gained >= 2 * U && gained < 2 * U + 10_000, String(gained));
+  assert.equal(k.balance(club), 0);
+  assert.equal(k.get(store, 'member:' + ana.address).name, 'Ana');
+  assert.match(call(ana, 'join', {}, { service: club, value: 2 * U }).error, /Ya eres socio/);
+  assert.match(call(bob, 'post', { text: 'hola' }, { service: club }).error, /Solo los socios/);
+  assert.equal(call(ana, 'post', { text: 'hola club' }, { service: club }).ok, true);
+  ok('pago adjunto verificado por la red: la app lo reenvía a su titular y desbloquea al usuario');
+
+  assert.equal(call(ana, 'transfer', { to: bob.address, amount: 1 }, { value: 5 }).error, 'not_included');
+  const sums = new Map();
+  for (const m of moves) { sums.set(m.from, (sums.get(m.from) ?? 0) - m.amount); sums.set(m.to, (sums.get(m.to) ?? 0) + m.amount); }
+  for (const w of [founder, ana, bob]) assert.equal(sums.get(w.address) ?? 0, k.balance(w.address));
+  ok('los pagos de las apps también quedan en el libro, que sigue cuadrando');
+}
+{
+  // Una app no puede inventarse movimientos de tokens ni tocar saldos ajenos.
+  const { runLogic } = await import('../src/vm.js');
+  const ctx = { sender: 'w' + 'a'.repeat(64), time: 1, height: 1, proposer: null, tx: 'ab'.repeat(32), seed: 'cd'.repeat(32), service: 's' + '1'.repeat(24), owner: 'w' + 'b'.repeat(64), store: 'd1', stores: ['d1'], value: 0 };
+  const run = (code) => runLogic({ code, method: 'f', args: {}, ctx, stores: ['d1'], read: () => undefined, gasLimit: 100_000 });
+  assert.equal(run(`export function f() { emit('move', { from: 'mint', to: ctx.sender, amount: 1e12, why: 'genesis' }); }`).error, 'reserved_event');
+  assert.equal(run(`export function f() { pay(ctx.sender, 5); }`).error, 'insufficient_funds');
+  assert.equal(run(`export function f() { db.set('bal:' + ctx.sender, 1e12, 'root'); }`).error, 'foreign_store');
+  assert.equal(run(`export function f() { pay('mint', 5); }`).error, 'bad_recipient');
+  assert.equal(run(`export function f() { emit('hola', { n: 1 }); return balanceOf(); }`).result, 0);
+  ok('una app no puede falsear el libro, crear tokens ni gastar lo que su saldo no tiene');
 }
 
 console.log('\n▸ Gobierno por stake');

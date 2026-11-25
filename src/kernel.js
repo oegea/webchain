@@ -124,7 +124,7 @@ export class Kernel {
     if (!code) return none('no_logic');
     return runLogic({
       code, method, args, read, gasLimit, system, stores: svc.stores,
-      ctx: { ...ctx, service, store: svc.stores[0], stores: svc.stores },
+      ctx: { value: 0, ...ctx, service, owner: svc.owner, store: svc.stores[0], stores: svc.stores },
     });
   }
 
@@ -164,15 +164,23 @@ export class Kernel {
     const p = this.params(read);
     const ctx = { time: block.time, height: block.height, proposer: block.proposer };
 
-    // 1) Recompensa por validar: quien firmó el bloque anterior gana un rendimiento anual sobre su stake,
-    //    proporcional al tiempo transcurrido. No depende del número de bloques, así que fabricar bloques no da nada.
+    // 1) Rendimiento del stake: por cada nodo que firmó el bloque anterior se emite un porcentaje anual de su
+    //    stake, proporcional al tiempo transcurrido, y se reparte entre QUIENES PUSIERON ese stake.
+    //    El operador del nodo cobra las comisiones de los bloques que propone, no este rendimiento.
+    //    No depende del número de bloques, así que fabricar bloques no da nada.
     const rewards = [];
     if (block.lastCommit && p.rewardBps > 0) {
       const dt = BigInt(Math.min(block.time - this.time, K.DAY_MS));
       let minted = 0;
       for (const { from } of block.lastCommit.sigs) {
-        const amount = Number((BigInt(this.prevValidators.get(from)) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS)));
-        if (amount > 0) { addBal(from, amount); minted += amount; rewards.push({ to: from, amount }); }
+        const amount = (BigInt(this.prevValidators.get(from)) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS));
+        const stakers = getJ(`${ROOT}/stakers:${from}`) ?? {};
+        const total = Object.values(stakers).reduce((a, b) => a + b, 0);
+        if (amount <= 0n || total <= 0) continue;
+        for (const staker of Object.keys(stakers).sort()) {
+          const share = Number((amount * BigInt(stakers[staker])) / BigInt(total));
+          if (share > 0) { addBal(staker, share); minted += share; rewards.push({ to: staker, amount: share, node: from }); }
+        }
       }
       if (minted) setJ(`${ROOT}/supply`, (getJ(`${ROOT}/supply`) ?? 0) + minted);
     }
@@ -190,6 +198,7 @@ export class Kernel {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
         const hash = txHash(tx);
         if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw invalid('tx_too_big');
+        if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === ROOT)) throw invalid('bad_tx');
         if (!verifyTx(this.chain, tx)) throw invalid('bad_signature');
         const nonce = getJ(`k/nonce:${tx.from}`) ?? 0;
         if (tx.nonce !== nonce + 1) throw invalid('bad_nonce', { expected: nonce + 1 });
@@ -200,11 +209,27 @@ export class Kernel {
         setJ(`k/nonce:${tx.from}`, nonce + 1);
         addBal(tx.from, -maxFee);
         const spec = this.#blobSpec(tx);
-        const pre = spec ? this.#checkBlob(tx, spec, p) : null;
+        let pre = spec ? this.#checkBlob(tx, spec, p) : null;
+        // Pago adjunto: pasa de quien firma al saldo del servicio ANTES de ejecutar su lógica, que lo ve en
+        // ctx.value. Si la lógica rechaza la operación, el pago no llega a hacerse.
+        const value = tx.value ?? 0;
+        const paid = new Map();
+        if (!pre && value) {
+          if (read(`${ROOT}/svc:${tx.service}`) === undefined) pre = { error: 'no_service' };
+          else if (bal(tx.from) < value) pre = { error: 'insufficient_funds', detail: { missing: value - bal(tx.from) } };
+          else {
+            paid.set(`${ROOT}/bal:${tx.from}`, JSON.stringify(bal(tx.from) - value));
+            paid.set(`${ROOT}/bal:${tx.service}`, JSON.stringify(bal(tx.service) + value));
+          }
+        }
         const r = pre
-          ? { ok: false, error: pre, gas: 0 }
-          : this.#call(read, { service: tx.service, method: tx.method, args: tx.args, gasLimit: p.gasLimit, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash) } });
-        if (r.ok) merge(r);
+          ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { service: tx.service, method: tx.method, args: tx.args, gasLimit: p.gasLimit, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value } });
+        if (r.ok) {
+          for (const [k, v] of paid) W.set(k, v);
+          merge(r);
+          if (value) r.events = [{ type: 'move', from: tx.from, to: tx.service, amount: value, why: 'app' }, ...r.events];
+        }
 
         // Comisión: una parte se destruye y el resto va a quien propone el bloque.
         const fee = p.baseFee + r.gas * p.gasPrice;
