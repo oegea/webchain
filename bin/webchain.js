@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { K, RE } from '../src/params.js';
 import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
-import { t, setLang, errorText } from '../root/i18n.js';
+import { t, setLang, getLang, errorText } from '../root/i18n.js';
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -39,7 +39,8 @@ const units = (s) => {
   return n;
 };
 let symbol = '';
-const cred = (n) => `${(n / K.UNIT).toLocaleString('es-ES', { maximumFractionDigits: K.DECIMALS })}${symbol ? ' ' + symbol : ''}`;
+const locale = () => (getLang() === 'en' ? 'en-US' : 'es-ES');
+const cred = (n) => `${(n / K.UNIT).toLocaleString(locale(), { maximumFractionDigits: K.DECIMALS })}${symbol ? ' ' + symbol : ''}`;
 const config = () => {
   const port = Number(flags.port ?? 8080);
   return { port, url: typeof flags.url === 'string' ? flags.url.replace(/\/$/, '') : `http://localhost:${port}` };
@@ -159,7 +160,7 @@ if (!cmd || flags.help) {
   say('cli.cost', { cost: cred(receipt.result.cost + receipt.fee), bytes: buf.length });
 } else if (cmd === 'name' && sub === 'rent') {
   const { receipt } = await send('root', 'name_rent', { name: need(rest[0], 'name'), days: flags.days ? int(flags.days, 'days') : 30, auto: !!flags.auto });
-  console.log(t('cli.rented', { name: receipt.result.name, date: new Date(receipt.result.expires).toLocaleDateString(), cost: cred(receipt.result.cost) }) + (receipt.result.auto ? t('cli.auto') : ''));
+  console.log(t('cli.rented', { name: receipt.result.name, date: new Date(receipt.result.expires).toLocaleDateString(locale()), cost: cred(receipt.result.cost) }) + (receipt.result.auto ? t('cli.auto') : ''));
 } else if (cmd === 'name' && sub === 'point') {
   await send('root', 'name_point', { name: need(rest[0], 'name'), target: need(rest[1], 'service') });
   say('cli.pointed', { name: rest[0], target: rest[1], url: `${nodeUrl()}/${rest[0]}/` });
