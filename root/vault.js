@@ -1,0 +1,115 @@
+// Bóveda de wallets: vive cifrada en este navegador con la contraseña maestra (PBKDF2 + AES-GCM).
+// Contiene la frase de 24 palabras (de la que se derivan cuentas) y las wallets importadas con su clave.
+import * as wc from '/_/client.js';
+import * as hd from './hd.js';
+
+const KEY = 'wc.vault';
+const LIST = 'wc.wallets';
+const ACTIVE = 'wc.active';
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } },
+};
+const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/** Lista pública (sin claves) de las wallets guardadas: se puede mostrar sin contraseña. */
+export const wallets = () => store.get(LIST, []);
+export const exists = () => !!store.get(KEY);
+export const remembered = () => store.get(ACTIVE, null);
+export const remember = (address) => store.set(ACTIVE, address);
+export const empty = () => ({ phrase: null, next: 0, wallets: [] });
+
+async function keyFrom(password, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310_000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function seal(password, obj) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(password, salt), new TextEncoder().encode(JSON.stringify(obj)));
+  return { salt: b64(salt), iv: b64(iv), data: b64(data) };
+}
+async function unseal(password, box) {
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, await keyFrom(password, unb64(box.salt)), unb64(box.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+/** Abre la bóveda. Lanza si la contraseña no es correcta. */
+export async function open(password) {
+  const box = store.get(KEY);
+  if (!box) return empty();
+  const v = await unseal(password, box);
+  // Formato antiguo: una lista de wallets sin frase.
+  return Array.isArray(v) ? { phrase: null, next: 0, wallets: v.map((w) => ({ ...w, origin: 'clave' })) } : v;
+}
+
+export async function save(password, v) {
+  store.set(KEY, { v: 2, ...(await seal(password, v)) });
+  store.set(LIST, v.wallets.map(({ label, address, origin, index }) => ({ label, address, origin, index })));
+}
+
+function add(v, w) {
+  if (v.wallets.some((x) => x.address === w.address)) throw new Error('duplicate');
+  v.wallets.push(w);
+  return w;
+}
+
+/** Nueva cuenta derivada de la frase de la bóveda. */
+export async function deriveNext(v, label) {
+  const w = await wc.walletFromSecret(await hd.accountSecret(v.phrase, v.next));
+  const entry = add(v, { label, ...w, origin: 'frase', index: v.next });
+  v.next += 1;
+  return entry;
+}
+
+/** Wallet suelta, a partir de su clave privada. */
+export async function addKey(v, label, secret) {
+  return add(v, { label, ...(await wc.walletFromSecret(secret)), origin: 'clave' });
+}
+
+/**
+ * Recupera las cuentas de una frase: la primera siempre, y las siguientes mientras tengan actividad en la red.
+ * Si la bóveda no tenía frase, esta pasa a ser la suya; si ya tenía otra, las cuentas entran como wallets sueltas.
+ */
+export async function restore(v, phrase, inUse, labelFor = (n) => `${n}`) {
+  phrase = hd.normalize(phrase);
+  const adopt = !v.phrase || v.phrase === phrase;
+  const added = [];
+  for (let n = 0; n < 20; n++) {
+    const w = await wc.walletFromSecret(await hd.accountSecret(phrase, n));
+    if (n > 0 && !(await inUse(w.address))) break;
+    if (!v.wallets.some((x) => x.address === w.address)) {
+      added.push(add(v, { label: labelFor(n + 1), ...w, origin: adopt ? 'frase' : 'clave', ...(adopt ? { index: n } : {}) }));
+    }
+    if (adopt) v.next = Math.max(v.next, n + 1);
+  }
+  if (adopt) v.phrase = phrase;
+  return added;
+}
+
+// ── Copia de seguridad: un fichero JSON cifrado con una contraseña de exportación ──
+export async function backup(exportPassword, v) {
+  return JSON.stringify({ webchain: 'backup', version: 1, created: new Date().toISOString(), wallets: v.wallets.length, ...(await seal(exportPassword, v)) }, null, 2);
+}
+
+export async function readBackup(text, exportPassword) {
+  let box;
+  try { box = JSON.parse(text); } catch { throw new Error('not_backup'); }
+  if (box?.webchain !== 'backup' || !box.data) throw new Error('not_backup');
+  try { return await unseal(exportPassword, box); } catch { throw new Error('bad_password'); }
+}
+
+/** Incorpora a la bóveda lo que trae una copia. Devuelve cuántas wallets nuevas han entrado. */
+export function merge(v, incoming) {
+  const samePhrase = !v.phrase || v.phrase === incoming.phrase;
+  if (samePhrase && incoming.phrase) { v.phrase = incoming.phrase; v.next = Math.max(v.next, incoming.next ?? 0); }
+  let added = 0;
+  for (const w of incoming.wallets ?? []) {
+    if (v.wallets.some((x) => x.address === w.address)) continue;
+    const fromPhrase = w.origin === 'frase' && samePhrase;
+    v.wallets.push({ label: w.label, address: w.address, secret: w.secret, origin: fromPhrase ? 'frase' : 'clave', ...(fromPhrase ? { index: w.index } : {}) });
+    added += 1;
+  }
+  return added;
+}

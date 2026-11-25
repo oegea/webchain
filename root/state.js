@@ -1,0 +1,124 @@
+// Estado compartido de la web y piezas que usan todas las vistas: formato de importes,
+// cómo se muestra una cuenta, una operación o un movimiento del libro.
+import * as wc from '/_/client.js';
+import * as V from './vault.js';
+import { t, parts, errorText, getLang } from './i18n.js';
+import { html, raw, out, icon, avatar } from './ui.js';
+
+export const node = wc.connect('');
+export const st = { S: null, active: null }; // S: estado de la red · active: wallet desbloqueada (solo en memoria)
+export const RE = { wallet: /^w[0-9a-f]{64}$/, service: /^(root|s[0-9a-f]{24})$/, hash: /^[0-9a-f]{64}$/, name: /^[a-z][a-z0-9-]{2,31}$/ };
+export const UNIT = 1_000_000;
+
+// ── Formato ─────────────────────────────────────────────────────────────────
+const locale = () => (getLang() === 'en' ? 'en-US' : 'es-ES');
+const nf = (max) => new Intl.NumberFormat(locale(), { maximumFractionDigits: max });
+export const sym = () => st.S.token.symbol;
+export const num = (n) => nf(0).format(n ?? 0);
+export const cred = (units) => nf(Math.abs(units) >= 1000 * UNIT ? 2 : 6).format((units ?? 0) / UNIT);
+export const amt = (units) => html`<span class="amt">${cred(units)} <small>${sym()}</small></span>`;
+export const money = (units) => `${cred(units)} ${sym()}`;
+export const pct = (part, total) => (total ? `${nf(1).format((part / total) * 100)} %` : '—');
+export const short = (s) => (s.length > 16 ? `${s.slice(0, 7)}…${s.slice(-5)}` : s);
+export const when = (ts) => new Date(ts).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'medium' });
+export const day = (ts) => new Date(ts).toLocaleDateString(locale(), { dateStyle: 'medium' });
+export const plain = (units) => { const s = String(units / UNIT); return getLang() === 'es' ? s.replace('.', ',') : s; }; // para rellenar campos
+export function ago(ts) {
+  const s = Math.max(0, (Date.now() - ts) / 1000);
+  if (s < 60) return t('time.now');
+  if (s < 3600) return t('time.min', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('time.hours', { n: Math.floor(s / 3600) });
+  return day(ts);
+}
+/** "12,5" o "12.5" → unidades mínimas. null si no es un importe válido. */
+export function parseAmount(str, allowZero = false) {
+  const s = String(str).trim().replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
+  const [a, b = ''] = s.split('.');
+  const n = Number(a) * UNIT + Number(b.padEnd(6, '0'));
+  return Number.isSafeInteger(n) && (n > 0 || allowZero) ? n : null;
+}
+export const feeHint = () => st.S.params.baseFee + 300 * st.S.params.gasPrice; // lo que cuesta una operación corriente
+export const errOf = (receiptOrError) => errorText(receiptOrError.error ?? receiptOrError.code ?? receiptOrError.message, receiptOrError.detail, money);
+/** Texto con {huecos} en los que se intercalan elementos (enlaces, importes) respetando el orden de cada idioma. */
+export const th = (key, vars = {}) => raw(parts(key, vars).map((p) => out('text' in p ? p.text : p.value)).join(''));
+
+// ── Quién es quién ──────────────────────────────────────────────────────────
+export const labelOf = (a) => V.wallets().find((w) => w.address === a)?.label;
+export const who = (a) => (a ? html`<a class="person" href="#/address/${a}" title="${a}">${avatar(a)}<span>${labelOf(a) ?? short(a)}</span></a>` : '—');
+export const appLink = (id, name) => html`<a class="person" href="#/app/${id}" title="${id}">${avatar(id, 'sq')}<span>${id === 'root' ? 'root' : name ?? short(id)}</span></a>`;
+/** Una cuenta del libro: una wallet, la emisión, la destrucción o el stake de un nodo. */
+export function acct(a) {
+  if (a === 'mint') return html`<a class="tag mint" href="#/ledger/moves/mint">${t('acct.mint')}</a>`;
+  if (a === 'burn') return html`<a class="tag burn" href="#/ledger/moves/burn">${t('acct.burn')}</a>`;
+  if (a?.startsWith('stake:')) return html`<a class="tag" href="#/ledger/moves/${a}">${t('acct.stake')}</a> ${who(a.slice(6))}`;
+  return who(a);
+}
+
+// ── Operaciones ─────────────────────────────────────────────────────────────
+/** Qué hizo una operación, como frase que sigue al nombre de quien la firmó. */
+export function describe(e) {
+  const { service, method, args: a } = e.tx;
+  const r = e.receipt.result ?? {};
+  if (service !== 'root') return th('op.app', { app: appLink(service), method: html`<code>${method}</code>` });
+  switch (method) {
+    case 'transfer': return th('op.transfer', { amount: amt(a.amount), to: who(a.to) });
+    case 'stake': return th('op.stake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
+    case 'unstake': return th('op.unstake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
+    case 'name_rent': return th('op.name_rent', { name: html`<b>${a.name}</b>`, days: a.days });
+    case 'name_point': return a.target ? th('op.name_point', { name: html`<b>${a.name}</b>`, app: appLink(a.target) }) : th('op.name_unpoint', { name: html`<b>${a.name}</b>` });
+    case 'name_auto': return th(a.auto ? 'op.name_auto_on' : 'op.name_auto_off', { name: html`<b>${a.name}</b>` });
+    case 'deploy': return a.service ? th('op.deploy_update', { app: appLink(a.service) }) : th('op.deploy_new', { app: r.service ? appLink(r.service) : '' });
+    case 'store_create': return t('op.store_create');
+    case 'propose': return th('op.propose', { what: t('gov.kind.' + a.kind), id: r.id ? html`<a href="#/network/gov">#${r.id}</a>` : '' });
+    case 'vote': return th(a.yes ? 'op.vote_yes' : 'op.vote_no', { id: html`<a href="#/network/gov">#${a.id}</a>` });
+    default: return th('op.other', { method: html`<code>${method}</code>` });
+  }
+}
+const KIND = { transfer: 'send', stake: 'shield', unstake: 'shield', name_rent: 'tag', name_point: 'tag', name_auto: 'tag', deploy: 'grid', propose: 'users', vote: 'users' };
+
+/** Lista de operaciones: siempre quién firmó, qué hizo, cuándo, en qué bloque y cuánto pagó. */
+export function feed(items, empty, me) {
+  if (!items.length) return html`<div class="card empty">${empty}</div>`;
+  return html`<div class="card feed">${items.map((e) => {
+    const x = e.tx;
+    const incoming = me && x.service === 'root' && x.method === 'transfer' && x.args.to === me && x.from !== me;
+    const delta = e.receipt.ok && x.service === 'root' && x.method === 'transfer' && me ? (incoming ? x.args.amount : x.from === me ? -x.args.amount : 0) : 0;
+    return html`<div class="row" data-href="#/tx/${e.hash}">
+      <span class="ic ${e.receipt.ok ? '' : 'bad'}">${icon(incoming ? 'receive' : x.service === 'root' ? KIND[x.method] ?? 'spark' : 'grid')}</span>
+      <span class="what"><span class="line">${who(x.from)} ${describe(e)}</span>
+        <small>${ago(e.time)} · <a href="#/block/${e.height}">${t('feed.block', { n: num(e.height) })}</a> · ${t('feed.fee', { fee: money(e.receipt.fee) })}${e.receipt.ok ? '' : html` · <b class="neg">${t('feed.rejected')}: ${errOf(e.receipt)}</b>`}</small></span>
+      ${delta ? html`<span class="delta ${delta > 0 ? 'pos' : 'neg'}">${delta > 0 ? '+' : '−'}${cred(Math.abs(delta))}</span>` : ''}</div>`;
+  })}</div>`;
+}
+
+/** Tabla de movimientos del libro. Con "me", el importe lleva signo desde el punto de vista de esa cuenta. */
+export function movesTable(items, { me, empty } = {}) {
+  if (!items.length) return html`<div class="card empty">${empty ?? t('ledger.no_moves')}</div>`;
+  return html`<div class="card flush"><table class="moves"><tr><th>${t('col.block')}</th><th>${t('col.from')}</th><th></th><th>${t('col.to')}</th><th class="num">${t('col.amount')}</th><th>${t('col.why')}</th><th></th></tr>
+    ${items.map((m) => html`<tr><td><a href="#/block/${m.height}">#${num(m.height)}</a></td><td>${acct(m.from)}</td><td class="arrow">${icon('arrow')}</td><td>${acct(m.to)}</td>
+      <td class="num ${me ? (m.to === me ? 'pos' : 'neg') : ''}">${me ? (m.to === me ? '+' : '−') : ''}${cred(m.amount)}</td><td>${t('why.' + m.why)}</td>
+      <td>${m.tx ? html`<a href="#/tx/${m.tx}">${t('ledger.see_op')}</a>` : html`<small>${t('ledger.by_network')}</small>`}</td></tr>`)}</table></div>`;
+}
+
+export const appCard = (a) => html`<a class="app" href="${a.path}" data-name="${a.label} ${a.names.join(' ')}">
+  ${avatar(a.id, 'sq lg')}<span class="what"><b>${a.label}</b><small>${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.unnamed')}</small></span>${icon('arrow')}</a>`;
+export const tiles = (items) => html`<div class="tiles">${items.map(([k, v, href]) => (href ? html`<a class="tile" href="${href}"><b>${v}</b><span>${k}</span></a>` : html`<div class="tile"><b>${v}</b><span>${k}</span></div>`))}</div>`;
+export const table = (head, rows, empty) => (rows.length
+  ? html`<div class="card flush"><table><tr>${head.map((h) => html`<th>${h}</th>`)}</tr>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</table></div>`
+  : html`<div class="card empty">${empty ?? t('common.nothing')}</div>`);
+export const tabs = (base, current, list) => html`<div class="tabs">${list.map(([id, label]) => html`<a href="#/${base}${id ? '/' + id : ''}" class="${current === id ? 'on' : ''}">${label}</a>`)}</div>`;
+export const notFound = () => html`<div class="card hero"><h1>${t('nf.title')}</h1><p class="lead">${t('nf.text')}</p><a class="btn" href="#/">${t('nf.home')}</a></div>`;
+
+/** Apps publicadas y nombres vigentes, cruzados. */
+export async function directory() {
+  const [svcs, names] = await Promise.all([node.list('svc:', 'root', 1000), node.list('name:', 'root', 1000)]);
+  const live = names.filter((n) => n.value.expires > Date.now() || n.value.auto).map((n) => ({ name: n.key.slice(5), ...n.value }));
+  const apps = svcs.filter((s) => s.key !== 'svc:root').map((s) => {
+    const id = s.key.slice(4);
+    const its = live.filter((n) => n.target === id).map((n) => n.name);
+    return { id, ...s.value, names: its, label: its[0] ?? short(id), path: `/${its[0] ?? id}/` };
+  }).sort((a, b) => (b.names.length ? 1 : 0) - (a.names.length ? 1 : 0) || a.label.localeCompare(b.label));
+  apps.names = live;
+  return apps;
+}

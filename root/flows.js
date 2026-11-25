@@ -1,0 +1,365 @@
+// Lo que el usuario puede HACER: sesión, firma, wallets, enviar, publicar, proponer y votar.
+// Cada flujo es una secuencia de pasos en el diálogo; si el usuario cancela, se lanza cancel().
+import * as wc from '/_/client.js';
+import * as hd from './hd.js';
+import * as V from './vault.js';
+import { t } from './i18n.js';
+import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
+import { node, st, RE, sym, num, cred, money, parseAmount, feeHint, errOf, who, labelOf, directory, plain } from './state.js';
+
+export const cancel = () => new Error('cancel');
+export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
+const clean = (s) => String(s).trim().slice(0, 30) || 'Wallet';
+const pw2 = (x) => (x.a.length < 8 ? t('pw.short') : x.a !== x.b ? t('pw.mismatch') : null);
+
+// ── Sesión y firma ──────────────────────────────────────────────────────────
+function activate(w) {
+  st.active = w;
+  if (w) V.remember(w.address);
+}
+
+/** Pide la contraseña maestra (o la crea la primera vez) y devuelve la bóveda abierta. */
+export async function authorize(reason, step) {
+  if (!V.exists()) {
+    const v = await ask({
+      step, title: t('pw.create.title'), text: t('pw.create.text'), ok: t('common.save'),
+      fields: [{ name: 'a', label: t('pw.master'), type: 'password', autocomplete: 'new-password' }, { name: 'b', label: t('pw.repeat'), type: 'password', autocomplete: 'new-password' }],
+      validate: pw2,
+    });
+    if (!v) throw cancel();
+    return { password: v.a, vault: V.empty() };
+  }
+  let vault;
+  const v = await ask({
+    step, title: t('pw.master'), text: reason, ok: t('pw.unlock'),
+    fields: [{ name: 'a', label: t('pw.master'), type: 'password', autocomplete: 'current-password' }],
+    validate: async (x) => { try { vault = await V.open(x.a); return null; } catch { return t('pw.wrong'); } },
+  });
+  if (!v) throw cancel();
+  return { password: v.a, vault };
+}
+
+async function unlock(address) {
+  const { vault } = await authorize(t('pw.for.enter', { label: labelOf(address) }));
+  const w = vault.wallets.find((x) => x.address === address);
+  if (!w) throw new Error(t('wallets.gone'));
+  activate(w);
+  return w;
+}
+
+export async function ensureActive() {
+  if (st.active) return st.active;
+  const list = V.wallets();
+  if (!list.length) { location.hash = '#/'; throw new Error(t('wallets.need_one')); }
+  return unlock(list.some((x) => x.address === V.remembered()) ? V.remembered() : list[0].address);
+}
+
+/** Firma con la wallet activa, envía y espera a que la red lo confirme. Devuelve el resultado de la operación. */
+export async function tx(service, method, args, blob) {
+  const w = await ensureActive();
+  closeDialog();
+  note('busy', t('tx.confirming'));
+  let res;
+  try { res = await node.call(w, service, method, args, blob); } catch (e) { note(null); throw new Error(errOf(e)); }
+  if (!res.receipt.ok) throw new Error(t('tx.rejected', { reason: errOf(res.receipt) }));
+  note('ok', t('tx.done', { fee: money(res.receipt.fee) }));
+  return res.receipt.result;
+}
+
+// ── Wallets ─────────────────────────────────────────────────────────────────
+const wordsGrid = (words) => html`<ol class="words">${words.map((w) => html`<li>${w}</li>`)}</ol>`;
+
+async function createFlow() {
+  let password = null;
+  let vault = null;
+  if (V.exists()) {
+    ({ password, vault } = await authorize(t('pw.for.add')));
+    if (vault.phrase) {
+      const v = await ask({ title: t('create.next.title'), text: t('create.next.text'), fields: [{ name: 'label', label: t('common.name'), value: t('wallets.account_n', { n: vault.next + 1 }) }], ok: t('common.create') });
+      if (!v) throw cancel();
+      const w = await V.deriveNext(vault, clean(v.label));
+      await V.save(password, vault);
+      activate(w);
+      return note('ok', t('create.next.done', { label: w.label }));
+    }
+  }
+  const phrase = await hd.newMnemonic();
+  const words = phrase.split(' ');
+  if (!await ask({ step: [1, 3], title: t('create.phrase.title'), text: t('create.phrase.text'), body: wordsGrid(words), fields: [{ type: 'check', name: 'ok', label: t('create.phrase.check') }], ok: t('create.phrase.ok') })) throw cancel();
+  const a = Math.floor(Math.random() * 12);
+  const b = 12 + Math.floor(Math.random() * 12);
+  const checked = await ask({
+    step: [2, 3], title: t('create.verify.title'), text: t('create.verify.text'), ok: t('create.verify.ok'),
+    fields: [{ name: 'a', label: t('create.verify.word', { n: a + 1 }) }, { name: 'b', label: t('create.verify.word', { n: b + 1 }) }],
+    validate: (x) => (x.a.trim().toLowerCase() === words[a] && x.b.trim().toLowerCase() === words[b] ? null : t('create.verify.wrong')),
+  });
+  if (!checked) throw cancel();
+  if (!password) ({ password, vault } = await authorize(null, [3, 3]));
+  vault.phrase = phrase;
+  vault.next = 0;
+  const w = await V.deriveNext(vault, vault.wallets.length ? t('wallets.account_n', { n: 1 }) : t('wallets.main'));
+  await V.save(password, vault);
+  activate(w);
+  await ask({
+    title: t('create.done.title'), noCancel: true, ok: t('create.done.ok'),
+    body: html`<div class="done"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="m15 27 8 8 14-16"/></svg></div>
+      <p class="lead">${t('create.done.text', { token: sym() })}</p><div class="addr">${avatar(w.address)}<code>${w.address}</code></div>`,
+  });
+}
+
+async function restoreFlow() {
+  const v = await ask({
+    title: t('restore.title'), text: t('restore.text'), ok: t('restore.ok'),
+    fields: [{ name: 'phrase', label: t('restore.label'), type: 'textarea', rows: 4, placeholder: t('restore.placeholder') }],
+    validate: async (x) => { const problem = await hd.checkMnemonic(x.phrase); return problem ? t('phrase.' + problem.code, problem) : null; },
+  });
+  if (!v) throw cancel();
+  const { password, vault } = await authorize(t('pw.for.save'));
+  const added = await V.restore(vault, v.phrase, async (a) => { const acc = await node.account(a); return acc.balance > 0 || acc.nonce > 0 || acc.staked > 0; }, (n) => t('wallets.account_n', { n }));
+  await V.save(password, vault);
+  if (added.length) activate(added[0]);
+  note('ok', added.length ? t('restore.done', { n: added.length }) : t('restore.none'));
+}
+
+async function importKeyFlow() {
+  let made;
+  const v = await ask({
+    title: t('importkey.title'), text: t('importkey.text'), ok: t('common.add'),
+    fields: [{ name: 'label', label: t('common.name'), placeholder: t('importkey.placeholder') }, { name: 'secret', label: t('wallets.secret'), type: 'password' }],
+    validate: async (x) => { try { made = await wc.walletFromSecret(x.secret); return null; } catch { return t('importkey.bad'); } },
+  });
+  if (!v) throw cancel();
+  const { password, vault } = await authorize(t('pw.for.save'));
+  let w;
+  try { w = await V.addKey(vault, clean(v.label), made.secret); } catch { throw new Error(t('wallets.duplicate')); }
+  await V.save(password, vault);
+  activate(w);
+  note('ok', t('importkey.done', { label: w.label }));
+}
+
+async function exportFlow() {
+  const { vault } = await authorize(t('pw.for.export'));
+  const v = await ask({
+    title: t('export.title'), text: t(vault.phrase ? 'export.text_phrase' : 'export.text', { n: vault.wallets.length }), ok: t('export.ok'),
+    fields: [{ name: 'a', label: t('export.pw'), type: 'password', autocomplete: 'new-password' }, { name: 'b', label: t('pw.repeat'), type: 'password', autocomplete: 'new-password' }],
+    validate: pw2,
+  });
+  if (!v) throw cancel();
+  download(`webchain-wallets-${new Date().toISOString().slice(0, 10)}.json`, await V.backup(v.a, vault));
+  note('ok', t('export.done'));
+}
+
+async function importBackupFlow() {
+  let incoming;
+  const v = await ask({
+    title: t('importfile.title'), text: t('importfile.text'), ok: t('common.import'),
+    fields: [{ name: 'file', label: t('importfile.file'), type: 'file', accept: '.json,application/json' }, { name: 'pw', label: t('export.pw'), type: 'password' }],
+    validate: async (x) => { try { incoming = await V.readBackup(await x.file.text(), x.pw); return null; } catch (e) { return t('importfile.' + e.message); } },
+  });
+  if (!v) throw cancel();
+  const { password, vault } = await authorize(t('pw.for.save'));
+  const before = vault.wallets.length;
+  const added = V.merge(vault, incoming);
+  await V.save(password, vault);
+  if (!st.active && vault.wallets.length) activate(vault.wallets[before] ?? vault.wallets[0]);
+  note('ok', added ? t('importfile.done', { n: added }) : t('importfile.none'));
+}
+
+async function showPhrase() {
+  const { vault } = await authorize(t('pw.for.phrase'));
+  if (!vault.phrase) throw new Error(t('phrase.none'));
+  await ask({ title: t('create.phrase.title'), text: t('phrase.warn'), body: wordsGrid(vault.phrase.split(' ')), ok: t('common.done'), noCancel: true });
+}
+
+async function showKey({ address }) {
+  const { vault } = await authorize(t('pw.for.key'));
+  const w = vault.wallets.find((x) => x.address === address);
+  await ask({
+    title: t('key.title', { label: w.label }), text: t('key.text'), ok: t('common.done'), noCancel: true,
+    body: html`<div class="addr"><code id="secret">${w.secret}</code><button type="button" class="ghost small" data-act="copy" data-value="${w.secret}" data-what="${t('key.copied')}">${icon('copy')}</button></div>`,
+  });
+}
+
+async function renameFlow({ address }) {
+  const v = await ask({ title: t('rename.title'), fields: [{ name: 'label', label: t('common.name'), value: labelOf(address) }], ok: t('common.save') });
+  if (!v) throw cancel();
+  const { password, vault } = await authorize(t('pw.for.save'));
+  vault.wallets.find((x) => x.address === address).label = clean(v.label);
+  await V.save(password, vault);
+  if (st.active?.address === address) st.active.label = clean(v.label);
+}
+
+async function removeFlow({ address }) {
+  const w = V.wallets().find((x) => x.address === address);
+  if (!await ask({ title: t('remove.title', { label: w.label }), danger: true, ok: t('remove.ok'), text: t(w.origin === 'frase' ? 'remove.text_phrase' : 'remove.text_key') })) throw cancel();
+  const { password, vault } = await authorize(t('pw.for.confirm'));
+  vault.wallets = vault.wallets.filter((x) => x.address !== address);
+  await V.save(password, vault);
+  if (st.active?.address === address) st.active = null;
+}
+
+// ── Enviar, recibir, publicar ───────────────────────────────────────────────
+async function sendFlow() {
+  const w = await ensureActive();
+  const acc = await node.account(w.address);
+  const others = V.wallets().filter((x) => x.address !== w.address);
+  let to;
+  let amount;
+  const v = await ask({
+    title: t('send.title', { token: sym() }), text: t('send.from', { label: w.label, balance: money(acc.balance) }), ok: t('send.review'),
+    body: others.length ? html`<div class="chips"><small>${t('send.to_mine')}</small>${others.map((o) => html`<button type="button" class="chip" data-fill="${o.address}">${avatar(o.address)}${o.label}</button>`)}</div>` : '',
+    fields: [{ name: 'to', label: t('send.to'), placeholder: t('send.to_placeholder') }, { name: 'amount', label: t('send.amount', { token: sym() }), inputmode: 'decimal', placeholder: '0' }],
+    onOpen: (form) => $$('[data-fill]', form).forEach((b) => { b.onclick = () => { form.elements.to.value = b.dataset.fill; form.elements.amount.focus(); }; }),
+    validate: (x) => {
+      to = x.to.trim();
+      amount = parseAmount(x.amount);
+      if (!RE.wallet.test(to)) return t('send.bad_address');
+      if (to === w.address) return t('send.same');
+      if (!amount) return t('send.bad_amount');
+      if (amount + st.S.maxFee > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
+      return null;
+    },
+  });
+  if (!v) throw cancel();
+  const sure = await ask({
+    title: t('send.confirm.title'), ok: t('send.confirm.ok'),
+    body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
+      <dl class="kv"><dt>${t('send.to')}</dt><dd>${who(to)}<br><code class="tiny">${to}</code></dd><dt>${t('common.fee')}</dt><dd>${t('common.about', { amount: money(feeHint()) })}</dd></dl>
+      <p class="hint">${t('send.final')}</p></div>`,
+  });
+  if (!sure) throw cancel();
+  await tx('root', 'transfer', { to, amount });
+}
+
+async function receiveFlow() {
+  const w = await ensureActive();
+  await ask({
+    title: t('receive.title', { label: w.label }), text: t('receive.text'), ok: t('common.done'), noCancel: true,
+    body: html`<div class="addr">${avatar(w.address)}<code>${w.address}</code></div><button type="button" class="ghost wide" data-act="copy" data-value="${w.address}" data-what="${t('common.address_copied')}">${icon('copy')} ${t('common.copy_address')}</button>`,
+  });
+}
+
+/** Diálogo para elegir un .zip, con su coste. Devuelve sus bytes y el servicio a actualizar (si lo hay). */
+async function pickZip({ title, text, options, service }) {
+  let bytes;
+  const p = st.S.params;
+  const v = await ask({
+    title, text, ok: t('publish.ok'),
+    fields: [{ name: 'zip', label: t('publish.file'), type: 'file', accept: '.zip,application/zip' }, ...(options?.length ? [{ name: 'service', label: t('publish.what'), type: 'select', value: service ?? '', options }] : [])],
+    body: html`<p class="hint" id="cost">${t('publish.price', { price: money(p.storagePerKb), max: num(p.maxZipKb) })}</p>`,
+    onOpen: (form) => {
+      form.elements.zip.onchange = () => {
+        const f = form.elements.zip.files[0];
+        if (f) $('#cost', form).textContent = t('publish.cost', { kb: num(Math.ceil(f.size / 1024)), cost: money(Math.ceil(f.size / 1024) * p.storagePerKb + feeHint()) });
+      };
+    },
+    validate: async (x) => { bytes = new Uint8Array(await x.zip.arrayBuffer()); return bytes.length > p.maxZipKb * 1024 ? t('publish.too_big', { max: num(p.maxZipKb) }) : null; },
+  });
+  if (!v) throw cancel();
+  return { bytes, service: v.service || undefined, args: { codeHash: await wc.sha256(bytes), size: bytes.length }, blob: wc.toBase64(bytes) };
+}
+
+async function publishFlow({ service } = {}) {
+  await ensureActive();
+  const mine = (await directory()).filter((a) => a.owner === st.active.address);
+  const z = await pickZip({ title: t(service ? 'publish.update_title' : 'publish.title'), text: t('publish.text'), service, options: mine.length ? [['', t('publish.new')], ...mine.map((a) => [a.id, t('publish.update', { app: a.label })])] : [] });
+  const r = await tx('root', 'deploy', z.service ? { ...z.args, service: z.service } : z.args, z.blob);
+  location.hash = '#/app/' + r.service;
+}
+
+// ── Gobierno: proponer y votar ──────────────────────────────────────────────
+function govNote(r) {
+  note('ok', t(r.status === 'passed' ? 'gov.note.passed' : r.status === 'open' ? 'gov.note.open' : 'gov.note.closed', { id: r.id, pct: r.total ? ((r.yes / r.total) * 100).toFixed(1) : '0' }));
+}
+async function propose(kind, data, blob) { govNote(await tx('root', 'propose', { kind, data }, blob)); }
+
+async function proposeToken() {
+  await ensureActive();
+  const v = await ask({
+    title: t('gov.token.title'), text: t('gov.token.text'), ok: t('gov.propose'),
+    fields: [{ name: 'name', label: t('gov.token.name'), value: st.S.token.name }, { name: 'symbol', label: t('gov.token.symbol'), value: st.S.token.symbol }],
+    validate: (x) => (x.name.trim().length < 2 || x.name.trim().length > 32 || !/^[A-Za-z0-9]{2,8}$/.test(x.symbol.trim()) ? t('err.bad_token') : null),
+  });
+  if (!v) throw cancel();
+  await propose('token', { name: v.name.trim(), symbol: v.symbol.trim().toUpperCase() });
+}
+
+async function proposeUpgrade() {
+  await ensureActive();
+  const z = await pickZip({ title: t('gov.upgrade.title'), text: t('gov.upgrade.text') });
+  await propose('upgrade', z.args, z.blob);
+}
+
+// ── Formularios de las páginas ──────────────────────────────────────────────
+export const forms = {
+  async goto(v) {
+    const q = v.q.trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+    if (!q) throw cancel();
+    if ((await node.api('resolve/' + encodeURIComponent(q))).service) { location.href = `/${q}/`; throw keep(); }
+    throw new Error(t('home.no_app', { name: q }));
+  },
+  async rent(v) {
+    const name = v.name.trim().toLowerCase();
+    if (!RE.name.test(name)) throw new Error(t('err.bad_name'));
+    await tx('root', 'name_rent', { name, days: Number(v.days), auto: v.auto === 'on' });
+  },
+  async point(v) { await tx('root', 'name_point', { name: v.name, target: v.target || null }); },
+  async stake(v) {
+    const amount = parseAmount(v.amount);
+    if (!amount) throw new Error(t('send.bad_amount'));
+    await tx('root', v.op, { node: v.node.trim(), amount });
+  },
+  // Cambiar los ajustes es una propuesta: se aplica cuando la aprueba más de 2/3 del stake.
+  async params(v) {
+    const meta = await node.get('params_meta', 'root');
+    const patch = {};
+    for (const [k, val] of Object.entries(v)) {
+      const m = meta[k];
+      const n = m.kind === 'token' ? parseAmount(val, true) : m.kind === 'bps' ? Math.round(Number(String(val).replace(',', '.')) * 100) : Number(val);
+      if (n === null || !Number.isSafeInteger(n)) throw new Error(t('costs.bad_value', { name: t('param.' + k) }));
+      if (n !== st.S.params[k]) patch[k] = n;
+    }
+    if (!Object.keys(patch).length) throw new Error(t('costs.no_change'));
+    await propose('params', patch);
+    location.hash = '#/network/gov';
+  },
+};
+
+// ── Acciones de los botones ─────────────────────────────────────────────────
+export const acts = {
+  create: createFlow,
+  restore: restoreFlow,
+  importKey: importKeyFlow,
+  importBackup: importBackupFlow,
+  exportBackup: exportFlow,
+  showPhrase,
+  showKey,
+  rename: renameFlow,
+  remove: removeFlow,
+  send: sendFlow,
+  receive: receiveFlow,
+  publish: publishFlow,
+  proposeToken,
+  proposeUpgrade,
+  use: ({ address }) => unlock(address),
+  lock: () => { st.active = null; },
+  copy: async ({ value, what }) => { await copyText(value, what ?? t('common.copied')); throw keep(); },
+  async have() {
+    const v = await ask({ title: t('have.title'), ok: t('common.continue'), fields: [{ name: 'how', label: t('have.label'), type: 'select', value: 'restore', options: [['restore', t('have.phrase')], ['importKey', t('have.key')], ['importBackup', t('have.file')]] }] });
+    if (!v) throw cancel();
+    await acts[v.how]();
+  },
+  auto: ({ name, auto }) => tx('root', 'name_auto', { name, auto: !!auto }),
+  async renew({ name }) {
+    const v = await ask({ title: t('names.renew.title', { name }), fields: [{ name: 'days', label: t('names.days'), type: 'number', value: 30 }], ok: t('names.rent') });
+    if (!v) throw cancel();
+    await tx('root', 'name_rent', { name, days: Number(v.days) });
+  },
+  async vote({ id, yes }) { govNote(await tx('root', 'vote', { id: Number(id), yes: yes === '1' })); },
+  async defaults() {
+    const meta = await node.get('params_meta', 'root');
+    for (const [k, m] of Object.entries(meta)) $(`form[data-form=params] [name=${k}]`).value = m.kind === 'token' ? plain(m.def) : m.kind === 'bps' ? m.def / 100 : m.def;
+    note('ok', t('costs.defaults_loaded'));
+    throw keep();
+  },
+};
