@@ -1,0 +1,25 @@
+{
+  "name": "webchain",
+  "version": "0.1.0",
+  "description": "Red blockchain HTTP-first: nombres, servicios (web estática + lógica determinista) y almacenes, con consenso por stake",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "webchain": "bin/webchain.js"
+  },
+  "scripts": {
+    "start": "node bin/webchain.js start",
+    "test": "node test/unit.js && node test/root.js && node test/i18n.js && node test/e2e.js"
+  },
+  "engines": {
+    "node": ">=22.7"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "quickjs-emscripten": "^0.32.0"
+  },
+  "devDependencies": {
+    "@scure/bip39": "^2.4.0",
+    "ed25519-hd-key": "^2.0.0"
+  }
+}

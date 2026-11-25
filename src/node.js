@@ -1,0 +1,409 @@
+// Nodo: servidor HTTP (web del root, apps, API), cola de operaciones y red entre nodos.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { K, RE } from './params.js';
+import { Kernel, blockHash } from './kernel.js';
+import { Consensus } from './consensus.js';
+import { txHash, verifyTx } from './crypto.js';
+
+const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
+const TYPES = {
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
+  json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+  ico: 'image/x-icon', wasm: 'application/wasm', txt: 'text/plain; charset=utf-8', woff2: 'font/woff2', map: 'application/json',
+};
+// Las apps se sirven por ruta (nodo/<nombre>/) en el mismo dominio que la wallet. Para que aun así no puedan
+// tocarla, el navegador las ejecuta en un origen aislado (sandbox): sin acceso al almacenamiento ni a las
+// páginas del nodo. Tampoco ven el exterior: solo pueden hablar con la propia red.
+const CSP_APP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self'; frame-ancestors 'none'; "
+  + 'sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox';
+const CSP_ROOT = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
+
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const push = (map, key, v) => { const l = map.get(key); if (l) l.push(v); else map.set(key, [v]); };
+// Los errores de la API son códigos estables (más datos); cada interfaz los traduce a su idioma.
+const fail = (status, code, detail) => Object.assign(new Error(code), { status, code, detail });
+
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => { size += c.length; if (size <= max) chunks.push(c); });
+    req.on('end', () => (size > max ? reject(fail(413, 'body_too_big')) : resolve(Buffer.concat(chunks))));
+    req.on('error', reject);
+  });
+}
+
+async function fetchJson(url, body, timeout = 4000) {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(timeout),
+    ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function startNode({ dir, log = console.log }) {
+  const config = readJson(path.join(dir, 'config.json'));
+  const wallet = readJson(path.join(dir, 'node.json'));
+  const kernel = new Kernel(readJson(path.join(dir, 'genesis.json')));
+  const myUrl = config.url.replace(/\/$/, '');
+  const peers = new Set((config.peers ?? []).map((p) => p.replace(/\/$/, '')).filter((p) => p !== myUrl));
+  const blocksFile = path.join(dir, 'blocks.jsonl');
+
+  // ── Historial e índices ───────────────────────────────────────────────────
+  // No forman parte del consenso: se reconstruyen a partir de los bloques y sirven para leer el libro.
+  const lines = []; // bloque + firmas, serializado, por altura
+  const index = {
+    txs: new Map(), // hash → operación con su recibo
+    blocks: [], // por altura (0 = génesis)
+    recent: [], byAddr: new Map(), bySvc: new Map(),
+    ledger: [], // todos los movimientos de tokens, en orden
+    byAccount: new Map(), // cuenta → posiciones en el libro
+    totals: { genesis: 0, rewards: 0, feesBurned: 0, servicesBurned: 0 },
+  };
+  const waiters = new Map();
+  const pool = new Map(); // cola de operaciones pendientes
+  let consensus;
+
+  // Anota un movimiento en el libro. Cuentas: wallet, "mint" (emisión), "burn" (destrucción), "stake:<nodo>".
+  function post(height, time, tx, { from, to, amount, why }) {
+    const e = { i: index.ledger.length, height, time, tx, from, to, amount, why };
+    index.ledger.push(e);
+    for (const a of new Set([from, to])) push(index.byAccount, a, e.i);
+    if (from === 'mint') index.totals[why === 'reward' ? 'rewards' : 'genesis'] += amount;
+    if (to === 'burn') index.totals[why === 'fee' ? 'feesBurned' : 'servicesBurned'] += amount;
+    return e;
+  }
+  const isMove = (e) => e?.type === 'move' && typeof e.from === 'string' && typeof e.to === 'string' && Number.isSafeInteger(e.amount);
+
+  // Bloque 0: los movimientos con los que nace la red.
+  {
+    const moves = kernel.genesisEvents.filter(isMove).map((m) => post(0, kernel.genesis.time, null, m));
+    index.blocks.push({
+      height: 0, hash: kernel.genesisHash, time: kernel.genesis.time, proposer: null, round: 0, signers: [], validators: 0, txs: [],
+      summary: { fees: 0, burned: 0, tips: 0, rewards: 0, minted: moves.filter((m) => m.from === 'mint').reduce((t, m) => t + m.amount, 0), moves: moves.length },
+    });
+  }
+
+  function indexBlock(block, exec, cm) {
+    const before = index.ledger.length;
+    const sum = { fees: 0, burned: 0, tips: 0, rewards: 0, minted: 0, moves: 0 };
+    for (const r of exec.rewards) { post(block.height, block.time, null, { from: 'mint', to: r.to, amount: r.amount, why: 'reward' }); sum.rewards += r.amount; sum.minted += r.amount; }
+    for (const e of exec.events.filter(isMove)) { post(block.height, block.time, null, e); if (e.to === 'burn') sum.burned += e.amount; }
+    block.txs.forEach((tx, i) => {
+      const receipt = exec.receipts[i];
+      const { blob, ...slim } = tx;
+      if (blob) slim.blobBytes = Math.floor((blob.length * 3) / 4);
+      index.txs.set(receipt.tx, { hash: receipt.tx, height: block.height, time: block.time, proposer: block.proposer, tx: slim, receipt });
+      index.recent.push(receipt.tx);
+      // La comisión también es un movimiento: parte se destruye, parte va a quien propone el bloque.
+      post(block.height, block.time, receipt.tx, { from: tx.from, to: 'burn', amount: receipt.burned, why: 'fee' });
+      post(block.height, block.time, receipt.tx, { from: tx.from, to: block.proposer, amount: receipt.tip, why: 'fee' });
+      sum.fees += receipt.fee; sum.burned += receipt.burned; sum.tips += receipt.tip;
+      const touched = new Set([tx.from, tx.args.to, tx.args.node]);
+      for (const e of (receipt.events ?? []).filter(isMove)) {
+        post(block.height, block.time, receipt.tx, e);
+        if (e.to === 'burn') sum.burned += e.amount;
+        touched.add(e.from).add(e.to);
+      }
+      for (const a of touched) if (RE.wallet.test(a)) push(index.byAddr, a, receipt.tx);
+      for (const s of new Set([tx.service, tx.args.service, tx.args.target, receipt.result?.service])) if (typeof s === 'string' && RE.service.test(s)) push(index.bySvc, s, receipt.tx);
+    });
+    sum.moves = index.ledger.length - before;
+    index.blocks.push({
+      height: block.height, hash: block.hash, prev: block.prev, time: block.time, proposer: block.proposer, round: cm.round,
+      signers: cm.sigs.map((s) => s.from), validators: kernel.prevValidators.size, txs: exec.receipts.map((r) => r.tx), summary: sum,
+    });
+  }
+
+  function prune(block) {
+    for (const tx of block.txs) pool.delete(txHash(tx));
+    const bySender = new Map();
+    for (const [hash, tx] of pool) push(bySender, tx.from, [hash, tx]);
+    for (const [from, list] of bySender) {
+      let expected = kernel.nonce(from) + 1;
+      let funds = kernel.balance(from);
+      for (const [hash, tx] of list.sort((a, b) => a[1].nonce - b[1].nonce)) {
+        funds -= kernel.maxFee();
+        if (tx.nonce === expected && funds >= 0) expected += 1; else pool.delete(hash);
+      }
+    }
+  }
+
+  function commit(block, exec, cm, persist = true) {
+    kernel.commit(block, exec, cm);
+    const line = JSON.stringify({ block, commit: cm });
+    lines.push(line);
+    if (persist) fs.appendFileSync(blocksFile, line + '\n');
+    indexBlock(block, exec, cm);
+    prune(block);
+    for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
+    if (persist) log(`bloque #${block.height} · ${block.txs.length} op · ronda ${cm.round} · ${cm.sigs.length}/${kernel.prevValidators.size} firmas`);
+  }
+
+  if (fs.existsSync(blocksFile)) {
+    for (const line of fs.readFileSync(blocksFile, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      const { block, commit: cm } = JSON.parse(line);
+      commit(block, kernel.validate(block, { checkTime: false }), cm, false);
+    }
+  }
+
+  // ── Cola de operaciones ───────────────────────────────────────────────────
+  function admit(tx) {
+    if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
+    if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
+    const hash = txHash(tx);
+    if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
+    if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw fail(400, 'tx_too_big');
+    if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
+    if (!verifyTx(kernel.chain, tx)) throw fail(400, 'bad_signature');
+    let pending = 0;
+    for (const t of pool.values()) if (t.from === tx.from) pending += 1;
+    const expected = kernel.nonce(tx.from) + pending + 1;
+    if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
+    if (kernel.balance(tx.from) < kernel.maxFee() * (pending + 1)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee() });
+    if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
+    pool.set(hash, tx);
+    return { hash, isNew: true };
+  }
+  const mempool = {
+    get size() { return pool.size; },
+    list: () => [...pool.values()],
+    drop: (txs) => { for (const tx of txs) pool.delete(txHash(tx)); },
+  };
+
+  // ── Red entre nodos (HTTP, mejor esfuerzo) ────────────────────────────────
+  const gossip = (msg) => { for (const p of peers) fetchJson(`${p}/_/p2p/msg`, msg).catch(() => {}); };
+
+  let syncing = false;
+  async function syncFrom(peer) {
+    if (syncing) return;
+    syncing = true;
+    try {
+      for (;;) {
+        const batch = await fetchJson(`${peer}/_/p2p/blocks?from=${kernel.height + 1}`, null, 15_000);
+        let progressed = false;
+        for (const { block, commit: cm } of batch) {
+          if (block.height !== kernel.height + 1) continue;
+          if (blockHash(block) !== block.hash || !kernel.verifyCommit(block.hash, block.height, cm, kernel.validators)) throw new Error(`bloque ${block.height} sin firmas válidas`);
+          commit(block, kernel.validate(block, { checkTime: false }), cm);
+          consensus.reset();
+          progressed = true;
+        }
+        if (!progressed) break;
+      }
+    } catch (e) {
+      log(`sincronización con ${peer} fallida: ${e.message}`);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function addPeer(url) {
+    try {
+      const u = new URL(url);
+      const clean = u.origin + u.pathname.replace(/\/$/, '');
+      if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64) peers.add(clean);
+    } catch { /* URL inválida */ }
+  }
+
+  async function heartbeat() {
+    for (const p of [...peers]) {
+      try {
+        const r = await fetchJson(`${p}/_/p2p/hello`, { url: myUrl });
+        for (const other of r.peers ?? []) addPeer(other);
+        if (r.height > kernel.height) await syncFrom(p);
+      } catch { /* par caído: se reintenta en el siguiente latido */ }
+    }
+  }
+
+  consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, log });
+
+  // ── HTTP ──────────────────────────────────────────────────────────────────
+  const json = (res, code, v) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(v)); };
+
+  function resolveService(label) {
+    if (RE.service.test(label)) return kernel.get(K.ROOT, 'svc:' + label) ? label : null;
+    const n = kernel.get(K.ROOT, 'name:' + label);
+    return n && n.target && (n.expires > Date.now() || n.auto) && kernel.get(K.ROOT, 'svc:' + n.target) ? n.target : null;
+  }
+
+  function serveFile(res, id, pathname, csp, isApp = false) {
+    const svc = kernel.get(K.ROOT, 'svc:' + id);
+    const files = kernel.blobs.get(svc.codeHash)?.files;
+    let name = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+    if (!files?.has(name) && !/\.[a-z0-9]+$/i.test(name)) name = 'index.html'; // rutas de SPA
+    const data = files?.get(name);
+    if (!data) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('404'); }
+    res.writeHead(200, {
+      'content-type': TYPES[name.split('.').pop().toLowerCase()] ?? 'application/octet-stream',
+      'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache',
+      'x-webchain-service': id, 'x-webchain-code': svc.codeHash,
+      ...(isApp ? { 'access-control-allow-origin': '*' } : {}), // el origen aislado de la app carga sus propios módulos
+    });
+    res.end(Buffer.from(data));
+  }
+
+  const txView = (hash) => index.txs.get(hash);
+  const page = (list, url, max = 50) => {
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || max));
+    const before = url.searchParams.has('before') ? Number(url.searchParams.get('before')) : Infinity;
+    const out = [];
+    for (let i = list.length - 1; i >= 0 && out.length < limit; i--) if (list[i] < before) out.push(list[i]);
+    return out;
+  };
+
+  async function system(req, res, url) {
+    const [, , area, a, b, c] = url.pathname.split('/');
+
+    if (area === 'client.js') {
+      res.writeHead(200, { 'content-type': TYPES.js, 'access-control-allow-origin': '*', 'cache-control': 'no-cache' });
+      return res.end(CLIENT_JS);
+    }
+
+    if (area === 'p2p') {
+      if (a === 'genesis') return json(res, 200, kernel.genesis);
+      if (a === 'hello' && req.method === 'POST') {
+        const body = JSON.parse((await readBody(req, 4096)).toString());
+        if (typeof body.url === 'string') addPeer(body.url);
+        return json(res, 200, { height: kernel.height, peers: [...peers, myUrl] });
+      }
+      if (a === 'blocks') {
+        const from = Math.max(1, Number(url.searchParams.get('from')) || 1);
+        const out = [];
+        let bytes = 0;
+        for (let i = from - 1; i < lines.length && out.length < 50; i++) {
+          bytes += lines[i].length;
+          if (bytes > 8 * 1024 * 1024 && out.length) break;
+          out.push(lines[i]);
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(`[${out.join(',')}]`);
+      }
+      if (a === 'msg' && req.method === 'POST') {
+        const msg = JSON.parse((await readBody(req, 32 * 1024 * 1024)).toString());
+        if (msg?.t === 'tx') {
+          try { if (admit(msg.tx).isNew) { gossip(msg); consensus.onTx(); } } catch { /* operación inválida: se ignora */ }
+        } else {
+          let fresh = false;
+          try { fresh = consensus.handle(msg); } catch { /* mensaje mal formado */ }
+          if (fresh) gossip(msg);
+          else if (msg?.height > kernel.height + 1) heartbeat();
+        }
+        return json(res, 200, { ok: true });
+      }
+      throw fail(404, 'not_found');
+    }
+
+    if (area !== 'api') throw fail(404, 'not_found');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST' });
+      return res.end();
+    }
+
+    const supply = () => {
+      const total = kernel.get(K.ROOT, 'supply') ?? 0;
+      const staked = kernel.get(K.ROOT, 'staked_total') ?? 0;
+      return { total, staked, circulating: total - staked, burned: kernel.get(K.ROOT, 'burned') ?? 0, minted: { genesis: index.totals.genesis, rewards: index.totals.rewards }, burnedBy: { fees: index.totals.feesBurned, services: index.totals.servicesBurned } };
+    };
+
+    if (a === 'status') {
+      return json(res, 200, {
+        chain: kernel.chain, token: kernel.token(), height: kernel.height, time: kernel.time, head: kernel.lastHash, results: kernel.results,
+        genesisTime: kernel.genesis.time, founder: kernel.genesis.founder,
+        node: wallet.address, url: myUrl, peers: [...peers], pending: pool.size,
+        validators: [...kernel.validators].map(([address, stake]) => ({ address, stake })), totalStake: kernel.totalStake,
+        supply: supply(), params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
+      });
+    }
+    if (a === 'supply') return json(res, 200, supply());
+    if (a === 'account') {
+      let pending = 0;
+      for (const t of pool.values()) if (t.from === b) pending += 1;
+      const nonce = kernel.nonce(b);
+      return json(res, 200, { address: b, balance: kernel.balance(b), staked: kernel.get(K.ROOT, 'staked:' + b) ?? 0, nonce, next: nonce + pending + 1 });
+    }
+    if (a === 'store' && RE.store.test(b ?? '')) {
+      if (c !== undefined) return json(res, 200, { value: kernel.get(b, decodeURIComponent(c)) ?? null });
+      const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 200));
+      return json(res, 200, { items: kernel.list(b, url.searchParams.get('prefix') ?? '', limit) });
+    }
+    if (a === 'resolve') {
+      const service = resolveService(b ?? '');
+      return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null });
+    }
+    if (a === 'tx' && req.method === 'POST') {
+      const { tx } = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString());
+      const { hash, isNew } = admit(tx);
+      if (isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
+      if (!index.txs.has(hash)) {
+        await new Promise((resolve) => {
+          push(waiters, hash, resolve);
+          setTimeout(resolve, 20_000);
+        });
+      }
+      return json(res, 200, txView(hash) ?? { hash, pending: true });
+    }
+    if (a === 'tx') {
+      const e = txView(b);
+      if (!e) throw fail(404, 'not_found');
+      return json(res, 200, { ...e, moves: index.ledger.filter((m) => m.tx === b) });
+    }
+    if (a === 'blocks') {
+      const heights = page(index.blocks.map((x) => x.height), url, 20);
+      return json(res, 200, { blocks: heights.map((h) => index.blocks[h]) });
+    }
+    if (a === 'block') {
+      const blk = index.blocks[Number(b)];
+      if (!blk) throw fail(404, 'not_found');
+      return json(res, 200, { ...blk, txs: blk.txs.map(txView), moves: index.ledger.filter((m) => m.height === blk.height), last: kernel.height });
+    }
+    if (a === 'activity') {
+      const src = url.searchParams.has('address') ? index.byAddr.get(url.searchParams.get('address')) : url.searchParams.has('service') ? index.bySvc.get(url.searchParams.get('service')) : index.recent;
+      const seen = new Set();
+      const items = [];
+      for (let i = (src ?? []).length - 1; i >= 0 && items.length < 50; i--) if (!seen.has(src[i])) { seen.add(src[i]); items.push(txView(src[i])); }
+      return json(res, 200, { items });
+    }
+    // El libro: todos los movimientos de tokens, o los de una cuenta.
+    if (a === 'ledger') {
+      const account = url.searchParams.get('account');
+      const positions = account ? index.byAccount.get(account) ?? [] : index.ledger.map((m) => m.i);
+      const items = page(positions, url).map((i) => index.ledger[i]);
+      return json(res, 200, { items, total: positions.length, next: items.length && items.at(-1).i > 0 ? items.at(-1).i : null });
+    }
+    throw fail(404, 'not_found');
+  }
+
+  // Capa de enrutado: decide si la petición va al sistema, a una app o al root.
+  //   /_/...               API, librería cliente y red entre nodos
+  //   /<nombre|id>/...     la app de ese servicio
+  //   todo lo demás        el servicio root
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://node');
+    if (url.pathname.startsWith('/_/')) return system(req, res, url);
+    const [, seg, ...rest] = url.pathname.split('/');
+    const app = seg && seg !== K.ROOT ? resolveService(seg) : null;
+    if (!app) return serveFile(res, K.ROOT, url.pathname, CSP_ROOT);
+    if (rest.length === 0) { res.writeHead(308, { location: `/${seg}/${url.search}` }); return res.end(); }
+    return serveFile(res, app, '/' + rest.join('/'), CSP_APP, true);
+  }
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      if (res.headersSent) return res.end();
+      json(res, e.status ?? (e instanceof SyntaxError ? 400 : 500), { error: e.code ?? (e instanceof SyntaxError ? 'bad_json' : 'internal'), ...(e.detail ? { detail: e.detail } : {}), ...(e.code ? {} : { message: e.message }) });
+    });
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(config.port, resolve));
+  log(`webchain · red ${kernel.chain} · nodo ${wallet.address.slice(0, 12)}… · altura ${kernel.height}`);
+  log(`Web:   ${myUrl}/`);
+  log(`Apps:  ${myUrl}/<nombre>/`);
+  heartbeat();
+  setInterval(heartbeat, 3000).unref();
+  return { kernel, server, wallet };
+}

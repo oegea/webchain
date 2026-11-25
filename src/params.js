@@ -1,0 +1,66 @@
+// Constantes del núcleo ("loader"). No cambian sin actualizar el software de los nodos.
+export const K = {
+  DECIMALS: 6,
+  UNIT: 1_000_000, // unidades mínimas por token
+  ROOT: 'root', // id del servicio root y de su almacén
+  DAY_MS: 86_400_000,
+  YEAR_MS: 365 * 86_400_000,
+
+  MAX_TX_BYTES: 32 * 1024, // sin contar el zip
+  MAX_BLOCK_TXS: 100,
+  MAX_MEMPOOL: 2000,
+  MAX_UNZIPPED: 8 * 1024 * 1024,
+  MAX_FILES: 500,
+
+  // Intérprete de lógica
+  VM_MEMORY: 32 * 1024 * 1024,
+  VM_STACK: 256 * 1024,
+  GAS_TICK: 10, // por cada tramo de CPU del intérprete
+  GAS_CALL: 5, // por cada acceso al almacén
+  SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
+  MAX_KEY: 256,
+  MAX_VALUE: 64 * 1024,
+  MAX_RESULT: 16 * 1024,
+  MAX_EVENTS: 64,
+  MAX_EVENT: 1024,
+
+  // Consenso (ms)
+  TIMEOUT_PROPOSE: 3000,
+  TIMEOUT_VOTE: 1500,
+  TIMEOUT_STEP: 500, // incremento por ronda
+  MAX_CLOCK_DRIFT: 10_000,
+};
+
+// Ajustes de la red. Viven en el almacén del servicio root y solo cambian por votación de los stakers.
+// Los importes van en unidades mínimas: 1 token = 1.000.000 unidades. Los textos de cada ajuste
+// (nombre y explicación) no van aquí: los pone cada interfaz en su idioma (root/i18n).
+// [valor por defecto, mínimo, máximo, grupo, tipo]
+const T = 1_000_000;
+const META = {
+  baseFee: [100, 0, 1000 * T, 'fees', 'token'],
+  gasPrice: [1, 0, T, 'fees', 'token'],
+  gasLimit: [5_000, 1_000, 5_000_000, 'fees', 'int'],
+  burnPct: [50, 0, 100, 'fees', 'pct'],
+  rewardBps: [500, 0, 5_000, 'rewards', 'bps'],
+  minStake: [1_000 * T, 1, 1_000_000_000 * T, 'validators', 'token'],
+  maxValidators: [50, 1, 500, 'validators', 'int'],
+  voteDays: [7, 1, 60, 'gov', 'int'],
+  maxZipKb: [1024, 16, 16_384, 'apps', 'int'],
+  storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],
+  storeCreate: [50_000, 0, 1000 * T, 'apps', 'token'],
+  nameShort: [T, 0, 100_000 * T, 'names', 'token'],
+  nameMid: [100_000, 0, 100_000 * T, 'names', 'token'],
+  nameLong: [10_000, 0, 100_000 * T, 'names', 'token'],
+};
+
+export const DEFAULT_PARAMS = Object.fromEntries(Object.entries(META).map(([k, v]) => [k, v[0]]));
+export const PARAMS_META = Object.fromEntries(Object.entries(META).map(([k, [def, min, max, group, kind]]) => [k, { def, min, max, group, kind }]));
+export const DEFAULT_TOKEN = { name: 'Crédito', symbol: 'CRED' };
+
+export const RE = {
+  wallet: /^w[0-9a-f]{64}$/,
+  service: /^(root|s[0-9a-f]{24})$/,
+  store: /^(root|d[0-9a-f]{24})$/,
+  hash: /^[0-9a-f]{64}$/,
+  method: /^[a-z][A-Za-z0-9_]{0,63}$/,
+};

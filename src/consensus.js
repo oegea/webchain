@@ -1,0 +1,212 @@
+// Consenso BFT por stake (algoritmo de Tendermint): por cada altura hay rondas con un proponente
+// sorteado por stake; los validadores votan en dos fases (prevoto y precompromiso) y un bloque es
+// definitivo cuando lo precompromete más de 2/3 del stake. Tolera hasta 1/3 de stake caído o malicioso.
+import { K } from './params.js';
+import { sign, verify } from './crypto.js';
+import { blockHash, voteBody } from './kernel.js';
+
+export class Consensus {
+  constructor({ kernel, wallet, mempool, send, commit, log = () => {} }) {
+    Object.assign(this, { kernel, wallet, mempool, send, commit, log });
+    this.me = wallet.address;
+    this.timers = [];
+    this.checking = false;
+    setInterval(() => this.#regossip(), 1000).unref();
+    this.reset();
+  }
+
+  /** Empieza la altura siguiente a la última confirmada. */
+  reset() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    this.armed = new Set();
+    this.h = this.kernel.height + 1;
+    this.locked = null; this.lockedRound = -1; // bloque al que estoy comprometido
+    this.valid = null; this.validRound = -1; // último bloque que vi con 2/3 de prevotos
+    this.proposals = new Map(); // ronda → mensaje de propuesta
+    this.votes = new Map(); // "tipo:ronda" → Map(validador → voto)
+    this.checked = new Map(); // hash → resultado de validar (o false)
+    this.mine = [];
+    this.seen = false;
+    this.#startRound(0);
+  }
+
+  onTx() { this.#tryPropose(); this.#arm('propose'); }
+
+  #startRound(r) {
+    this.round = r;
+    this.step = 'propose';
+    this.#tryPropose();
+    this.#arm('propose');
+  }
+
+  // Sin transacciones pendientes ni actividad no se producen bloques (no hay bloques vacíos en reposo).
+  #active() { return this.mempool.size > 0 || this.seen || this.round > 0; }
+
+  #tryPropose() {
+    if (this.step !== 'propose' || this.proposals.has(this.round) || !this.kernel.validators.has(this.me)) return;
+    if (this.kernel.proposer(this.round) !== this.me) return;
+    let block = this.valid;
+    if (!block) {
+      if (!this.#active()) return;
+      const built = this.kernel.build(this.mempool.list(), this.me);
+      this.mempool.drop(built.exec.rejected);
+      if (built.block.txs.length === 0 && this.round === 0 && !this.seen) return;
+      block = built.block;
+      this.checked.set(block.hash, built.exec);
+    }
+    const msg = { t: 'proposal', height: this.h, round: this.round, block, validRound: this.validRound, from: this.me };
+    msg.sig = sign({ chain: this.kernel.chain, t: 'proposal', height: msg.height, round: msg.round, hash: block.hash, validRound: msg.validRound }, this.wallet);
+    this.#emit(msg);
+  }
+
+  #vote(t, block) {
+    if (!this.kernel.validators.has(this.me)) return;
+    if (this.votes.get(`${t}:${this.round}`)?.has(this.me)) return;
+    const msg = { t, height: this.h, round: this.round, block, from: this.me };
+    msg.sig = sign(voteBody(this.kernel.chain, msg), this.wallet);
+    this.#emit(msg);
+  }
+
+  #emit(msg) {
+    this.mine.push(msg);
+    this.handle(msg);
+    this.send(msg);
+  }
+
+  // Reenvío periódico de mis mensajes de la altura en curso: la red es "mejor esfuerzo".
+  #regossip() {
+    if (this.seen) for (const m of this.mine) this.send(m);
+  }
+
+  #arm(kind) {
+    const key = `${this.round}:${kind}`;
+    if (this.armed.has(key) || (kind === 'propose' && !this.#active())) return;
+    this.armed.add(key);
+    const { h, round } = this;
+    const ms = (kind === 'propose' ? K.TIMEOUT_PROPOSE : K.TIMEOUT_VOTE) + round * K.TIMEOUT_STEP;
+    this.timers.push(setTimeout(() => {
+      if (this.h !== h || this.round !== round) return;
+      if (kind === 'propose' && this.step === 'propose') { this.step = 'prevote'; this.#vote('prevote', null); }
+      else if (kind === 'prevote' && this.step === 'prevote') { this.step = 'precommit'; this.#vote('precommit', null); }
+      else if (kind === 'precommit') this.#startRound(round + 1);
+      this.check();
+    }, ms));
+  }
+
+  /** Procesa un mensaje de consenso. Devuelve true si era nuevo y válido (para reenviarlo). */
+  handle(msg) {
+    if (!msg || msg.height !== this.h) return false;
+    if (!Number.isInteger(msg.round) || msg.round < 0 || msg.round > this.round + 100) return false;
+    if (!this.kernel.validators.has(msg.from) || typeof msg.sig !== 'string') return false;
+    const chain = this.kernel.chain;
+    if (msg.t === 'proposal') {
+      if (this.proposals.has(msg.round) || msg.from !== this.kernel.proposer(msg.round)) return false;
+      const b = msg.block;
+      if (!b || typeof b !== 'object' || !Array.isArray(b.txs) || !Number.isInteger(msg.validRound)) return false;
+      if (blockHash(b) !== b.hash) return false;
+      if (!verify({ chain, t: 'proposal', height: msg.height, round: msg.round, hash: b.hash, validRound: msg.validRound }, msg.sig, msg.from)) return false;
+      this.proposals.set(msg.round, msg);
+    } else if (msg.t === 'prevote' || msg.t === 'precommit') {
+      if (msg.block !== null && typeof msg.block !== 'string') return false;
+      const key = `${msg.t}:${msg.round}`;
+      const m = this.votes.get(key) ?? new Map();
+      if (m.has(msg.from)) return false; // un voto por validador, tipo y ronda
+      if (!verify(voteBody(chain, msg), msg.sig, msg.from)) return false;
+      m.set(msg.from, msg);
+      this.votes.set(key, m);
+    } else {
+      return false;
+    }
+    this.seen = true;
+    this.#tryPropose();
+    this.#arm('propose');
+    this.check();
+    return true;
+  }
+
+  #power(t, round, hash, any = false) {
+    let p = 0;
+    for (const [from, v] of this.votes.get(`${t}:${round}`) ?? []) if (any || v.block === hash) p += this.kernel.validators.get(from) ?? 0;
+    return p;
+  }
+
+  #valid(p) {
+    const hash = p.block.hash;
+    if (!this.checked.has(hash)) {
+      try {
+        this.checked.set(hash, this.kernel.validate(p.block));
+      } catch (e) {
+        this.log(`propuesta rechazada (altura ${this.h}, ronda ${p.round}): ${e.message}`);
+        this.checked.set(hash, false);
+      }
+    }
+    return this.checked.get(hash);
+  }
+
+  check() {
+    if (this.checking) { this.dirty = true; return; }
+    this.checking = true;
+    try {
+      do { this.dirty = false; this.#rules(); } while (this.dirty);
+    } finally {
+      this.checking = false;
+    }
+  }
+
+  #rules() {
+    const total = this.kernel.totalStake;
+    const q = (power) => power * 3 > total * 2;
+
+    // Si más de 1/3 del stake ya está en una ronda posterior, salto a ella.
+    const ahead = new Map();
+    const note = (r, from) => { if (r > this.round) ahead.set(r, (ahead.get(r) ?? new Set()).add(from)); };
+    for (const [key, m] of this.votes) for (const from of m.keys()) note(Number(key.split(':')[1]), from);
+    for (const [r, p] of this.proposals) note(r, p.from);
+    for (const [r, set] of [...ahead].sort((a, b) => b[0] - a[0])) {
+      let power = 0;
+      for (const from of set) power += this.kernel.validators.get(from) ?? 0;
+      if (power * 3 > total) { this.#startRound(r); break; }
+    }
+
+    // Decisión: una propuesta con más de 2/3 de precompromisos es definitiva.
+    for (const [r, p] of this.proposals) {
+      if (!q(this.#power('precommit', r, p.block.hash))) continue;
+      const exec = this.#valid(p);
+      if (!exec) continue;
+      const sigs = [...this.votes.get(`precommit:${r}`).values()].filter((v) => v.block === p.block.hash).map(({ from, sig }) => ({ from, sig }));
+      this.commit(p.block, exec, { round: r, sigs });
+      this.reset();
+      return;
+    }
+
+    const r = this.round;
+    const p = this.proposals.get(r);
+    const hash = p?.block.hash;
+    const exec = p ? this.#valid(p) : null;
+
+    if (this.step === 'propose' && p) {
+      const vr = p.validRound;
+      if (vr === -1) {
+        this.step = 'prevote';
+        this.#vote('prevote', exec && (this.lockedRound === -1 || this.locked === hash) ? hash : null);
+      } else if (vr >= 0 && vr < r && q(this.#power('prevote', vr, hash))) {
+        this.step = 'prevote';
+        this.#vote('prevote', exec && (this.lockedRound <= vr || this.locked === hash) ? hash : null);
+      }
+    }
+    if (p && exec && q(this.#power('prevote', r, hash))) {
+      if (this.step === 'prevote') {
+        this.locked = hash; this.lockedRound = r;
+        this.step = 'precommit';
+        this.#vote('precommit', hash);
+      }
+      if (this.step !== 'propose') { this.valid = p.block; this.validRound = r; }
+    }
+    if (this.step === 'prevote') {
+      if (q(this.#power('prevote', r, null))) { this.step = 'precommit'; this.#vote('precommit', null); }
+      else if (q(this.#power('prevote', r, null, true))) this.#arm('prevote');
+    }
+    if (q(this.#power('precommit', r, null, true))) this.#arm('precommit');
+  }
+}

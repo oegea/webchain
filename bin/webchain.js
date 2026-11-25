@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { K, RE } from '../src/params.js';
+import { newWallet, signTx, sha256 } from '../src/crypto.js';
+import { zipDir } from '../src/blobs.js';
+import { t, setLang, errorText } from '../root/i18n.js';
+
+const argv = process.argv.slice(2);
+const flags = {};
+const args = [];
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[i + 1] === undefined || argv[i + 1].startsWith('--') ? true : argv[++i];
+  else args.push(argv[i]);
+}
+setLang(typeof flags.lang === 'string' ? flags.lang : process.env.WEBCHAIN_LANG ?? process.env.LANG ?? 'es');
+
+const dir = path.resolve(flags.dir ?? '.webchain');
+const die = (msg) => { console.error('Error: ' + msg); process.exit(1); };
+const say = (key, vars) => console.log(t(key, vars));
+const file = (...p) => path.join(dir, ...p);
+const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const saveJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2), { mode: 0o600 }); };
+const keep = (f, make) => (fs.existsSync(f) ? readJson(f) : make()); // reutiliza claves existentes
+const hasNode = () => fs.existsSync(file('genesis.json'));
+const nodeUrl = () => (typeof flags.node === 'string' ? flags.node : hasNode() ? readJson(file('config.json')).url : 'http://localhost:8080').replace(/\/$/, '');
+const need = (v, what) => v ?? die(t('cli.need', { what: t('cli.what.' + what) }));
+const loadWallet = (alias) => (fs.existsSync(file('wallets', alias + '.json')) ? readJson(file('wallets', alias + '.json')) : die(t('cli.no_wallet', { alias })));
+const toAddress = (s) => (RE.wallet.test(s) ? s : s === 'node' ? readJson(file('node.json')).address : loadWallet(s).address);
+const int = (s, what) => { const n = Number(s); if (!Number.isSafeInteger(n) || n <= 0) die(t('cli.bad_value', { what: t('cli.what.' + what), value: s })); return n; };
+// Los importes se escriben en tokens (hasta 6 decimales) y viajan en unidades mínimas.
+const units = (s) => {
+  if (!/^\d+(\.\d{1,6})?$/.test(String(s))) die(t('cli.bad_value', { what: t('cli.what.amount'), value: s }));
+  const [whole, frac = ''] = String(s).split('.');
+  const n = Number(whole) * K.UNIT + Number(frac.padEnd(K.DECIMALS, '0'));
+  if (!Number.isSafeInteger(n) || n <= 0) die(t('cli.bad_value', { what: t('cli.what.amount'), value: s }));
+  return n;
+};
+let symbol = '';
+const cred = (n) => `${(n / K.UNIT).toLocaleString('es-ES', { maximumFractionDigits: K.DECIMALS })}${symbol ? ' ' + symbol : ''}`;
+const config = () => {
+  const port = Number(flags.port ?? 8080);
+  return { port, url: typeof flags.url === 'string' ? flags.url.replace(/\/$/, '') : `http://localhost:${port}` };
+};
+
+async function api(pathname, body) {
+  let res;
+  try {
+    res = await fetch(`${nodeUrl()}/_/api/${pathname}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  } catch {
+    die(t('cli.no_node', { url: nodeUrl() }));
+  }
+  const data = await res.json();
+  if (!res.ok) die(errorText(data.error ?? `HTTP ${res.status}`, data.detail, cred));
+  return data;
+}
+async function status() {
+  const s = await api('status');
+  symbol = s.token.symbol;
+  return s;
+}
+
+/** Firma con una wallet local, envía y espera a que la red confirme. Sale con error si la red lo rechaza. */
+async function send(service, method, callArgs, blob) {
+  const wallet = loadWallet(flags.from ?? 'founder');
+  const { chain } = await status();
+  const { next } = await api('account/' + wallet.address);
+  const out = await api('tx', { tx: signTx(chain, { service, method, args: callArgs, nonce: next, blob }, wallet) });
+  if (out.pending) die(t('cli.pending', { hash: out.hash }));
+  if (!out.receipt.ok) die(t('cli.rejected', { reason: errorText(out.receipt.error, out.receipt.detail, cred), fee: cred(out.receipt.fee) }));
+  return out;
+}
+
+const packed = (src) => {
+  const p = path.resolve(src);
+  if (!fs.existsSync(p)) die(t('cli.no_path', { path: p }));
+  return fs.statSync(p).isDirectory() ? zipDir(p) : fs.readFileSync(p);
+};
+const showProposal = (r) => say('cli.proposal', { id: r.id, status: t('gov.status.' + r.status), pct: r.total ? ((r.yes / r.total) * 100).toFixed(1) : '0' });
+
+const [cmd, sub] = args;
+const rest = args.slice(2);
+
+if (!cmd || flags.help) {
+  say('cli.help');
+} else if (cmd === 'init') {
+  if (hasNode()) die(t('cli.net_exists', { dir }));
+  const node = keep(file('node.json'), newWallet);
+  const founder = keep(file('wallets', 'founder.json'), newWallet);
+  const symbolFlag = typeof flags.symbol === 'string' ? flags.symbol.toUpperCase() : undefined;
+  if (symbolFlag && !/^[A-Z0-9]{2,8}$/.test(symbolFlag)) die(t('err.bad_token'));
+  saveJson(file('node.json'), node);
+  saveJson(file('wallets', 'founder.json'), founder);
+  saveJson(file('config.json'), { ...config(), peers: [] });
+  saveJson(file('genesis.json'), {
+    chain: 'webchain-' + crypto.randomBytes(3).toString('hex'), time: Date.now(), founder: founder.address,
+    token: { ...(typeof flags.token === 'string' ? { name: flags.token } : {}), ...(symbolFlag ? { symbol: symbolFlag } : {}) },
+    alloc: { [founder.address]: 1_000_000_000 * K.UNIT }, validators: { [node.address]: units(flags.stake ?? '1000000') },
+    rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64'),
+  });
+  say('cli.created', { dir });
+  say('cli.founder', { address: founder.address });
+  say('cli.next_start');
+} else if (cmd === 'join') {
+  if (hasNode()) die(t('cli.net_exists', { dir }));
+  const peer = need(sub, 'peer').replace(/\/$/, '');
+  let genesis;
+  try { genesis = await (await fetch(`${peer}/_/p2p/genesis`)).json(); } catch { die(t('cli.no_genesis', { peer })); }
+  const node = keep(file('node.json'), newWallet);
+  saveJson(file('node.json'), node);
+  saveJson(file('genesis.json'), genesis);
+  saveJson(file('config.json'), { ...config(), peers: [peer] });
+  say('cli.join_ready', { chain: genesis.chain });
+  say('cli.node_address', { address: node.address });
+  say('cli.join_next');
+} else if (cmd === 'start') {
+  if (!hasNode()) die(t('cli.not_here'));
+  if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
+  const { startNode } = await import('../src/node.js');
+  await startNode({ dir });
+} else if (cmd === 'status') {
+  const s = await status();
+  say('cli.status1', { chain: s.chain, height: s.height, validators: s.validators.length, peers: s.peers.length, token: `${s.token.name} (${s.token.symbol})` });
+  say('cli.status2', { total: cred(s.supply.total), staked: cred(s.supply.staked), burned: cred(s.supply.burned), state: s.results.slice(0, 16) });
+} else if (cmd === 'wallet' && sub === 'new') {
+  const alias = need(rest[0], 'alias');
+  if (!/^[a-z0-9_-]+$/i.test(alias)) die(t('cli.bad_value', { what: t('cli.what.alias'), value: alias }));
+  if (fs.existsSync(file('wallets', alias + '.json'))) die(t('cli.wallet_exists', { alias }));
+  const w = newWallet();
+  saveJson(file('wallets', alias + '.json'), w);
+  console.log(`${alias}: ${w.address}`);
+} else if (cmd === 'wallet' && sub === 'list') {
+  await status();
+  for (const f of fs.existsSync(file('wallets')) ? fs.readdirSync(file('wallets')).filter((x) => x.endsWith('.json')) : []) {
+    const w = readJson(file('wallets', f));
+    const a = await api('account/' + w.address);
+    console.log(`${f.replace(/\.json$/, '').padEnd(12)} ${w.address}  ${cred(a.balance)}${a.staked ? `  · stake ${cred(a.staked)}` : ''}`);
+  }
+} else if (cmd === 'wallet' && sub === 'export') {
+  const w = loadWallet(need(rest[0], 'alias'));
+  say('cli.address', { address: w.address });
+  say('cli.secret', { secret: w.secret });
+  say('cli.secret_warn');
+} else if (cmd === 'transfer') {
+  const r = await send('root', 'transfer', { to: toAddress(need(sub, 'recipient')), amount: units(rest[0]) });
+  say('cli.sent', { height: r.height, fee: cred(r.receipt.fee) });
+} else if (cmd === 'stake' || cmd === 'unstake') {
+  const r = await send('root', cmd, { node: toAddress(need(sub, 'node')), amount: units(rest[0]) });
+  console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
+} else if (cmd === 'deploy') {
+  const buf = packed(need(sub, 'path'));
+  const callArgs = { codeHash: sha256(buf), size: buf.length };
+  if (typeof flags.update === 'string') callArgs.service = flags.update;
+  const { receipt } = await send('root', 'deploy', callArgs, buf.toString('base64'));
+  say(flags.update ? 'cli.updated' : 'cli.published', { service: receipt.result.service });
+  if (receipt.result.store) say('cli.store', { store: receipt.result.store });
+  say('cli.cost', { cost: cred(receipt.result.cost + receipt.fee), bytes: buf.length });
+} else if (cmd === 'name' && sub === 'rent') {
+  const { receipt } = await send('root', 'name_rent', { name: need(rest[0], 'name'), days: flags.days ? int(flags.days, 'days') : 30, auto: !!flags.auto });
+  console.log(t('cli.rented', { name: receipt.result.name, date: new Date(receipt.result.expires).toLocaleDateString(), cost: cred(receipt.result.cost) }) + (receipt.result.auto ? t('cli.auto') : ''));
+} else if (cmd === 'name' && sub === 'point') {
+  await send('root', 'name_point', { name: need(rest[0], 'name'), target: need(rest[1], 'service') });
+  say('cli.pointed', { name: rest[0], target: rest[1], url: `${nodeUrl()}/${rest[0]}/` });
+} else if (cmd === 'propose') {
+  // Los cambios en la red los proponen y aprueban los stakers.
+  let out;
+  if (sub === 'params') out = await send('root', 'propose', { kind: 'params', data: JSON.parse(need(rest[0], 'json')) });
+  else if (sub === 'token') out = await send('root', 'propose', { kind: 'token', data: { name: need(rest[0], 'tokenName'), symbol: need(rest[1], 'symbol').toUpperCase() } });
+  else if (sub === 'upgrade') { const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
+  else die(t('cli.need', { what: 'params | token | upgrade' }));
+  showProposal(out.receipt.result);
+} else if (cmd === 'vote') {
+  const { receipt } = await send('root', 'vote', { id: int(need(sub, 'proposal'), 'proposal'), yes: /^(yes|si|sí|y|s)$/i.test(need(rest[0], 'vote')) });
+  showProposal(receipt.result);
+} else if (cmd === 'proposals') {
+  for (const { value: p } of (await api('store/root?prefix=prop:')).items) showProposal(p);
+} else if (cmd === 'ledger') {
+  // El libro: movimientos de tokens de toda la red, o de una cuenta.
+  await status();
+  const account = sub ? (/^(mint|burn|stake:)/.test(sub) ? sub : toAddress(sub)) : null;
+  const { items } = await api(`ledger?limit=${Number(flags.limit) || 30}${account ? '&account=' + encodeURIComponent(account) : ''}`);
+  const name = (a) => (RE.wallet.test(a) ? a.slice(0, 10) + '…' : a.startsWith('stake:') ? 'stake:' + a.slice(6, 14) + '…' : a).padEnd(16);
+  for (const m of items.reverse()) console.log(`#${String(m.height).padEnd(5)} ${name(m.from)} → ${name(m.to)} ${cred(m.amount).padStart(24)}  ${t('why.' + m.why)}`);
+} else if (cmd === 'call') {
+  const { receipt, height } = await send(need(sub, 'service'), need(rest[0], 'method'), rest[1] ? JSON.parse(rest[1]) : {});
+  say('cli.block_fee', { height, fee: cred(receipt.fee) });
+  console.log(JSON.stringify(receipt.result, null, 2));
+} else {
+  say('cli.help');
+  process.exit(1);
+}
