@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node bin/webchain.js start",
-    "test": "node test/unit.js && node test/root.js && node test/i18n.js && node test/e2e.js"
+    "test": "node test/unit.js && node test/root.js && node test/i18n.js && node test/e2e.js",
+    "test:web": "node test/browser.js"
   },
   "engines": {
     "node": ">=22.7"

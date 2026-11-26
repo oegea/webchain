@@ -171,6 +171,9 @@ async function main() {
     assert.match(csp, /sandbox allow-scripts/);
     assert.doesNotMatch(csp, /allow-same-origin/);
     assert.match(await (await fetch(`${n.url}/${svc}/`)).text(), /Libro de visitas/);
+    const card = (await api(n, 'apps')).apps.find((x) => x.id === svc);
+    assert.deepEqual([card.title, card.icon, card.color], ['Libro de visitas', 'icon.svg', '#4f46e5']);
+    assert.match((await fetch(`${n.url}/${svc}/icon.svg`)).headers.get('content-type'), /svg/);
     assert.deepEqual(await api(n, 'resolve/guestbook'), { service: svc, store });
     const bare = await fetch(`${n.url}/guestbook`, { redirect: 'manual' });
     assert.equal(bare.status, 308);
@@ -264,7 +267,9 @@ async function main() {
   assert.equal((await status(B)).height, before);
   ok('con la mitad del stake no se confirma nada (ni se bifurca)');
   await start(C);
-  const done = await pendingTx;
+  // La API deja de esperar a los 20 s; si la red tarda más en reagruparse, se consulta hasta que quede confirmada.
+  const first = await pendingTx;
+  const done = first.receipt ? first : await until(async () => { const r = await api(A, 'tx/' + first.hash); return r.receipt && r; }, 'confirmación tras recuperar el quórum', 60_000);
   assert.equal(done.receipt?.ok, true, JSON.stringify(done));
   ok('al volver un validador, la operación pendiente se confirma');
 

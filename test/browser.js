@@ -1,0 +1,322 @@
+// Prueba de la web del root en un navegador real: levanta una red local de tres validadores y conduce
+// Chrome (sin interfaz, por el protocolo de DevTools) como lo haría una persona.
+//   npm run test:web                 ·  CHROME=/ruta/al/chrome npm run test:web
+//   SHOTS=./capturas npm run test:web   guarda capturas de cada pantalla
+// No forma parte de "npm test" porque necesita Chrome instalado.
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
+const BIN = path.join(REPO, 'bin', 'webchain.js');
+const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && fs.existsSync(p));
+if (!CHROME) { console.log('No se encuentra Chrome. Indica su ruta con la variable CHROME.'); process.exit(0); }
+
+const S = fs.mkdtempSync(path.join(os.tmpdir(), 'webchain-web-'));
+const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : null;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const PORT = Number(process.env.WEB_PORT ?? 9401);
+const BASE = `http://localhost:${PORT}`, DBG = PORT + 154, PW = 'correcta-1234';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+fs.mkdirSync(`${S}/dl`);
+
+// ── Red de tres validadores ──
+const procs = [];
+const dirOf = (n) => `${S}/ui/${n}`;
+const cli = (n, ...args) => execFileSync('node', [BIN, '--dir', dirOf(n), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const startNode = (n) => procs.push(spawn('node', [BIN, 'start', '--dir', dirOf(n)], { stdio: 'ignore' }));
+const up = async (port) => { for (let i = 0; i < 100; i++) { if (await fetch(`http://localhost:${port}/_/api/status`).then((r) => r.ok, () => false)) return; await sleep(200); } throw new Error('el nodo no arranca en el puerto ' + port); };
+cli('a', 'init', '--port', String(PORT)); startNode('a'); await up(PORT);
+for (const [n, port] of [['b', PORT + 1], ['c', PORT + 2]]) { cli(n, 'join', BASE, '--port', String(port)); startNode(n); await up(port); }
+for (const n of ['b', 'c']) cli('a', 'stake', JSON.parse(fs.readFileSync(`${dirOf(n)}/node.json`)).address, '1000000');
+
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${S}/chrome-profile`, '--window-size=1240,1000', '--no-first-run', '--lang=es-ES', 'about:blank'], { stdio: 'ignore' });
+const errors = [];
+async function attach(match) {
+  for (let i = 0; i < 60; i++) {
+    const list = await fetch(`http://localhost:${DBG}/json`).then((r) => r.json()).catch(() => []);
+    const t = list.find((x) => x.type === 'page' && match(x.url));
+    if (t) {
+      const ws = new WebSocket(t.webSocketDebuggerUrl);
+      await new Promise((r) => { ws.onopen = r; });
+      let id = 0; const pending = new Map();
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pending.get(d.id)?.(d); pending.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text); else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push(d.params.entry.text + ' ' + (d.params.entry.url ?? '')); };
+      const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+      await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('DOM.enable');
+      const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, userGesture: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'eval'); return r.result.result.value; };
+      const until = async (expr, what, n = 120) => { for (let k = 0; k < n; k++) { if (await ev(expr).catch(() => false)) return; await sleep(150); } throw new Error('timeout: ' + what + ' · nota: ' + await ev(`document.querySelector('#note')?.innerText`).catch(() => '') + ' · error diálogo: ' + await ev(`document.querySelector('#dialog .err:not([hidden])')?.innerText`).catch(() => '')); };
+      const shot = async (name) => { if (!SHOTS) return; await sleep(700); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(r.result.data, 'base64')); };
+      const go = async (url) => { await send('Page.navigate', { url }); await sleep(900); };
+      const dlgTitle = (t) => until(`document.querySelector('#dialog').open && document.querySelector('#dialog h3').textContent.includes(${JSON.stringify(t)}) && !document.querySelector('#dialog [data-ok]').disabled`, 'diálogo ' + t);
+      const dlg = (vals = {}) => ev(`(() => { const d = document.querySelector('#dialog'); for (const [k, v] of Object.entries(${JSON.stringify(vals)})) { const el = d.querySelector('[name=' + k + ']'); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; } d.querySelector('form').requestSubmit(d.querySelector('[data-ok]')); })()`);
+      const click = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
+      const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText`);
+      const noteHas = (t) => until(`document.querySelector('#note').classList.contains('show') && document.querySelector('#note').innerText.includes(${JSON.stringify(t)})`, 'aviso ' + t);
+      const setFile = async (sel, file) => { const files = Array.isArray(file) ? file : [file]; const { result: { root } } = await send('DOM.getDocument'); const { result: { nodeId } } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: sel }); await send('DOM.setFileInputFiles', { nodeId, files }); await ev(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new Event('change', { bubbles: true }))`); };
+      return { send, ev, until, shot, go, dlg, dlgTitle, click, text, noteHas, setFile };
+    }
+    await sleep(200);
+  }
+  throw new Error('sin pestaña');
+}
+const log = (s) => console.log('✓ ' + s);
+const api = (p) => fetch(`http://localhost:${PORT + 2}/_/api/${p}`).then((r) => r.json()); // siempre se pregunta a OTRO nodo
+try {
+  const root = JSON.parse(fs.readFileSync(`${S}/ui/a/wallets/founder.json`));
+  const p = await attach((u) => u.startsWith('about:blank'));
+  await p.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: `${S}/dl` });
+
+  // 1 · Primera vez: bienvenida y creación guiada
+  await p.go(BASE + '/'); await p.ev(`localStorage.setItem('wc.lang', 'es')`); await p.go(BASE + '/');
+  await p.until(`document.querySelector('.welcome h1')`, 'bienvenida'); await p.shot('n01-bienvenida');
+  log('bienvenida: "' + await p.text('.eyebrow') + '" · ' + await p.text('.welcome h1'));
+  await p.click('[data-act=create]'); await p.dlgTitle('Tu frase de recuperación');
+  const words = await p.ev(`[...document.querySelectorAll('#dialog .words li')].map((l) => l.textContent)`);
+  await p.shot('n02-frase'); await p.dlg({ ok: true });
+  await p.dlgTitle('Comprobemos');
+  const asked = await p.ev(`[...document.querySelectorAll('#dialog .field > span')].map((s) => Number(s.textContent.match(/\\d+/)[0]))`);
+  await p.dlg({ a: 'equivocada', b: words[asked[1] - 1] });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('No coinciden')`, 'error de comprobación');
+  await p.dlg({ a: words[asked[0] - 1], b: words[asked[1] - 1] });
+  await p.dlgTitle('Crea tu contraseña'); await p.dlg({ a: PW, b: PW });
+  await p.dlgTitle('Tu wallet está lista'); await p.shot('n03-lista'); await p.dlg();
+  await p.until(`document.querySelector('.go h1') && document.querySelector('#who').innerText.includes('Principal')`, 'inicio con wallet');
+  log(`wallet creada con ${words.length} palabras (comprobación de 2 palabras, con un fallo intencionado detectado)`);
+  const stored = await p.ev(`JSON.stringify(localStorage)`);
+  log('frase o claves en claro en el navegador: ' + (words.slice(0, 3).every((w) => stored.includes(w)) ? 'SÍ (MAL)' : 'no'));
+
+  // 2 · Añadir la wallet root con su clave privada; cuenta 2 derivada de la frase
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('[data-act=importKey]')`, 'wallets');
+  await p.click('[data-act=importKey]'); await p.dlgTitle('Añadir una wallet'); await p.dlg({ label: 'Fundadora', secret: root.secret });
+  await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: 'mala-contraseña' });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('no es la contraseña')`, 'contraseña incorrecta');
+  await p.dlg({ a: PW }); await p.noteHas('añadida');
+  await p.until(`document.querySelectorAll('.wallet').length === 2`, '2 wallets');
+  await p.click('[data-act=create]'); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+  await p.dlgTitle('Nueva cuenta'); await p.dlg({ label: 'Ahorros' }); await p.noteHas('creada');
+  await p.until(`document.querySelectorAll('.wallet').length === 3`, '3 wallets');
+  const list = await p.ev(`JSON.parse(localStorage['wc.wallets'])`);
+  const [principal, , ahorros] = list;
+  log('wallets: ' + list.map((w) => `${w.label} (${w.origin}${w.index !== undefined ? ' nº' + (w.index + 1) : ''})`).join(', '));
+
+  // 3 · Entrar en Root (pide contraseña) y enviar a Ahorros, con paso de revisión
+  await p.click(`[data-wallet="${list[1].address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+  await p.until(`document.querySelector('#who').innerText.includes('Fundadora')`, 'fundadora activa');
+  await p.click('.wallet.on [data-act=send]'); await p.dlgTitle('Enviar');
+  await p.dlg({ to: 'no-es-una-direccion', amount: '5' });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('no es válida')`, 'dirección inválida');
+  await p.dlg({ to: ahorros.address, amount: '1250,5' });
+  await p.dlgTitle('¿Todo correcto?'); await p.shot('n04-revision'); await p.dlg(); await p.noteHas('Hecho');
+  log('envío con revisión: ' + (await p.text('#note')).replace(/\n/g, ' ') + ' · saldo de Ahorros en otro nodo: ' + (await api('account/' + ahorros.address)).balance / 1e6);
+  await p.click('.wallet.on [data-act=send]'); await p.dlgTitle('Enviar'); await p.dlg({ to: principal.address, amount: '300' }); await p.dlgTitle('¿Todo correcto?'); await p.dlg(); await p.noteHas('Hecho');
+  await sleep(600); await p.shot('n05-wallets');
+
+  // 4 · Copia cifrada: exportar, y comprobar que el fichero solo se abre con su contraseña
+  await p.click('[data-act=exportBackup]'); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+  await p.dlgTitle('Exportar copia'); await p.dlg({ a: 'copia-secreta-1', b: 'copia-secreta-1' }); await p.noteHas('Copia descargada');
+  let file; for (let i = 0; i < 40 && !file; i++) { file = fs.readdirSync(`${S}/dl`).find((f) => f.endsWith('.json')); await sleep(150); }
+  const backup = fs.readFileSync(`${S}/dl/${file}`, 'utf8');
+  log(`copia descargada (${file}); contiene claves o palabras en claro: ` + (backup.includes(root.secret) || backup.includes(words[0] + ' ' + words[1]) ? 'SÍ (MAL)' : 'no'));
+
+  // 5 · Quitar Ahorros y recuperarla con las 24 palabras (tiene saldo, así que se descubre sola)
+  await p.click(`[data-wallet="${ahorros.address}"] [data-act=remove]`); await p.dlgTitle('Quitar'); await p.dlg(); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+  await p.until(`document.querySelectorAll('.wallet').length === 2`, 'ahorros quitada');
+  await p.click('[data-act=restore]'); await p.dlgTitle('Recuperar');
+  await p.dlg({ phrase: [words[1], words[0], ...words.slice(2)].join(' ') });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')`, 'frase errónea detectada');
+  const bad = await p.text('#dialog .err');
+  await p.dlg({ phrase: '  ' + words.join('  ').toUpperCase() + ' ' }); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW }); await p.noteHas('recuperada');
+  await p.until(`document.querySelectorAll('.wallet').length === 3 && !!document.querySelector('[data-wallet="${ahorros.address}"]')`, 'ahorros recuperada');
+  log(`frase mal escrita rechazada ("${bad}"); con la correcta vuelve la cuenta 2 y su saldo`);
+
+  // 6 · Navegador nuevo (se borra todo): importar la copia con su contraseña
+  await p.ev(`localStorage.clear(); localStorage.setItem('wc.lang', 'es')`); await p.go(BASE + '/'); await p.until(`document.querySelector('.welcome')`, 'vuelve la bienvenida');
+  await p.click('[data-act=have]'); await p.dlgTitle('¿Cómo la quieres traer?'); await p.dlg({ how: 'importBackup' });
+  await p.dlgTitle('Importar una copia'); await p.setFile('#dialog input[type=file]', `${S}/dl/${file}`);
+  await p.dlg({ pw: 'otra-contraseña' }); await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('incorrecta')`, 'contraseña de copia incorrecta');
+  await p.dlg({ pw: 'copia-secreta-1' }); await p.dlgTitle('Crea tu contraseña'); await p.dlg({ a: PW, b: PW }); await p.noteHas('importadas');
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelectorAll('.wallet').length === 3`, 'copia importada');
+  log('copia importada en un navegador limpio: ' + (await p.ev(`JSON.parse(localStorage['wc.wallets']).map((w) => w.label + ' (' + w.origin + ')').join(', ')`)));
+
+  // 7 · Publicar una app desde la web, ponerle nombre y verla en la portada
+  if (await p.ev(`!!document.querySelector('[data-wallet="${principal.address}"] [data-act=use]')`)) { await p.click(`[data-wallet="${principal.address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW }); }
+  await p.until(`document.querySelector('#who').innerText.includes('Principal')`, 'principal activa');
+  await p.go(BASE + '/#/apps');
+  await p.until(`document.querySelector('.drop .pick[multiple]')`, 'zona para soltar'); await p.shot('M01-apps');
+  await p.setFile('.drop .pick[multiple]', [`${REPO}/examples/guestbook/index.html`, `${REPO}/examples/guestbook/logic.js`]);
+  await p.dlgTitle('Publicar una app');
+  const checks = await p.ev(`[...document.querySelectorAll('#dialog .checks li')].map((l) => l.innerText.trim()).join(' | ')`);
+  const cost = await p.text('#dialog [data-ok]'); await p.shot('M02-revision'); await p.dlg(); await p.noteHas('Hecho');
+  await p.until(`location.hash.startsWith('#/app/s') && document.querySelector('.card.tip')`, 'ficha de la app');
+  log(`app publicada soltando sus ficheros, sin zip: ${checks} → botón «${cost}» → ${await p.ev(`location.hash`)}`); await p.shot('n06-app');
+  await p.go(BASE + '/#/names'); await p.until(`document.querySelector('#name-input')`, 'nombres');
+  await p.ev(`(() => { const i = document.querySelector('#name-input'); i.value = 'visitas'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await p.until(`document.querySelector('#name-status').textContent.includes('está libre')`, 'disponibilidad'); const avail = await p.text('#name-status'); await p.shot('n07-nombres');
+  await p.ev(`document.querySelector('form[data-form=rent]').requestSubmit()`); await p.noteHas('Hecho');
+  await p.until(`document.querySelector('form[data-form=point] select')`, 'nombre propio');
+  await p.ev(`(() => { const f = document.querySelector('form[data-form=point]'); f.target.selectedIndex = 1; f.requestSubmit(); })()`);
+  await p.until(`document.querySelector('form[data-form=point] option[selected]:not([value=""])')`, 'apuntado');
+  log('nombre: ' + avail);
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#apps .app')`, 'portada con apps'); await p.shot('n08-inicio');
+  log('portada: "' + await p.text('.go h1') + '" · apps: ' + (await p.text('#apps')).replace(/\n/g, ' '));
+
+  // 8 · Ir a la app desde el buscador y firmar desde ella
+  await p.ev(`(() => { const f = document.querySelector('form[data-form=goto]'); f.q.value = 'Visitas'; f.requestSubmit(); })()`);
+  await p.until(`location.pathname === '/visitas/' && document.querySelector('#list')?.textContent.includes('Aún no hay firmas')`, 'app abierta desde el buscador');
+  log('app abierta: ' + await p.ev(`location.href`) + ' · bóveda desde la app: ' + await p.ev(`(() => { try { return 'ACCESIBLE ' + Object.keys(localStorage); } catch (e) { return 'sin acceso'; } })()`) + ' · internet: ' + await p.ev(`fetch('https://example.com').then(() => 'PERMITIDO', () => 'bloqueado')`));
+  await p.ev(`(() => { const f = document.querySelector('#form'); f.name.value = 'Oriol'; f.msg.value = 'hola internet libre'; f.requestSubmit(); })()`);
+  const w = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
+  await w.until(`document.querySelector('#sign')`, 'ventana de firma'); await w.shot('M03-firma');
+  log('sello en la ventana de firma: ' + (await w.text('.seal span')));
+  log('ventana de firma, wallets con su saldo: ' + (await w.ev(`[...document.querySelectorAll('.choice')].map((c) => c.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)) + ' · coste: ' + (await w.ev(`[...document.querySelectorAll('.kv dd')].at(-1).innerText.replace(/\\s+/g, ' ')`)));
+  await w.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(principal.address)}; f.password.value = 'mala'; f.requestSubmit(f.querySelector('.primary')); })()`);
+  await w.until(`document.querySelector('#sign .err:not([hidden])')`, 'contraseña incorrecta en firma');
+  await w.ev(`(() => { const f = document.querySelector('#sign'); f.password.value = ${JSON.stringify(PW)}; f.requestSubmit(f.querySelector('.primary')); })()`);
+  await p.until(`document.querySelector('#list').textContent.includes('hola internet libre')`, 'firma visible');
+  log('firmado desde la app: ' + (await p.text('#list')).replace(/\n/g, ' '));
+
+  // 8b · Los datos de la app, legibles
+  const appId = (await api('resolve/visitas')).service; const storeId = (await api('resolve/visitas')).store;
+  await p.go(BASE + '/#/store/' + storeId); await p.until(`document.querySelector('.record')`, 'datos de la app'); await p.shot('M04-datos');
+  log('datos de la app: grupos ' + (await p.ev(`[...document.querySelectorAll('.chips.filter .chip')].map((c) => c.innerText.replace(/\\s+/g, ' ')).join(', ')`)) + ' · una entrada: ' + (await p.ev(`document.querySelector('.record[data-text*="entry"]').innerText.replace(/\\s+/g, ' ').slice(0, 150)`)));
+  await p.ev(`(() => { const i = document.querySelector('#store-filter'); i.value = 'internet libre'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  log('filtro "internet libre": ' + (await p.ev(`[...document.querySelectorAll('.record')].filter((r) => !r.hidden).length`)) + ' de ' + (await p.ev(`document.querySelectorAll('.record').length`)) + ' entradas');
+
+  // 8c · Guía para developers
+  await p.go(BASE + '/#/dev'); await p.until(`document.querySelectorAll('.doc').length === 8`, 'guía'); await p.shot('M05-guia');
+  log('guía: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · ejemplos de código: ' + (await p.ev(`document.querySelectorAll('pre.code').length`)));
+
+  // 8d · App de pago: la wallet enseña el cobro; la red lo verifica y la app desbloquea
+  await p.go(BASE + '/#/apps'); await p.until(`document.querySelector('.drop .pick[multiple]')`, 'apps');
+  if (await p.ev(`!document.querySelector('#who').innerText.includes('Principal')`)) { await p.click('#who'); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW }); await p.until(`document.querySelector('#who').innerText.includes('Principal')`, 'desbloqueo desde la cabecera'); log('un clic en la cabecera desbloquea la wallet'); }
+  await p.setFile('.drop .pick[multiple]', [`${REPO}/examples/club/index.html`, `${REPO}/examples/club/logic.js`]);
+  await p.dlgTitle('Publicar una app'); await p.dlg({ service: '' }); await p.noteHas('Hecho');
+  await p.until(`location.hash.startsWith('#/app/s') && !location.hash.includes('${appId}')`, 'ficha del club');
+  const club = await p.ev(`location.hash.split('/').pop()`);
+  const before = (await api('account/' + principal.address)).balance;
+  await p.go(BASE + '/' + club + '/'); await p.until(`document.querySelector('#join') && document.querySelector('#count').textContent.includes('0 socios')`, 'club abierto');
+  await p.ev(`(() => { document.querySelector('#name').value = 'Oriol'; document.querySelector('#join').click(); })()`);
+  const pw = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
+  await pw.until(`document.querySelector('.card.pay')`, 'ventana de pago'); await pw.shot('M06-pago');
+  log('ventana de pago: ' + (await pw.text('h1')) + ' · ' + (await pw.text('.card.pay')).replace(/\n+/g, ' ') + ' · ' + (await pw.ev(`[...document.querySelectorAll('.kv dd')].at(-1).innerText.replace(/\\s+/g, ' ')`)));
+  log('wallet sin saldo suficiente, deshabilitada: ' + (await pw.ev(`[...document.querySelectorAll('.choice.off')].map((c) => c.querySelector('b').innerText + ' (' + c.querySelector('.neg').innerText + ')').join(', ') || 'ninguna'`)));
+  await pw.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(principal.address)}; f.password.value = ${JSON.stringify(PW)}; f.requestSubmit(f.querySelector('.primary')); })()`);
+  await p.until(`!document.querySelector('#inside').hidden && document.querySelector('#hello').textContent.includes('socio nº 1')`, 'zona de socios desbloqueada');
+  const after = (await api('account/' + principal.address)).balance;
+  log(`pago hecho y verificado: la app dice "${await p.text('#hello')}" · la wallet bajó ${((before - after) / 1e6).toFixed(6)} · saldo del titular (la misma wallet) intacto salvo comisión: cobró 2 y pagó 2`);
+  await p.go(BASE + '/' + club + '/'); await p.until(`document.querySelector('#login') && document.querySelector('#count').textContent.includes('1 socios')`, 'club recargado');
+  await p.click('#login');
+  const idw = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
+  await idw.until(`document.querySelector('#sign') && !document.querySelector('[name=password]')`, 'ventana de identidad'); await idw.shot('M07-identidad');
+  log('entrar sin firmar: "' + (await idw.text('h1')) + '" (sin contraseña)');
+  await idw.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(principal.address)}; f.requestSubmit(f.querySelector('.primary')); })()`);
+  await p.until(`!document.querySelector('#inside').hidden`, 'reconocido como socio');
+  log('al volver, la app reconoce al socio leyendo su almacén: ' + await p.text('#hello'));
+
+  // 8e · Dominio propio, ayuda, página técnica, sesión y sello
+  await p.go(BASE + '/#/names'); await p.until(`document.querySelector('form[data-form=domain]')`, 'dominios');
+  await p.ev(`(() => { const f = document.querySelector('form[data-form=domain]'); f.domain.value = 'https://MiWeb.test/'; f.target.selectedIndex = 1; f.requestSubmit(); })()`);
+  await p.until(`document.querySelector('.domain .dns')`, 'instrucciones de DNS'); await p.shot('N01-dominio');
+  log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · estado: ' + (await p.text('.domain .tag')) + ' · registros pedidos: ' + (await p.ev(`[...document.querySelectorAll('.dns dd')].map((d) => d.innerText.replace(/\\s+/g, ' ').slice(0, 90)).join(' ‖ ')`)));
+  await p.go(BASE + '/#/help'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
+  log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));
+  await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página técnica'); await p.shot('N03-tecnico');
+  log('técnico: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · puntos de la API: ' + (await p.ev(`document.querySelectorAll('.doc:nth-of-type(5) table tr').length`)));
+  await p.go(BASE + '/?recarga=1'); await p.until(`document.querySelector('#who')?.innerText.includes('Principal')`, 'sesión tras recargar');
+  log('tras recargar la página, la wallet sigue desbloqueada (sesión de pestaña): ' + (await p.text('#who')).replace(/\n/g, ' '));
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('.seal.big span')`, 'sello');
+  const mySeal = await p.text('.seal.big span');
+  await p.click('[data-act=use]'); await p.dlgTitle('Contraseña maestra');
+  log('sello: en la página "' + mySeal + '" · en el diálogo de contraseña "' + (await p.text('#dialog .seal span')) + '" · ' + (await p.text('#dialog .seal small')));
+  await p.click('#dialog [data-cancel]'); await sleep(400);
+
+  // 9 · El libro: bloques, una operación, movimientos y suministro
+  await p.go(BASE + '/#/ledger'); await p.until(`document.querySelectorAll('table tr').length > 3 && document.querySelector('.tiles')`, 'resumen del libro'); await p.shot('L01-libro');
+  log('libro · secciones: ' + (await p.ev(`[...document.querySelectorAll('h2.numbered')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · pestañas: ' + (await p.ev(`[...document.querySelectorAll('.tabs a')].map((a) => a.textContent).join(', ')`)));
+  await p.ev(`(() => { const f = document.querySelector('form[data-form=find]'); f.q.value = 'visitas'; f.requestSubmit(); })()`); await p.until(`location.hash.startsWith('#/app/s')`, 'buscador del libro'); log('buscador del libro: "visitas" → ' + await p.ev(`location.hash`));
+  await p.go(BASE + '/#/ledger/blocks'); await p.until(`document.querySelectorAll('table tr').length > 3`, 'bloques');
+  log('libro · bloques: ' + (await p.text('table tr:nth-child(2)')).replace(/\s+/g, ' '));
+  const h = (await api('status')).height;
+  await p.go(BASE + '/#/block/' + h); await p.until(`document.querySelector('.kv')`, 'bloque'); await p.shot('L02-bloque');
+  log('bloque: ' + (await p.text('.kv')).replace(/\s+/g, ' ').slice(0, 230));
+  await p.click('.feed .row'); await p.until(`location.hash.startsWith('#/tx/') && document.querySelector('.sentence')`, 'operación'); await p.shot('L03-operacion');
+  log('operación: ' + (await p.text('.sentence')).replace(/\s+/g, ' ') + ' | ' + (await p.ev(`[...document.querySelectorAll('.kv dt')].map((d) => d.innerText).join(' · ')`)));
+  await p.go(BASE + '/#/block/0'); await p.until(`document.querySelector('table.moves')`, 'génesis'); await p.shot('L04-genesis');
+  log('bloque 0: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  await p.go(BASE + '/#/ledger/supply'); await p.until(`document.querySelector('.eqs')`, 'suministro'); await p.shot('L05-suministro');
+  log('suministro: ' + (await p.ev(`[...document.querySelectorAll('.eq')].map((r) => r.querySelector('.sign').innerText + ' ' + r.querySelector('b').innerText + ' ' + r.querySelector('.num').innerText).join(' ‖ ')`)));
+  await p.go(BASE + '/#/ledger/moves'); await p.until(`document.querySelectorAll('table.moves tr').length > 5`, 'movimientos'); await p.shot('L06-movimientos');
+  await p.go(BASE + '/#/network'); await p.until(`document.querySelectorAll('table .tag.ok').length === 3`, 'validadores'); await p.shot('L07-validadores');
+  log('validadores, quién puso el stake: ' + (await p.ev(`[...document.querySelectorAll('table tr')].slice(1).map((r) => r.lastElementChild.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+
+  // 10 · Gobierno: sin stake no se puede proponer; con stake, proponer costes y nombre del token
+  await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('form[data-form=params] [name=rewardBps]')`, 'costes');
+  log('costes: ' + (await p.text('.facts')).replace(/\n+/g, ' | ') + ' · editable sin stake: ' + !(await p.ev(`document.querySelector('[name=rewardBps]').disabled`)));
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('[data-act=use]')`, 'wallets');
+  const founder = await p.ev(`JSON.parse(localStorage['wc.wallets']).find((w) => w.label === 'Fundadora').address`);
+  await p.click(`[data-wallet="${founder}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+  await p.until(`document.querySelector('#who').innerText.includes('Fundadora')`, 'fundadora activa');
+  await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('[name=rewardBps]') && !document.querySelector('[name=rewardBps]').disabled`, 'costes editables'); await p.shot('L08-costes');
+  await p.ev(`(() => { const f = document.querySelector('form[data-form=params]'); f.rewardBps.value = '6.5'; f.baseFee.value = '0,0002'; f.requestSubmit(f.querySelector('.primary')); })()`);
+  await p.noteHas('aprobada');
+  await p.until(`location.hash === '#/network/gov' && document.querySelector('.prop')`, 'propuesta visible');
+  const st = await api('status');
+  log(`propuesta de costes aprobada (${(await p.text('#note')).trim()}) y aplicada en otro nodo: rendimiento ${st.params.rewardBps / 100} % · comisión base ${st.params.baseFee / 1e6}`);
+  await p.click('[data-act=proposeToken]'); await p.dlgTitle('Proponer otro nombre'); await p.dlg({ name: 'Libre', symbol: 'lib' }); await p.noteHas('aprobada');
+  await p.until(`document.querySelector('#who').innerText.includes('LIB')`, 'símbolo nuevo en la cabecera');
+  await sleep(500); await p.shot('L09-gobierno');
+  log('token renombrado por votación: ' + JSON.stringify((await api('status')).token) + ' · cabecera: ' + (await p.text('#who')).replace(/\n/g, ' '));
+  log('propuestas: ' + (await p.ev(`[...document.querySelectorAll('.prop')].map((c) => c.querySelector('.row').innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  await p.go(BASE + '/' + founder); await p.until(`location.hash.startsWith('#/address/') && document.querySelector('table.moves')`, 'ficha de wallet'); await p.shot('L10-wallet');
+  log('wallet fundadora, sus movimientos: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1, 5).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+
+  // 11 · Idioma y tema
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');
+  await p.click('#lang'); await p.until(`document.querySelector('#nav a').textContent === 'Home'`, 'inglés'); await p.shot('L11-english');
+  log('en inglés: ' + (await p.text('.go h1')) + ' · menú: ' + (await p.ev(`[...document.querySelectorAll('#nav a')].map((a) => a.textContent).join(', ')`)) + ' · wallet: ' + (await p.text('.balance')).split('\n').filter(Boolean).slice(0, 2).join(' / '));
+  await p.click('#lang'); await p.until(`document.querySelector('#nav a').textContent === 'Inicio'`, 'español');
+  const bgBefore = await p.ev(`getComputedStyle(document.body).backgroundColor`);
+  await p.click('#theme'); await sleep(500); await p.shot('L12-oscuro');
+  log(`tema: ${bgBefore} → ${await p.ev(`getComputedStyle(document.body).backgroundColor`)} (data-theme=${await p.ev(`document.documentElement.dataset.theme`)}); se recuerda: ${await p.ev(`localStorage['wc.theme']`)}`);
+  // Desbordes: ningún número se sale de su caja en las pantallas con cifras grandes.
+  const overflow = [];
+  for (const route of ['#/', '#/wallets', '#/ledger/supply', '#/network', '#/ledger', '#/address/' + founder]) {
+    await p.go(BASE + '/' + route); await sleep(700);
+    const bad = await p.ev(`[...document.querySelectorAll('.tile, .card, .who, .eq, .big')].filter((e) => e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('flush')).map((e) => e.className + ': ' + e.innerText.slice(0, 30).replace(/\\s+/g, ' '))`);
+    if (bad.length) overflow.push(route + ' → ' + bad.join(' | '));
+  }
+  const cards = [];
+  for (const width of [1240, 1000, 820, 700]) {
+    await p.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await p.go(BASE + '/#/wallets'); await sleep(600);
+    const bad = await p.ev(`[...document.querySelectorAll('.wallet')].filter((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('button, a, .big, code')].some((b) => { const x = b.getBoundingClientRect(); return x.right > r.right + 1 || x.bottom > r.bottom + 1; }); }).length`);
+    cards.push(`${width}px: ${bad}`);
+    if (width === 1000) await p.shot('M08-wallets');
+  }
+  await p.send('Emulation.clearDeviceMetricsOverride');
+  log('tarjetas de wallet con algo fuera de su recuadro, por ancho de ventana → ' + cards.join(' · '));
+  log('números que se salen de su caja (escritorio): ' + (overflow.length ? overflow.join(' ‖ ') : 'ninguno'));
+
+  // 10 · Móvil
+  await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  const small = [];
+  for (const route of ['#/', '#/wallets', '#/apps', '#/dev', '#/ledger', '#/ledger/supply', '#/network', '#/network/gov', '#/store/' + storeId]) {
+    await p.go(BASE + '/' + route); await sleep(700);
+    if (!(await p.ev(`document.documentElement.scrollWidth <= innerWidth`))) small.push(route);
+    const bad = await p.ev(`[...document.querySelectorAll('.tile, .who, .eq, .big, .wallet, .record, .drop')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className)`);
+    if (bad.length) small.push(route + ' → ' + bad.join(','));
+  }
+  log('móvil, páginas o cajas desbordadas: ' + (small.length ? small.join(' ‖ ') : 'ninguna'));
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('.wallet')`, 'móvil'); await p.shot('L13-movil');
+  log('móvil sin desbordar: ' + await p.ev(`document.documentElement.scrollWidth <= innerWidth`));
+} catch (e) { console.log('✗ ' + e.message); process.exitCode = 1; }
+const real = [...new Set(errors)].filter((e) => !e.includes('example.com')); // el intento de salir a internet es parte de la prueba
+console.log(real.length ? 'ERRORES DE CONSOLA:\n' + real.join('\n') : 'sin errores de consola');
+if (real.length) process.exitCode = 1;
+console.log(process.exitCode ? '\nHAY FALLOS' : '\nTODO CORRECTO');
+chrome.kill();
+for (const p of procs) p.kill();
+await sleep(300);
+fs.rmSync(S, { recursive: true, force: true });

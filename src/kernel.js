@@ -137,6 +137,17 @@ export class Kernel {
     return null;
   }
 
+  // Prueba de doble firma: dos votos del mismo validador, para la misma altura, ronda y fase, por bloques
+  // distintos, ambos con firma válida. La lógica del root no puede verificar firmas; lo hace el núcleo.
+  #checkEvidence(args) {
+    const { a, b } = args ?? {};
+    const ok = (v) => v && typeof v === 'object' && ['prevote', 'precommit'].includes(v.t) && Number.isSafeInteger(v.height) && v.height >= 1 && v.height <= this.height + 1
+      && Number.isSafeInteger(v.round) && v.round >= 0 && RE.wallet.test(v.from) && typeof v.sig === 'string' && (v.block === null || RE.hash.test(v.block));
+    if (!ok(a) || !ok(b)) return false;
+    if (a.from !== b.from || a.t !== b.t || a.height !== b.height || a.round !== b.round || a.block === b.block) return false;
+    return verify(voteBody(this.chain, a), a.sig, a.from) && verify(voteBody(this.chain, b), b.sig, b.from);
+  }
+
   #checkBlob(tx, spec, p) {
     const { codeHash, size } = spec;
     if (typeof tx.blob !== 'string') return 'blob_missing';
@@ -213,6 +224,9 @@ export class Kernel {
         let pre = spec ? this.#checkBlob(tx, spec, p) : null;
         // Pago adjunto: pasa de quien firma al saldo del servicio ANTES de ejecutar su lógica, que lo ve en
         // ctx.value. Si la lógica rechaza la operación, el pago no llega a hacerse.
+        const isReport = tx.service === ROOT && tx.method === 'report';
+        const evidence = isReport && this.#checkEvidence(tx.args);
+        if (isReport && !evidence) pre = 'bad_evidence';
         const value = tx.value ?? 0;
         const paid = new Map();
         if (!pre && value) {
@@ -225,7 +239,7 @@ export class Kernel {
         }
         const r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { service: tx.service, method: tx.method, args: tx.args, gasLimit: p.gasLimit, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value } });
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { service: tx.service, method: tx.method, args: tx.args, gasLimit: p.gasLimit, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
         if (r.ok) {
           for (const [k, v] of paid) W.set(k, v);
           merge(r);

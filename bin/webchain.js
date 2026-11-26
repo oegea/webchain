@@ -151,6 +151,7 @@ if (!cmd || flags.help) {
 } else if (cmd === 'stake' || cmd === 'unstake') {
   const r = await send('root', cmd, { node: toAddress(need(sub, 'node')), amount: units(rest[0]) });
   console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
+  if (cmd === 'unstake' && r.receipt.result.available > Date.now()) say('cli.unbonding', { date: new Date(r.receipt.result.available).toLocaleString(locale()) });
 } else if (cmd === 'deploy') {
   const buf = packed(need(sub, 'path'));
   const callArgs = { codeHash: sha256(buf), size: buf.length };

@@ -19,6 +19,8 @@ export function _genesis({ founder, alloc, validators, params, meta, token }) {
 // se incorporan con su valor por defecto para que se puedan cambiar por votación como los demás.
 const ADDED_PARAMS = {
   domainDay: { def: 50000, min: 0, max: 100000000000, group: 'names', kind: 'token' },
+  slashPct: { def: 5, min: 0, max: 100, group: 'validators', kind: 'pct' },
+  unstakeDays: { def: 3, min: 0, max: 60, group: 'validators', kind: 'int' },
 };
 function migrate() {
   const meta = db.get('params_meta');
@@ -33,5 +35,6 @@ function migrate() {
 // Mantenimiento al inicio de cada bloque.
 export function _tick() {
   migrate();
+  releaseUnbonded();
   renewNames();
 }

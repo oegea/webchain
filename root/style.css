@@ -483,3 +483,5 @@ a.card:hover { text-decoration: none; }
 .term:hover { transform: translateY(-3px); border-color: var(--accent); }
 .term p { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
 ol.list { padding-left: 22px; }
+img.av { object-fit: cover; background: var(--soft); display: inline-block; }
+.card.sentence a { white-space: nowrap; }

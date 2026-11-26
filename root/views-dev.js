@@ -7,7 +7,14 @@ const CODE = {
   tree: `mi-app/
   index.html      ${'←'} web
   logic.js        ${'←'} reglas (opcional)
+  app.json        ${'←'} título, descripción, icono y color (opcional)
   app.js, estilo.css, logo.svg ...`,
+  card: `{
+  "title": "Mi tienda",
+  "description": "Camisetas hechas a mano.",
+  "icon": "icono.svg",
+  "color": "#4f46e5"
+}`,
   read: `import * as wc from '/_/client.js';
 
 const total = await wc.get('count');        // un valor
@@ -61,7 +68,7 @@ export const views = {
       <h1>${t('dev.title')}</h1><p class="lead">${t('dev.lead')}</p>
       <div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/dev" data-scroll="dev-${id}">${i + 1}. ${t(`dev.${id}.title`)}</a>`)}</div>
 
-      ${sec(1, 'what', html`${p('dev.what.1')}${code(CODE.tree)}${p('dev.what.2', { index: c('index.html'), logic: c('logic.js') })}
+      ${sec(1, 'what', html`${p('dev.what.1')}${code(CODE.tree)}${p('dev.what.2', { index: c('index.html'), logic: c('logic.js') })}${p('dev.what.3', { file: c('app.json') })}${code(CODE.card)}
         <div class="facts">
           <div><b>${t('dev.what.f1.title')}</b><span>${t('dev.what.f1.text')}</span></div>
           <div><b>${t('dev.what.f2.title')}</b><span>${t('dev.what.f2.text')}</span></div>

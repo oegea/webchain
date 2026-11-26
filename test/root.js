@@ -92,12 +92,79 @@ console.log('\n▸ Stake');
   assert.equal(call(other, 'unstake', { node: node.address, amount: 1 }).error, 'not_your_stake');
   const before = k.balance(other.address);
   r = call(other, 'unstake', { node: node2.address, amount: 400 * U });
-  assert.equal(k.balance(other.address) - before, 400 * U - r.fee);
-  assert.equal(k.validators.size, 1);
-  ok('cada uno retira solo lo suyo y lo recupera íntegro');
+  assert.equal(k.balance(other.address), before - r.fee, 'al retirar, el importe queda en espera');
+  assert.equal(k.validators.size, 1, 'pero deja de contar al instante');
+  assert.equal(get('staked:' + other.address), 0);
+  assert.deepEqual(get('unbonding').map((e) => [e.staker === other.address, e.amount / U]), [[true, 400]]);
+  call(founder, 'transfer', { to: other.address, amount: 1 }, { after: 2 * 86_400_000 });
+  assert.equal(k.balance(other.address), before - r.fee + 1, 'a los 2 días sigue retenido');
+  call(founder, 'transfer', { to: other.address, amount: 1 }, { after: 1.1 * 86_400_000 });
+  assert.equal(k.balance(other.address), before - r.fee + 2 + 400 * U, 'pasado el plazo vuelve íntegro');
+  assert.deepEqual(get('unbonding'), []);
+  ok('cada uno retira solo lo suyo: deja de contar al instante y lo recupera íntegro tras la espera');
   assert.equal(call(founder, 'unstake', { node: node2.address, amount: 600 * U }).ok, true);
+  assert.ok(get('unbonding').some((e) => e.staker === founder.address));
   assert.equal(call(founder, 'unstake', { node: node.address, amount: 5000 * U }).error, 'last_validator');
   ok('la red no puede quedarse sin validadores');
+}
+
+console.log('\n▸ Penalización por doble firma');
+{
+  const { k, founder, node, call, get, moves } = net();
+  const ana = newWallet(), cheat = newWallet(), reporter = newWallet();
+  call(founder, 'transfer', { to: ana.address, amount: 3000 * U });
+  call(founder, 'transfer', { to: reporter.address, amount: 5 * U });
+  // Importes por debajo del mínimo para validar: así el nodo tramposo tiene stake sin alterar quién firma en esta red de bolsillo.
+  call(founder, 'stake', { node: cheat.address, amount: 400 * U });
+  call(ana, 'stake', { node: cheat.address, amount: 400 * U });
+  call(ana, 'unstake', { node: cheat.address, amount: 200 * U }); // Ana intenta salir antes: 200 quedan en espera
+  const vote = (w, block, over = {}) => { const v = { t: 'precommit', height: 3, round: 0, block, from: w.address, ...over }; return { ...v, sig: sign(voteBody('test', v), w) }; };
+  const a = vote(cheat, 'aa'.repeat(32)), b = vote(cheat, 'bb'.repeat(32));
+
+  assert.equal(call(reporter, 'report', { a, b: a }).error, 'bad_evidence'); // el mismo voto dos veces no prueba nada
+  assert.equal(call(reporter, 'report', { a, b: vote(cheat, 'bb'.repeat(32), { round: 1 }) }).error, 'bad_evidence'); // rondas distintas: legítimo
+  assert.equal(call(reporter, 'report', { a, b: { ...b, sig: a.sig } }).error, 'bad_evidence'); // firma que no corresponde
+  assert.equal(call(reporter, 'report', { a, b: vote(node, 'bb'.repeat(32)) }).error, 'bad_evidence'); // otro validador
+  assert.equal(call(reporter, 'report', { a, b: { ...b, height: 9999 } }).error, 'bad_evidence');
+  ok('solo vale como prueba un par de votos firmados por el mismo validador, misma altura y ronda, bloques distintos');
+
+  const supply = get('supply'), burned = get('burned'), repBefore = k.balance(reporter.address);
+  const r = call(reporter, 'report', { a, b });
+  assert.equal(r.ok, true, r.error);
+  // 5 % de: 400 del fundador + 200 de Ana en stake + 200 de Ana en espera = 40
+  assert.equal(r.result.slashed, 40 * U);
+  assert.deepEqual(get('stakers:' + cheat.address), { [founder.address]: 380 * U, [ana.address]: 190 * U });
+  assert.equal(get('unbonding')[0].amount, 190 * U, 'el stake en espera de retirada también se penaliza');
+  assert.equal(get('validators')[cheat.address], 570 * U);
+  assert.equal(k.balance(reporter.address) - repBefore, 4 * U - r.fee, 'quien denuncia recibe una décima parte');
+  assert.equal(get('burned') - burned, 36 * U + r.burned);
+  assert.ok(supply - get('supply') >= 36 * U, 'lo penalizado se destruye');
+  assert.equal(call(reporter, 'report', { a, b }).error, 'already_reported');
+  assert.equal(call(founder, 'report', { a: b, b: a }).error, 'already_reported');
+  ok('se destruye el 5 % del stake del nodo, también del que estaba en espera; quien denuncia cobra el 10 %; no se penaliza dos veces');
+
+  const sums = new Map();
+  for (const m of moves) { sums.set(m.from, (sums.get(m.from) ?? 0) - m.amount); sums.set(m.to, (sums.get(m.to) ?? 0) + m.amount); }
+  for (const w of [founder, ana, reporter]) assert.equal(sums.get(w.address) ?? 0, k.balance(w.address));
+  assert.equal(sums.get('stake:' + cheat.address), 570 * U);
+  assert.equal(sums.get('unbonding'), 190 * U);
+  assert.equal(-sums.get('mint') - sums.get('burn'), get('supply'));
+  ok('la penalización queda en el libro, que sigue cuadrando');
+}
+{
+  // Un nodo que ve dos votos distintos del mismo validador avisa para que se denuncie.
+  const { Consensus } = await import('../src/consensus.js');
+  const { k, node } = net();
+  const seen = [];
+  const c = new Consensus({ kernel: k, wallet: newWallet(), mempool: { size: 0, list: () => [], drop() {} }, send() {}, commit() {}, onEvidence: (a, b) => seen.push([a.block, b.block]) });
+  const vote = (block) => { const v = { t: 'prevote', height: k.height + 1, round: 0, block, from: node.address }; return { ...v, sig: sign(voteBody('test', v), node) }; };
+  assert.equal(c.handle(vote('aa'.repeat(32))), true);
+  assert.equal(c.handle(vote('aa'.repeat(32))), false);
+  assert.equal(seen.length, 0, 'repetir el mismo voto no es doble firma');
+  assert.equal(c.handle(vote('bb'.repeat(32))), false);
+  assert.deepEqual(seen, [['aa'.repeat(32), 'bb'.repeat(32)]]);
+  for (const t of c.timers) clearTimeout(t);
+  ok('el consenso detecta la doble firma en cuanto la ve');
 }
 
 console.log('\n▸ Rendimiento del stake');

@@ -28,6 +28,9 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0018](0018-riesgos-y-deuda.md) | Riesgos conocidos y lo que falta, ordenado por gravedad | Vivo: se actualiza |
 | [0019](0019-dominios-propios.md) | Dominios propios: alquiler en la cadena, verificación por DNS en cada nodo | Vigente |
 | [0020](0020-sello-sesion-y-ayuda.md) | Sello personal contra pantallas falsas, sesión de pestaña y ayuda en dos niveles | Vigente |
+| [0021](0021-naturaleza-del-proyecto.md) | Qué es el proyecto, qué no es y a dónde va su gobierno | Vigente |
+| [0022](0022-penalizacion-y-espera.md) | Penalización por doble firma y espera al retirar stake | Vigente |
+| [0023](0023-ficha-de-apps-y-contactos.md) | Ficha de presentación de las apps, contactos y prueba de navegador en el repositorio | Vigente |
 
 ## Cómo añadir uno
 

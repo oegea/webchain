@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
 import { Kernel, blockHash } from './kernel.js';
 import { Consensus } from './consensus.js';
-import { txHash, verifyTx } from './crypto.js';
+import { txHash, verifyTx, signTx } from './crypto.js';
 
 const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
 const TYPES = {
@@ -212,7 +212,11 @@ export async function startNode({ dir, log = console.log }) {
     try {
       const u = new URL(url);
       const clean = u.origin + u.pathname.replace(/\/$/, '');
-      if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64) peers.add(clean);
+      if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64 && !peers.has(clean)) {
+        peers.add(clean);
+        // Se recuerdan entre reinicios: un nodo que vuelve a arrancar no debe esperar a que lo encuentren.
+        try { fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2), { mode: 0o600 }); } catch { /* no es crítico */ }
+      }
     } catch { /* URL inválida */ }
   }
 
@@ -224,9 +228,31 @@ export async function startNode({ dir, log = console.log }) {
         if (r.height > kernel.height) await syncFrom(p);
       } catch { /* par caído: se reintenta en el siguiente latido */ }
     }
+    // Lo que siga pendiente se vuelve a anunciar: la entrega entre nodos no está garantizada, y una operación
+    // recibida cuando aún no se conocía a nadie se quedaría esperando a que este nodo fuese proponente.
+    let n = 0;
+    for (const tx of pool.values()) { if (n++ >= 50) break; gossip({ t: 'tx', tx }); }
   }
 
-  consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, log });
+  // Si este nodo ve una doble firma, presenta la prueba a la red con una operación firmada por él.
+  const reported = new Set();
+  function onEvidence(a, b) {
+    const key = `${a.from}:${a.height}:${a.round}:${a.t}`;
+    if (reported.has(key)) return;
+    reported.add(key);
+    const vote = ({ t, height, round, block, from, sig }) => ({ t, height, round, block, from, sig });
+    let pending = 0;
+    for (const x of pool.values()) if (x.from === wallet.address) pending += 1;
+    try {
+      const tx = signTx(kernel.chain, { service: K.ROOT, method: 'report', args: { a: vote(a), b: vote(b) }, nonce: kernel.nonce(wallet.address) + pending + 1 }, wallet);
+      if (admit(tx).isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
+      log(`doble firma de ${a.from.slice(0, 12)}… en la altura ${a.height}: denunciada`);
+    } catch (e) {
+      log(`doble firma de ${a.from.slice(0, 12)}… detectada, pero no se pudo denunciar: ${e.code ?? e.message}`);
+    }
+  }
+
+  consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, log });
 
   // ── HTTP ──────────────────────────────────────────────────────────────────
   const json = (res, code, v) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(v)); };
@@ -280,6 +306,28 @@ export async function startNode({ dir, log = console.log }) {
       ...(isApp ? { 'access-control-allow-origin': '*' } : {}), // el origen aislado de la app carga sus propios módulos
     });
     res.end(Buffer.from(data));
+  }
+
+  // Ficha de presentación de una app: un app.json opcional en su .zip con título, descripción, icono y color.
+  const manifests = new Map(); // huella del código → ficha
+  function manifestOf(svc) {
+    if (manifests.has(svc.codeHash)) return manifests.get(svc.codeHash);
+    const m = {};
+    try {
+      const files = kernel.blobs.get(svc.codeHash)?.files;
+      const raw = files?.get('app.json');
+      if (raw && raw.length <= 4096) {
+        const j = JSON.parse(Buffer.from(raw).toString('utf8'));
+        const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+        m.title = text(j.title, 40);
+        m.description = text(j.description, 160);
+        const icon = typeof j.icon === 'string' ? j.icon.replace(/^\.\//, '') : '';
+        if (/^[\w./-]+\.(svg|png|jpe?g|webp|ico)$/i.test(icon) && !icon.includes('..') && files.has(icon)) m.icon = icon;
+        if (typeof j.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(j.color)) m.color = j.color;
+      }
+    } catch { /* app.json mal formado: la app se muestra sin ficha */ }
+    manifests.set(svc.codeHash, m);
+    return m;
   }
 
   const txView = (hash) => index.txs.get(hash);
@@ -357,6 +405,7 @@ export async function startNode({ dir, log = console.log }) {
       });
     }
     if (a === 'supply') return json(res, 200, supply());
+    if (a === 'apps') return json(res, 200, { apps: kernel.list(K.ROOT, 'svc:', 1000).filter((s) => s.key !== 'svc:root').map(({ key, value }) => ({ id: key.slice(4), owner: value.owner, version: value.version, size: value.size, ...manifestOf(value) })) });
     if (a === 'account') {
       let pending = 0;
       for (const t of pool.values()) if (t.from === b) pending += 1;

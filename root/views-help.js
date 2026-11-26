@@ -2,12 +2,12 @@
 // saber cómo funciona por dentro, con la referencia de la API.
 import { t } from './i18n.js';
 import { html, icon } from './ui.js';
-import { st, money, num, th, crumbs, help, feeHint } from './state.js';
+import { node, st, money, num, pct, th, crumbs, help, feeHint } from './state.js';
 
 const REPO = 'https://github.com/oegea/webchain';
 const GLOSS = [['wallet', '#/wallets'], ['phrase', '#/wallets'], ['token', '#/ledger/supply'], ['fee', '#/network/costs'], ['app', '#/apps'], ['name', '#/names'],
   ['domain', '#/names'], ['stake', '#/network'], ['validator', '#/network'], ['block', '#/ledger/blocks'], ['ledger', '#/ledger'], ['gov', '#/network/gov']];
-const FAQ = ['free', 'get', 'lose', 'safe', 'undo', 'private', 'who', 'down'];
+const FAQ = ['free', 'get', 'invest', 'lose', 'safe', 'undo', 'private', 'who', 'author', 'join', 'down'];
 const API = [
   ['GET', 'status', 'status'], ['GET', 'supply', 'supply'], ['GET', 'account/<wallet>', 'account'], ['GET', 'store/<id>?prefix=', 'store'], ['GET', 'store/<id>/<clave>', 'key'],
   ['GET', 'resolve/<nombre>', 'resolve'], ['GET', 'domain/<dominio>', 'domain'], ['GET', 'blocks?limit=&before=', 'blocks'], ['GET', 'block/<n>', 'block'],
@@ -26,10 +26,30 @@ export const views = {
         <div class="terms">${GLOSS.map(([k, href]) => html`<a class="card term" href="${href}"><b>${t(`gloss.${k}.t`)}</b><p>${t(`gloss.${k}.d`, { fee: money(feeHint()), token: S.token.symbol })}</p></a>`)}</div>`)}
       ${sec(3, t('help.faq'), html`${FAQ.map((k) => help('faq.' + k))}`)}
       ${sec(4, t('help.more'), html`<div class="options">
+        <a class="option" href="#/about">${icon('users')}<b>${t('about.title')}</b><small>${t('help.more.about')}</small></a>
         <a class="option" href="#/dev">${icon('grid')}<b>${t('dev.title')}</b><small>${t('help.more.dev')}</small></a>
         <a class="option" href="#/tech">${icon('gear')}<b>${t('tech.title')}</b><small>${t('help.more.tech')}</small></a>
         <a class="option" href="#/ledger">${icon('eye')}<b>${t('nav.ledger')}</b><small>${t('help.more.ledger')}</small></a>
       </div>`)}`;
+  },
+
+  // Qué es el proyecto, qué no es, quién está detrás y cómo está repartido su gobierno hoy.
+  async about() {
+    const S = st.S;
+    const stakes = await node.list('stakers:', 'root', 1000);
+    let byFounder = 0;
+    for (const s of stakes) byFounder += s.value[S.founder] ?? 0;
+    const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
+    return html`
+      <h1>${t('about.title')}</h1><p class="lead">${t('about.lead')}</p>
+      ${sec(1, t('about.what'), html`<p>${t('about.what.1')}</p><p>${t('about.what.2')}</p>`)}
+      ${sec(2, t('about.not'), li('about.not', 3))}
+      ${sec(3, t('about.token'), li('about.token', 3))}
+      ${sec(4, t('about.who'), html`<p>${th('about.who.1', { author })}</p><p>${t('about.who.2')}</p><p>${t('about.who.3')}</p>
+        <div class="card tip">${icon('users')}<span><b>${t('about.now')}.</b> ${t('about.now.text', { pct: pct(byFounder, S.supply.staked), n: num(S.validators.length) })}</span><a class="btn" href="#/network">${t('network.tab.validators')}</a></div>`)}
+      ${sec(5, t('about.join'), html`<p>${t('about.join.text')}</p>
+        <div class="cta"><a class="btn primary" href="${REPO}/issues" target="_blank" rel="noopener">${t('about.join.cta')}</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">${t('about.code')}</a></div>`)}
+      ${sec(6, t('about.notice'), html`<div class="card"><p class="hint" style="margin:0">${t('about.notice.text')}</p></div>`)}`;
   },
 
   async tech() {

@@ -60,12 +60,13 @@ Arranca procesos reales del nodo en puertos locales y directorios temporales, y 
 
 Termina comprobando que los cinco nodos tienen la misma altura y la misma huella de estado.
 
-### 5. Navegador (fuera de `npm test`)
+### 5. `test/browser.js` — la web en un navegador real (`npm run test:web`)
 
-La web se ha probado conduciendo Chrome real (sin interfaz, por el protocolo de DevTools) contra una red local
-de tres validadores: creación guiada, copia cifrada, recuperación, publicar, firmar y pagar desde una app,
-libro, gobierno, idioma, tema y desbordes en varios anchos. **Ese guion no está en el repositorio**: se escribió
-como herramienta de trabajo y es la principal laguna de esta estrategia.
+Conduce Chrome sin interfaz, por el protocolo de DevTools, contra una red local de tres validadores que levanta
+la propia prueba. Recorre lo que haría una persona y comprueba que no hay errores de consola. Va aparte de
+`npm test` porque necesita Chrome. Detalle en [0023](0023-ficha-de-apps-y-contactos.md).
+
+*Durante un tiempo este guion no estuvo en el repositorio; era la principal laguna de esta estrategia.*
 
 ## Alternativas descartadas
 
@@ -77,7 +78,7 @@ como herramienta de trabajo y es la principal laguna de esta estrategia.
 
 - La batería completa tarda del orden de un minuto.
 - Las pruebas de la red usan puertos fijos (9300 y siguientes): no se pueden lanzar dos a la vez.
-- **Deuda:** incorporar la prueba de navegador al repositorio; probar el arrastre real de una carpeta y el voto
-  con varias wallets desde la web; probar entre arquitecturas distintas que el recuento de cómputo coincide.
+- **Deuda:** probar el arrastre real de una carpeta y el voto con varias wallets desde la web; una doble firma
+  real entre nodos; un dominio con DNS real; y que el recuento de cómputo coincide entre arquitecturas distintas.
 - Regla de trabajo: tras cambiar núcleo, consenso, nodo o root, se ejecuta `npm test`; tras cambiar la web, se
   prueba además en un navegador real.

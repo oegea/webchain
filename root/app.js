@@ -4,7 +4,7 @@
 import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
-import { node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound } from './state.js';
+import { node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon } from './state.js';
 import { forms, acts, publishFiles, filesFromDrop, filesFromInput } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
@@ -125,7 +125,7 @@ document.addEventListener('input', (ev) => {
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
@@ -137,7 +137,7 @@ function paintChrome(view = paintChrome.view) {
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
   $('#theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    <a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
+    <a href="#/about">${t('about.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
     <a href="/_/api/status" target="_blank" rel="noopener">API</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');
@@ -196,7 +196,8 @@ function signMode() {
     req = d;
     st.S = await node.status();
     const names = (await node.list('name:', 'root', 1000)).filter((n) => n.value.target === req.service).map((n) => n.key.slice(5));
-    const appName = req.service === 'root' ? 'root' : names[0] ?? short(req.service);
+    for (const c of (await node.api('apps').catch(() => ({ apps: [] }))).apps) manifests.set(c.id, c);
+    const appName = req.service === 'root' ? 'root' : manifests.get(req.service)?.title ?? names[0] ?? short(req.service);
     const list = V.wallets();
     const accounts = await Promise.all(list.map((w) => node.account(w.address)));
     const value = req.value ?? 0;
@@ -209,7 +210,7 @@ function signMode() {
         ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}</b><small>${short(w.address)}</small></span>
         <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint())) })}</small>`}</span></label>`;
     })}</div>`;
-    const head = html`<div class="signhead">${avatar(req.service, 'sq xl')}<div><small>${t('sign.app')}</small><b>${appName}</b><code class="tiny">${req.service}</code></div></div>
+    const head = html`<div class="signhead">${appIcon(req.service, 'xl')}<div><small>${t('sign.app')}</small><b>${appName}</b><code class="tiny">${req.service}</code></div></div>
       <div class="seal"><span>${V.mySeal()}</span><small>${t('seal.hint')}</small></div>`;
     const none = html`<div class="card tip">${icon('wallet')}<span>${t('sign.no_wallet')} <a href="/" target="_blank">${t('sign.create')}</a></span></div>`;
 

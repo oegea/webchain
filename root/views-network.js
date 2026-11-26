@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, sym, num, cred, amt, money, pct, plain, day, when, feeHint, th, who, table, tabs, tiles, help } from './state.js';
+import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
   ${tabs('network', cur, [['', t('network.tab.validators')], ['gov', t('network.tab.gov')], ['costs', t('network.tab.costs')]])}`;
@@ -87,12 +87,14 @@ export const views = {
         </form>`;
     }
 
-    const [all, stakes] = await Promise.all([node.get('validators', 'root'), node.list('stakers:', 'root', 1000)]);
+    const [all, stakes, queue] = await Promise.all([node.get('validators', 'root'), node.list('stakers:', 'root', 1000), node.get('unbonding', 'root')]);
+    const leaving = me ? (queue ?? []).filter((e) => e.staker === me) : [];
     // stakers:<nodo> → { staker: importe }: quién puso el stake de cada nodo
     const backers = {};
     for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
     const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
     return html`${head('')}
+      <div class="card sentence"><span class="ic">${icon('check')}</span><span>${t('network.ok', { n: num(S.validators.length), when: ago(S.time) })} <a href="#/about">${t('network.join')}</a></span></div>
       ${tiles([[t('validators.count'), num(S.validators.length)], [t('supply.staked'), amt(S.supply.staked)], [t('validators.yield'), `${p.rewardBps / 100} %`], [t('validators.min'), amt(p.minStake)]])}
       <div class="card"><b>${t('validators.what.title')}</b><p class="hint">${t('validators.what.text', { rate: p.rewardBps / 100, rest: 100 - p.burnPct })}</p></div>
       ${help('help.stake')}
@@ -108,7 +110,8 @@ export const views = {
         <label class="field narrow"><span>${t('send.amount', { token: sym() })}</span><input name="amount" inputmode="decimal" required></label>
         <button class="primary" name="op" value="stake">${t('validators.stake')}</button><button class="ghost" name="op" value="unstake">${t('validators.unstake')}</button>
       </form>
-      <p class="hint">${t('validators.form.help')}</p>
+      <p class="hint">${t('validators.form.help', { days: p.unstakeDays ?? 3, pct: p.slashPct ?? 5 })}</p>
+      ${leaving.length ? html`<h2>${t('validators.leaving')}</h2>${table([t('col.node'), t('col.amount'), t('validators.leaving.when')], leaving.map((e) => [who(e.node), amt(e.amount), when(e.at)]))}` : ''}
       ${mine.length ? html`<h2>${t('validators.yours')}</h2>${table([t('col.node'), t('col.amount')], mine.map(([n, v]) => [who(n), amt(v)]))}<p class="hint">${t('validators.yours.help', { rate: p.rewardBps / 100 })}</p>` : ''}
       <h2>${t('validators.add')}</h2>
       <div class="card"><p class="hint">${t('validators.add.1')}</p><pre>webchain join ${location.origin}\nwebchain start</pre><p class="hint">${t('validators.add.2')}</p></div>`;

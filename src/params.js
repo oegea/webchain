@@ -45,6 +45,8 @@ const META = {
   rewardBps: [500, 0, 5_000, 'rewards', 'bps'],
   minStake: [1_000 * T, 1, 1_000_000_000 * T, 'validators', 'token'],
   maxValidators: [50, 1, 500, 'validators', 'int'],
+  slashPct: [5, 0, 100, 'validators', 'pct'],
+  unstakeDays: [3, 0, 60, 'validators', 'int'],
   voteDays: [7, 1, 60, 'gov', 'int'],
   maxZipKb: [1024, 16, 16_384, 'apps', 'int'],
   storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],

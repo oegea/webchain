@@ -2,7 +2,8 @@
 // qué tokens se movieron, cuáles se crearon y cuáles se destruyeron.
 import { t } from './i18n.js';
 import { html, icon, avatar } from './ui.js';
-import { node, st, RE, sym, num, cred, amt, money, pct, when, ago, th, who, acct, labelOf, describe, feed, movesTable, table, tabs, tiles, notFound, errOf, directory, appCard, crumbs, help } from './state.js';
+import * as V from './vault.js';
+import { node, st, RE, sym, num, cred, amt, money, pct, when, ago, th, who, acct, labelOf, contacts, describe, feed, movesTable, table, tabs, tiles, notFound, errOf, directory, appCard, crumbs, help } from './state.js';
 
 const TABS = () => [['', t('ledger.tab.summary')], ['blocks', t('ledger.tab.blocks')], ['ops', t('ledger.tab.ops')], ['moves', t('ledger.tab.moves')], ['supply', t('ledger.tab.supply')]];
 const finder = () => html`<form class="search slim" data-form="find">${icon('search')}<input name="q" placeholder="${t('ledger.find')}" autocomplete="off" spellcheck="false"><button class="primary small">${t('ledger.find_go')}</button></form>`;
@@ -133,7 +134,8 @@ export const views = {
     const owned = apps.filter((s) => s.owner === a);
     return html`
       ${crumbs([[t('nav.ledger'), '#/ledger'], [labelOf(a) ?? t('address.title')]])}
-      <div class="head"><div class="title">${avatar(a, 'xl')}<div><h1>${labelOf(a) ?? t('address.title')}</h1><button class="addrline" data-act="copy" data-value="${a}" data-what="${t('common.address_copied')}"><code>${a}</code>${icon('copy')}</button></div></div></div>
+      <div class="head"><div class="title">${avatar(a, 'xl')}<div><h1>${labelOf(a) ?? t('address.title')}</h1><button class="addrline" data-act="copy" data-value="${a}" data-what="${t('common.address_copied')}"><code>${a}</code>${icon('copy')}</button></div></div>
+        ${V.wallets().some((w) => w.address === a) ? '' : contacts()[a] ? html`<button class="ghost" data-act="uncontact" data-address="${a}">${t('contact.remove')}</button>` : html`<button class="ghost" data-act="contact" data-address="${a}">${icon('plus')} ${t('contact.save')}</button>`}</div>
       ${tiles([[t('address.balance', { token: sym() }), cred(acc.balance)], [t('address.staked'), cred(acc.staked)], [t('address.signed'), num(acc.nonce)],
     ...(stakes[a] ? [[t('address.node_stake'), cred(stakes[a]), '#/network']] : []), ...(a === st.S.founder ? [[t('address.role'), t('address.founder')]] : [])])}
       ${a === st.S.founder ? html`<p class="hint">${t('address.founder.help')}</p>` : ''}

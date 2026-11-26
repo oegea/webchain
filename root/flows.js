@@ -6,7 +6,7 @@ import * as V from './vault.js';
 import * as zip from './zip.js';
 import { t } from './i18n.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
-import { node, st, RE, sym, num, cred, money, parseAmount, feeHint, errOf, who, labelOf, directory, plain } from './state.js';
+import { node, st, RE, sym, num, cred, money, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -208,7 +208,8 @@ async function removeFlow({ address }) {
 async function sendFlow() {
   const w = await ensureActive();
   const acc = await node.account(w.address);
-  const others = V.wallets().filter((x) => x.address !== w.address);
+  const mine = new Set(V.wallets().map((x) => x.address));
+  const others = [...V.wallets().filter((x) => x.address !== w.address), ...Object.entries(contacts()).filter(([a]) => !mine.has(a)).map(([address, label]) => ({ address, label }))].slice(0, 12);
   let to;
   let amount;
   const v = await ask({
@@ -326,6 +327,7 @@ export async function publishFiles(list, service) {
     body: html`<ul class="checks">
         ${check(hasWeb, t(hasWeb ? 'drop.has_web' : 'drop.no_web'))}
         ${check(hasLogic, t(hasLogic ? 'drop.has_logic' : 'drop.no_logic'))}
+        ${check(names.includes('app.json'), t(names.includes('app.json') ? 'drop.has_card' : 'drop.no_card'))}
         ${check(true, t('drop.size', { n: num(names.length), kb: num(kb) }))}
       </ul>
       <details class="help"><summary>${t('drop.files_list')}</summary><ul class="filelist">${pkg.entries.slice(0, 200).map((e) => html`<li><code>${e.name}</code><small>${num(e.size)} B</small></li>`)}</ul></details>`,
@@ -434,6 +436,14 @@ export const acts = {
   proposeUpgrade,
   use: ({ address }) => unlock(address),
   lock: () => { activate(null); },
+  // Poner nombre a una dirección ajena, para reconocerla y enviarle sin copiar y pegar.
+  async contact({ address }) {
+    const v = await ask({ title: t('contact.title'), text: t('contact.text'), fields: [{ name: 'label', label: t('common.name'), value: contacts()[address] ?? '' }], ok: t('common.save') });
+    if (!v) throw cancel();
+    setContact(address, clean(v.label));
+    note('ok', t('contact.saved'));
+  },
+  uncontact: ({ address }) => { setContact(address, null); note('ok', t('contact.removed')); },
   newSeal: () => { V.newSeal(); note('ok', t('seal.changed')); },
   dauto: ({ domain, auto }) => tx('root', 'domain_auto', { domain, auto: !!auto }),
   async drenew({ domain }) {

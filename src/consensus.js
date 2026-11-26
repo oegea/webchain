@@ -6,8 +6,8 @@ import { sign, verify } from './crypto.js';
 import { blockHash, voteBody } from './kernel.js';
 
 export class Consensus {
-  constructor({ kernel, wallet, mempool, send, commit, log = () => {} }) {
-    Object.assign(this, { kernel, wallet, mempool, send, commit, log });
+  constructor({ kernel, wallet, mempool, send, commit, onEvidence = () => {}, log = () => {} }) {
+    Object.assign(this, { kernel, wallet, mempool, send, commit, onEvidence, log });
     this.me = wallet.address;
     this.timers = [];
     this.checking = false;
@@ -111,7 +111,12 @@ export class Consensus {
       if (msg.block !== null && typeof msg.block !== 'string') return false;
       const key = `${msg.t}:${msg.round}`;
       const m = this.votes.get(key) ?? new Map();
-      if (m.has(msg.from)) return false; // un voto por validador, tipo y ronda
+      if (m.has(msg.from)) {
+        // Un segundo voto distinto del mismo validador, con firma válida, es una doble firma: se denuncia.
+        const first = m.get(msg.from);
+        if (first.block !== msg.block && verify(voteBody(chain, msg), msg.sig, msg.from)) this.onEvidence(first, msg);
+        return false; // un voto por validador, tipo y ronda
+      }
       if (!verify(voteBody(chain, msg), msg.sig, msg.from)) return false;
       m.set(msg.from, msg);
       this.votes.set(key, m);

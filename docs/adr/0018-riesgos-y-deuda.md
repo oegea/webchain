@@ -8,14 +8,13 @@ confianza; no está lista para custodiar valor ni para operar con desconocidos.
 
 ## Graves: afectan a la seguridad de la red
 
-### 1. No hay penalización de stake
+### 1. La penalización de stake es parcial
 
-Un validador que firma dos bloques distintos a la misma altura, o que valida mal, no pierde nada, y el stake se
-retira al instante. El proof of stake se sostiene en que atacar cueste dinero; hoy no cuesta.
+*Resuelto en lo principal* ([0022](0022-penalizacion-y-espera.md)): la doble firma de votos se penaliza y el
+stake retirado queda en espera unos días.
 
-*Qué haría falta:* detectar la doble firma (los dos votos son la prueba), una operación para presentarla,
-destruir parte del stake del nodo infractor, y un periodo de espera al retirar stake para que no pueda huir
-antes.
+*Lo que falta:* penalizar la doble propuesta; que un validador persista su último voto para no firmar dos veces
+tras un reinicio (ahora ese error cuesta stake); y una doble firma real probada entre nodos en marcha.
 
 ### 2. Una versión defectuosa del root no tiene vuelta atrás
 
@@ -101,9 +100,10 @@ Suficiente para decenas o cientos de operaciones por segundo.
 
 ## Legal
 
-El proyecto no ha recibido asesoramiento jurídico. Repartir tokens gratis para pruebas es una cosa; venderlos,
-listarlos o promocionarlos como inversión es otra, sujeta a regulación (MiCA en la UE). Quien opera un nodo sirve
-contenido de terceros.
+El proyecto no ha recibido asesoramiento jurídico. Su planteamiento (experimento técnico; tokens que no se
+venden ni se entregan a cambio de nada) y la forma de expresarlo están en
+[0021](0021-naturaleza-del-proyecto.md). Si esos hechos cambiasen —venta, listado en un mercado, promoción como
+inversión— habría que asesorarse antes. Quien opera un nodo sirve contenido de terceros.
 
 ## Lo que ya se resolvió y por qué figura aquí
 
@@ -118,4 +118,7 @@ Para que no vuelva a aparecer:
 | Rendimiento del stake para el operador en vez de para quien lo pone | Reparto entre quienes pusieron el stake ([0008](0008-economia.md)) |
 | Wallet con poder para cambiar las reglas | Gobierno por stake ([0007](0007-gobierno-por-stake.md)) |
 | Una app podía falsear movimientos en el libro | Eventos reservados ([0011](0011-libro-de-movimientos.md)) |
+| Doble firma sin coste y retirada de stake inmediata | Penalización y espera ([0022](0022-penalizacion-y-espera.md)) |
+| Operación atascada en un nodo recién reiniciado | Pares recordados y reanuncio de lo pendiente ([0023](0023-ficha-de-apps-y-contactos.md)) |
+| La prueba de navegador no estaba en el repositorio | `npm run test:web` ([0023](0023-ficha-de-apps-y-contactos.md)) |
 | No se veía de dónde salían los tokens | Libro de movimientos ([0011](0011-libro-de-movimientos.md)) |

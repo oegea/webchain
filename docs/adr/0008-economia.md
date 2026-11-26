@@ -99,6 +99,6 @@ Suministro inicial: 1.000.000.000 para la wallet fundadora, más el stake del pr
 - El stake recién puesto empieza a rendir en el bloque siguiente; el reparto usa quién tiene stake en el momento
   de pagar, no en el de firmar. Es una simplificación que puede favorecer a quien entra justo antes de un bloque
   tras una pausa larga (acotado por el tope de un día).
-- **Aviso regulatorio:** esto no es asesoramiento legal. Mientras el token se reparta gratis para pruebas no
-  debería haber obligaciones como oferta pública; aparecen al venderlo, listarlo o promocionarlo como inversión.
-  En la UE aplica MiCA y conviene asesorarse antes de cualquiera de esos pasos.
+- **Sobre el vocabulario y la regulación:** aquí se habla de «comisiones» y «rendimiento» porque describen
+  mecanismos. El token no se vende ni se entrega a cambio de nada, y el proyecto es un experimento técnico; cómo
+  se expresa eso y por qué está en [0021](0021-naturaleza-del-proyecto.md).

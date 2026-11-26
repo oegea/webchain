@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, RE, sym, num, cred, money, short, day, when, feeHint, th, who, appLink, feed, appCard, table, notFound, directory, crumbs, help } from './state.js';
+import { node, st, RE, sym, num, cred, money, short, day, when, feeHint, th, who, appLink, appIcon, manifests, feed, appCard, table, notFound, directory, crumbs, help } from './state.js';
 
 const steps3 = (prefix, vars = {}) => html`<div class="steps3">${[1, 2, 3].map((n) => html`<div class="card"><span class="n">${n}</span><b>${t(`${prefix}.${n}.title`)}</b><p>${th(`${prefix}.${n}.text`, vars)}</p></div>`)}</div>`;
 
@@ -64,7 +64,7 @@ export const views = {
           <div><b>${t('welcome.fact3.title', { fee: money(feeHint()) })}</b><span>${t('welcome.fact3.text')}</span></div>
         </div>
         <h2>${t('welcome.look')}</h2><p class="hint">${t('welcome.look_hint')}</p>${search}${appGrid}
-        <p class="hint"><a href="#/help">${t('welcome.help')}</a></p>`;
+        <p class="hint"><a href="#/help">${t('welcome.help')}</a> · <a href="#/about">${t('about.title')}</a></p>`;
     }
 
     const me = st.active;
@@ -104,7 +104,7 @@ export const views = {
       <h2>${t('apps.publish')}</h2>
       ${dropzone()}
       <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/dev">${t('apps.docs_link')}</a>` })}</p>
-      ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app" href="#/app/${a.id}">${avatar(a.id, 'sq lg')}<span class="what"><b>${a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
+      ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app" href="#/app/${a.id}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
       <h2>${t('apps.all')}</h2>
       ${apps.length ? html`<div class="apps">${apps.map(appCard)}</div>` : html`<div class="card empty">${t('apps.none')}</div>`}`;
   },
@@ -117,10 +117,12 @@ export const views = {
     const isRoot = id === 'root';
     const mine = st.active?.address === v.owner;
     const path = `/${names[0] ?? id}/`;
+    const card = manifests.get(id) ?? {};
     return html`
-      ${crumbs([[t('nav.apps'), '#/apps'], [isRoot ? t('app.root') : names[0] ?? short(id)]])}
-      <div class="head"><div class="title">${avatar(id, 'sq xl')}<div><h1>${isRoot ? t('app.root') : names[0] ?? t('app.unnamed')}</h1><p class="lead mono">${id}</p></div></div>
+      ${crumbs([[t('nav.apps'), '#/apps'], [isRoot ? t('app.root') : card.title ?? names[0] ?? short(id)]])}
+      <div class="head"><div class="title">${appIcon(id, 'xl')}<div><h1>${isRoot ? t('app.root') : card.title ?? names[0] ?? t('app.unnamed')}</h1><p class="lead">${card.description ?? html`<span class="mono">${id}</span>`}</p></div></div>
         ${isRoot ? '' : html`<a class="btn primary" href="${path}">${t('common.open')} ${icon('arrow')}</a>`}</div>
+      ${mine && !card.title && !isRoot ? html`<div class="card tip">${icon('spark')}<span>${th('app.no_card', { file: html`<code>app.json</code>` })}</span><a class="btn" href="#/dev">${t('apps.docs')}</a></div>` : ''}
       ${mine && !names.length ? html`<div class="card tip">${icon('tag')}<span>${th('app.tip', { url: html`<code>${location.host}${path}</code>` })}</span><a class="btn" href="#/names">${t('app.rent_name')}</a></div>` : ''}
       <div class="card"><dl class="kv">
         ${isRoot ? '' : html`<dt>${t('app.address')}</dt><dd>${[...names, id].map((n) => html`<a href="/${n}/">${location.host}/${n}/</a><br>`)}</dd>`}

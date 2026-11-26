@@ -44,13 +44,30 @@ export const errOf = (receiptOrError) => errorText(receiptOrError.error ?? recei
 export const th = (key, vars = {}) => raw(parts(key, vars).map((p) => out('text' in p ? p.text : p.value)).join(''));
 
 // ── Quién es quién ──────────────────────────────────────────────────────────
-export const labelOf = (a) => V.wallets().find((w) => w.address === a)?.label;
+// Contactos: nombres que el usuario pone a direcciones ajenas. Solo viven en este navegador.
+export const contacts = () => { try { return JSON.parse(localStorage.getItem('wc.contacts')) ?? {}; } catch { return {}; } };
+export function setContact(address, label) {
+  const all = contacts();
+  if (label) all[address] = label; else delete all[address];
+  try { localStorage.setItem('wc.contacts', JSON.stringify(all)); } catch { /* sin almacenamiento */ }
+}
+export const labelOf = (a) => V.wallets().find((w) => w.address === a)?.label ?? contacts()[a];
+// Ficha de presentación de cada app (título, descripción, icono, color), si la trae.
+export const manifests = new Map();
+/** Icono de una app: el suyo si lo trae, su color si lo indica, o uno generado a partir de su id. */
+export function appIcon(id, cls = '') {
+  const m = manifests.get(id);
+  if (m?.icon) return html`<img class="av sq ${cls}" src="/${id}/${m.icon}" alt="" loading="lazy">`;
+  if (m?.color) return html`<span class="av sq ${cls}" style="background:${m.color}"></span>`;
+  return avatar(id, 'sq ' + cls);
+}
 export const who = (a) => (a ? html`<a class="person" href="#/address/${a}" title="${a}">${avatar(a)}<span>${labelOf(a) ?? short(a)}</span></a>` : '—');
-export const appLink = (id, name) => html`<a class="person" href="#/app/${id}" title="${id}">${avatar(id, 'sq')}<span>${id === 'root' ? 'root' : name ?? short(id)}</span></a>`;
+export const appLink = (id, name) => html`<a class="person" href="#/app/${id}" title="${id}">${appIcon(id)}<span>${id === 'root' ? 'root' : name ?? manifests.get(id)?.title ?? short(id)}</span></a>`;
 /** Una cuenta del libro: una wallet, la emisión, la destrucción o el stake de un nodo. */
 export function acct(a) {
   if (a === 'mint') return html`<a class="tag mint" href="#/ledger/moves/mint">${t('acct.mint')}</a>`;
   if (a === 'burn') return html`<a class="tag burn" href="#/ledger/moves/burn">${t('acct.burn')}</a>`;
+  if (a === 'unbonding') return html`<a class="tag" href="#/ledger/moves/unbonding">${t('acct.unbonding')}</a>`;
   if (a?.startsWith('stake:')) return html`<a class="tag" href="#/ledger/moves/${a}">${t('acct.stake')}</a> ${who(a.slice(6))}`;
   if (RE.service.test(a ?? '')) return html`<span class="tag">${t('acct.app')}</span> ${appLink(a)}`;
   return who(a);
@@ -70,13 +87,17 @@ export function describe(e) {
     case 'name_point': return a.target ? th('op.name_point', { name: html`<b>${a.name}</b>`, app: appLink(a.target) }) : th('op.name_unpoint', { name: html`<b>${a.name}</b>` });
     case 'name_auto': return th(a.auto ? 'op.name_auto_on' : 'op.name_auto_off', { name: html`<b>${a.name}</b>` });
     case 'deploy': return a.service ? th('op.deploy_update', { app: appLink(a.service) }) : th('op.deploy_new', { app: r.service ? appLink(r.service) : '' });
+    case 'domain_rent': return th('op.domain_rent', { name: html`<b>${a.domain}</b>`, days: a.days });
+    case 'domain_point': return a.target ? th('op.name_point', { name: html`<b>${a.domain}</b>`, app: appLink(a.target) }) : th('op.name_unpoint', { name: html`<b>${a.domain}</b>` });
+    case 'domain_auto': return th(a.auto ? 'op.name_auto_on' : 'op.name_auto_off', { name: html`<b>${a.domain}</b>` });
+    case 'report': return th('op.report', { node: who(a.a?.from), amount: r.slashed ? amt(r.slashed) : '' });
     case 'store_create': return t('op.store_create');
     case 'propose': return th('op.propose', { what: t('gov.kind.' + a.kind), id: r.id ? html`<a href="#/network/gov">#${r.id}</a>` : '' });
     case 'vote': return th(a.yes ? 'op.vote_yes' : 'op.vote_no', { id: html`<a href="#/network/gov">#${a.id}</a>` });
     default: return th('op.other', { method: html`<code>${method}</code>` });
   }
 }
-const KIND = { transfer: 'send', stake: 'shield', unstake: 'shield', name_rent: 'tag', name_point: 'tag', name_auto: 'tag', deploy: 'grid', propose: 'users', vote: 'users' };
+const KIND = { domain_rent: 'globe', domain_point: 'globe', domain_auto: 'globe', report: 'shield', transfer: 'send', stake: 'shield', unstake: 'shield', name_rent: 'tag', name_point: 'tag', name_auto: 'tag', deploy: 'grid', propose: 'users', vote: 'users' };
 
 /** Lista de operaciones: siempre quién firmó, qué hizo, cuándo, en qué bloque y cuánto pagó. */
 export function feed(items, empty, me) {
@@ -102,8 +123,8 @@ export function movesTable(items, { me, empty } = {}) {
       <td>${m.tx ? html`<a href="#/tx/${m.tx}">${t('ledger.see_op')}</a>` : html`<small>${t('ledger.by_network')}</small>`}</td></tr>`)}</table></div>`;
 }
 
-export const appCard = (a) => html`<a class="app" href="${a.path}" data-name="${a.label} ${a.names.join(' ')}">
-  ${avatar(a.id, 'sq lg')}<span class="what"><b>${a.label}</b><small>${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.unnamed')}</small></span>${icon('arrow')}</a>`;
+export const appCard = (a) => html`<a class="app" href="${a.path}" data-name="${a.label} ${a.title ?? ''} ${a.names.join(' ')}" title="${location.host}${a.path}">
+  ${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${a.description ?? (a.names.length ? `${location.host}/${a.names[0]}` : t('apps.unnamed'))}</small></span>${icon('arrow')}</a>`;
 export const tiles = (items) => html`<div class="tiles">${items.map(([k, v, href]) => (href ? html`<a class="tile" href="${href}"><b>${v}</b><span>${k}</span></a>` : html`<div class="tile"><b>${v}</b><span>${k}</span></div>`))}</div>`;
 export const table = (head, rows, empty) => (rows.length
   ? html`<div class="card flush"><table><tr>${head.map((h) => html`<th>${h}</th>`)}</tr>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</table></div>`
@@ -117,12 +138,14 @@ export const notFound = () => html`<div class="card hero"><h1>${t('nf.title')}</
 
 /** Apps publicadas y nombres vigentes, cruzados. */
 export async function directory() {
-  const [svcs, names] = await Promise.all([node.list('svc:', 'root', 1000), node.list('name:', 'root', 1000)]);
+  const [svcs, names, cards] = await Promise.all([node.list('svc:', 'root', 1000), node.list('name:', 'root', 1000), node.api('apps').catch(() => ({ apps: [] }))]);
+  for (const c of cards.apps) manifests.set(c.id, c);
   const live = names.filter((n) => n.value.expires > Date.now() || n.value.auto).map((n) => ({ name: n.key.slice(5), ...n.value }));
   const apps = svcs.filter((s) => s.key !== 'svc:root').map((s) => {
     const id = s.key.slice(4);
     const its = live.filter((n) => n.target === id).map((n) => n.name);
-    return { id, ...s.value, names: its, label: its[0] ?? short(id), path: `/${its[0] ?? id}/` };
+    const m = manifests.get(id) ?? {};
+    return { id, ...s.value, names: its, label: its[0] ?? short(id), path: `/${its[0] ?? id}/`, title: m.title, description: m.description, color: m.color };
   }).sort((a, b) => (b.names.length ? 1 : 0) - (a.names.length ? 1 : 0) || a.label.localeCompare(b.label));
   apps.names = live;
   return apps;

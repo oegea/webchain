@@ -1,7 +1,17 @@
 # webchain
 
-Red blockchain *HTTP-first*. Cada nodo responde por HTTP y sirve lo mismo: la web del servicio root
-(wallet, apps, libro y gobierno de la red), las apps publicadas y una API. Todo se gestiona desde la web.
+Una red colaborativa y descentralizada para servir sitios web y aplicaciones de forma libre. Cada nodo responde
+por HTTP y sirve lo mismo: la web del servicio root (wallet, apps, libro y gobierno de la red), las apps
+publicadas y una API. Todo se gestiona desde la web.
+
+**Es un experimento técnico, no un producto financiero.** Sus tokens no se venden ni se entregan a cambio de
+nada: miden el uso para que nadie sature la red, y deciden quién valida y quién vota. Se consiguen colaborando
+como validador o recibiéndolos de la comunidad para empezar.
+
+Ideada y desarrollada por [Oriol Egea](https://github.com/oegea). El objetivo es que el gobierno y la titularidad
+de la red pasen gradualmente a otras personas, siguiendo las propias normas del sistema; si la red no crece, el
+autor podrá mantenerlo con fines didácticos. **Se buscan personas interesadas en ser validadores**: abre un
+[issue](https://github.com/oegea/webchain/issues). Más en [docs/adr/0021](docs/adr/0021-naturaleza-del-proyecto.md).
 
 ## Cómo funciona
 
@@ -143,9 +153,10 @@ npm test
 | Fichero | Qué comprueba |
 | --- | --- |
 | `test/unit.js` | Aislamiento y determinismo del intérprete; renovaciones; recompensas; frase de 24 palabras contra implementaciones de referencia |
-| `test/root.js` | La lógica del root: libro que cuadra con el estado, stake, apps, nombres, gobierno por 2/3, token |
+| `test/root.js` | La lógica del root: libro que cuadra con el estado, stake, penalización, rendimiento, apps, nombres, dominios, pagos, gobierno por 2/3, token |
 | `test/i18n.js` | Mismas claves en todos los idiomas; ningún texto ni código de error sin traducir |
-| `test/e2e.js` | Red de 5 nodos en local: unión, stake, reglas, despliegue, gobierno, libro, caídas, pérdida de quórum, reinicio |
+| `test/e2e.js` | Red de 5 nodos en local: unión, stake, reglas, despliegue, pagos, dominios, gobierno, libro, caídas, pérdida de quórum, reinicio |
+| `test/browser.js` | La web en Chrome real contra una red de 3 validadores (`npm run test:web`; necesita Chrome) |
 
 ## Código
 

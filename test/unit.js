@@ -121,7 +121,7 @@ console.log('');
   ok('el .zip creado en el navegador lo abre el nodo, con el contenido intacto y comprimido');
   assert.deepEqual(zip.inspect(packed).map((e) => [e.name, e.size]).sort(), files.map((f) => [f.path, f.bytes.length]).sort());
   const real = zip.inspect(new Uint8Array(zipDir(fileURLToPath(new URL('../examples/club', import.meta.url)))));
-  assert.deepEqual(real.map((e) => e.name).sort(), ['index.html', 'logic.js']);
+  assert.deepEqual(real.map((e) => e.name).sort(), ['app.json', 'icon.svg', 'index.html', 'logic.js']);
   assert.throws(() => zip.inspect(enc.encode('esto no es un zip, aunque sea largo.')), /bad_zip/);
   ok('se puede ver qué trae un .zip antes de publicarlo');
   console.log('');
