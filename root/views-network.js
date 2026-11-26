@@ -119,6 +119,9 @@ export const views = {
         </div>
         <div class="card"><b>${t('costs.how.title')}</b><p class="hint">${t('costs.how.text', { base: money(p.baseFee), burn: p.burnPct, rest: 100 - p.burnPct })}</p></div>
         <div class="card tip">${icon(can ? 'users' : 'lock')}<span>${t(can ? 'costs.can' : 'costs.cannot')}</span>${can ? '' : html`<a class="btn" href="#/network/gov">${t('network.tab.gov')}</a>`}</div>
+        <h2>${t('gov.new.token')}</h2>
+        <div class="card row token-row">${icon('tag')}<span class="what"><b>${S.token.name} · ${S.token.symbol}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></span>
+          ${can ? html`<button type="button" class="ghost small" data-act="proposeToken">${icon('edit')} ${t('costs.propose')}</button>` : ''}</div>
         <form data-form="params">
           ${Object.entries(groups).map(([g, items]) => html`<h2>${t('group.' + g)}</h2><div class="card params">${items.map(([k, m]) => html`<label class="field"><span>${t('param.' + k)}</span>${input(k, m)}<small>${t('param.' + k + '.help')} ${t('costs.default', { value: showParam(m, m.def) })}</small></label>`)}</div>`)}
           ${can ? html`<div class="cta sticky"><button class="primary">${t('costs.propose')}</button><button type="button" class="ghost" data-act="defaults">${t('costs.defaults')}</button></div>` : ''}

@@ -605,3 +605,4 @@ main.reading table.ref td:first-child { width: 38%; }
 table.dnsrows { width: 100%; font-size: 13.5px; }
 table.dnsrows th { text-align: start; font-weight: 500; color: var(--muted); font-size: 12px; padding: 2px 8px 2px 0; }
 table.dnsrows td { padding: 3px 8px 3px 0; overflow-wrap: anywhere; vertical-align: middle; }
+.token-row { align-items: center; gap: 12px; } .token-row .what { flex: 1; }
