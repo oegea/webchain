@@ -133,7 +133,10 @@ publicar basta arrastrar la carpeta de la app: se empaqueta en el navegador y se
 ### Idiomas
 
 La red solo devuelve códigos de error estables; los textos los pone cada interfaz. La web y el CLI están en
-español e inglés (`root/i18n/`). Para añadir un idioma: copiar `es.js`, traducirlo y registrarlo en `root/i18n.js`.
+trece idiomas (`root/i18n/`): español, català, galego, euskara, aranés, English, français, Deutsch, italiano,
+português, русский, 简体中文 y 日本語. El español es el original; los demás se cargan al elegirlos. Para añadir
+uno: copiar `es.js`, traducirlo y registrarlo en `root/i18n.js`
+([docs/adr/0027](docs/adr/0027-trece-idiomas.md)).
 
 ## Uso
 

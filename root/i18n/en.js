@@ -664,7 +664,7 @@ Governance (changes are approved by the stakers, with more than 2/3 of the stake
 Ledger
   webchain ledger [alias|address|mint|burn]   Token movements
 
-Options: --from <alias> (default founder) · --node <url> · --dir <path> (default .webchain) · --lang es|en
+Options: --from <alias> (default founder) · --node <url> · --dir <path> (default .webchain) · --lang es|en|ca|…
 Everything except starting nodes can also be done from the node's web page.`,
   'cli.need': 'specify {what}',
   'cli.bad_value': 'invalid {what}: {value}',
@@ -1244,4 +1244,6 @@ Everything except starting nodes can also be done from the node's web page.`,
   'err.hidden': 'this content has been withdrawn',
   'err.too_many_pending': 'you have too many operations queued; wait for them to confirm',
   'err.slow_down': 'too many requests in a row; wait a few seconds',
+  'legal.lang_note': 'This text was originally written in Spanish. If a translation differs from the original, the Spanish version prevails.',
+  'chrome.lang.pick': 'Choose language',
 };

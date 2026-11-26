@@ -19,7 +19,7 @@ const prefs = {
 };
 
 // ── Idioma y tema ───────────────────────────────────────────────────────────
-setLang(prefs.get('wc.lang') ?? navigator.language);
+await setLang(prefs.get('wc.lang'), navigator.languages ?? [], navigator.language);
 document.documentElement.lang = getLang();
 function applyTheme() {
   const theme = prefs.get('wc.theme'); // "light" | "dark" | null (el del sistema)
@@ -57,12 +57,21 @@ document.addEventListener('click', (ev) => {
     if (b.closest('dialog')) { if (b.dataset.act === 'copy') copyText(b.dataset.value, b.dataset.what); return; }
     return run(b.tagName === 'BUTTON' ? b : null, () => acts[b.dataset.act]({ ...b.dataset }));
   }
-  if (ev.target.closest('#lang')) {
-    const codes = Object.keys(LANGS);
-    prefs.set('wc.lang', setLang(codes[(codes.indexOf(getLang()) + 1) % codes.length]));
-    document.documentElement.lang = getLang();
-    return refresh(false);
+  // Idioma: el botón abre la lista; cada idioma aparece con su propio nombre.
+  const menu = $('#langmenu');
+  const choice = ev.target.closest('[data-lang]');
+  if (choice) {
+    menu.hidden = true;
+    return setLang(choice.dataset.lang).then((code) => { prefs.set('wc.lang', code); document.documentElement.lang = code; return refresh(false); });
   }
+  if (ev.target.closest('#lang')) {
+    menu.innerHTML = out(html`${Object.entries(LANGS).map(([code, l]) => html`<button type="button" data-lang="${code}" lang="${code}" class="${code === getLang() ? 'on' : ''}"><b>${code.toUpperCase()}</b>${l.name}</button>`)}`);
+    menu.setAttribute('aria-label', t('chrome.lang.pick'));
+    menu.hidden = !menu.hidden;
+    $('#lang').setAttribute('aria-expanded', String(!menu.hidden));
+    return;
+  }
+  if (!menu.hidden) menu.hidden = true;
   if (ev.target.closest('#theme')) { prefs.set('wc.theme', isDark() ? 'light' : 'dark'); applyTheme(); return paintChrome(); }
   const jump = ev.target.closest('[data-scroll]');
   if (jump) { ev.preventDefault(); return document.getElementById(jump.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }

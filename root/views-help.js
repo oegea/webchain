@@ -1,6 +1,6 @@
 // Ayuda para quien empieza (conceptos y preguntas frecuentes) y explicación técnica para quien quiere
 // saber cómo funciona por dentro, con la referencia de la API.
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { html, icon } from './ui.js';
 import { node, st, money, num, pct, th, crumbs, help, feeHint } from './state.js';
 
@@ -66,6 +66,7 @@ export const views = {
     const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
     return html`<div class="legal">
       <h1>${t('legal.title')}</h1><p class="lead">${t('legal.lead')}</p>
+      ${getLang() === 'es' ? '' : html`<p class="cite">${t('legal.lang_note')}</p>`}
       <div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/legal" data-scroll="legal-${id}">${i + 1}. ${t(`legal.${id}.title`)}</a>`)}</div>
 
       <section class="doc" id="legal-what"><h2><span class="n">1</span>${t('legal.what.title')}</h2>${ps('legal.what', 3)}</section>

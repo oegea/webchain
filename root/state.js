@@ -2,7 +2,7 @@
 // cómo se muestra una cuenta, una operación o un movimiento del libro.
 import * as wc from '/_/client.js';
 import * as V from './vault.js';
-import { t, parts, errorText, getLang } from './i18n.js';
+import { t, parts, errorText, getLocale } from './i18n.js';
 import { html, raw, out, icon, avatar } from './ui.js';
 
 export const node = wc.connect('');
@@ -11,7 +11,7 @@ export const RE = { wallet: /^w[0-9a-f]{64}$/, service: /^(root|s[0-9a-f]{24})$/
 export const UNIT = 1_000_000;
 
 // ── Formato ─────────────────────────────────────────────────────────────────
-const locale = () => (getLang() === 'en' ? 'en-US' : 'es-ES');
+const locale = getLocale;
 const nf = (max) => new Intl.NumberFormat(locale(), { maximumFractionDigits: max });
 export const sym = () => st.S.token.symbol;
 export const num = (n) => nf(0).format(n ?? 0);
@@ -22,7 +22,8 @@ export const pct = (part, total) => (total ? `${nf(1).format((part / total) * 10
 export const short = (s) => (s.length > 16 ? `${s.slice(0, 7)}…${s.slice(-5)}` : s);
 export const when = (ts) => new Date(ts).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'medium' });
 export const day = (ts) => new Date(ts).toLocaleDateString(locale(), { dateStyle: 'medium' });
-export const plain = (units) => { const s = String(units / UNIT); return getLang() === 'es' ? s.replace('.', ',') : s; }; // para rellenar campos
+const comma = () => (1.5).toLocaleString(locale()).includes(',');
+export const plain = (units) => { const s = String(units / UNIT); return comma() ? s.replace('.', ',') : s; }; // para rellenar campos
 export function ago(ts) {
   const s = Math.max(0, (Date.now() - ts) / 1000);
   if (s < 60) return t('time.now');

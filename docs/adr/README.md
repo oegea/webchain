@@ -34,6 +34,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0024](0024-retirada-de-contenido.md) | Retirada de contenido: lo pide cualquiera, lo deciden los stakers, lo aplican los nodos | Vigente |
 | [0025](0025-marco-legal.md) | Marco legal: una página razonada, y qué puede y qué no puede afirmar | Vigente |
 | [0026](0026-endurecimiento.md) | Revisión de seguridad: lo que se podía abusar y cómo se cerró | Vigente |
+| [0027](0027-trece-idiomas.md) | Trece idiomas, cargados bajo demanda | Vigente |
 
 ## Cómo añadir uno
 

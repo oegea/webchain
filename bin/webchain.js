@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { K, RE, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
-import { t, setLang, getLang, errorText } from '../root/i18n.js';
+import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -15,7 +15,7 @@ for (let i = 0; i < argv.length; i++) {
   if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[i + 1] === undefined || argv[i + 1].startsWith('--') ? true : argv[++i];
   else args.push(argv[i]);
 }
-setLang(typeof flags.lang === 'string' ? flags.lang : process.env.WEBCHAIN_LANG ?? process.env.LANG ?? 'es');
+await setLang(typeof flags.lang === 'string' ? flags.lang : null, process.env.WEBCHAIN_LANG, process.env.LC_ALL, process.env.LC_MESSAGES, process.env.LANG, 'es');
 
 const dir = path.resolve(flags.dir ?? '.webchain');
 const die = (msg) => { console.error('Error: ' + msg); process.exit(1); };
@@ -39,7 +39,7 @@ const units = (s) => {
   return n;
 };
 let symbol = '';
-const locale = () => (getLang() === 'en' ? 'en-US' : 'es-ES');
+const locale = getLocale;
 const cred = (n) => `${(n / K.UNIT).toLocaleString(locale(), { maximumFractionDigits: K.DECIMALS })}${symbol ? ' ' + symbol : ''}`;
 const config = () => {
   const port = Number(flags.port ?? 8080);

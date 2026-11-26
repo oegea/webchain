@@ -489,3 +489,10 @@ img.av { object-fit: cover; background: var(--soft); display: inline-block; }
 .legal p, .legal li { max-width: 780px; }
 .legal .cite { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 10px 0; }
 .legal h3 { font-size: 15px; margin: 20px 0 8px; }
+/* Lista de idiomas */
+.menu { position: absolute; top: calc(100% + 6px); right: 16px; z-index: 30; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 6px; min-width: 280px; max-width: calc(100vw - 32px); background: var(--raise); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); animation: rise .16s ease; }
+.menu[hidden] { display: none; }
+.menu button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: transparent; color: var(--fg); font-weight: 500; font-size: 14px; text-align: start; white-space: nowrap; }
+.menu button b { width: 24px; font-size: 11px; color: var(--muted); }
+.menu button:hover, .menu button.on { background: color-mix(in srgb, var(--accent, #4f46e5) 12%, transparent); }
+:lang(zh) body, :lang(ja) body { line-height: 1.7; }

@@ -664,7 +664,7 @@ Gobierno (los cambios los aprueban los stakers, con más de 2/3 del stake)
 Libro
   webchain ledger [alias|dirección|mint|burn]   Movimientos de tokens
 
-Opciones: --from <alias> (por defecto founder) · --node <url> · --dir <ruta> (por defecto .webchain) · --lang es|en
+Opciones: --from <alias> (por defecto founder) · --node <url> · --dir <ruta> (por defecto .webchain) · --lang es|en|ca|…
 Todo, salvo arrancar nodos, se puede hacer también desde la web del nodo.`,
   'cli.need': 'indica {what}',
   'cli.bad_value': '{what} no válido: {value}',
@@ -1244,4 +1244,6 @@ Todo, salvo arrancar nodos, se puede hacer también desde la web del nodo.`,
   'err.hidden': 'este contenido ha sido retirado',
   'err.too_many_pending': 'tienes demasiadas operaciones en cola; espera a que se confirmen',
   'err.slow_down': 'demasiadas peticiones seguidas; espera unos segundos',
+  'legal.lang_note': 'Este texto se redactó originalmente en español. Si una traducción difiere del original, prevalece la versión en español.',
+  'chrome.lang.pick': 'Elige idioma',
 };

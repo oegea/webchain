@@ -3,18 +3,31 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import es from '../root/i18n/es.js';
-import en from '../root/i18n/en.js';
 import { PARAMS_META } from '../src/params.js';
 
 const ok = (s) => console.log(`  ✓ ${s}`);
 console.log('\n▸ Traducciones');
 const keys = Object.keys(es).sort();
-assert.deepEqual(Object.keys(en).sort(), keys, 'es y en deben tener las mismas claves');
-for (const k of keys) {
-  const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
-  assert.equal(vars(en[k]), vars(es[k]), `variables distintas en "${k}"`);
+// Cada fichero de root/i18n es un idioma: debe estar registrado y tener exactamente las claves y variables del español.
+const { LANGS, setLang, t } = await import('../root/i18n.js');
+const dir = fileURLToPath(new URL('../root/i18n/', import.meta.url));
+const codes0 = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort();
+assert.deepEqual(codes0, Object.keys(LANGS).sort(), 'los ficheros de root/i18n y la lista LANGS deben coincidir');
+const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+for (const code of codes0) {
+  const d = (await import(`../root/i18n/${code}.js`)).default;
+  assert.deepEqual(Object.keys(d).sort(), keys, `${code}: debe tener las mismas claves que es`);
+  for (const k of keys) {
+    assert.ok(typeof d[k] === 'string' && d[k].trim(), `${code}: "${k}" está vacía`);
+    assert.equal(vars(d[k]), vars(es[k]), `${code}: variables distintas en "${k}"`);
+  }
+  if (code !== 'es') assert.ok(keys.filter((k) => d[k] === es[k] && es[k].length > 40).length < 15, `${code}: demasiados textos sin traducir`);
+  assert.doesNotMatch(Object.values(d).join(' '), /no soy abogad|not a lawyer|pas avocat|kein Anwalt/i, `${code}: expresión vetada`);
+  assert.equal(await setLang(code), code);
+  assert.equal(t('nav.home'), d['nav.home']);
 }
-ok(`${keys.length} textos en español e inglés, con las mismas claves y variables`);
+await setLang('es');
+ok(`${keys.length} textos en ${codes0.length} idiomas (${codes0.join(', ')}), con las mismas claves y variables`);
 
 // Toda cadena del código con forma de clave ('grupo.algo') cuyo grupo exista en el diccionario debe existir.
 const groups = new Set(keys.map((k) => k.split('.')[0]));
@@ -37,7 +50,7 @@ for (const src of ['src/vm.js', 'src/kernel.js', 'src/node.js', 'src/blobs.js'])
   for (const m of fs.readFileSync(root + src, 'utf8').matchAll(/(?:fail\(\d+, |invalid\(|none\(|new Error\(|return |error: )'([a-z]+_[a-z_]+)'/g)) codes.add(m[1]);
 }
 for (const c of codes) assert.ok(`err.${c}` in es, `falta la traducción del error "${c}"`);
-ok(`los ${codes.size} códigos de error de la red tienen explicación en ambos idiomas`);
+ok(`los ${codes.size} códigos de error de la red tienen explicación`);
 for (const [k, m] of Object.entries(PARAMS_META)) { assert.ok(`param.${k}` in es && `param.${k}.help` in es, `falta el ajuste ${k}`); assert.ok(`group.${m.group}` in es, `falta el grupo ${m.group}`); }
 for (const why of [...logic.matchAll(/'(genesis|transfer|stake|unstake|name|renew|publish|store)'\)/g)].map((m) => m[1]).concat(['reward', 'fee'])) assert.ok(`why.${why}` in es, `falta el concepto ${why}`);
 ok('todos los ajustes de red y conceptos del libro tienen nombre');

@@ -296,9 +296,23 @@ try {
 
   // 11 · Idioma y tema
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');
-  await p.click('#lang'); await p.until(`document.querySelector('#nav a').textContent === 'Home'`, 'inglés'); await p.shot('L11-english');
+  await p.click('#lang'); await p.until(`document.querySelectorAll('#langmenu [data-lang]').length >= 2`, 'lista de idiomas'); await p.shot('L11a-idiomas');
+  const langs = await p.ev(`[...document.querySelectorAll('#langmenu [data-lang]')].map((b) => b.dataset.lang)`);
+  await p.click('#langmenu [data-lang=en]'); await p.until(`document.querySelector('#nav a').textContent === 'Home'`, 'inglés'); await p.shot('L11-english');
   log('en inglés: ' + (await p.text('.go h1')) + ' · menú: ' + (await p.ev(`[...document.querySelectorAll('#nav a')].map((a) => a.textContent).join(', ')`)) + ' · wallet: ' + (await p.text('.balance')).split('\n').filter(Boolean).slice(0, 2).join(' / '));
-  await p.click('#lang'); await p.until(`document.querySelector('#nav a').textContent === 'Inicio'`, 'español');
+  // Cada idioma: se carga, cambia el menú, no deja claves sin traducir a la vista y no desborda la cabecera.
+  const seen = [];
+  for (const code of langs.filter((c) => c !== 'en' && c !== 'es')) {
+    await p.click('#lang'); await p.click(`#langmenu [data-lang=${code}]`);
+    const home = (await import(`../root/i18n/${code}.js`)).default['nav.home'];
+    await p.until(`document.documentElement.lang === '${code}' && document.querySelector('#nav a').textContent === ${JSON.stringify(home)} && document.querySelector('.go h1')`, 'idioma ' + code);
+    const wide = await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`);
+    if (wide) throw new Error('la portada desborda en ' + code);
+    seen.push(code + ': ' + (await p.text('#nav')).replace(/\s+/g, ' ').trim());
+    if (['zh', 'ru', 'eu'].includes(code)) { await p.go(BASE + '/#/legal'); await p.until(`document.querySelectorAll('.legal .doc').length === 10`, 'legal en ' + code); await p.shot('L11-legal-' + code); await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio'); }
+  }
+  log(`${langs.length} idiomas en la lista · ` + seen.join(' ‖ '));
+  await p.click('#lang'); await p.click('#langmenu [data-lang=es]'); await p.until(`document.querySelector('#nav a').textContent === 'Inicio'`, 'español');
   const bgBefore = await p.ev(`getComputedStyle(document.body).backgroundColor`);
   await p.click('#theme'); await sleep(500); await p.shot('L12-oscuro');
   log(`tema: ${bgBefore} → ${await p.ev(`getComputedStyle(document.body).backgroundColor`)} (data-theme=${await p.ev(`document.documentElement.dataset.theme`)}); se recuerda: ${await p.ev(`localStorage['wc.theme']`)}`);
