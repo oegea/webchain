@@ -2,6 +2,7 @@
   "name": "webchain",
   "version": "0.1.0",
   "description": "Red blockchain HTTP-first: nombres, servicios (web estática + lógica determinista) y almacenes, con consenso por stake",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "bin": {

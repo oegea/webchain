@@ -210,3 +210,7 @@ npm test
 Cada decisión importante, con su contexto, las alternativas descartadas y lo que cuesta, está en
 [`docs/adr/`](docs/adr/README.md). Lo que falta y los riesgos conocidos, ordenados por gravedad, en
 [`docs/adr/0018-riesgos-y-deuda.md`](docs/adr/0018-riesgos-y-deuda.md).
+
+## Licencia
+
+[MIT](LICENSE). Puedes usar, modificar y redistribuir el software, también para levantar tu propio nodo o tu propia red.
