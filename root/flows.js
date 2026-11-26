@@ -513,7 +513,7 @@ export const acts = {
     const apps = (await directory()).filter((x) => x.owner === me);
     const c = await ask({ title: t('domains.rent.title'), step: [3, 3], ok: t('domains.rent'),
       text: t('domains.rent.text', { domain, price: money(p.domainDay ?? 50000) }),
-      body: html`<p class="hint">${t('domains.nodes.help', { domain })}</p>${nodeList((await node.api('nodes').catch(() => ({ nodes: [] }))).nodes)}<p class="hint">${t('domains.nodes.https_help')}</p>`,
+      body: html`<p class="hint">${t('domains.nodes.help', { domain })}</p>${nodeList((await node.api('nodes').catch(() => ({ nodes: [] }))).nodes, domain)}<p class="hint">${t('domains.nodes.https_help')}</p>`,
       fields: [
         { name: 'days', label: t('names.days'), type: 'number', value: '30' },
         { name: 'target', label: t('names.points_to'), type: 'select', value: apps[0]?.id ?? '', options: [['', t('names.no_target')], ...apps.map((x) => [x.id, x.title ?? x.label])] },

@@ -158,7 +158,6 @@ técnica con la referencia de la API (Cómo funciona por dentro) y una guía par
 
 ```sh
 webchain https nodo.ejemplo.com     # una vez; el nodo usará los puertos 80 y 443
-npm install acme-client             # el paquete que habla con Let's Encrypt
 webchain start
 ```
 

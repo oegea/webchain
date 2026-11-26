@@ -1465,8 +1465,9 @@ export default {
   'domains.check.https.ok': '自动 HTTPS：{node} 会自行申请证书并自动续期',
   'domains.check.https.no': '无 HTTPS：节点 {node} 不提供。请把它指向提供 HTTPS 的节点',
   'domains.check.https.wait': 'HTTPS：由你指向的节点提供',
-  'domains.nodes.help': '选择一个节点，在你的 DNS 中创建一条 CNAME 记录，把 {domain} 指向该节点的名称（如果是主域名，则创建一条包含其地址的 A 记录）。该节点将为你的域名提供服务；只要修改这条记录，就可以随时更换节点。',
+  'domains.nodes.help': '选择一个节点，把为 {domain} 显示的记录复制到你的 DNS 服务商。该节点将为你的域名提供服务；随时可以通过修改记录来更换节点。',
   'domains.nodes.https_help': '无需上传或续期证书：只要你指向的节点提供 HTTPS，一切由它负责。',
   'domains.nodes.https': '自动 HTTPS',
   'domains.nodes.nohttps': '无 HTTPS',
+  'domains.nodes.apex': '子域名（如 www 或 shop）可以使用 CNAME；主域名只能使用 A 记录，因此只显示这一条。',
 };

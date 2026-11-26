@@ -599,3 +599,9 @@ main.reading table.ref td:first-child { width: 38%; }
 .nodelist { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .nodelist .row { gap: 8px; }
 .dnsrec { margin: 12px 0; }
+
+.nodeopt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.nodeopt .row { gap: 8px; margin-bottom: 6px; }
+table.dnsrows { width: 100%; font-size: 13.5px; }
+table.dnsrows th { text-align: start; font-weight: 500; color: var(--muted); font-size: 12px; padding: 2px 8px 2px 0; }
+table.dnsrows td { padding: 3px 8px 3px 0; overflow-wrap: anywhere; vertical-align: middle; }

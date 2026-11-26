@@ -324,7 +324,9 @@ export async function startNode({ dir, log = console.log }) {
     const others = await Promise.all([...peers].slice(0, 64).map(async (u) => {
       try { const s = await fetchJson(`${u}/_/api/status`, null, 2500); return { url: u, host: new URL(u).hostname, address: s.node, https: !!s.https, validator: kernel.validators.has(s.node) }; } catch { return null; }
     }));
-    nodesCache = { at: Date.now(), list: [me, ...others.filter(Boolean)] };
+    const list = [me, ...others.filter(Boolean)];
+    for (const n of list) { try { n.ips = net.isIP(n.host) ? [n.host] : (await dns.lookup(n.host, { all: true, family: 4 })).map((x) => x.address); } catch { n.ips = []; } }
+    nodesCache = { at: Date.now(), list };
     return nodesCache.list;
   }
   // A qué nodo conocido apunta un dominio, según su DNS: por nombre (CNAME) o por dirección (A/AAAA).

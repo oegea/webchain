@@ -36,9 +36,15 @@ function showKey(key) {
   return m ? html`<code>${m[1]}</code>${who(m[2])}${m[3] ? html`<code>${m[3]}</code>` : ''}` : html`<code>${key}</code>`;
 }
 
-// Nodos a los que se puede apuntar un dominio, con el nombre que hay que poner en el registro CNAME.
-export const nodeList = (nodes) => html`<div class="nodelist">${nodes.map((n) => html`<div class="row"><code>${n.host}</code><button type="button" class="ghost small icon" data-act="copy" data-value="${n.host}">${icon('copy')}</button>
-  <span class="tag ${n.https ? 'ok' : ''}">${t(n.https ? 'domains.nodes.https' : 'domains.nodes.nohttps')}</span>${n.self ? html`<span class="tag">${t('validators.this')}</span>` : ''}</div>`)}</div>`;
+// Nodos a los que se puede apuntar un dominio. Para cada uno, los dos registros posibles, listos para copiar:
+// un CNAME hacia el nombre del nodo o, si es el dominio principal (que no admite CNAME), un A hacia su dirección.
+const copy = (value) => html`<button type="button" class="ghost small icon" data-act="copy" data-value="${value}" title="${t('common.copy')}">${icon('copy')}</button>`;
+export const nodeList = (nodes, domain) => html`<div class="nodelist">${nodes.map((n) => html`<div class="nodeopt">
+  <div class="row"><b>${n.host}</b><span class="tag ${n.https ? 'ok' : ''}">${t(n.https ? 'domains.nodes.https' : 'domains.nodes.nohttps')}</span>${n.self ? html`<span class="tag">${t('validators.this')}</span>` : ''}</div>
+  <table class="dnsrows"><tr><th>${t('domains.rec.type')}</th><th>${t('domains.rec.name')}</th><th>${t('domains.rec.value')}</th></tr>
+    ${/^[a-z0-9-]+\.[a-z]{2,24}$/.test(domain) ? '' : html`<tr><td><code>CNAME</code></td><td><code>${domain}</code></td><td><code>${n.host}</code> ${copy(n.host)}</td></tr>`}
+    ${(n.ips ?? []).slice(0, 2).map((ip) => html`<tr><td><code>A</code></td><td><code>${domain}</code></td><td><code>${ip}</code> ${copy(ip)}</td></tr>`)}
+  </table></div>`)}<p class="hint">${t('domains.nodes.apex')}</p></div>`;
 
 export const views = {
   async ''() {
@@ -189,7 +195,7 @@ export const views = {
           <span class="tag ${live ? 'ok' : 'burn'}">${t(live ? 'domains.live' : ok ? 'domains.no_target' : 'domains.pending')}</span></div>
         ${(() => { const served = nodes.find((n) => n.url === info?.pointsTo); return html`<ul class="checks">
           <li class="${ok ? 'ok' : 'todo'}">${icon(ok ? 'check' : 'spark')}<span><b>${t(ok ? 'domains.check.txt.ok' : 'domains.check.txt.todo')}</b>${ok ? '' : html`<small><code>_webchain.${d.domain}</code> TXT <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></small>`}</span></li>
-          <li class="${served ? 'ok' : 'todo'}">${icon(served ? 'check' : 'spark')}<span><b>${served ? t('domains.check.point.ok', { node: served.host }) : t('domains.check.point.todo')}</b>${served ? '' : html`<small>${t('domains.nodes.help', { domain: d.domain })}</small>${nodeList(nodes)}`}</span></li>
+          <li class="${served ? 'ok' : 'todo'}">${icon(served ? 'check' : 'spark')}<span><b>${served ? t('domains.check.point.ok', { node: served.host }) : t('domains.check.point.todo')}</b>${served ? '' : html`<small>${t('domains.nodes.help', { domain: d.domain })}</small>${nodeList(nodes, d.domain)}`}</span></li>
           <li class="${served?.https ? 'ok' : 'todo'}">${icon(served?.https ? 'lock' : 'spark')}<span><b>${t(served?.https ? 'domains.check.https.ok' : served ? 'domains.check.https.no' : 'domains.check.https.wait', { node: served?.host ?? '' })}</b></span></li>
         </ul>`; })()}
         <form class="row" data-form="dpoint"><input type="hidden" name="domain" value="${d.domain}">${targetSelect(d.target)}<button class="${d.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>

@@ -38,7 +38,7 @@ export function startHttps({ dir, config, allowed, handler, log = () => {} }) {
 
   async function issueAcme(host) {
     let acme;
-    try { acme = (await import('acme-client')).default; } catch { throw new Error('falta el paquete acme-client: ejecuta "npm install acme-client" en la carpeta del nodo'); }
+    try { acme = (await import('acme-client')).default; } catch { throw new Error('falta el paquete acme-client: ejecuta "npm install" en la carpeta del nodo'); }
     const accountFile = path.join(store, 'account.pem');
     if (!fs.existsSync(accountFile)) fs.writeFileSync(accountFile, await acme.crypto.createPrivateKey(), { mode: 0o600 });
     const client = new acme.Client({ directoryUrl: typeof config.acme === 'string' && config.acme.startsWith('http') ? config.acme : acme.directory.letsencrypt.production, accountKey: fs.readFileSync(accountFile) });

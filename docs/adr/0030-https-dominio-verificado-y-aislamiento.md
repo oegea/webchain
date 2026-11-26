@@ -49,9 +49,15 @@ cuenta es del operador del nodo, no de quien añade el dominio. Si el operador n
 ninguno. No se usa uno ficticio. Lo que sí conviene saber es que todo certificado emitido queda en registros
 públicos de transparencia: que un dominio usa HTTPS es público, como ya lo es su DNS.
 
-**Dependencia.** La emisión real usa el paquete `acme-client`, que el nodo carga solo si está instalado
-(`npm install acme-client`). No se ha añadido a las dependencias del proyecto: instalarlo es una decisión del
-autor que queda pendiente. Sin él, el nodo arranca, lo indica en su registro y no emite certificados.
+**Dependencia.** La emisión usa el paquete `acme-client`, que es una dependencia del proyecto: se instala con
+el resto al preparar un nodo (`npm install`), sin ningún paso aparte. Es la tercera dependencia en ejecución,
+junto al intérprete y al compresor; se aceptó porque implementa un protocolo criptográfico que no conviene
+escribir a mano.
+
+**Qué registros crear.** La web no deja nada a la intuición: para cada nodo muestra los registros exactos, con
+tipo, nombre y valor, y un botón para copiar el valor. Para un subdominio, un CNAME hacia el nombre del nodo;
+para el dominio principal, que no admite CNAME, un registro A hacia la dirección del nodo (el nodo la averigua y
+la publica en `/_/api/nodes`).
 
 **Alternativa con proxy.** `webchain https <nombre> --proxy` no activa el HTTPS del nodo, sino que escribe la
 configuración de un proxy (Caddy) para ponerlo delante. El proxy pregunta al nodo (`/_/api/tls`) antes de pedir
@@ -130,8 +136,7 @@ consume, con un aviso expreso cuando va dirigida a la propia red (por ejemplo, u
 - Para quien publica, un dominio con HTTPS son tres pasos guiados y un registro CNAME; no ve un certificado.
 - El dominio depende del nodo al que se apunta: si ese nodo cae, el dominio deja de responder (la ruta en la
   red, no). Se puede apuntar a varios nodos con varios registros.
-- **La emisión con Let's Encrypt no se ha probado**: exige un nodo público con un dominio real, y el paquete que
-  la hace no está instalado. Está probado todo lo demás, en un nodo real y con certificados de prueba firmados
+- **La emisión con Let's Encrypt no se ha probado**: exige un nodo público con un dominio real. Está probado todo lo demás, en un nodo real y con certificados de prueba firmados
   por el propio nodo: que emite para su nombre y para el dominio verificado, que se niega para los demás, que
   guarda y reutiliza el certificado y que responde a la comprobación por HTTP. Hay que validarlo en el primer
   nodo público.

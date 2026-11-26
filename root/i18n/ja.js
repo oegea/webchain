@@ -1464,8 +1464,9 @@ export default {
   'domains.check.https.ok': '自動 HTTPS: {node} が証明書を自動で取得・更新します',
   'domains.check.https.no': 'HTTPS なし: ノード {node} は提供していません。提供しているノードに向けてください',
   'domains.check.https.wait': 'HTTPS: 向けた先のノードが提供します',
-  'domains.nodes.help': 'ノードを選び、DNS で {domain} からそのノードの名前に向けた CNAME レコードを作成してください(ルートドメインの場合は、ノードのアドレスを指定した A レコード)。そのノードがあなたのドメインを配信します。レコードを変更すれば、いつでも別のノードに切り替えられます。',
+  'domains.nodes.help': 'ノードを選び、{domain} 用に表示されたレコードを DNS プロバイダーにコピーしてください。そのノードがあなたのドメインを配信します。レコードを変更すれば、いつでもノードを切り替えられます。',
   'domains.nodes.https_help': '証明書のアップロードや更新は必要ありません。向けた先のノードが HTTPS を提供していれば、すべて任せられます。',
   'domains.nodes.https': '自動 HTTPS',
   'domains.nodes.nohttps': 'HTTPS なし',
+  'domains.nodes.apex': 'サブドメイン(www や shop など)は CNAME を使えますが、ルートドメインは A レコードしか使えないため、その場合は A レコードのみ表示されます。',
 };
