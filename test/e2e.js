@@ -209,6 +209,22 @@ async function main() {
   assert.equal((await api(B, 'domain/miweb.test')).service, null);
   assert.equal((await fetch(`${A.url}/_/api/tls?domain=miweb.test`)).status, 200);
   assert.equal((await fetch(`${A.url}/_/api/tls?domain=otro.test`)).status, 404);
+  // HTTPS automático: el proxy del nodo pregunta para qué dominios pedir certificado. Solo para el propio nodo y
+  // para los dominios verificados que apuntan a una app; nadie puede hacerle pedir certificados de dominios ajenos.
+  assert.equal((await fetch(`${A.url}/_/api/tls?domain=localhost`)).status, 200);
+  assert.equal((await fetch(`${B.url}/_/api/tls?domain=miweb.test`)).status, 404, 'B no ve el registro TXT: no pide certificado');
+  assert.deepEqual([(await status(A)).https, (await api(A, 'domain/miweb.test?fresh=1')).https], [false, false]);
+  const tmpNode = path.join(TMP, 'https-demo');
+  execFileSync('node', [BIN, '--dir', tmpNode, 'init', '--port', '9399'], { stdio: 'ignore' });
+  const said = execFileSync('node', [BIN, '--dir', tmpNode, 'https', 'Nodo.Example.com', '--email', 'ops@example.com'], { encoding: 'utf8' });
+  const caddy = fs.readFileSync(path.join(tmpNode, 'Caddyfile'), 'utf8');
+  assert.match(caddy, /ask http:\/\/127\.0\.0\.1:9399\/_\/api\/tls/);
+  assert.match(caddy, /on_demand/);
+  assert.match(caddy, /reverse_proxy 127\.0\.0\.1:9399/);
+  assert.match(caddy, /email ops@example\.com/);
+  const tmpConf = JSON.parse(fs.readFileSync(path.join(tmpNode, 'config.json'), 'utf8'));
+  assert.deepEqual([tmpConf.url, tmpConf.https, tmpConf.proxy, tmpConf.port], ['https://nodo.example.com', true, true, 9399]);
+  assert.match(said, /caddy run --config/);
   ok('el dominio abre la app solo donde el DNS confirma a la wallet que lo alquiló; una reclamación ajena no lo secuestra');
 
   step('Gobierno: los cambios los aprueban los stakers');

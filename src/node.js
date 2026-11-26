@@ -303,9 +303,11 @@ export async function startNode({ dir, log = console.log }) {
   const dnsCache = new Map(); // dominio → { at, wallets }
   const isCustomHost = (host) => host !== base.hostname && host !== 'localhost' && !net.isIP(host) && HOST.test(host);
 
-  async function domainWallets(host) {
+  async function domainWallets(host, fresh = false) {
     const hit = dnsCache.get(host);
-    if (hit && Date.now() - hit.at < (hit.wallets.length ? 300_000 : 60_000)) return hit.wallets;
+    // fresh: quien está añadiendo el dominio acaba de crear el registro y quiere verlo ya (como mucho, una consulta cada 5 s).
+    if (hit && Date.now() - hit.at < (fresh ? 5000 : hit.wallets.length ? 300_000 : 60_000)) return hit.wallets;
+    if (fresh) { try { config.dns = readJson(path.join(dir, 'config.json')).dns; } catch { /* se queda como estaba */ } }
     let lines = config.dns?.[host]; // registros fijados a mano en config.json, para pruebas en local
     if (!lines) { try { lines = (await dns.resolveTxt('_webchain.' + host)).map((r) => r.join('')); } catch { lines = []; } }
     const wallets = lines.map((l) => /^webchain=(w[0-9a-f]{64})$/.exec(String(l).trim())?.[1]).filter(Boolean);
@@ -435,7 +437,7 @@ export async function startNode({ dir, log = console.log }) {
       return json(res, 200, {
         chain: kernel.chain, token: kernel.token(), height: kernel.height, time: kernel.time, head: kernel.lastHash, results: kernel.results,
         genesisTime: kernel.genesis.time, founder: kernel.genesis.founder,
-        node: wallet.address, url: myUrl, peers: [...peers], pending: pool.size,
+        node: wallet.address, url: myUrl, https: !!config.https, peers: [...peers], pending: pool.size,
         validators: [...kernel.validators].map(([address, stake]) => ({ address, stake })), totalStake: kernel.totalStake,
         supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
       });
@@ -467,12 +469,15 @@ export async function startNode({ dir, log = console.log }) {
     }
     // Estado de un dominio: qué wallets publica su DNS y quién lo ha alquilado en la red.
     if (a === 'domain' && HOST.test(b ?? '')) {
-      const wallets = await domainWallets(b);
+      const wallets = await domainWallets(b, url.searchParams.has('fresh'));
       const claims = kernel.list(K.ROOT, `dom:${b}:`, 50).map(({ key, value }) => { const owner = key.slice(key.lastIndexOf(':') + 1); return { owner, ...value, live: !!liveClaim(value), verified: wallets.includes(owner) }; });
-      return json(res, 200, { domain: b, txt: wallets, record: `_webchain.${b}`, claims, service: await domainService(b), node: base.host });
+      return json(res, 200, { domain: b, txt: wallets, record: `_webchain.${b}`, claims, service: await domainService(b), node: base.host, https: !!config.https, withdrawn: isHidden('domain', b) });
     }
     // Para que un proxy con certificados automáticos sepa si debe pedir uno para ese dominio.
-    if (a === 'tls') return (await domainService(String(url.searchParams.get('domain') ?? '').toLowerCase())) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
+    if (a === 'tls') {
+      const asked = String(url.searchParams.get('domain') ?? '').toLowerCase();
+      return asked === base.hostname || (await domainService(asked)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
+    }
     if (a === 'resolve') {
       const service = resolveService(b ?? '');
       return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null, ...(service && isHidden('service', service) ? { hidden: true } : {}) });
@@ -544,12 +549,20 @@ export async function startNode({ dir, log = console.log }) {
 
   // Límite de peticiones por dirección de origen, en ventanas de 10 segundos. Evita que una sola máquina sature
   // el nodo. Los mensajes entre nodos tienen un margen mucho mayor que las peticiones de usuarios.
+  // Quién hace la petición. Si el operador ha puesto delante un proxy que da HTTPS ("proxy": true en config.json,
+  // lo hace `webchain https`), todas llegan desde esta misma máquina y la dirección real viene en una cabecera.
+  // Solo se confía en esa cabecera cuando la conexión viene de la propia máquina.
+  const clientOf = (req) => {
+    const direct = req.socket.remoteAddress ?? '';
+    if (!config.proxy || !/^(::1|::ffff:127\.|127\.)/.test(direct)) return direct;
+    return String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() || direct;
+  };
   const hits = new Map();
   setInterval(() => hits.clear(), 10_000).unref();
   function limited(req) {
     const path = req.url ?? '';
     const kind = path.startsWith('/_/p2p/') ? 'p2p' : path === '/_/api/tx' && req.method === 'POST' ? 'tx' : 'web';
-    const key = `${req.socket.remoteAddress}|${kind}`;
+    const key = `${clientOf(req)}|${kind}`;
     const n = (hits.get(key) ?? 0) + 1;
     hits.set(key, n);
     return n > (config.rate?.[kind] ?? K.RATE[kind]); // el operador puede ajustar sus límites en config.json ("rate")

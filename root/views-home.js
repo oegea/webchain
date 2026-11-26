@@ -176,15 +176,7 @@ export const views = {
       </div>`)}${myApps.length ? '' : html`<p class="hint">${t('names.no_apps')} <a href="#/apps">${t('home.publish_first')}</a></p>`}` : ''}
       <h2>${t('domains.title')}</h2>
       <p class="lead">${t('domains.lead')}</p>
-      <form class="card rent" data-form="domain">
-        <div class="search">${icon('globe')}<input name="domain" placeholder="${t('domains.placeholder')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
-        <div class="row">
-          <label class="field narrow"><span>${t('names.days')}</span><input name="days" type="number" min="1" max="365" value="30" required></label>
-          <label class="field"><span>${t('names.points_to')}</span>${targetSelect(null)}</label>
-          <label class="check"><input name="auto" type="checkbox" checked><span>${t('names.auto')}</span></label>
-          <button class="primary">${t('domains.rent')}</button>
-        </div>
-      </form>
+      <div class="card tip">${icon('globe')}<span><b>${t('domains.add.title')}</b> ${t('domains.add.how')}</span><button type="button" class="primary" data-act="addDomain">${icon('plus')} ${t('domains.add.title')}</button></div>
       <p class="hint">${t('domains.price', { price: money(p.domainDay ?? 50000) })}</p>
       ${help('help.domains')}
       ${myDomains.map((d) => { const info = dnsOf[d.domain]; const ok = info?.claims.some((c) => c.owner === me && c.verified); const live = ok && d.target; return html`<div class="card domain ${live ? '' : 'todo'}">
@@ -193,6 +185,7 @@ export const views = {
         ${ok ? '' : html`<div class="dns"><b>${t('domains.todo')}</b>
           <dl class="kv"><dt>TXT</dt><dd><code>_webchain.${d.domain}</code> → <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></dd>
           <dt>CNAME / A</dt><dd><code>${d.domain}</code> → <code>${location.hostname}</code><small>${t('domains.todo.help')}</small></dd></dl></div>`}
+        <p class="hint">${icon('lock')} ${t(st.S.https ? 'domains.https.yes' : 'domains.https.no', { node: location.hostname })} · CNAME <code>${d.domain}</code> → <code>${location.hostname}</code></p>
         <form class="row" data-form="dpoint"><input type="hidden" name="domain" value="${d.domain}">${targetSelect(d.target)}<button class="${d.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
         <div class="row"><button class="ghost small" data-act="dauto" data-domain="${d.domain}" data-auto="${d.auto ? '' : '1'}">${t(d.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="drenew" data-domain="${d.domain}">${t('names.add_days')}</button></div>
       </div>`; })}

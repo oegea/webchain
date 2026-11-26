@@ -37,6 +37,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0027](0027-trece-idiomas.md) | Trece idiomas, cargados bajo demanda | Vigente |
 | [0028](0028-buscador-stake-y-guia.md) | Buscador de la red, stake por tarjetas, nombres y dominios retirados, y guía con ejemplos probados | Vigente |
 | [0029](0029-capacidad-estilo-y-pulido.md) | Cuánto aguanta la red, cómo se escriben las páginas técnicas y un ritmo visual único | Vigente |
+| [0030](0030-https-dominio-verificado-y-aislamiento.md) | HTTPS automático en los nodos, dominio verificado antes de alquilarlo y aislamiento de apps comprobado | Vigente |
 
 ## Cómo añadir uno
 

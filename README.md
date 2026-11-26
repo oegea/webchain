@@ -154,6 +154,16 @@ A partir de ahí, desde la web: crear wallets, enviar, publicar apps, alquilar n
 proponer y votar cambios, y revisar el libro. La web trae ayuda para quien empieza (Ayuda), una explicación
 técnica con la referencia de la API (Cómo funciona por dentro) y una guía para crear apps. El CLI ofrece lo mismo (`webchain --help`, `--lang en`).
 
+### HTTPS
+
+```sh
+webchain https nodo.ejemplo.com --email yo@ejemplo.com   # escribe .webchain/Caddyfile y marca el nodo
+caddy run --config .webchain/Caddyfile                    # pide y renueva solo los certificados
+```
+
+El proxy da HTTPS al nodo y a cada dominio verificado que apunte a una app; antes de pedir un certificado pregunta
+al nodo si ese dominio le corresponde ([docs/adr/0030](docs/adr/0030-https-dominio-verificado-y-aislamiento.md)).
+
 ### Añadir nodos
 
 ```sh

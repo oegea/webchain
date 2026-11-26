@@ -363,6 +363,8 @@ async function proposeUpgrade() {
   await propose('upgrade', z.args, z.blob);
 }
 
+const cleanHost = (s) => String(s).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '');
+
 // ── Formularios de las páginas ──────────────────────────────────────────────
 export const forms = {
   async goto(v) {
@@ -484,6 +486,41 @@ export const acts = {
     if (!v) throw cancel();
     const r = await tx('root', 'unstake', { node: target, amount: parseAmount(v.amount) });
     note('ok', t('stake.out.done', { date: when(r.available) }));
+  },
+  async addDomain() {
+    await ensureActive();
+    const me = st.active.address;
+    const p = st.S.params;
+    // 1 · Qué dominio
+    const a = await ask({ title: t('domains.add.title'), step: [1, 3], text: t('domains.add.text'), ok: t('common.continue'),
+      fields: [{ name: 'domain', label: t('domains.add.field'), placeholder: t('domains.placeholder'), autofocus: true }],
+      validate: (x) => (/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(cleanHost(x.domain)) ? null : t('err.bad_domain')) });
+    if (!a) throw cancel();
+    const domain = cleanHost(a.domain);
+    // 2 · Demostrar que es tuyo: el nodo consulta el DNS en el momento. Sin el registro no se pasa de aquí.
+    const b = await ask({ title: t('domains.prove.title'), step: [2, 3], text: t('domains.prove.text', { domain }), ok: t('domains.prove.check'),
+      body: html`<dl class="kv dnsrec"><dt>${t('domains.rec.type')}</dt><dd><code>TXT</code></dd><dt>${t('domains.rec.name')}</dt><dd><code>_webchain.${domain}</code></dd>
+        <dt>${t('domains.rec.value')}</dt><dd><code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></dd></dl>
+        <p class="hint">${t('domains.prove.why')}</p>`,
+      validate: async () => {
+        const info = await node.api(`domain/${domain}?fresh=1`);
+        if (info.withdrawn) return t('err.withdrawn');
+        return info.txt.includes(me) ? null : t(info.txt.length ? 'domains.prove.other' : 'domains.prove.missing', { record: '_webchain.' + domain });
+      } });
+    if (!b) throw cancel();
+    // 3 · Alquilarlo y decidir a dónde lleva
+    const apps = (await directory()).filter((x) => x.owner === me);
+    const c = await ask({ title: t('domains.rent.title'), step: [3, 3], ok: t('domains.rent'),
+      text: t('domains.rent.text', { domain, price: money(p.domainDay ?? 50000) }),
+      body: html`<div class="card tip">${icon('lock')}<span>${t(st.S.https ? 'domains.https.yes' : 'domains.https.no', { node: location.hostname })}</span></div>`,
+      fields: [
+        { name: 'days', label: t('names.days'), type: 'number', value: '30' },
+        { name: 'target', label: t('names.points_to'), type: 'select', value: apps[0]?.id ?? '', options: [['', t('names.no_target')], ...apps.map((x) => [x.id, x.title ?? x.label])] },
+        { name: 'auto', label: t('names.auto'), type: 'check', value: true, optional: true },
+      ],
+      validate: (x) => (Number.isInteger(Number(x.days)) && Number(x.days) >= 1 && Number(x.days) <= 365 ? null : t('err.bad_days')) });
+    if (!c) throw cancel();
+    await tx('root', 'domain_rent', { domain, days: Number(c.days), auto: !!c.auto, ...(c.target ? { target: c.target } : {}) });
   },
   closeCase: async ({ id }) => { govNote(await tx('root', 'close', { id: Number(id) })); },
   withdraw: async () => { const r = await tx('root', 'withdraw', {}); note('ok', t('validators.withdrawn', { amount: money(r.withdrawn) })); },

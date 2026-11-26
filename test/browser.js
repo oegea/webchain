@@ -208,6 +208,26 @@ try {
   const club = await p.ev(`location.hash.split('/').pop()`);
   const before = (await api('account/' + principal.address)).balance;
   await p.go(BASE + '/' + club + '/'); await p.until(`document.querySelector('#join') && document.querySelector('#count').textContent.includes('0 socios')`, 'club abierto');
+  // Aislamiento: la app corre en un origen propio y vacío. No ve el almacenamiento del nodo (donde están las wallets)
+  // ni el de otras apps, aunque todas se sirvan desde la misma dirección.
+  const iso = await p.ev(`(() => {
+    const r = { origin: self.origin };
+    try { localStorage.setItem('x', '1'); r.localStorage = 'ACCESIBLE'; } catch { r.localStorage = 'bloqueado'; }
+    try { sessionStorage.setItem('x', '1'); r.sessionStorage = 'ACCESIBLE'; } catch { r.sessionStorage = 'bloqueado'; }
+    try { document.cookie = 'a=1'; r.cookies = document.cookie ? 'ACCESIBLE' : 'bloqueado'; } catch { r.cookies = 'bloqueado'; }
+    try { indexedDB.open('x'); r.indexedDB = 'ACCESIBLE'; } catch { r.indexedDB = 'bloqueado'; }
+    try { r.serviceWorker = navigator.serviceWorker ? 'ACCESIBLE' : 'bloqueado'; } catch { r.serviceWorker = 'bloqueado'; }
+    return r;
+  })()`);
+  const outside = await p.ev(`fetch('https://example.com/', { mode: 'no-cors' }).then(() => 'PERMITIDO', () => 'bloqueado')`);
+  log('aislamiento de una app: ' + Object.entries(iso).map(([k, v]) => k + ' ' + v).join(' · ') + ' · conexión a otro servidor ' + outside);
+  if (iso.origin !== 'null' || /ACCESIBLE|PERMITIDO/.test(JSON.stringify(iso) + outside)) throw new Error('una app no está aislada');
+  // Una app pide una operación que no es suya (una transferencia): la wallet avisa de quién lo pide.
+  await p.ev(`import('/_/client.js').then((wc) => { wc.request('transfer', { to: ${JSON.stringify("w" + "0" * 64)}, amount: 1 }, { service: 'root' }).catch(() => {}); })`);
+  const px = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
+  await px.until(`document.querySelector('.tip.warn') && document.querySelector('.signhead')`, 'aviso de operación del root'); await px.shot('M06b-operacion-root');
+  log('una app pide una operación que no es suya: la wallet muestra a quién va dirigida («' + (await px.text('.signhead b')) + '») y avisa: ' + (await px.text('.tip.warn')).replace(/\s+/g, ' ').slice(0, 140));
+  await px.click('#reject'); await sleep(600);
   await p.ev(`(() => { document.querySelector('#name').value = 'Oriol'; document.querySelector('#join').click(); })()`);
   const pw = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
   await pw.until(`document.querySelector('.card.pay')`, 'ventana de pago'); await pw.shot('M06-pago');
@@ -227,10 +247,23 @@ try {
   log('al volver, la app reconoce al socio leyendo su almacén: ' + await p.text('#hello'));
 
   // 8e · Dominio propio, ayuda, página técnica, sesión y sello
-  await p.go(BASE + '/#/names'); await p.until(`document.querySelector('form[data-form=domain]')`, 'dominios');
-  await p.ev(`(() => { const f = document.querySelector('form[data-form=domain]'); f.domain.value = 'https://MiWeb.test/'; f.target.selectedIndex = 1; f.requestSubmit(); })()`);
-  await p.until(`document.querySelector('.domain .dns')`, 'instrucciones de DNS'); await p.shot('N01-dominio');
-  log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · estado: ' + (await p.text('.domain .tag')) + ' · registros pedidos: ' + (await p.ev(`[...document.querySelectorAll('.dns dd')].map((d) => d.innerText.replace(/\\s+/g, ' ').slice(0, 90)).join(' ‖ ')`)));
+  await p.go(BASE + '/#/names'); await p.until(`document.querySelector('[data-act=addDomain]')`, 'dominios');
+  await p.click('[data-act=addDomain]'); await p.dlgTitle('Añadir un dominio'); await p.dlg({ domain: 'https://MiWeb.test/' });
+  await p.dlgTitle('Demuestra que es tuyo'); await p.shot('N01a-registro-txt');
+  log('añadir dominio, paso 2: ' + (await p.ev(`[...document.querySelectorAll('#dialog .dnsrec dd')].map((d) => d.innerText.trim().slice(0, 40)).join(' | ')`)));
+  await p.dlg({});
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('Todavía no veo')`, 'sin registro TXT no se pasa');
+  log('sin el registro en el DNS: ' + (await p.text('#dialog .err')).trim());
+  if ((await api('store/root?prefix=dom:')).items.length) throw new Error('se alquiló un dominio sin verificar');
+  // El "DNS" de la prueba: el registro TXT se fija en la configuración del nodo, que lo relee al comprobar.
+  const confFile = path.join(dirOf('a'), 'config.json');
+  fs.writeFileSync(confFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(confFile, 'utf8')), dns: { 'miweb.test': ['webchain=' + principal.address] } }));
+  await sleep(5200);
+  await p.dlg({}); await p.dlgTitle('Dominio verificado'); await p.shot('N01b-verificado');
+  log('con el registro: ' + (await p.text('#dialog h3')) + ' · ' + (await p.text('#dialog .tip')).replace(/\s+/g, ' '));
+  await p.dlg({ days: '30' });
+  await p.until(`document.querySelector('.domain .tag.ok')`, 'dominio en marcha'); await p.shot('N01-dominio');
+  log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · estado: ' + (await p.text('.domain .tag')) + ' · ' + (await p.ev(`document.querySelector('.domain .hint').innerText.replace(/\\s+/g, ' ')`)));
   await p.go(BASE + '/#/help'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
   log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));
   await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página técnica'); await p.shot('N03-tecnico');

@@ -124,6 +124,34 @@ if (!cmd || flags.help) {
   if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
   const { startNode } = await import('../src/node.js');
   await startNode({ dir });
+} else if (cmd === 'https') {
+  // Prepara HTTPS automático para este nodo: escribe la configuración de un proxy (Caddy) que pide y renueva solo
+  // los certificados de Let's Encrypt, para el nombre del nodo y para cada dominio verificado que apunte a una app.
+  if (!hasNode()) die(t('cli.https.no_node'));
+  const host = need(sub, 'domain').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const conf = readJson(file('config.json'));
+  const caddyfile = `# Generado por "webchain https ${host}". Ejecuta:  caddy run --config ${file('Caddyfile')}
+{
+${typeof flags.email === 'string' ? `\temail ${flags.email}\n` : ''}\ton_demand_tls {
+\t\task http://127.0.0.1:${conf.port}/_/api/tls
+\t}
+}
+
+# Cualquier dominio que llegue: solo se pide certificado si el nodo responde que le corresponde.
+https:// {
+\ttls {
+\t\ton_demand
+\t}
+\treverse_proxy 127.0.0.1:${conf.port}
+}
+
+http:// {
+\tredir https://{host}{uri} permanent
+}
+`;
+  fs.writeFileSync(file('Caddyfile'), caddyfile);
+  saveJson(file('config.json'), { ...conf, url: 'https://' + host, https: true, proxy: true });
+  say('cli.https', { host, file: file('Caddyfile') });
 } else if (cmd === 'status') {
   const s = await status();
   say('cli.status1', { chain: s.chain, height: s.height, validators: s.validators.length, peers: s.peers.length, token: `${s.token.name} (${s.token.symbol})` });

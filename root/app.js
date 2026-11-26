@@ -223,6 +223,8 @@ function signMode() {
     if (!identify && (typeof d.method !== 'string' || !d.args || typeof d.args !== 'object' || (d.value !== undefined && (!Number.isSafeInteger(d.value) || d.value <= 0)))) return;
     req = d;
     st.S = await node.status();
+    // Esta ventana no puede saber qué app la ha abierto: una app aislada no revela su dirección ni su origen. Por eso
+    // se muestra siempre a qué servicio va dirigida la operación y qué hace, que es lo que de verdad se firma.
     const names = (await node.list('name:', 'root', 1000)).filter((n) => n.value.target === req.service).map((n) => n.key.slice(5));
     for (const c of (await node.api('apps').catch(() => ({ apps: [] }))).apps) manifests.set(c.id, c);
     const appName = req.service === 'root' ? 'root' : manifests.get(req.service)?.title ?? names[0] ?? short(req.service);
