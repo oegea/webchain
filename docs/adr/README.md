@@ -36,6 +36,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0026](0026-endurecimiento.md) | Revisión de seguridad: lo que se podía abusar y cómo se cerró | Vigente |
 | [0027](0027-trece-idiomas.md) | Trece idiomas, cargados bajo demanda | Vigente |
 | [0028](0028-buscador-stake-y-guia.md) | Buscador de la red, stake por tarjetas, nombres y dominios retirados, y guía con ejemplos probados | Vigente |
+| [0029](0029-capacidad-estilo-y-pulido.md) | Cuánto aguanta la red, cómo se escriben las páginas técnicas y un ritmo visual único | Vigente |
 
 ## Cómo añadir uno
 

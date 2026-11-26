@@ -547,3 +547,44 @@ a.tool { display: inline-flex; align-items: center; justify-content: center; }
 a.nextpage { display: flex; flex-direction: column; gap: 6px; margin: 0; color: var(--fg); transition: transform .28s var(--ease), border-color .2s; }
 a.nextpage:hover { text-decoration: none; transform: translateY(-3px); border-color: var(--accent); }
 a.nextpage small { color: var(--muted); line-height: 1.45; }
+
+/* ══ Pulido: un mismo ritmo vertical y columnas que casan ══════════════════════
+   Hasta aquí cada componente traía su propio margen, y dos bloques seguidos quedaban pegados o desiguales.
+   Regla única: entre dos bloques de una página hay siempre la misma separación. */
+:root { --gap: 16px; }
+main :is(.card, .tiles, .apps, .nodes, .codebox, .help, .howto, .steps3, .results, .feed, .records, .search, .mystake, .tabs, .chips, .facts, table, .cta, pre)
+  + :is(.card, .tiles, .apps, .nodes, .codebox, .help, .howto, .steps3, .results, .feed, .records, .search, .mystake, .facts, pre) { margin-top: var(--gap); }
+main :is(p, .hint, .lead, ul, ol, h1) + :is(.card, .tiles, .apps, .nodes, .codebox, .help, .howto, .steps3, .results, .feed, .records, .mystake, .facts, pre) { margin-top: var(--gap); }
+main :is(.card, .tiles, .apps, .nodes, .codebox, .results, .feed, .records, .howto, .steps3, pre) + :is(p, .hint, ul, ol) { margin-top: 12px; }
+main .card.tip, main .help, main .codebox, main .search { margin-bottom: 0; }
+main .card.tip { margin-top: var(--gap); }
+/* Dentro de una rejilla, las tarjetas no llevan margen propio: la separación la pone la rejilla. */
+main :is(.nodes, .apps, .steps3, .tiles, .howto) > * { margin: 0; }
+.nodes { gap: var(--gap); align-items: stretch; }
+.apps, .tiles, .steps3 { gap: 14px; }
+.vnode { padding: 18px; gap: 10px; }
+.vnode > .row:first-child { min-height: 28px; }
+.vnode .cta { margin-top: auto; padding-top: 4px; }
+.vnode details, .vnode .facts3 { margin: 0; }
+.facts3.fixed { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.facts3.fixed > div { padding: 9px 10px; }
+.facts3.fixed b { font-size: 14.5px; line-height: 1.3; }
+.facts3.fixed b small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.mystake { align-items: center; }
+h2 + .hint { margin-top: -4px; }
+
+/* Páginas de lectura (guía, legal, ayuda, técnica, acerca de): texto, tablas, avisos y código comparten una
+   misma columna; el índice de apartados se queda a la derecha mientras se lee. */
+main.reading { display: grid; grid-template-columns: minmax(0, 760px); justify-content: start; }
+main.reading > *, main.reading > .legal > * { grid-column: 1; min-width: 0; }
+main.reading .legal { display: contents; }
+main.reading :is(p, li, .lead, .list, .doc p, .help p) { max-width: none; }
+main.reading .doc > :is(p, ul, ol) { line-height: 1.7; }
+main.reading .doc > p { margin: 12px 0; }
+main.reading table.ref td:first-child { width: 38%; }
+@media (min-width: 1040px) {
+  main.reading { grid-template-columns: minmax(0, 760px) 220px; column-gap: 44px; }
+  main.reading .chips.filter { grid-column: 2; grid-row: 1 / span 400; align-self: start; position: sticky; top: 84px; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--line); max-height: calc(100dvh - 110px); overflow-y: auto; }
+  main.reading .chips.filter a.chip { border: 0; background: none; box-shadow: none; border-radius: 8px; padding: 6px 10px; color: var(--muted); font-weight: 500; font-size: 13.5px; white-space: normal; line-height: 1.35; }
+  main.reading .chips.filter a.chip:hover { color: var(--accent); background: var(--soft); }
+}

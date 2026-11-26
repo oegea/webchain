@@ -148,6 +148,7 @@ document.addEventListener('input', (ev) => {
 });
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
+const READING = new Set(['dev', 'legal', 'help', 'tech', 'about']);
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
 const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title' };
 function paintChrome(view = paintChrome.view) {
@@ -195,6 +196,7 @@ async function refresh(animate = true) {
     const el = $('#view');
     lastRoute = location.hash;
     el.innerHTML = out(content);
+    el.classList.toggle('reading', READING.has(view)); // páginas de lectura: una sola columna de texto y el índice al lado
     paintChrome(view);
     if (entering) {
       el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');

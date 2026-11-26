@@ -69,15 +69,15 @@ export const views = {
       ${getLang() === 'es' ? '' : html`<p class="cite">${t('legal.lang_note')}</p>`}
       <div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/legal" data-scroll="legal-${id}">${i + 1}. ${t(`legal.${id}.title`)}</a>`)}</div>
 
-      <section class="doc" id="legal-what"><h2><span class="n">1</span>${t('legal.what.title')}</h2>${ps('legal.what', 3)}</section>
+      <section class="doc" id="legal-what"><h2><span class="n">1</span>${t('legal.what.title')}</h2>${ps('legal.what', 4)}</section>
 
       <section class="doc" id="legal-who"><h2><span class="n">2</span>${t('legal.who.title')}</h2><p>${t('legal.who.0')}</p>
         <div class="card flush"><table class="ref">${['author', 'operators', 'stakers', 'publishers', 'users'].map((k) => html`<tr><td><b>${t(`legal.who.${k}`)}</b></td><td class="wrap">${th(`legal.who.${k}.d`, { author })}</td></tr>`)}</table></div></section>
 
       <section class="doc" id="legal-token"><h2><span class="n">3</span>${t('legal.token.title')}</h2>${ps('legal.token', 2, { token: S.token.name })}
-        <h3>${t('legal.token.a.title')}</h3>${ps('legal.token.a', 2)}${cite('legal.token.a.cite')}
+        <h3>${t('legal.token.a.title')}</h3>${ps('legal.token.a', 3)}${cite('legal.token.a.cite')}
         <h3>${t('legal.token.b.title')}</h3>${ps('legal.token.b', 2)}
-        <ul class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.token.b.li${i}`)}</li>`)}</ul>${cite('legal.token.b.cite')}
+        <ul class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.token.b.li${i}`)}</li>`)}</ul><p>${t('legal.token.b.3')}</p>${cite('legal.token.b.cite')}
         <h3>${t('legal.token.c.title')}</h3>${ps('legal.token.c', 2)}</section>
 
       <section class="doc" id="legal-trade"><h2><span class="n">4</span>${t('legal.trade.title')}</h2>${ps('legal.trade', 4)}</section>
@@ -92,12 +92,12 @@ export const views = {
 
       <section class="doc" id="legal-resp"><h2><span class="n">7</span>${t('legal.resp.title')}</h2>
         <h3>${t('legal.resp.a.title')}</h3>${ps('legal.resp.a', 3, { author })}
-        <h3>${t('legal.resp.b.title')}</h3>${ps('legal.resp.b', 3, { author })}
+        <h3>${t('legal.resp.b.title')}</h3>${ps('legal.resp.b', 4, { author })}
         <div class="card tip">${icon('users')}<span><b>${t('legal.resp.now')}</b> ${t(share * 3 > 2 ? 'legal.resp.now.yes' : 'legal.resp.now.no', { pct: pct(byFounder, S.supply.staked) })}</span><a class="btn" href="#/network">${t('network.tab.validators')}</a></div>
         <h3>${t('legal.resp.c.title')}</h3>${ps('legal.resp.c', 2)}</section>
 
       <section class="doc" id="legal-data"><h2><span class="n">8</span>${t('legal.data.title')}</h2>${ps('legal.data', 4)}</section>
-      <section class="doc" id="legal-warranty"><h2><span class="n">9</span>${t('legal.warranty.title')}</h2>${ps('legal.warranty', 2)}</section>
+      <section class="doc" id="legal-warranty"><h2><span class="n">9</span>${t('legal.warranty.title')}</h2>${ps('legal.warranty', 3)}</section>
       <section class="doc" id="legal-changes"><h2><span class="n">10</span>${t('legal.changes.title')}</h2><p>${th('legal.changes.1', { v: S.root.version, gov: html`<a href="#/network/gov">${t('network.tab.gov')}</a>` })}</p></section>
     </div>`;
   },

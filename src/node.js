@@ -552,7 +552,7 @@ export async function startNode({ dir, log = console.log }) {
     const key = `${req.socket.remoteAddress}|${kind}`;
     const n = (hits.get(key) ?? 0) + 1;
     hits.set(key, n);
-    return n > K.RATE[kind];
+    return n > (config.rate?.[kind] ?? K.RATE[kind]); // el operador puede ajustar sus límites en config.json ("rate")
   }
 
   const server = http.createServer((req, res) => {
