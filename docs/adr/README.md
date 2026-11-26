@@ -44,6 +44,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0034](0034-valores-de-fabrica.md) | Valores de fábrica de una red nueva: cuántos tokens, cuánto stake y por qué | Vigente |
 | [0035](0035-parada-de-emergencia.md) | Parada de emergencia y niveles de actuación | Vigente |
 | [0036](0036-borrado-de-contenido.md) | Borrado de contenido sin romper el libro | Vigente |
+| [0037](0037-libertad-y-limites.md) | Libertad y límites: la posición del proyecto sobre moderación | Vigente |
 
 ## Cómo añadir uno
 

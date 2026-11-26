@@ -6,8 +6,8 @@ import * as V from './vault.js';
 import * as zip from './zip.js';
 import { t } from './i18n.js';
 import { nodeList } from './views-home.js';
-import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
-import { statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
+import { appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -434,6 +434,21 @@ export const acts = {
   proposeToken,
   proposeUpgrade,
   // Parada de emergencia: detener la red unas horas. Exige un motivo desarrollado: es una medida excepcional.
+  // Elegir a qué app lleva un nombre o un dominio: se ven las apps propias, con su icono, su título y su dirección.
+  async pickTarget({ what, id, current }) {
+    await ensureActive();
+    const me = st.active.address;
+    const apps = (await directory()).filter((x) => x.owner === me);
+    const option = (value, inner) => html`<label class="pick"><input type="radio" name="target" value="${value}" ${value === (current ?? '') ? raw('checked') : ''}>${inner}</label>`;
+    const v = await ask({
+      title: t('pick.title', { what: id }), text: t(apps.length ? 'pick.text' : 'pick.none'), ok: t('common.save'),
+      body: html`<div class="picks">${apps.map((a) => option(a.id, html`${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${a.description ?? (a.names.length ? `${location.host}/${a.names[0]}` : t('apps.unnamed'))}</small></span>`))}
+        ${option('', html`<span class="what"><b>${t('names.no_target')}</b><small>${t('pick.no_target.help')}</small></span>`)}</div>`,
+    });
+    if (!v) throw cancel();
+    if ((v.target ?? '') === (current ?? '')) return;
+    await tx('root', what === 'domain' ? 'domain_point' : 'name_point', { [what === 'domain' ? 'domain' : 'name']: id, target: v.target || null });
+  },
   async proposeHalt() {
     await ensureActive();
     const p = st.S.params, vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };

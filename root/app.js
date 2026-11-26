@@ -170,9 +170,9 @@ let news; // ¿hay un blog de novedades publicado en esta red?
 // El blog es una app aislada y no ve las preferencias guardadas: se le pasan en la dirección.
 const blogHref = (hash = '') => `/blog/?lang=${getLang()}${prefs.get('wc.theme') ? '&theme=' + prefs.get('wc.theme') : ''}${hash}`;
 window.blogHref = blogHref;
-const READING = new Set(['dev', 'legal', 'help', 'tech', 'about']);
+const READING = new Set(['dev', 'legal', 'help', 'tech', 'about', 'principles']);
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title', api: 'api.title' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', principles: 'prin.title', domain: 'nav.names', about: 'about.title', legal: 'legal.title', find: 'find.title', api: 'api.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a[data-nav]')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }

@@ -155,9 +155,11 @@ try {
   await p.ev(`(() => { const i = document.querySelector('#name-input'); i.value = 'visitas'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await p.until(`document.querySelector('#name-status').textContent.includes('está libre')`, 'disponibilidad'); const avail = await p.text('#name-status'); await p.shot('n07-nombres');
   await p.ev(`document.querySelector('form[data-form=rent]').requestSubmit()`); await p.noteHas('Hecho');
-  await p.until(`document.querySelector('form[data-form=point] select')`, 'nombre propio');
-  await p.ev(`(() => { const f = document.querySelector('form[data-form=point]'); f.target.selectedIndex = 1; f.requestSubmit(); })()`);
-  await p.until(`document.querySelector('form[data-form=point] option[selected]:not([value=""])')`, 'apuntado');
+  await p.until(`!!document.querySelector('.card.name [data-act=pickTarget]')`, 'nombre propio');
+  await p.click('.card.name [data-act=pickTarget]'); await p.until(`document.querySelector('#dialog').open && document.querySelectorAll('#dialog .pick').length >= 2`, 'selector de app'); await p.shot('T01-elegir-app');
+  log('elegir a qué app lleva un nombre: ' + (await p.ev(`[...document.querySelectorAll('#dialog .pick .what b')].map((b) => b.innerText).join(' | ')`)));
+  await p.ev(`(() => { const d = document.querySelector('#dialog'); d.querySelector('.pick input:not([value=""])').checked = true; d.querySelector('form').requestSubmit(d.querySelector('[data-ok]')); })()`);
+  await p.until(`!!document.querySelector('.card.name .target .person')`, 'apuntado');
   log('nombre: ' + avail);
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('#apps .app')`, 'portada con apps'); await p.shot('n08-inicio');
   log('portada: "' + await p.text('.go h1') + '" · apps: ' + (await p.text('#apps')).replace(/\n/g, ' '));
@@ -266,7 +268,9 @@ try {
   log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · comprobaciones: ' + (await p.ev(`[...document.querySelectorAll('.domain .checks > li')].map((li) => (li.classList.contains('ok') ? '✓ ' : '· ') + li.querySelector('b').innerText).join(' ‖ ')`)));
   await p.go(BASE + '/#/help'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
   log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));
-  await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página técnica'); await p.shot('N03-tecnico');
+  await p.go(BASE + '/#/principles'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página de principios'); await p.shot('T02-principios');
+  log('principios: ' + (await p.ev(`[...document.querySelectorAll('.doc h2')].map((h) => h.innerText.replace(/^\\d+\\s*/, '')).join(' ‖ ')`)));
+  await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 8`, 'página técnica'); await p.shot('N03-tecnico');
   log('técnico: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · puntos de la API: ' + (await p.ev(`document.querySelectorAll('.doc:nth-of-type(5) table tr').length`)));
   await p.go(BASE + '/?recarga=1'); await p.until(`document.querySelector('#who')?.innerText.includes('Principal')`, 'sesión tras recargar');
   log('tras recargar la página, la wallet sigue desbloqueada (sesión de pestaña): ' + (await p.text('#who')).replace(/\n/g, ' '));
@@ -518,6 +522,15 @@ try {
   await p.send('Emulation.clearDeviceMetricsOverride');
   log('tarjetas de wallet con algo fuera de su recuadro, por ancho de ventana → ' + cards.join(' · '));
   log('números que se salen de su caja (escritorio): ' + (overflow.length ? overflow.join(' ‖ ') : 'ninguno'));
+
+  // En el buscador, un dominio abre su propia ficha (no la de la wallet que lo alquila).
+  await p.go(BASE + '/#/find'); await p.until(`!!document.querySelector('.res')`, 'buscador');
+  const domHref = await p.ev(`document.querySelector('.res[data-kind=domain] .main')?.getAttribute('href') ?? ''`);
+  if (domHref) {
+    if (!domHref.startsWith('#/domain/')) throw new Error('un dominio del buscador no lleva a su ficha: ' + domHref);
+    await p.ev(`location.hash = ${JSON.stringify(domHref)}`); await p.until(`!!document.querySelector('dl.kv') && document.querySelector('h1').innerText.includes('.')`, 'ficha del dominio'); await p.shot('T03-dominio');
+    log('ficha de dominio: ' + (await p.ev(`document.querySelector('h1').innerText + ' → ' + document.querySelector('dl.kv').innerText.replace(/\\s+/g, ' ').slice(0, 200)`)));
+  } else log('ficha de dominio: no hay dominios en esta prueba');
 
   // Parada de emergencia, desde la web. Va casi al final: a partir de aquí la red no admite operaciones.
   if (!(await p.ev(`document.querySelector('#who').innerText.includes('Fundadora')`))) {

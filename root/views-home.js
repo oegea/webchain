@@ -76,7 +76,7 @@ export const views = {
           <h1>${t('welcome.title')}</h1>
           <p class="lead">${t('welcome.lead')}</p>
           <div class="cta"><button class="primary big" data-act="create">${t('welcome.create')}</button><button class="ghost big" data-act="have">${t('welcome.have')}</button></div>
-          <small>${t('welcome.small')}</small>
+          <small>${t('welcome.small')} <a href="#/principles">${t('welcome.principles')}</a></small>
         </section>
         <h2>${t('welcome.how')}</h2>${steps3('welcome.step', { n: num(S.validators.length) })}
         <h2>${t('welcome.basis')}</h2>
@@ -175,8 +175,10 @@ export const views = {
     const myDomains = me ? (await node.list('dom:', 'root', 1000)).filter((d) => d.key.endsWith(':' + me)).map((d) => ({ domain: d.key.slice(4, -(me.length + 1)), ...d.value })).filter((d) => d.expires > Date.now() || d.auto) : [];
     const nodes = myDomains.length ? (await node.api('nodes').catch(() => ({ nodes: [] }))).nodes : [];
     const dnsOf = Object.fromEntries(await Promise.all(myDomains.map(async (d) => [d.domain, await node.api('domain/' + d.domain).catch(() => null)])));
-    const targetSelect = (current) => html`<select name="target" aria-label="${t('names.points_to')}"><option value="">${t('names.no_target')}</option>${myApps.map((a) => html`<option value="${a.id}" ${current === a.id ? raw('selected') : ''}>${a.label}</option>`)}
-      ${current && !myApps.some((a) => a.id === current) ? html`<option value="${current}" selected>${short(current)}</option>` : ''}</select>`;
+    // A dónde lleva un nombre o un dominio: la app, con su icono y su título, y un botón para elegir otra.
+    const targetPick = (what, id, current) => html`<div class="row target">
+      ${current ? html`<span class="grow">${t('names.goes_to')} ${appLink(current)}</span>` : html`<span class="grow neg">${t('names.unpointed')}</span>`}
+      <button type="button" class="${current ? 'ghost' : 'primary'} small" data-act="pickTarget" data-what="${what}" data-id="${id}" data-current="${current ?? ''}">${t(current ? 'names.change_target' : 'names.choose_target')}</button></div>`;
     return html`
       <h1>${t('nav.names')}</h1><p class="lead">${th('names.lead', { url: html`<code>${location.host}/${t('names.example')}</code>` })}</p>
       <form class="card rent" data-form="rent">
@@ -192,10 +194,7 @@ export const views = {
       ${help('help.names')}
       ${mine.length ? html`<h2>${t('names.yours')}</h2>${mine.map((n) => html`<div class="card name ${n.target ? '' : 'todo'}">
         <div class="what"><a href="/${n.name}/"><b>${location.host}/${n.name}</b></a><small>${t('names.until', { date: day(n.expires) })} · ${t(n.auto ? 'names.renews' : 'names.no_renew')}${n.target ? '' : html` · <b class="neg">${t('names.unpointed')}</b>`}</small></div>
-        <form class="row" data-form="point"><input type="hidden" name="name" value="${n.name}">
-          <select name="target" aria-label="${t('names.points_to')}"><option value="">${t('names.no_target')}</option>${myApps.map((a) => html`<option value="${a.id}" ${n.target === a.id ? raw('selected') : ''}>${a.label === n.name ? short(a.id) : a.label}</option>`)}
-          ${n.target && !myApps.some((a) => a.id === n.target) ? html`<option value="${n.target}" selected>${short(n.target)}</option>` : ''}</select>
-          <button class="${n.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
+        ${targetPick('name', n.name, n.target)}
         <div class="row"><button class="ghost small" data-act="auto" data-name="${n.name}" data-auto="${n.auto ? '' : '1'}">${t(n.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="renew" data-name="${n.name}">${t('names.add_days')}</button></div>
       </div>`)}${myApps.length ? '' : html`<p class="hint">${t('names.no_apps')} <a href="#/apps">${t('home.publish_first')}</a></p>`}` : ''}
       <h2>${t('domains.title')}</h2>
@@ -211,7 +210,7 @@ export const views = {
           <li class="${served ? 'ok' : 'todo'}">${icon(served ? 'check' : 'spark')}<span><b>${served ? t('domains.check.point.ok', { node: served.host }) : t('domains.check.point.todo')}</b>${served ? '' : html`<small>${t('domains.nodes.help', { domain: d.domain })}</small>${nodeList(nodes, d.domain)}`}</span></li>
           <li class="${served?.https ? 'ok' : 'todo'}">${icon(served?.https ? 'lock' : 'spark')}<span><b>${t(served?.https ? 'domains.check.https.ok' : served ? 'domains.check.https.no' : 'domains.check.https.wait', { node: served?.host ?? '' })}</b></span></li>
         </ul>`; })()}
-        <form class="row" data-form="dpoint"><input type="hidden" name="domain" value="${d.domain}">${targetSelect(d.target)}<button class="${d.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
+        ${targetPick('domain', d.domain, d.target)}
         <div class="row"><button class="ghost small" data-act="dauto" data-domain="${d.domain}" data-auto="${d.auto ? '' : '1'}">${t(d.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="drenew" data-domain="${d.domain}">${t('names.add_days')}</button></div>
       </div>`; })}
       <h2>${t('names.all')}</h2>
@@ -247,5 +246,23 @@ export const views = {
     : html`<div class="card empty">${t('store.empty')}</div>`}
       <p><a class="hint" href="/_/api/store/${id}?limit=1000" target="_blank" rel="noopener">${icon('file')} ${t('ledger.raw')}</a></p>`;
   },
+};
+// La ficha de un dominio: de quién es, a qué app lleva, hasta cuándo y si ya funciona.
+views.domain = async (host) => {
+  const info = await node.api(`domain/${encodeURIComponent(host)}?fresh=1`).catch(() => null);
+  const claims = (info?.claims ?? []).filter((c) => c.live);
+  if (!info || !claims.length) return notFound();
+  await directory();
+  return html`${crumbs([[t('nav.names'), '#/names'], [host]])}
+    <h1>${host}</h1>
+    ${info.withdrawn ? html`<div class="card tip warn">${icon('shield')}<span>${t('mod.gone.domain')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
+    ${claims.map((c) => html`<div class="card"><dl class="kv">
+      <dt>${t('domain.owner')}</dt><dd>${who(c.owner)}</dd>
+      <dt>${t('names.goes_to')}</dt><dd>${c.target ? appLink(c.target) : t('names.unpointed')}</dd>
+      <dt>${t('domain.until')}</dt><dd>${day(c.expires)} · ${t(c.auto ? 'names.renews' : 'names.no_renew')}</dd>
+      <dt>${t('domain.verified')}</dt><dd><span class="tag ${c.verified ? 'ok' : 'burn'}">${t(c.verified ? 'domain.verified.yes' : 'domain.verified.no')}</span></dd>
+      <dt>${t('domain.served')}</dt><dd>${info.pointsTo ? html`<span class="tag ok">${t('domain.served.yes')}</span> <code>${info.pointsTo}</code>` : html`<span class="tag">${t('domain.served.no')}</span>`}</dd></dl>
+      ${c.verified && c.target && info.pointsTo ? html`<div class="cta"><a class="btn primary" href="//${host}/" target="_blank" rel="noopener">${t('domain.open', { host })}</a></div>` : ''}</div>`)}
+    ${info.withdrawn ? '' : html`<p class="hint"><a href="#/network/mod" data-act="report" data-kind="domain" data-id="${host}">${icon('shield')} ${t('mod.report.domain')}</a></p>`}`;
 };
 views.service = views.app;

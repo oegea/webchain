@@ -14,8 +14,9 @@ const API = [
   ['GET', 'tx/<huella>', 'tx'], ['GET', 'activity?address=|service=', 'activity'], ['GET', 'ledger?account=&before=', 'ledger'], ['POST', 'tx', 'send'],
 ];
 // Las páginas de consulta comparten una barra: ayuda, cómo funciona por dentro, crear una app y la API.
-export const docTabs = (cur) => html`<div class="tabs">${[['help', 'help.title'], ['tech', 'tech.title'], ['dev', 'dev.title'], ['api', 'api.title']].map(([id, key]) => html`<a href="#/${id}" class="${id === cur ? 'on' : ''}">${t(key)}</a>`)}</div>`;
+export const docTabs = (cur) => html`<div class="tabs">${[['help', 'help.title'], ['principles', 'prin.title'], ['tech', 'tech.title'], ['dev', 'dev.title'], ['api', 'api.title']].map(([id, key]) => html`<a href="#/${id}" class="${id === cur ? 'on' : ''}">${t(key)}</a>`)}</div>`;
 const sec = (n, title, body) => html`<section class="doc"><h2><span class="n">${n}</span>${title}</h2>${body}</section>`;
+const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
 const li = (prefix, n, vars) => html`<ul class="list">${Array.from({ length: n }, (_, i) => html`<li>${th(`${prefix}.${i + 1}`, vars)}</li>`)}</ul>`;
 
 export const views = {
@@ -65,7 +66,6 @@ export const views = {
     const share = S.supply.staked ? byFounder / S.supply.staked : 0;
     const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
     const cite = (key) => html`<p class="cite">${t(key)}</p>`;
-    const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
     const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
     const [stmt, nodes] = await Promise.all([statementOf(S.node), node.get('validators', 'root')]);
     const mine = st.active && st.active.address in (nodes ?? {}) ? st.active.address : null; // la wallet activa es la de un nodo
@@ -100,7 +100,7 @@ export const views = {
       <section class="doc" id="legal-takedown"><h2><span class="n">6</span>${t('legal.takedown.title')}</h2>${ps('legal.takedown', 2)}
         <ol class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.takedown.li${i}`, { deposit: money(S.params.reportDeposit ?? 1000000), days: S.params.flagDays ?? 3 })}</li>`)}</ol>
         ${ps('legal.takedown.more', 3)}
-        <h3 id="legal-levels">${t('legal.act.title')}</h3><p>${t('legal.act.0')}</p>
+        <h3 id="legal-levels">${t('legal.act.title')}</h3><p>${t('legal.act.0')}</p><p>${th('legal.act.why', { link: html`<a href="#/principles">${t('prin.title')}</a>` })}</p>
         ${[1, 2, 3, 4].map((i) => html`<h4>${i}. ${t(`legal.act.${i}.title`)}</h4><p>${t(`legal.act.${i}.text`, { hours: S.params.haltHours ?? 2, extend: S.params.haltExtendHours ?? 24, wait: S.params.haltCooldownHours ?? 24, days: S.params.flagDays ?? 3 })}</p>`)}
         <p>${t('legal.act.limits')}</p>
         ${cite('legal.takedown.cite')}
@@ -120,6 +120,23 @@ export const views = {
     </div>`;
   },
 
+  // La posición del proyecto sobre la libertad de expresión y sobre sus límites.
+  async principles() {
+    const S = st.S, p = S.params;
+    const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
+    return html`
+      ${docTabs('principles')}
+      <h1>${t('prin.title')}</h1><p class="lead">${t('prin.lead')}</p>
+      ${sec(1, t('prin.side'), ps('prin.side', 3))}
+      ${sec(2, t('prin.why'), html`<p>${t('prin.why.0')}</p><ol class="list">${[1, 2, 3].map((i) => html`<li>${t(`prin.why.li${i}`)}</li>`)}</ol><p>${t('prin.why.end')}</p>`)}
+      ${sec(3, t('prin.never'), ps('prin.never', 2))}
+      ${sec(4, t('prin.levels'), html`<p>${t('prin.levels.0')}</p><ol class="list">${[1, 2, 3, 4].map((i) => html`<li><b>${t(`legal.act.${i}.title`)}.</b> ${t(`prin.levels.li${i}`, vars)}</li>`)}</ol>
+        <div class="cta"><a class="btn" href="#/legal">${t('prin.levels.more')}</a><a class="btn" href="#/network/mod">${t('legal.takedown.cta')}</a></div>`)}
+      ${sec(5, t('prin.laws'), ps('prin.laws', 3))}
+      ${sec(6, t('prin.lines'), ps('prin.lines', 2))}
+      ${sec(7, t('prin.guard'), html`<p>${t('prin.guard.0')}</p>${li('prin.guard', 5, vars)}`)}`;
+  },
+
   async tech() {
     const S = st.S;
     const adr = (n, label) => html`<a href="${REPO}/blob/main/docs/adr/${n}.md" target="_blank" rel="noopener">${label}</a>`;
@@ -133,11 +150,12 @@ export const views = {
       ${sec(2, t('tech.life'), html`<ol class="list">${[1, 2, 3, 4, 5, 6].map((i) => html`<li>${t(`tech.life.${i}`, { n: num(S.validators.length) })}</li>`)}</ol>`)}
       ${sec(3, t('tech.same'), html`<p>${t('tech.same.0')}</p>${li('tech.same', 4, { gas: num(S.params.gasLimit) })}`)}
       ${sec(4, t('tech.verify'), li('tech.verify', 4, { ledger: html`<a href="#/ledger/supply">${t('ledger.tab.supply')}</a>` }))}
-      ${sec(5, t('tech.api'), html`<p>${th('tech.api.0', { base: html`<code>${location.origin}/_/api/</code>` })}</p>
+      ${sec(5, t('tech.erase'), html`${ps('tech.erase', 4)}<p class="hint">${adr('0036-borrado-de-contenido', t('tech.adr.erase'))} · ${adr('0035-parada-de-emergencia', t('tech.adr.halt'))}</p>`)}
+      ${sec(6, t('tech.api'), html`<p>${th('tech.api.0', { base: html`<code>${location.origin}/_/api/</code>` })}</p>
         <div class="card flush"><table class="ref">${API.map(([verb, path, key]) => html`<tr><td><span class="tag">${verb}</span> ${verb === 'GET' && !path.includes('<') ? html`<a href="/_/api/${path.split('?')[0]}" target="_blank" rel="noopener"><code>${path}</code></a>` : html`<code>${path}</code>`}</td><td class="wrap">${t('tech.api.' + key)}</td></tr>`)}</table></div>
         <p class="hint">${t('tech.api.note')}</p>`)}
-      ${sec(6, t('tech.limits'), html`<p>${t('tech.limits.0')}</p>${li('tech.limits', 5)}`)}
-      ${sec(7, t('tech.read'), html`<div class="options">
+      ${sec(7, t('tech.limits'), html`<p>${t('tech.limits.0')}</p>${li('tech.limits', 5)}`)}
+      ${sec(8, t('tech.read'), html`<div class="options">
         <a class="option" href="${REPO}/blob/main/docs/adr/README.md" target="_blank" rel="noopener">${icon('file')}<b>${t('tech.read.adr')}</b><small>${t('tech.read.adr.d')}</small></a>
         <a class="option" href="${REPO}/blob/main/docs/adr/0018-riesgos-y-deuda.md" target="_blank" rel="noopener">${icon('shield')}<b>${t('tech.read.risks')}</b><small>${t('tech.read.risks.d')}</small></a>
         <a class="option" href="${REPO}" target="_blank" rel="noopener">${icon('grid')}<b>${t('tech.read.code')}</b><small>${t('tech.read.code.d')}</small></a>
