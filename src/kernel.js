@@ -51,7 +51,10 @@ export const resultsOf = (prev, fx) => sha256(prev + canonical({
 const needRecord = () => Object.assign(new Error('falta contenido para volver a ejecutar el bloque'), { needRecord: true });
 
 export class Kernel {
-  constructor(genesis) {
+  constructor(genesis, from = null) {
+    // Copia de un núcleo en marcha (ver fork): comparte lo inmutable y duplica el estado.
+    if (from) { Object.assign(this, from); this.kv = new Map(from.kv); this.blobs = new Map(from.blobs); return; }
+    this.sigOk = new Set(); // huellas de operaciones cuya firma ya se comprobó (la huella incluye la firma)
     this.genesis = genesis;
     this.chain = genesis.chain;
     this.kv = new Map(); // "<almacén>/<clave>" → JSON
@@ -84,6 +87,11 @@ export class Kernel {
     this.validators = this.#validators();
     this.prevValidators = this.validators;
   }
+
+  /** Una copia independiente del estado actual, para comprobar bloques sin comprometerse a ellos. */
+  fork() { return new Kernel(this.genesis, this); }
+  /** Anota que la firma de una operación ya se comprobó, para no repetirlo al ejecutar el bloque. */
+  trustSig(hash) { if (this.sigOk.size > 200_000) this.sigOk.clear(); this.sigOk.add(hash); }
 
   // ── Lecturas ──────────────────────────────────────────────────────────────
 
@@ -255,7 +263,7 @@ export class Kernel {
         const hash = txHash(tx);
         if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw invalid('tx_too_big');
         if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === ROOT)) throw invalid('bad_tx');
-        if (!verifyTx(this.chain, tx)) throw invalid('bad_signature');
+        if (!this.sigOk.has(hash) && !verifyTx(this.chain, tx)) throw invalid('bad_signature');
         const nonce = getJ(`k/nonce:${tx.from}`) ?? 0;
         if (tx.nonce !== nonce + 1) throw invalid('bad_nonce', { expected: nonce + 1 });
         const maxFee = this.maxFee(p, tx.service);

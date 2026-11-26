@@ -53,7 +53,13 @@ export class Consensus {
     this.#startRound(0);
   }
 
-  onTx() { this.#tryPropose(); this.#arm('propose'); }
+  // Proponer se aplaza al final de la vuelta en curso: las operaciones que llegan juntas entran en un mismo bloque,
+  // en vez de una por bloque. No añade espera: es el mismo instante, después de leer lo que ya había llegado.
+  onTx() {
+    if (this.txSoon) return;
+    this.txSoon = true;
+    setImmediate(() => { this.txSoon = false; this.#tryPropose(); this.#arm('propose'); });
+  }
 
   #startRound(r) {
     this.round = r;

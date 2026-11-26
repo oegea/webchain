@@ -40,13 +40,38 @@ function readBody(req, max) {
   });
 }
 
-async function fetchJson(url, body, timeout = 4000) {
+// Rangos que no son internet: la propia máquina, redes privadas, enlace local, CGNAT, multidifusión.
+export function privateAddress(ip) {
+  const v4 = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  if (net.isIPv4(v4)) {
+    const [a, b] = v4.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const x = ip.toLowerCase();
+  return x === '::' || x === '::1' || x.startsWith('fc') || x.startsWith('fd') || /^fe[89ab]/.test(x) || x.startsWith('ff');
+}
+/** ¿Lleva esta dirección a una máquina de internet (y no a la red interna de quien hace la petición)? */
+export async function isPublicUrl(url) {
+  try {
+    const u = new URL(url);
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return false;
+    const host = u.hostname.replace(/^\[|\]$/g, '');
+    const addrs = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true });
+    return addrs.length > 0 && addrs.every((a) => !privateAddress(a.address));
+  } catch { return false; }
+}
+
+async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024) {
   const res = await fetch(url, {
+    redirect: 'error', // un nodo no sigue redirecciones: no se le puede llevar a otro destino
     signal: AbortSignal.timeout(timeout),
     ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new Error('respuesta demasiado grande');
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > maxBytes) throw new Error('respuesta demasiado grande');
+  return JSON.parse(buf.toString('utf8'));
 }
 
 export async function startNode({ dir, log = console.log }) {
@@ -265,6 +290,7 @@ export async function startNode({ dir, log = console.log }) {
     if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw fail(400, 'tx_too_big');
     if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
     if (!verifyTx(kernel.chain, tx)) throw fail(400, 'bad_signature');
+    kernel.trustSig(hash);
     let pending = 0;
     for (const t of pool.values()) if (t.from === tx.from) pending += 1;
     if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
@@ -298,8 +324,7 @@ export async function startNode({ dir, log = console.log }) {
   // Reproduce, sobre un núcleo aparte, el libro propio más los bloques ofrecidos, y dice si queda algo sin justificar.
   function stagedCheck(recs) {
     try {
-      const k = new Kernel(kernel.genesis);
-      for (const line of lines) { const { block, commit: cm, fx } = JSON.parse(line); k.commit(block, k.validate(block, { checkTime: false, fx }), cm); }
+      const k = kernel.fork();
       for (const { block, commit: cm, fx } of recs) {
         if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return `bloque ${block.height} sin firmas válidas`;
         k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
@@ -312,7 +337,8 @@ export async function startNode({ dir, log = console.log }) {
     syncing = true;
     try {
       for (;;) {
-        const batch = await fetchJson(`${peer}/_/p2p/blocks?from=${kernel.height + 1}`, null, 15_000);
+        const ask = () => fetchJson(`${peer}/_/p2p/blocks?from=${kernel.height + 1}`, null, 15_000);
+        const batch = await ask().catch(() => ask()); // aplicar un lote lleva segundos y la conexión puede haber caducado
         let progressed = false;
         for (const rec of batch) {
           const { block, commit: cm, fx } = rec;
@@ -357,12 +383,29 @@ export async function startNode({ dir, log = console.log }) {
   // Antes de aceptar un par se comprueba que responde y que es de esta misma red: así nadie puede hacer que
   // este nodo envíe mensajes a direcciones arbitrarias con solo anunciarlas.
   const checking = new Set();
+  const tried = new Map(); // dirección → cuándo se comprobó por última vez
+  let probes = 0, probeWindow = 0;
+  let localNet = false; // este nodo vive en una red local (pruebas): entonces sus pares también pueden
+  isPublicUrl(myUrl).then((pub) => { localNet = !pub || !!config.localPeers; });
   async function verifyPeer(url) {
     let clean;
     try { const u = new URL(url); clean = u.origin + u.pathname.replace(/\/$/, ''); } catch { return; }
     if (clean === myUrl || peers.has(clean) || checking.has(clean) || peers.size >= 64 || checking.size >= 16) return;
+    // Cualquiera puede decirle a este nodo «soy un nodo, estoy en tal dirección». Para que eso no sirva para sondear
+    // redes internas ni para generar tráfico contra terceros: solo se comprueban direcciones de internet (salvo que
+    // este mismo nodo sea local, como en pruebas), cada dirección una vez cada diez minutos, y con un cupo por minuto.
+    const now = Date.now();
+    if (now - (tried.get(clean) ?? 0) < 600_000) return;
+    if (now - probeWindow > 60_000) { probeWindow = now; probes = 0; }
+    if (probes >= 30) return;
+    probes += 1;
+    if (tried.size > 5000) tried.clear();
+    tried.set(clean, now);
     checking.add(clean);
-    try { if ((await fetchJson(`${clean}/_/api/status`, null, 3000)).chain === kernel.chain) addPeer(clean); } catch { /* no responde o no es de esta red */ } finally { checking.delete(clean); }
+    try {
+      if (!localNet && !(await isPublicUrl(clean))) return;
+      if ((await fetchJson(`${clean}/_/api/status`, null, 3000, 256 * 1024)).chain === kernel.chain) addPeer(clean);
+    } catch { /* no responde o no es de esta red */ } finally { checking.delete(clean); }
   }
 
   async function heartbeat() {
@@ -577,7 +620,12 @@ export async function startNode({ dir, log = console.log }) {
         return res.end(`[${out.join(',')}]`);
       }
       if (a === 'msg' && req.method === 'POST') {
-        const msg = JSON.parse((await readBody(req, 32 * 1024 * 1024)).toString());
+        // Un bloque propuesto puede llevar el zip de una app, así que el cuerpo puede ser grande; pero cada origen
+        // tiene un cupo de bytes cada 10 s, y sin tamaño declarado solo se admite un mensaje pequeño.
+        const declared = Number(req.headers['content-length']);
+        const cap = Number.isFinite(declared) && declared > 0 ? Math.min(declared, 32 * 1024 * 1024) : 256 * 1024;
+        if (overBytes(req, cap)) return json(res, 429, { error: 'slow_down' });
+        const msg = JSON.parse((await readBody(req, cap)).toString());
         if (msg?.t === 'tx') {
           try { if (admit(msg.tx).isNew) { gossip(msg); consensus.onTx(); } } catch { /* operación inválida: se ignora */ }
         } else {
@@ -761,10 +809,17 @@ export async function startNode({ dir, log = console.log }) {
   // que se renueva (y se olvida) en cada ventana, de modo que ni siquiera en memoria queda la dirección.
   let salt = crypto.randomBytes(16);
   setInterval(() => { hits.clear(); salt = crypto.randomBytes(16); }, 10_000).unref();
+  const sourceKey = (req) => crypto.createHash('sha256').update(salt).update(clientOf(req)).digest('base64').slice(0, 16);
+  function overBytes(req, n) {
+    const key = sourceKey(req) + 'bytes';
+    const total = (hits.get(key) ?? 0) + n;
+    hits.set(key, total);
+    return total > (config.rate?.p2pBytes ?? 96 * 1024 * 1024);
+  }
   function limited(req) {
     const path = req.url ?? '';
     const kind = path.startsWith('/_/p2p/') ? 'p2p' : path === '/_/api/tx' && req.method === 'POST' ? 'tx' : 'web';
-    const key = crypto.createHash('sha256').update(salt).update(clientOf(req)).digest('base64').slice(0, 16) + kind;
+    const key = sourceKey(req) + kind;
     const n = (hits.get(key) ?? 0) + 1;
     hits.set(key, n);
     return n > (config.rate?.[kind] ?? K.RATE[kind]); // el operador puede ajustar sus límites en config.json ("rate")
