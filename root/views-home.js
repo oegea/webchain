@@ -62,7 +62,7 @@ export const views = {
       const blog = await node.api('resolve/blog');
       if (blog.service && !blog.hidden) {
         const last = (await node.list('post:', blog.store, 1000)).reverse().find((x) => !x.hidden && !x.value.removed);
-        if (last) news = html`<a class="card newsline" href="/blog/#/post/${Number(last.key.slice(5))}"><span class="tag">${t('foot.news')}</span><b>${last.value.title}</b><small>${day(last.value.time)}</small>${icon('arrow')}</a>`;
+        if (last) news = html`<a class="card newsline" href="${window.blogHref('#/post/' + Number(last.key.slice(5)))}"><span class="tag">${t('foot.news')}</span><b>${last.value.title}</b><small>${day(last.value.time)}</small>${icon('arrow')}</a>`;
       }
     } catch { /* sin blog */ }
 
@@ -126,7 +126,7 @@ export const views = {
       <h2>${t('apps.publish')}</h2>
       ${dropzone()}
       <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/dev">${t('apps.docs_link')}</a>` })}</p>
-      ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app" href="#/app/${a.id}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
+      ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app solo" href="#/app/${a.id}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
       <h2>${t('apps.all')}</h2>
       <p class="hint"><a href="#/find">${icon('search')} ${t('home.find_all')}</a></p>
       ${apps.length ? html`<div class="apps">${apps.map(appCard)}</div>` : html`<div class="card empty">${t('apps.none')}</div>`}`;

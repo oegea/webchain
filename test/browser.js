@@ -393,23 +393,42 @@ try {
   };
   await p.go(BASE + '/?blog=1'); await p.until(`document.querySelector('#nav #navnews')`, 'Novedades en el menú principal del root');
   log('el root enlaza el blog desde su menú: ' + (await p.ev(`[...document.querySelectorAll('#nav a')].map((a) => a.innerText).join(', ')`)));
-  await p.go(BASE + '/blog/'); await p.until(`document.querySelector('#tabs a.on') && document.querySelector('.lead')`, 'blog abierto'); await p.shot('R01-blog-vacio');
-  log('blog recién publicado: ' + (await p.text('#title')) + ' · ' + (await p.text('.lead')) + ' · ' + (await p.text('#view .empty')) + ' · cabecera: ' + (await p.ev(`[...document.querySelectorAll('#nav a')].map((a) => a.innerText).join(', ')`)));
-  // Mismo diseño que la web de la red: misma hoja de estilos, misma tipografía y mismos colores.
-  const look = await p.ev(`(() => { const c = getComputedStyle(document.body); return { css: [...document.styleSheets].some((x) => (x.href ?? '').endsWith('/style.css')), font: c.fontFamily.slice(0, 20), bg: c.backgroundColor, brand: !!document.querySelector('.top .brand .logo') }; })()`);
-  log('diseño del blog: ' + JSON.stringify(look));
-  if (!look.css || !look.brand) throw new Error('el blog no usa el diseño de la red');
+  // Se entra desde el menú de la web: el enlace lleva el idioma y el tema elegidos allí.
+  await p.click('#navnews'); await p.until(`location.pathname === '/blog/' && document.querySelector('#tabs a.on') && document.querySelector('.lead')`, 'blog abierto'); await p.shot('R01-blog-vacio');
+  log('blog recién publicado: ' + (await p.text('#title')) + ' · ' + (await p.text('.lead')) + ' · ' + (await p.text('#view .empty')) + ' · dirección: ' + (await p.ev(`location.pathname + location.search`)));
+  // Misma cabecera y mismo diseño que la web de la red.
+  const look = await p.ev(`(() => { const c = getComputedStyle(document.body); return { css: [...document.styleSheets].some((x) => (x.href ?? '').endsWith('/style.css')), menu: [...document.querySelectorAll('#nav a')].map((a) => a.innerText).join(', '), bloque: document.querySelector('#pulse').innerText.trim(), herramientas: ['#find', '#lang', '#theme', '#who'].every((q) => document.querySelector(q)?.childNodes.length), marca: !!document.querySelector('.top .brand .logo') }; })()`);
+  log('cabecera del blog: ' + JSON.stringify(look));
+  if (!look.css || !look.marca || !look.herramientas) throw new Error('el blog no usa el diseño de la red');
   if (/independ|stake|wallet/i.test(await p.text('#view'))) throw new Error('la portada del blog muestra explicaciones técnicas');
+  // Tema e idioma se pueden cambiar aquí, y vuelven a la web al salir.
+  const bg0 = await p.ev(`getComputedStyle(document.body).backgroundColor`);
+  await p.click('#theme'); await sleep(300);
+  log('tema en el blog: ' + bg0 + ' → ' + (await p.ev(`getComputedStyle(document.body).backgroundColor`)) + ' (' + (await p.ev(`document.documentElement.dataset.theme`)) + ')');
+  if ((await p.ev(`getComputedStyle(document.body).backgroundColor`)) === bg0) throw new Error('el botón de tema del blog no hace nada');
+  await p.click('#lang'); await p.until(`document.querySelectorAll('#langmenu [data-lang]').length === 13`, 'los 13 idiomas en el blog');
+  const blogLangs = [];
+  for (const code of ['de', 'ja', 'eu']) {
+    await p.click('#lang'); await p.ev(`document.querySelector('#langmenu').hidden || document.querySelector('#lang').click()`); await p.click('#lang');
+    await p.click(`#langmenu [data-lang=${code}]`); await p.until(`document.documentElement.lang === '${code}' && document.querySelector('#title')`, 'blog en ' + code);
+    blogLangs.push(code + ': ' + (await p.text('#title')) + ' — ' + (await p.text('.lead')) + ' — ' + (await p.ev(`[...document.querySelectorAll('#tabs a')].map((a) => a.innerText).join('/')`)));
+  }
+  log('blog en otros idiomas: ' + blogLangs.join(' ‖ '));
+  await p.shot('R01b-blog-eu-oscuro');
+  await p.click('#nav a'); await p.until(`location.pathname === '/' && document.documentElement.lang === 'eu' && document.documentElement.dataset.theme === 'dark'`, 'las preferencias vuelven a la web');
+  log('al volver a la web: idioma ' + (await p.ev(`document.documentElement.lang`)) + ', tema ' + (await p.ev(`document.documentElement.dataset.theme`)) + ', dirección limpia: ' + (await p.ev(`location.search === ''`)));
+  await p.click('#lang'); await p.click('#langmenu [data-lang=es]'); await p.until(`document.querySelector('#nav a').textContent === 'Inicio'`, 'español'); await p.click('#theme'); await sleep(300);
+  await p.click('#navnews'); await p.until(`location.pathname === '/blog/' && document.querySelector('#tabs')`, 'blog de nuevo');
   await p.ev(`location.hash = '#/props'`); await p.until(`document.querySelector('#login')`, 'pestaña de propuestas');
   await p.click('#login'); await signAs(founder);
   await p.until(`document.querySelector('#me').innerText.includes('puedes proponer') && document.querySelector('#newpost textarea')`, 'identificada como fundadora');
-  log('en el blog: ' + (await p.text('#me')));
+  log('en el blog: ' + (await p.text('#me')).trim() + ' · chip: ' + (await p.text('#who')).replace(/\s+/g, ' '));
   await p.ev(`(() => { document.querySelector('#newpost input').value = 'La red ya tiene blog'; document.querySelector('#newpost textarea').value = 'Primera entrada.\\n\\n# Para qué sirve\\n\\nPara contar las novedades de la red, <b>sin</b> depender de nadie.'; document.querySelector('#newpost button').click(); })()`);
   await signAs(founder);
   await p.until(`document.querySelector('.prop .tag.ok')`, 'entrada aprobada'); await p.shot('R02-blog-propuestas');
-  log('propuesta de entrada: ' + (await p.ev(`document.querySelector('.prop summary').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`document.querySelector('.prop .tally').textContent.replace(/\\s+/g, ' ')`)));
-  await p.ev(`location.hash = '#/'`); await p.until(`document.querySelector('#view a.post-title')`, 'entrada publicada'); await p.shot('R03-blog-portada');
-  await p.click('#view a.post-title'); await p.until(`document.querySelector('article .body') && document.querySelector('#view textarea')`, 'entrada abierta'); await p.shot('R03-blog-entrada');
+  log('propuesta de entrada: ' + (await p.ev(`document.querySelector('.prop summary').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`[...document.querySelectorAll('.prop .tally span')].map((x) => x.textContent.trim()).filter(Boolean).join(' · ')`)));
+  await p.ev(`location.hash = '#/'`); await p.until(`document.querySelector('#posts a.post')`, 'entrada publicada'); await p.shot('R03-blog-portada');
+  await p.click('#posts a.post'); await p.until(`document.querySelector('article .body') && document.querySelector('#view textarea')`, 'entrada abierta'); await p.shot('R03-blog-entrada');
   log('entrada publicada: ' + (await p.text('article h1')) + ' · subtítulo: ' + (await p.text('article h3')) + ' · HTML ejecutado: ' + (await p.ev(`!!document.querySelector('article .body b')`)) + ' · botón: ' + (await p.text('#comment')));
   if (await p.ev(`!!document.querySelector('article .body b')`)) throw new Error('el blog ejecuta HTML escrito por terceros');
   const authorBefore = (await api('account/' + founder)).balance;
@@ -417,10 +436,16 @@ try {
   await signAs(principal.address);
   await p.until(`document.querySelectorAll('.comment').length === 1`, 'comentario publicado'); await p.shot('R04-blog-comentario');
   log('comentario: ' + (await p.text('.comment')).replace(/\s+/g, ' ') + ' · quien escribió la entrada recibió ' + (((await api('account/' + founder)).balance - authorBefore) / 1e6).toFixed(6));
-  await p.ev(`location.hash = '#/config'`); await p.until(`document.querySelectorAll('#view table input').length === 6`, 'configuración del blog'); await p.shot('R05-blog-config');
-  log('configuración del blog: ' + (await p.ev(`[...document.querySelectorAll('#view table tr')].map((r) => r.firstChild.innerText + ' = ' + r.querySelector('input').value).join(' ‖ ')`)));
+  await p.ev(`location.hash = '#/config'`); await p.until(`document.querySelectorAll('#cfg input').length === 6`, 'configuración del blog'); await p.shot('R05-blog-config');
+  log('configuración del blog: ' + (await p.ev(`[...document.querySelectorAll('#cfg .cfgrow')].map((r) => r.firstChild.innerText + ' = ' + r.querySelector('input').value).join(' ‖ ')`)));
+  for (const view of ['#/', '#/props', '#/config', '#/post/1']) { await p.ev(`location.hash = '${view}'`); await sleep(500); if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('.card')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('el blog desborda en ' + view); }
   if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('el blog desborda');
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('a.newsline')`, 'última noticia en la portada'); await p.shot('R06-portada-con-noticia');
+  await p.go(BASE + '/#/apps'); await p.until(`document.querySelector('a.app.solo')`, 'tus apps');
+  const pad = await p.ev(`(() => { const c = document.querySelector('a.app.solo'); const r = c.getBoundingClientRect(), i = c.querySelector('.av, .appicon, span').getBoundingClientRect(); return Math.round(i.left - r.left); })()`);
+  log('tarjeta de «tus apps»: ' + pad + ' px de margen interior');
+  if (pad < 10) throw new Error('la tarjeta de tus apps no tiene relleno');
+  await p.go(BASE + '/#/');
   log('portada del root, última noticia: ' + (await p.text('a.newsline')).replace(/\s+/g, ' ') + ' → ' + (await p.ev(`document.querySelector('a.newsline').getAttribute('href')`)));
 
   // 11 · Idioma y tema

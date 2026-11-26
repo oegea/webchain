@@ -3,91 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Novedades · webchain</title>
+  <title>webchain</title>
   <link rel="icon" href="icon.svg">
-  <!-- El mismo diseño que la web de la red: se usa su hoja de estilos, que sirve cualquier nodo. -->
+  <!-- El blog se presenta como una sección más de la web de la red: usa su hoja de estilos, sus iconos y sus
+       traducciones, que sirve cualquier nodo. Aquí solo va lo propio de leer una noticia. -->
   <link rel="stylesheet" href="/style.css">
   <style>
-    /* Solo lo propio del blog: la lectura de una entrada y sus comentarios. */
-    .post-title { font-size: 19px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3; color: var(--fg); }
-    a.post-title:hover { color: var(--accent); text-decoration: none; }
-    .postrow { display: flex; flex-direction: column; gap: 4px; }
-    article.card h1 { font-size: 26px; margin-bottom: 4px; }
-    .body { margin-top: 14px; }
-    .body p { margin: 12px 0; line-height: 1.7; overflow-wrap: anywhere; }
-    .body h3 { font-size: 17px; margin: 22px 0 8px; }
+    /* Una sola columna de lectura, como las páginas de texto de la web. */
+    #view > * { max-width: 760px; }
+    .column { max-width: 760px; }
+    a.post { display: flex; align-items: center; gap: 14px; padding: 16px 18px; color: var(--fg); transition: transform .28s var(--ease), border-color .2s; }
+    a.post:hover { text-decoration: none; transform: translateY(-2px); border-color: var(--accent); }
+    a.post .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    a.post b { font-size: 17px; letter-spacing: -.01em; line-height: 1.35; overflow-wrap: anywhere; }
+    a.post small, a.post > .i { color: var(--muted); }
+    #posts { display: flex; flex-direction: column; gap: 12px; }
+    #posts > * { margin: 0; }
+    article.card { padding: 26px 28px; }
+    article.card h1 { font-size: 28px; margin: 0 0 6px; }
+    .body p { margin: 14px 0; line-height: 1.75; font-size: 16px; overflow-wrap: anywhere; }
+    .body h3 { font-size: 18px; margin: 26px 0 8px; letter-spacing: -.01em; }
+    .body > :last-child { margin-bottom: 0; }
     textarea { font-family: inherit; font-size: 15px; }
-    .comment { border-top: 1px solid var(--line); padding: 14px 0; }
-    .comment:first-of-type { border-top: 0; padding-top: 4px; }
-    .comment p { margin: 0 0 6px; overflow-wrap: anywhere; }
+    .comments { padding: 4px 18px; }
+    .comment { padding: 14px 0; border-top: 1px solid var(--line); }
+    .comment:first-child { border-top: 0; }
+    .comment p { margin: 0 0 8px; line-height: 1.6; overflow-wrap: anywhere; }
+    .comment .row { gap: 8px; }
+    .compose textarea { margin-bottom: 12px; }
+    .compose .cta { margin-top: 0; }
     .prop .bar u { left: var(--needs, 50%); }
-    table.cfg td { padding: 10px 0; border-top: 1px solid var(--line); vertical-align: middle; }
-    table.cfg tr:first-child td { border-top: 0; }
-    table.cfg td:last-child { width: 150px; }
-    #note:empty { display: none; }
+    .cfgrow { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .cfgrow:first-child { border-top: 0; padding-top: 0; }
+    .cfgrow span { flex: 1; min-width: 0; }
+    .cfgrow input { width: 140px; flex: none; }
+    #who { cursor: pointer; }
   </style>
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
   <header class="top">
-    <a class="brand" href="/"><span class="logo"></span>webchain</a>
+    <a class="brand" id="brand" href="/"><span class="logo"></span>webchain</a>
     <nav id="nav"></nav>
+    <a class="pulse" id="pulse"></a>
+    <a class="tool" id="find"></a>
+    <button class="tool" id="lang" type="button" aria-haspopup="true" aria-controls="langmenu"></button>
+    <div id="langmenu" class="menu" hidden></div>
+    <button class="tool" id="theme" type="button"></button>
+    <a class="who" id="who"></a>
   </header>
-  <main id="view" class="reading enter"></main>
+  <main id="view" class="enter"></main>
   <footer id="foot"></footer>
-  <div id="note" class="show"></div>
+  <div id="note"></div>
 
 <script type="module">
   import * as wc from '/_/client.js';
+  import { t, setLang, getLang, getLocale, LANGS } from '/i18n.js';   // las traducciones de la web de la red
+  import { out, icon, avatar } from '/ui.js';                          // y sus iconos
 
-  // ── Textos de la interfaz (el contenido de las entradas va en el idioma en que se escriba) ──
-  const T = {
-    es: { title: 'Novedades', lead: 'El canal oficial de noticias de la red.', nav: ['Inicio', 'Apps', 'Nombres', 'Libro', 'Red'],
-      posts: 'Entradas', props: 'Propuestas', config: 'Configuración', none: 'Todavía no hay noticias publicadas.', date: '{date}', by: 'de {who} · {date}', ncomments: '{n} comentarios', comments: 'Comentarios ({n})', nocomments: 'Nadie ha comentado todavía.',
-      write: 'Escribe un comentario', send: 'Comentar · {cost}', sendFree: 'Comentar', costs: 'Comentar consume {fee}, además de la comisión de la red.', back: 'Todas las noticias', removed: 'Esta entrada se retiró por votación.', removedComment: 'Comentario retirado.',
-      erase: 'Borrar', flag: 'Pedir retirada', flagPost: 'Pedir que se retire esta entrada', reason: 'Motivo (de 10 a 300 caracteres)', who: 'Identificarme', iam: 'Eres {who}, con {stake} en stake: {can}.', canYes: 'puedes proponer', canNo: 'para proponer hacen falta {need}', anon: 'Las noticias las proponen y las aprueban quienes tienen stake en la red. Identifícate con tu wallet para participar.',
-      newPost: 'Proponer una noticia', ptitle: 'Título', pbody: 'Texto', pbodyHint: 'Hasta 3500 caracteres. Una línea en blanco separa párrafos; una línea que empieza por # es un subtítulo.', propose: 'Proponer', open: 'En votación', closed: 'Cerradas', noprops: 'No hay ninguna propuesta en votación.',
-      kpost: 'Publicar «{title}»', kremovePost: 'Retirar la entrada nº {post}', kremoveComment: 'Retirar el comentario nº {comment} de la entrada nº {post}', kconfig: 'Cambiar la configuración',
-      for: 'a favor', against: 'en contra', needs: 'se aprueba con el {needs} % del stake', until: 'hasta el {date}', yes: 'Votar a favor', no: 'Votar en contra', closeIt: 'Cerrar: el plazo ha pasado', voted: 'Has votado {v}.', vyes: 'a favor', vno: 'en contra', passed: 'aprobada', rejected: 'rechazada', expired: 'caducada', openTag: 'en votación', preview: 'Leer el texto',
-      cfgLead: 'Estos ajustes solo cambian por votación, aquí mismo, con el {pct} % del stake a favor.', cfgPropose: 'Proponer estos cambios', approvePct: 'Stake a favor para publicar una noticia (%)', removePct: 'Stake a favor para retirar una entrada o un comentario (%)', configPct: 'Stake a favor para cambiar esta configuración (%)', voteDays: 'Días de votación', commentFee: 'Pago por comentar ({sym})', commentMax: 'Longitud máxima de un comentario',
-      done: 'Hecho.', popup: 'Permite las ventanas emergentes para firmar.', sent: 'Propuesta {status}.', foot: 'Red {chain}' },
-    en: { title: 'News', lead: 'The network’s official news channel.', nav: ['Home', 'Apps', 'Names', 'Ledger', 'Network'],
-      posts: 'Posts', props: 'Proposals', config: 'Settings', none: 'No news has been published yet.', date: '{date}', by: 'by {who} · {date}', ncomments: '{n} comments', comments: 'Comments ({n})', nocomments: 'Nobody has commented yet.',
-      write: 'Write a comment', send: 'Comment · {cost}', sendFree: 'Comment', costs: 'Commenting uses {fee}, on top of the network fee.', back: 'All news', removed: 'This post was withdrawn by vote.', removedComment: 'Comment withdrawn.',
-      erase: 'Delete', flag: 'Ask for removal', flagPost: 'Ask for this post to be removed', reason: 'Reason (10 to 300 characters)', who: 'Identify me', iam: 'You are {who}, with {stake} staked: {can}.', canYes: 'you can propose', canNo: 'proposing takes {need}', anon: 'News is proposed and approved by those with stake in the network. Identify yourself with your wallet to take part.',
-      newPost: 'Propose a news item', ptitle: 'Title', pbody: 'Text', pbodyHint: 'Up to 3500 characters. A blank line separates paragraphs; a line starting with # is a subheading.', propose: 'Propose', open: 'Being voted', closed: 'Closed', noprops: 'There are no proposals being voted.',
-      kpost: 'Publish “{title}”', kremovePost: 'Remove post no. {post}', kremoveComment: 'Remove comment no. {comment} on post no. {post}', kconfig: 'Change the settings',
-      for: 'in favour', against: 'against', needs: 'passes with {needs}% of the stake', until: 'until {date}', yes: 'Vote in favour', no: 'Vote against', closeIt: 'Close: the period has ended', voted: 'You voted {v}.', vyes: 'in favour', vno: 'against', passed: 'passed', rejected: 'rejected', expired: 'expired', openTag: 'being voted', preview: 'Read the text',
-      cfgLead: 'These settings only change by vote, right here, with {pct}% of the stake in favour.', cfgPropose: 'Propose these changes', approvePct: 'Stake in favour to publish a news item (%)', removePct: 'Stake in favour to remove a post or a comment (%)', configPct: 'Stake in favour to change these settings (%)', voteDays: 'Voting days', commentFee: 'Payment to comment ({sym})', commentMax: 'Maximum length of a comment',
-      done: 'Done.', popup: 'Allow pop-ups in order to sign.', sent: 'Proposal {status}.', foot: 'Network {chain}' },
+  // ── Preferencias ──
+  // Una app no puede guardar nada en el navegador, así que el idioma y el tema viajan en la dirección: la web de
+  // la red los pone al enlazar aquí, y aquí se mantienen (y se devuelven) al cambiarlos.
+  const prefs = new URLSearchParams(location.search);
+  await setLang(prefs.get('lang'), navigator.languages ?? [], navigator.language);
+  const isDark = () => (prefs.get('theme') ? prefs.get('theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  const applyPrefs = () => {
+    document.documentElement.lang = getLang();
+    if (prefs.get('theme')) document.documentElement.dataset.theme = prefs.get('theme'); else delete document.documentElement.dataset.theme;
+    history.replaceState(null, '', location.pathname + '?' + prefs + location.hash);
   };
-  const two = (navigator.language ?? 'es').slice(0, 2);
-  const lang = ['es', 'ca', 'gl', 'eu', 'oc'].includes(two) ? 'es' : 'en';
-  document.documentElement.lang = lang;
-  const t = (k, v = {}) => (T[lang][k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+  prefs.set('lang', getLang());
+  applyPrefs();
+  const rootHref = (hash = '') => '/?' + prefs + hash; // enlaces de vuelta a la web de la red, con las mismas preferencias
 
   // ── Utilidades ──
   const $ = (id) => document.getElementById(id);
   const DEFAULTS = { approvePct: 50, removePct: 34, configPct: 67, voteDays: 7, commentFee: 5000, commentMax: 500 };
   const pad = (n) => String(n).padStart(8, '0');
   const short = (w) => w.slice(0, 7) + '…' + w.slice(-5);
-  const day = (ms) => new Date(ms).toLocaleDateString(lang, { dateStyle: 'medium' });
+  const day = (ms) => new Date(ms).toLocaleDateString(getLocale(), { dateStyle: 'medium' });
   // Crea un elemento. El texto se inserta siempre con textContent: nada de lo que escriba otra persona se ejecuta.
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
+  const glyph = (name) => { const s = el('span', { style: 'display:contents' }); s.innerHTML = out(icon(name)); return s.firstChild; }; // iconos propios de la web: contenido fijo, no de terceros
+  const face = (address) => { const s = el('span', { style: 'display:contents' }); s.innerHTML = out(avatar(address)); return s.firstChild; };
   const field = (label, control, hint) => el('label', { class: 'field' }, el('span', { text: label }), control, hint ? el('small', { text: hint }) : null);
-  const say = (text) => { $('note').textContent = text; if (text) setTimeout(() => { if ($('note').textContent === text) $('note').textContent = ''; }, 4000); };
+  let noteTimer;
+  const say = (text, bad = false) => { const n = $('note'); n.textContent = text; n.className = text ? 'show' + (bad ? ' bad' : '') : ''; clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.className = ''; }, 4000); };
   let S, sym, cfg, me = null, mine = { stake: 0, need: 0 };
-  const money = (units) => (units / wc.UNIT).toLocaleString(lang, { maximumFractionDigits: 6 }) + ' ' + sym;
+  const money = (units) => (units / wc.UNIT).toLocaleString(getLocale(), { maximumFractionDigits: 6 }) + ' ' + sym;
 
   // Pide una firma y vuelve a pintar. Debe llamarse desde un clic.
   async function act(method, args, value) {
     try {
       const r = await wc.request(method, args, value ? { value } : {});
-      if (!r.ok) return say(r.error);
+      if (!r.ok) return say(r.error, true);
       me ??= r.from; await who(false);
-      say(r.result?.status ? t('sent', { status: t(r.result.status === 'open' ? 'openTag' : r.result.status) }) : t('done'));
+      say(r.result?.status ? '#' + r.result.id + ' · ' + t('gov.status.' + r.result.status) : t('blog.done'));
       return r;
-    } catch (e) { say(e.code === 'popup_blocked' ? t('popup') : ''); } finally { render(); }
+    } catch (e) { if (e.code === 'popup_blocked') say(t('blog.popup'), true); } finally { render(); }
   }
   // Quién eres y cuánto pesas: el stake se lee del estado público de la red.
   async function who(ask = true) {
@@ -99,57 +112,55 @@
     if (ask) render();
   }
   const canPropose = () => mine.stake > 0 && mine.stake >= mine.need;
-  // Quién eres, solo en las pestañas donde se participa.
-  const identity = () => (me
-    ? el('div', { class: 'card tip', id: 'me' }, el('span', { text: t('iam', { who: short(me), stake: money(mine.stake), can: canPropose() ? t('canYes') : t('canNo', { need: money(mine.need) }) }) }))
-    : el('div', { class: 'card tip', id: 'me' }, el('span', { text: t('anon') }), el('button', { class: 'primary small', id: 'login', text: t('who'), onclick: () => who() })));
+  // En las pestañas donde se participa: qué puedes hacer tú.
+  const standing = () => (me
+    ? el('div', { class: 'card tip', id: 'me' }, glyph('users'), el('span', { text: t('blog.iam', { stake: money(mine.stake), can: canPropose() ? t('blog.can_yes') : t('blog.can_no', { need: money(mine.need) }) }) }))
+    : el('div', { class: 'card tip', id: 'me' }, glyph('users'), el('span', { text: t('blog.anon') }), el('button', { class: 'primary small', id: 'login', text: t('blog.signin'), onclick: () => who() })));
 
-  // El texto de una entrada: párrafos separados por una línea en blanco; "# " abre un subtítulo.
+  // El texto de una noticia: párrafos separados por una línea en blanco; "# " abre un subtítulo.
   const bodyOf = (text) => el('div', { class: 'body' }, String(text ?? '').split(/\n\s*\n/).map((b) => (b.startsWith('# ') ? el('h3', { text: b.slice(2).trim() }) : el('p', { text: b.trim() }))));
 
   // ── Vistas ──
   async function posts() {
     const list = (await wc.list('post:')).reverse().filter(({ value, hidden }) => !hidden && !value.removed);
-    if (!list.length) return [el('div', { class: 'card empty', text: t('none') })];
-    return list.map(({ key, value: p }) => { const n = Number(key.slice(5)); return el('div', { class: 'card postrow' }, el('a', { class: 'post-title', href: '#/post/' + n, text: p.title }),
-      el('small', { class: 'hint', text: day(p.time) + (p.comments ? ' · ' + t('ncomments', { n: p.comments }) : '') })); });
+    if (!list.length) return [el('div', { class: 'card empty', text: t('blog.none') })];
+    return [el('div', { id: 'posts' }, list.map(({ key, value: p }) => el('a', { class: 'card post', href: '#/post/' + Number(key.slice(5)) },
+      el('span', { class: 'what' }, el('b', { text: p.title }), el('small', { text: day(p.time) + (p.comments ? ' · ' + t('blog.ncomments', { n: p.comments }) : '') })), glyph('arrow'))))];
   }
 
   async function post(n) {
-    const back = el('nav', { class: 'crumbs' }, el('a', { href: '#/', text: t('back') }));
+    const crumbs = el('nav', { class: 'crumbs' }, el('a', { href: '#/', text: t('foot.news') }), el('span', { text: '›' }), el('b', { text: '#' + n }));
     const p = await wc.get('post:' + pad(n));
-    if (!p || p.removed) return [back, el('div', { class: 'card empty', text: t('removed') })];
+    if (!p || p.removed) return [el('div', { class: 'column' }, crumbs, el('div', { class: 'card empty', text: t('blog.removed') }))];
     const [body, comments] = await Promise.all([wc.get('body:' + p.body), wc.list('comment:' + pad(n) + ':')]);
-    const text = el('textarea', { placeholder: t('write'), maxlength: cfg.commentMax, rows: 3 });
-    const reason = el('input', { placeholder: t('reason'), maxlength: 300 });
-    return [back,
-      el('article', { class: 'card' }, el('h1', { text: p.title }), el('small', { class: 'hint', text: t('by', { who: short(p.by), date: day(p.time) }) }), bodyOf(body)),
-      el('h2', { text: t('comments', { n: comments.length }) }),
-      el('div', { class: 'card' },
-        comments.length ? comments.map(({ key, value: c, hidden }) => { const cn = Number(key.split(':')[2]); return el('div', { class: 'comment' }, hidden ? el('p', { class: 'hint', text: t('removedComment') }) : [el('p', { text: c.text }),
-          el('div', { class: 'row' }, el('small', { class: 'hint mono', text: short(c.by) + ' · ' + day(c.time) }), el('span', { class: 'grow' }),
-            me === c.by ? el('button', { class: 'ghost small', text: t('erase'), onclick: () => act('erase', { post: n, comment: cn }) }) : null,
-            mine.stake > 0 ? el('button', { class: 'ghost small', text: t('flag'), onclick: () => { const r = prompt(t('reason')); if (r) act('propose', { kind: 'remove', post: n, comment: cn, reason: r }); } }) : null)]); })
-          : el('p', { class: 'hint', text: t('nocomments') }),
-        el('div', { style: 'margin-top:12px' }, text),
-        el('div', { class: 'cta' }, el('button', { class: 'primary', id: 'comment', text: cfg.commentFee ? t('send', { cost: money(cfg.commentFee) }) : t('sendFree'), onclick: () => act('comment', { post: n, text: text.value }, cfg.commentFee) }), cfg.commentFee ? el('small', { class: 'hint', text: t('costs', { fee: money(cfg.commentFee) }) }) : null)),
-      mine.stake > 0 ? el('details', { class: 'help' }, el('summary', { text: t('flagPost') }), el('div', { style: 'padding:12px 0' }, reason, el('div', { class: 'cta' }, el('button', { class: 'ghost small', text: t('flag'), onclick: () => act('propose', { kind: 'remove', post: n, reason: reason.value }) })))) : null];
+    const text = el('textarea', { placeholder: t('blog.write'), maxlength: cfg.commentMax, rows: 3 });
+    const reason = el('input', { placeholder: t('blog.reason'), maxlength: 300 });
+    return [el('div', { class: 'column' }, crumbs,
+      el('article', { class: 'card' }, el('h1', { text: p.title }), el('small', { class: 'hint', text: short(p.by) + ' · ' + day(p.time) }), bodyOf(body)),
+      el('h2', { text: t('blog.comments', { n: comments.length }) }),
+      comments.length ? el('div', { class: 'card comments' }, comments.map(({ key, value: c, hidden }) => { const cn = Number(key.split(':')[2]); return el('div', { class: 'comment' }, hidden ? el('p', { class: 'hint', text: t('blog.removed_comment') }) : [el('p', { text: c.text }),
+        el('div', { class: 'row' }, face(c.by), el('small', { class: 'hint', text: short(c.by) + ' · ' + day(c.time) }), el('span', { class: 'grow' }),
+          me === c.by ? el('button', { class: 'ghost small', text: t('blog.erase'), onclick: () => act('erase', { post: n, comment: cn }) }) : null,
+          mine.stake > 0 ? el('button', { class: 'ghost small', text: t('blog.flag'), onclick: () => { const r = prompt(t('blog.reason')); if (r) act('propose', { kind: 'remove', post: n, comment: cn, reason: r }); } }) : null)]); }))
+        : el('div', { class: 'card empty', text: t('blog.nocomments') }),
+      el('div', { class: 'card compose' }, text, el('div', { class: 'cta' }, el('button', { class: 'primary', id: 'comment', text: cfg.commentFee ? t('blog.send', { cost: money(cfg.commentFee) }) : t('blog.send_free'), onclick: () => act('comment', { post: n, text: text.value }, cfg.commentFee) }), cfg.commentFee ? el('small', { class: 'hint', text: t('blog.costs', { fee: money(cfg.commentFee) }) }) : null)),
+      mine.stake > 0 ? el('details', { class: 'help' }, el('summary', {}, glyph('shield'), ' ' + t('blog.flag_post')), el('div', { style: 'padding:12px 0 14px' }, reason, el('div', { class: 'cta' }, el('button', { class: 'ghost small', text: t('blog.flag'), onclick: () => act('propose', { kind: 'remove', post: n, reason: reason.value }) })))) : null)];
   }
 
-  const titleOf = (p) => (p.kind === 'post' ? t('kpost', { title: p.data.title }) : p.kind === 'config' ? t('kconfig') : t(p.data.comment === undefined ? 'kremovePost' : 'kremoveComment', p.data));
+  const titleOf = (p) => (p.kind === 'post' ? t('blog.k.post', { title: p.data.title }) : p.kind === 'config' ? t('blog.k.config') : t(p.data.comment === undefined ? 'blog.k.remove_post' : 'blog.k.remove_comment', p.data));
   function propCard(p) {
     const total = p.total || 1, yes = (p.yes / total) * 100, no = (p.no / total) * 100, late = p.status === 'open' && Date.now() > p.expires, my = me ? p.votes[me] : undefined;
-    const detail = p.kind === 'config' ? el('ul', { class: 'changes' }, Object.entries(p.data.changes).map(([k, v]) => el('li', { text: t(k, { sym }) + ': ' + (k === 'commentFee' ? money(p.data.before[k]) + ' → ' + money(v) : p.data.before[k] + ' → ' + v) })))
+    const detail = p.kind === 'config' ? el('ul', { class: 'changes' }, Object.entries(p.data.changes).map(([k, v]) => el('li', { text: t('blog.cfg.' + k, { sym }) + ': ' + (k === 'commentFee' ? money(p.data.before[k]) + ' → ' + money(v) : p.data.before[k] + ' → ' + v) })))
       : p.kind === 'remove' ? el('p', { class: 'reason', text: '«' + p.data.reason + '»' })
-        : el('details', { class: 'who-voted' }, el('summary', { text: t('preview') }), el('div', { 'data-body': p.id }));
+        : el('details', { class: 'who-voted', style: 'margin-bottom:12px' }, el('summary', { text: t('blog.preview') }), el('div', { 'data-body': p.id }));
     const card = el('details', { class: 'card prop ' + p.status, open: p.status === 'open', 'data-id': p.id },
-      el('summary', {}, el('span', { class: 'pid', text: '#' + p.id }), el('span', { class: 'ptitle' }, el('b', { text: titleOf(p) }), el('small', { text: t('by', { who: short(p.by), date: day(p.created) }) })),
-        el('span', { class: 'tag ' + (p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'), text: t(p.status === 'open' ? 'openTag' : p.status) })),
+      el('summary', {}, el('span', { class: 'pid', text: '#' + p.id }), el('span', { class: 'ptitle' }, el('b', { text: titleOf(p) }), el('small', { text: short(p.by) + ' · ' + day(p.created) })),
+        el('span', { class: 'tag ' + (p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'), text: t('gov.status.' + p.status) })),
       detail,
       el('div', { class: 'bar', style: '--needs:' + (p.needs ?? 50) + '%' }, el('i', { class: 'yes', style: 'width:' + yes + '%' }), el('i', { class: 'no', style: 'width:' + no + '%' }), el('u')),
-      el('div', { class: 'tally' }, el('span', {}, el('b', { text: yes.toFixed(1) + ' % ' }), t('for')), el('span', {}, el('b', { text: no.toFixed(1) + ' % ' }), t('against')), el('span', { class: 'grow' }), el('span', { text: t('needs', { needs: p.needs ?? '' }) }), p.status === 'open' ? el('span', { text: t('until', { date: day(p.expires) }) }) : null),
-      p.status !== 'open' ? null : late ? el('div', { class: 'cta' }, el('button', { class: 'ghost small', text: t('closeIt'), onclick: () => act('close', { id: p.id }) }))
-        : mine.stake > 0 ? el('div', { class: 'cta votes' }, el('button', { class: my === true ? 'ghost' : 'primary', text: t('yes'), onclick: () => act('vote', { id: p.id, yes: true }) }), el('button', { class: 'ghost', text: t('no'), onclick: () => act('vote', { id: p.id, yes: false }) }), my === undefined ? null : el('small', { text: t('voted', { v: t(my ? 'vyes' : 'vno') }) })) : null);
+      el('div', { class: 'tally' }, el('span', {}, el('b', { text: yes.toFixed(1) + ' %' }), ' ' + t('gov.for')), el('span', {}, el('b', { text: no.toFixed(1) + ' %' }), ' ' + t('gov.against')), el('span', { class: 'grow' }), el('span', { text: t('blog.needs', { needs: p.needs ?? '' }) }), p.status === 'open' ? el('span', { text: t('gov.until', { date: day(p.expires) }) }) : null),
+      p.status !== 'open' ? null : late ? el('div', { class: 'cta' }, el('button', { class: 'ghost small', text: t('mod.close'), onclick: () => act('close', { id: p.id }) }))
+        : mine.stake > 0 ? el('div', { class: 'cta votes' }, el('button', { class: my === true ? 'ghost' : 'primary', text: t('gov.vote_yes'), onclick: () => act('vote', { id: p.id, yes: true }) }), el('button', { class: 'ghost', text: t('gov.vote_no'), onclick: () => act('vote', { id: p.id, yes: false }) }), my === undefined ? null : el('small', { text: t('gov.you_voted', { vote: t(my ? 'gov.voted_yes' : 'gov.voted_no') }) })) : null);
     if (p.kind === 'post') card.querySelector('details').ontoggle = async (ev) => { const box = card.querySelector('[data-body]'); if (ev.target.open && !box.firstChild) box.append(bodyOf(await wc.get('body:' + p.id))); };
     return card;
   }
@@ -157,31 +168,48 @@
     const list = (await wc.list('prop:')).map((x) => x.value).reverse();
     const title = el('input', { maxlength: 140 }), body = el('textarea', { maxlength: 3500, rows: 9 });
     const open = list.filter((p) => p.status === 'open'), closed = list.filter((p) => p.status !== 'open');
-    return [identity(),
-      canPropose() ? [el('h2', { text: t('newPost') }), el('div', { class: 'card', id: 'newpost' }, field(t('ptitle'), title), el('div', { style: 'height:12px' }), field(t('pbody'), body, t('pbodyHint')), el('div', { class: 'cta' }, el('button', { class: 'primary', text: t('propose'), onclick: () => act('propose', { kind: 'post', title: title.value, body: body.value }) })))] : null,
-      el('h2', { text: t('open') }), open.length ? el('div', { id: 'props' }, open.map(propCard)) : el('div', { class: 'card empty', text: t('noprops') }),
-      closed.length ? [el('h2', { text: t('closed') }), el('div', { id: 'props' }, closed.map(propCard))] : null];
+    return [standing(),
+      el('h2', { text: t('blog.open') }), open.length ? el('div', { id: 'props' }, open.map(propCard)) : el('div', { class: 'card empty', text: t('blog.noprops') }),
+      canPropose() ? [el('h2', { text: t('blog.new_post') }), el('div', { class: 'card', id: 'newpost' }, field(t('blog.ptitle'), title), el('div', { style: 'height:14px' }), field(t('blog.pbody'), body, t('blog.pbody_hint')), el('div', { class: 'cta' }, el('button', { class: 'primary', text: t('blog.propose'), onclick: () => act('propose', { kind: 'post', title: title.value, body: body.value }) })))] : null,
+      closed.length ? [el('h2', { text: t('blog.closed') }), el('div', { id: 'props' }, closed.map(propCard))] : null];
   }
   async function settings() {
     const inputs = {};
-    const rows = Object.keys(DEFAULTS).map((k) => { inputs[k] = el('input', { type: 'number', step: k === 'commentFee' ? 'any' : '1', value: k === 'commentFee' ? cfg[k] / wc.UNIT : cfg[k], disabled: !canPropose() }); return el('tr', {}, el('td', { text: t(k, { sym }) }), el('td', {}, inputs[k])); });
-    const send = () => { const changes = {}; for (const k of Object.keys(DEFAULTS)) { const v = k === 'commentFee' ? wc.tokens(inputs[k].value) : Number(inputs[k].value); if (v !== cfg[k]) changes[k] = v; } return Object.keys(changes).length ? act('propose', { kind: 'config', changes }) : say(''); };
-    return [identity(), el('p', { class: 'hint', text: t('cfgLead', { pct: cfg.configPct }) }), el('div', { class: 'card' }, el('table', { class: 'cfg' }, rows), canPropose() ? el('div', { class: 'cta' }, el('button', { class: 'primary', text: t('cfgPropose'), onclick: send })) : null)];
+    const rows = Object.keys(DEFAULTS).map((k) => { inputs[k] = el('input', { type: 'number', step: k === 'commentFee' ? 'any' : '1', value: k === 'commentFee' ? cfg[k] / wc.UNIT : cfg[k], disabled: !canPropose() }); return el('label', { class: 'cfgrow' }, el('span', { text: t('blog.cfg.' + k, { sym }) }), inputs[k]); });
+    const send = () => { const changes = {}; for (const k of Object.keys(DEFAULTS)) { const v = k === 'commentFee' ? wc.tokens(inputs[k].value) : Number(inputs[k].value); if (v !== cfg[k]) changes[k] = v; } if (Object.keys(changes).length) act('propose', { kind: 'config', changes }); };
+    return [standing(), el('div', { class: 'card', id: 'cfg' }, rows, canPropose() ? el('div', { class: 'cta' }, el('button', { class: 'primary', text: t('blog.cfg_propose'), onclick: send })) : null), el('p', { class: 'hint', text: t('blog.cfg_lead', { pct: cfg.configPct }) })];
   }
+
+  // ── La cabecera: la misma que la web de la red ──
+  function chrome() {
+    document.title = t('foot.news') + ' · webchain';
+    $('brand').href = rootHref();
+    $('nav').replaceChildren(...[['#/', 'nav.home'], ['#/apps', 'nav.apps'], ['#/names', 'nav.names'], ['#/ledger', 'nav.ledger'], ['#/network', 'nav.network']].map(([h, k]) => el('a', { href: rootHref(h), text: t(k) })), el('a', { href: '#/', class: 'on', text: t('foot.news') }));
+    $('pulse').replaceChildren(el('i'), t('chrome.block', { n: S.height.toLocaleString(getLocale()) })); $('pulse').href = rootHref('#/ledger'); $('pulse').title = t('chrome.pulse');
+    $('find').replaceChildren(glyph('search')); $('find').href = rootHref('#/find'); $('find').title = t('find.title');
+    $('lang').textContent = getLang().toUpperCase(); $('lang').title = t('chrome.lang');
+    $('theme').replaceChildren(glyph(isDark() ? 'sun' : 'moon')); $('theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
+    $('who').replaceChildren(...(me ? [face(me), el('span', {}, el('b', { text: short(me) }), el('small', { text: money(mine.stake) + ' · stake' }))] : [glyph('wallet'), el('span', {}, el('b', { text: t('blog.signin') }))]));
+    $('who').onclick = () => (me ? (location.href = rootHref('#/wallets')) : who());
+    $('foot').replaceChildren(el('span', { text: t('foot.served', { chain: S.chain }) }), el('a', { href: rootHref('#/about'), text: t('about.title') }), el('a', { href: rootHref('#/legal'), text: t('legal.title') }), el('a', { href: rootHref('#/help'), text: t('help.title') }));
+  }
+  $('lang').onclick = () => {
+    const menu = $('langmenu');
+    menu.replaceChildren(...Object.entries(LANGS).map(([code, l]) => el('button', { type: 'button', 'data-lang': code, lang: code, class: code === getLang() ? 'on' : '', onclick: async () => { menu.hidden = true; prefs.set('lang', await setLang(code)); applyPrefs(); render(); } }, el('b', { text: code.toUpperCase() }), l.name)));
+    menu.hidden = !menu.hidden;
+  };
+  $('theme').onclick = () => { prefs.set('theme', isDark() ? 'light' : 'dark'); applyPrefs(); chrome(); };
+  addEventListener('click', (ev) => { if (!ev.target.closest('#lang, #langmenu')) $('langmenu').hidden = true; });
 
   async function render() {
     const [, view = '', arg] = location.hash.replace(/^#/, '').split('/');
     [S, cfg] = await Promise.all([wc.status(), wc.get('config')]);
     sym = S.token.symbol; cfg = { ...DEFAULTS, ...(cfg ?? {}) };
-    document.title = t('title') + ' · webchain';
-    // La misma cabecera que la web de la red, con sus secciones.
-    $('nav').replaceChildren(...['/#/', '/#/apps', '/#/names', '/#/ledger', '/#/network'].map((href, i) => el('a', { href, text: T[lang].nav[i] })), el('a', { href: '#/', class: 'on', text: t('title') }));
-    $('foot').replaceChildren(el('span', { text: t('foot', { chain: S.chain }) }), el('a', { href: '/', text: 'webchain' }));
-    const tab = view === 'post' ? '' : view;
-    const head = view === 'post' ? [] : [el('h1', { id: 'title', text: t('title') }), el('p', { class: 'lead', text: t('lead') }),
-      el('div', { class: 'tabs', id: 'tabs' }, [['', 'posts'], ['props', 'props'], ['config', 'config']].map(([h, k]) => el('a', { href: '#/' + h, class: tab === h ? 'on' : '', text: t(k) })))];
-    const out = view === 'post' ? await post(Number(arg)) : view === 'props' ? await props() : view === 'config' ? await settings() : await posts();
-    $('view').replaceChildren(...[head, out].flat(4).filter(Boolean));
+    chrome();
+    const head = view === 'post' ? [] : [el('h1', { id: 'title', text: t('foot.news') }), el('p', { class: 'lead', text: t('blog.lead') }),
+      el('div', {}, el('div', { class: 'tabs', id: 'tabs' }, [['', 'blog.posts'], ['props', 'blog.props'], ['config', 'blog.config']].map(([h, k]) => el('a', { href: '#/' + h, class: view === h ? 'on' : '', text: t(k) }))))];
+    const out_ = view === 'post' ? await post(Number(arg)) : view === 'props' ? await props() : view === 'config' ? await settings() : await posts();
+    $('view').replaceChildren(...[head, out_].flat(4).filter(Boolean));
   }
   addEventListener('hashchange', render);
   render();

@@ -20,6 +20,12 @@ const prefs = {
 };
 
 // ── Idioma y tema ───────────────────────────────────────────────────────────
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('lang') && LANGS[q.get('lang')]) prefs.set('wc.lang', q.get('lang'));
+  if (['light', 'dark'].includes(q.get('theme'))) prefs.set('wc.theme', q.get('theme'));
+  if (q.has('lang') || q.has('theme')) { q.delete('lang'); q.delete('theme'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); }
+}
 await setLang(prefs.get('wc.lang'), navigator.languages ?? [], navigator.language);
 document.documentElement.lang = getLang();
 function applyTheme() {
@@ -160,6 +166,9 @@ document.addEventListener('input', (ev) => {
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
 let news; // ¿hay un blog de novedades publicado en esta red?
+// El blog es una app aislada y no ve las preferencias guardadas: se le pasan en la dirección.
+const blogHref = (hash = '') => `/blog/?lang=${getLang()}${prefs.get('wc.theme') ? '&theme=' + prefs.get('wc.theme') : ''}${hash}`;
+window.blogHref = blogHref;
 const READING = new Set(['dev', 'legal', 'help', 'tech', 'about']);
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
 const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title' };
@@ -177,7 +186,7 @@ function paintChrome(view = paintChrome.view) {
   $('#theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
   // El blog de novedades es una app aparte: si existe con el nombre "blog", va en el menú principal, como una sección más.
   $('#navnews')?.remove();
-  if (news) $('#nav').insertAdjacentHTML('beforeend', out(html`<a href="/blog/" id="navnews">${t('foot.news')}</a>`));
+  if (news) $('#nav').insertAdjacentHTML('beforeend', out(html`<a href="${blogHref()}" id="navnews">${t('foot.news')}</a>`));
   if (news === undefined) { news = false; node.api('resolve/blog').then((r) => { news = !!r.service && !r.hidden; if (news) paintChrome(); }).catch(() => {}); }
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
     <a href="#/about">${t('about.title')}</a><a href="#/legal">${t('legal.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>

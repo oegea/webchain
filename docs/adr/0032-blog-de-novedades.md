@@ -61,17 +61,28 @@ rechaza el comentario, no se cobra.
 
 ### Cómo se presenta
 
-- **Mismo diseño que la web de la red.** La página del blog usa la hoja de estilos del root (`/style.css`), que
-  sirve cualquier nodo, y repite su cabecera con las mismas secciones. Para quien visita, «Novedades» es una
-  sección más, no otra web. Solo añade unas pocas reglas propias para la lectura de una entrada.
-- **Se llega desde el menú principal** del root, junto a Inicio, Apps, Nombres, Libro y Red, y la portada muestra
-  la última noticia publicada. (En una primera versión el enlace estaba en el pie, donde no se veía.)
-- **No explica su mecánica a quien solo lee.** La portada dice lo que es —«El canal oficial de noticias de la
-  red»— y lista las noticias. Lo relativo a proponer, votar e identificarse aparece solo en las pestañas de
-  propuestas y configuración. (La primera versión abría con un párrafo sobre apps independientes y stake.)
+El blog se presenta como **una sección más de la web de la red**, no como otra web. Las dos primeras versiones no
+lo conseguían (diseño propio, texto explicando su mecánica, enlace escondido en el pie, sin idiomas ni tema), y
+el autor lo señaló.
 
-Coste de reutilizar la hoja de estilos: el blog depende de los nombres de clase del root. Si el root cambia su
-diseño, el blog cambia con él, que es lo que se quiere; si renombra clases, hay que revisar el blog.
+- **Mismo diseño, mismos iconos y mismos textos.** La página importa del root su hoja de estilos (`/style.css`),
+  sus iconos (`/ui.js`) y sus traducciones (`/i18n.js`). Sus textos propios (`blog.*`) viven en los diccionarios
+  del root, así que está en los **trece idiomas**. Para que una app aislada pueda cargar esos módulos, el nodo
+  sirve los ficheros de la web del root con permiso de lectura entre orígenes; son públicos.
+- **La misma cabecera:** marca, secciones, bloque actual, buscador, selector de idioma, botón de tema y wallet.
+- **Idioma y tema.** Una app aislada no puede leer ni guardar preferencias en el navegador
+  ([0030](0030-https-dominio-verificado-y-aislamiento.md)). Se resuelven pasándolas en la dirección: la web
+  enlaza al blog con `?lang=…&theme=…`; el blog las aplica, permite cambiarlas con los mismos botones y las
+  devuelve en sus enlaces de vuelta; la web las recoge, las guarda y limpia la dirección.
+- **Se llega desde el menú principal** del root, junto a Inicio, Apps, Nombres, Libro y Red, y la portada de la
+  web muestra la última noticia.
+- **No explica su mecánica a quien solo lee.** La portada dice «El canal oficial de noticias de la red» y lista
+  las noticias. Proponer, votar e identificarse aparecen solo en las pestañas de propuestas y configuración.
+
+Lo que esto cuesta: el blog depende de los nombres de clase, de los iconos y de las claves de texto del root. Es
+deliberado (es el blog oficial), pero un cambio en ellos obliga a revisar el blog. Otra app cualquiera puede
+hacer lo mismo para parecerse a la web de la red; eso incluye a quien quiera imitarla, y es un motivo más para
+que la ventana de firma, que no controla ninguna app, sea la que muestre siempre lo que se firma.
 
 ### Cómo está hecho
 

@@ -373,7 +373,7 @@ export async function startNode({ dir, log = console.log }) {
       'content-type': TYPES[name.split('.').pop().toLowerCase()] ?? 'application/octet-stream',
       'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache',
       'x-webchain-service': id, 'x-webchain-code': svc.codeHash,
-      ...(isApp ? { 'access-control-allow-origin': '*' } : {}), // el origen aislado de la app carga sus propios módulos
+      'access-control-allow-origin': '*', // ficheros públicos: el origen aislado de una app carga sus módulos, y puede reutilizar los del root
     });
     res.end(Buffer.from(data));
   }

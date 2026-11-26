@@ -646,3 +646,6 @@ a.newsline b { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 a.newsline small { color: var(--muted); }
 a.newsline > .i { color: var(--muted); }
 section.go + a.newsline, a.newsline + section.welcome { margin-top: 16px; }
+
+/* Tarjeta de app que es un único enlace (tus apps → su ficha) */
+a.app.solo { padding: 14px; gap: 13px; align-items: center; }
