@@ -15,6 +15,7 @@ const targetItem = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}<
 const caseTitle = (p) => (p.kind === 'params' ? t('gov.title.params', { n: Object.keys(p.data).length })
   : p.kind === 'token' ? t('gov.title.token', { name: p.data.name, symbol: p.data.symbol })
     : p.kind === 'upgrade' ? t('gov.title.upgrade')
+    : p.kind === 'protocol' ? t('gov.title.protocol', { version: p.data.version })
       : t('gov.title.' + p.kind, { n: p.data.targets?.length }));
 
 // Una propuesta o una petición de retirada: qué se pide, cómo va la votación y qué puedes hacer tú.
@@ -32,6 +33,7 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
   const change = p.kind === 'params'
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
+      : p.kind === 'protocol' ? html`<ul class="changes"><li>${t('gov.protocol.change', { version: p.data.version, height: num(p.data.height) })}</li></ul><p class="hint">${t('gov.protocol.help')}</p>`
       : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`
         : p.kind === 'halt' || p.kind === 'halt_extend' ? html`<p class="reason">${p.data.category ? html`<span class="tag">${t('mod.cat.' + p.data.category)}</span> ` : ''}«${p.data.reason}»</p><p class="hint">${t(p.kind === 'halt' ? 'halt.card.halt' : 'halt.card.extend', { hours: st.S.params.haltHours ?? 2, extend: st.S.params.haltExtendHours ?? 24 })}</p>`
         : html`${p.kind === 'erase' ? html`<p class="hint">${t('erase.card')}</p>` : ''}<ul class="changes">${p.data.targets.map(targetItem)}</ul><p class="reason"><span class="tag">${t('mod.cat.' + p.data.category)}</span> «${p.data.reason}»</p>`;
@@ -124,7 +126,7 @@ export const views = {
         </div>
         <h2>${t('gov.root')}</h2>
         <div class="card"><dl class="kv"><dt>${t('block.network')}</dt><dd>${S.chain}</dd><dt>${t('gov.token')}</dt><dd>${S.token.name} (${S.token.symbol})</dd>
-          <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
+          <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('gov.protocol')}</dt><dd>${S.protocol?.version ?? 1}${S.protocol?.next ? html` · <span class="tag ${S.protocol.next.version > S.protocol.supported ? 'burn' : ''}">${t(S.protocol.next.version > S.protocol.supported ? 'gov.protocol.outdated' : 'gov.protocol.next', { version: S.protocol.next.version, height: num(S.protocol.next.height) })}</span>` : ''}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
           <p class="hint">${t('gov.root.help')}</p></div>`;
     }
 

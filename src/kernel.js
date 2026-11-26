@@ -117,6 +117,13 @@ export class Kernel {
 
   /** Valores borrados que siguen en el estado. Con el libro completo y al día, tiene que ser cero. */
   tombs() { let n = 0; for (const v of this.kv.values()) if (isTomb(v)) n += 1; return n; }
+  /** Versión de protocolo que rige en una altura: la vigente, o la siguiente si ya ha llegado su bloque. */
+  protocolAt(height = this.height + 1, read = (k) => this.kv.get(k)) {
+    const j = (k) => { const v = read(k); try { return v === undefined || isTomb(v) ? null : JSON.parse(v); } catch { return null; } };
+    const cur = j(`${ROOT}/protocol`)?.version ?? 1;
+    const next = j(`${ROOT}/protocol_next`);
+    return next && Number.isSafeInteger(next.version) && height >= next.height ? Math.max(cur, next.version) : cur;
+  }
   token() { return this.get(ROOT, 'token') ?? { ...DEFAULT_TOKEN, decimals: K.DECIMALS }; }
   nonce(address) { return this.get('k', 'nonce:' + address) ?? 0; }
   balance(address) { return this.get(ROOT, 'bal:' + address) ?? 0; }
@@ -226,7 +233,15 @@ export class Kernel {
     const addBal = (a, n) => setJ(`${ROOT}/bal:${a}`, bal(a) + n);
     const merge = (r) => { for (const [k, v] of r.writes) W.set(k, v); };
     const p = this.params(read);
-    const ctx = { time: block.time, height: block.height, proposer: block.proposer };
+    // Versión de protocolo en vigor en este bloque. Una red nace en la 1. Los stakers pueden votar pasar a la
+    // siguiente a partir de un bloque dado (root/protocol_next); desde ese bloque, las reglas nuevas del núcleo se
+    // aplican en todos los nodos a la vez. Un nodo cuyo software no conoce esa versión se detiene: seguir con las
+    // reglas viejas le haría calcular otro resultado y quedarse en una cadena distinta sin saberlo.
+    const protocol = this.protocolAt(block.height, read);
+    if (protocol > K.PROTOCOL) throw Object.assign(new Error(`este nodo aplica la versión ${K.PROTOCOL} de las reglas y la red usa la ${protocol} desde el bloque ${block.height}: hay que actualizar el software del nodo`), { unsupportedProtocol: true });
+    // (En la versión 1 el contexto que ve la lógica es exactamente el de siempre: así los libros ya escritos se
+    // recalculan igual. La versión solo se le pasa a partir de la 2.)
+    const ctx = { time: block.time, height: block.height, proposer: block.proposer, ...(protocol > 1 ? { protocol } : {}) };
 
     // 1) Rendimiento del stake: por cada nodo que firmó el bloque anterior se emite un porcentaje anual de su
     //    stake, proporcional al tiempo transcurrido, y se reparte entre QUIENES PUSIERON ese stake.

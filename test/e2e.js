@@ -312,6 +312,11 @@ async function main() {
   assert.equal(s.params.baseFee, 250);
   assert.throws(() => root('propose', 'params', '{"burnPct":250}'), /fuera de los límites/);
   ok('sin stake no se puede proponer; con más de 2/3 el cambio se aplica en toda la red');
+  // Versión de protocolo: la red aprueba pasar a la versión 2 en un bloque lejano; todos lo anotan y siguen igual.
+  root('propose', 'protocol', '2', String(s.height + 100000));
+  s = await converged(all, 'versión de protocolo aprobada');
+  for (const n of all) { const st = await status(n); assert.deepEqual([st.protocol.version, st.protocol.supported, st.protocol.next.version, st.protocol.next.height > st.height], [1, 1, 2, true]); }
+  ok('la red aprueba una versión nueva de las reglas del núcleo para un bloque futuro; hasta entonces todos los nodos siguen en la actual');
 
   step('Nueva versión del servicio root, aprobada por votación');
   assert.equal((await viaC.call(alice, 'root', 'deploy', { codeHash: 'a'.repeat(64), size: 10, service: 'root' }, 'AAAAAAAAAAAAAA==')).receipt.ok, false);

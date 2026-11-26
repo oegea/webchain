@@ -60,6 +60,9 @@ function migrateData() {
 
 // Mantenimiento al inicio de cada bloque.
 export function _tick() {
+  // Llegado su bloque, la versión de protocolo aprobada pasa a ser la vigente.
+  const next = db.get('protocol_next');
+  if (next && ctx.height >= next.height) { db.set('protocol', { version: next.version, since: next.height }); db.del('protocol_next'); }
   // Constancia de quién ha sido nodo: la wallet que propone un bloque queda anotada, una sola vez y para siempre.
   // Es la prueba de que detrás hay una máquina que ha participado en la red (ver statements.js).
   if (ctx.proposer && db.get('wasnode:' + ctx.proposer) === undefined) db.set('wasnode:' + ctx.proposer, ctx.time);

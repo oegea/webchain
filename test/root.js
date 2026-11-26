@@ -421,6 +421,30 @@ console.log('\n▸ Declaración legal del operador de un nodo');
   ok('solo la wallet de un nodo publica su declaración, en una o varias partes; puede cambiarla y retirarla');
 }
 
+console.log('\n▸ Versión de protocolo: cambiar las reglas del núcleo sin romper el libro');
+{
+  const { k, founder, call, get } = net();
+  const other = newWallet();
+  call(founder, 'transfer', { to: other.address, amount: 10 * U });
+  assert.deepEqual([k.protocolAt(), get('protocol')], [1, undefined], 'una red nace en la versión 1');
+  assert.equal(call(other, 'propose', { kind: 'protocol', data: { version: 2, height: k.height + 50 } }).error, 'not_staker');
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 3, height: k.height + 50 } }).error, 'bad_protocol', 'de una en una');
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 2, height: k.height + 3 } }).error, 'protocol_too_soon', 'con margen para que los nodos se actualicen');
+  const at = k.height + 25;
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 2, height: at } }).result.status, 'passed');
+  assert.deepEqual([get('protocol_next').version, get('protocol_next').height, k.protocolAt()], [2, at, 1], 'aprobada, pero aún no rige');
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 2, height: at + 100 } }).error, 'bad_protocol', 'no se aprueba otra mientras hay una pendiente');
+  // Hasta el bloque acordado todo sigue igual; al llegar, un nodo que solo conoce la versión 1 se para en seco.
+  let stopped = null;
+  for (let i = 0; i < 40 && !stopped; i++) {
+    try { const r = call(other, 'transfer', { to: founder.address, amount: 1 }); assert.equal(r.ok, true); } catch (e) { stopped = e; }
+  }
+  assert.ok(stopped?.unsupportedProtocol, 'el nodo sin actualizar no sigue por su cuenta');
+  assert.equal(k.height, at - 1, 'se detiene justo antes del bloque en que cambian las reglas');
+  assert.match(stopped.message, /actualizar el software/);
+  ok('la red vota a partir de qué bloque rige la versión nueva; hasta entonces nada cambia, y un nodo sin actualizar se detiene en vez de separarse');
+}
+
 console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
 {
   const { founder, call } = net();

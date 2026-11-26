@@ -761,6 +761,7 @@ export async function startNode({ dir, log = console.log }) {
         genesisTime: kernel.genesis.time, founder: kernel.genesis.founder,
         node: wallet.address, url: myUrl, https: !!config.https, peers: [...peers], pending: pool.size,
         validators: [...kernel.validators].map(([address, stake]) => ({ address, stake })), totalStake: kernel.totalStake,
+        protocol: { version: kernel.protocolAt(), supported: K.PROTOCOL, next: kernel.get(K.ROOT, 'protocol_next') ?? null },
         halt: kernel.get(K.ROOT, 'halt') ?? null, supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
       });
     }

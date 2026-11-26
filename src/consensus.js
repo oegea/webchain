@@ -78,7 +78,13 @@ export class Consensus {
     let block = this.valid;
     if (!block) {
       if (!this.#active()) return;
-      const built = this.kernel.build(this.mempool.list(), this.me);
+      let built;
+      try { built = this.kernel.build(this.mempool.list(), this.me); } catch (e) {
+        // La red ha pasado a una versión de las reglas que este software no conoce: el nodo no propone (ni firmará).
+        if (!e.unsupportedProtocol) throw e;
+        if (!this.outdated) { this.outdated = true; this.log(`NODO DETENIDO: ${e.message}`); }
+        return;
+      }
       this.mempool.drop(built.exec.rejected);
       if (built.block.txs.length === 0 && this.round === 0 && !this.seen) return;
       block = built.block;

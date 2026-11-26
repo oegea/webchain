@@ -25,6 +25,14 @@
 //
 // Borrado. Retirar un contenido impide que se sirva, pero sigue en el disco de los nodos. Para lo más grave
 // existe el borrado: los nodos eliminan el contenido de su copia y solo conservan su huella.
+//              "protocol" { version, height }  — pasar a la siguiente versión de las reglas del núcleo
+//
+// Versión de protocolo. Las reglas que aplica el núcleo de cada nodo (no las de este servicio, que se cambian con
+// "upgrade") no pueden cambiar de golpe: el libro dejaría de poder recalcularse. Se cambian así: el software nuevo
+// trae las reglas nuevas pero sigue aplicando las de siempre; los stakers votan a partir de qué bloque rigen; y
+// desde ese bloque todos los nodos las aplican a la vez. Quien no haya actualizado su nodo para entonces, se para.
+//   protocol        { version, since }     la versión vigente (si falta, la 1)
+//   protocol_next   { version, height }    la aprobada, pendiente de que llegue su bloque
 //              "erase"  { targets, category, reason }
 //   · se propone y se vota como una retirada, en cualquier momento, para poder actuar deprisa;
 //   · necesita el 80 % del stake a favor;
@@ -142,7 +150,21 @@ function checkHalt(d, withCategory) {
   return withCategory ? { category: d.category, reason: d.reason.trim() } : { reason: d.reason.trim() };
 }
 
+const protocolNow = () => (db.get('protocol') ?? { version: 1 }).version;
+const PROTOCOL_MARGIN = 20; // bloques de margen, como mínimo, entre la propuesta y la entrada en vigor
+function checkProtocol(d) {
+  if (!d || !Number.isSafeInteger(d.version) || !Number.isSafeInteger(d.height)) fail('bad_protocol');
+  if (d.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol'); // de una en una
+  if (d.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
+  return { version: d.version, height: d.height };
+}
+
 function apply(p) {
+  if (p.kind === 'protocol') {
+    if (p.data.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol');
+    // Si la votación acaba después del bloque previsto, entra en vigor en el siguiente margen: nunca hacia atrás.
+    db.set('protocol_next', { version: p.data.version, height: Math.max(p.data.height, ctx.height + 2), case: p.id });
+  }
   if (p.kind === 'erase') {
     for (const t of p.data.targets) {
       db.set(erasedKey(t), { case: p.id, time: ctx.time });
@@ -221,6 +243,7 @@ export function propose({ kind, data }) {
   else if (kind === 'upgrade') data = { codeHash: data.codeHash, size: data.size }; // el núcleo ya validó el zip
   else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
   else if (kind === 'erase') data = checkErase(data);
+  else if (kind === 'protocol') data = checkProtocol(data);
   else if (kind === 'halt_extend') {
     const cur = db.get('halt');
     if (!cur || ctx.time >= cur.until) fail('not_halted');

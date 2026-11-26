@@ -22,6 +22,11 @@ export const K = {
   // tramo. Con 10 unidades por tramo, el límite de 5.000 permitía a una operación ocupar la CPU de todos los
   // validadores un tercio de segundo por media milésima de token; con 250, unos 12 ms.
   GAS_TICK: 250,
+  // Versión de las reglas del núcleo que este software sabe aplicar. Lo que el núcleo calcula (cuánto cuesta el
+  // cómputo, qué firma cada bloque, cómo se reparte el rendimiento) no puede cambiar sin más: una red en marcha
+  // dejaría de poder recalcular su libro. Cada cambio de ese tipo se numera aquí y solo entra en vigor a partir del
+  // bloque que la red vote (ver «Versión de protocolo» en src/kernel.js y root/logic/governance.js).
+  PROTOCOL: 1,
   GAS_CALL: 5, // por cada acceso al almacén
   // Límite de cómputo de una operación dirigida al root. Su lógica la fija la red por votación, no quien firma, y
   // algunas operaciones leen listas largas (los validadores, quienes respaldan un nodo): con el límite general,
