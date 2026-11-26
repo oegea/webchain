@@ -189,6 +189,15 @@ async function main() {
   assert.equal((await api(A, 'resolve/noexiste')).service, null);
   ok('app servida por ruta en los 4 nodos, aislada de la wallet y con el exterior bloqueado');
 
+  // Seguridad: ningún nombre alquilado puede suplantar un fichero de la web de la red. Antes, quien alquilase
+  // "i18n" servía /i18n/es.js, que el navegador ejecuta con acceso a las wallets.
+  assert.throws(() => root('name', 'rent', 'i18n'), /nombre/i, 'el nombre de una carpeta de la web no se alquila');
+  for (const n of all) {
+    const r = await fetch(`${n.url}/i18n/es.js`);
+    assert.deepEqual([r.status, r.headers.get('x-webchain-service')], [200, 'root']);
+  }
+  ok('los ficheros de la web de la red tienen prioridad sobre cualquier nombre alquilado');
+
   step('Dominio propio verificado por DNS');
   root('domain', 'rent', 'miweb.test', '--days', '5', '--target', svc);
   await converged(all, 'alquiler del dominio');

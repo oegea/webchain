@@ -4,7 +4,9 @@
 
 const NAME = /^[a-z][a-z0-9-]{2,31}$/;
 const ID_LIKE = /^[wsd][0-9a-f]{24,}$/; // un nombre no puede hacerse pasar por un id
-const RESERVED = ['root', 'www', 'api', 'admin', 'wallet', 'node', 'webchain'];
+// Incluye las carpetas de la web de la red: un nombre igual a una de ellas no debe poder alquilarse (el nodo, además,
+// da siempre prioridad a los ficheros del root: ver src/node.js).
+const RESERVED = ['root', 'www', 'api', 'admin', 'wallet', 'node', 'webchain', 'i18n', 'logic', 'static', 'assets', 'lib', 'img', 'css', 'fonts'];
 
 function namePrice(name) {
   const p = params();

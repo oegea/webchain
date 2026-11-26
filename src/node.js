@@ -665,7 +665,18 @@ export async function startNode({ dir, log = console.log }) {
     }
     if (url.pathname.startsWith('/_/')) return system(req, res, url);
     const [, seg, ...rest] = url.pathname.split('/');
-    const app = seg && seg !== K.ROOT ? resolveService(seg) : null;
+    // Los ficheros de la web de la red tienen prioridad sobre cualquier nombre alquilado. Si no, quien alquilase un
+    // nombre igual a una carpeta de esa web (p. ej. "i18n") serviría en su lugar código que el navegador ejecuta
+    // con acceso a las wallets. Vale para el fichero exacto y para todo lo que cuelgue de una carpeta del root.
+    const rootFiles = kernel.blobs.get(kernel.get(K.ROOT, 'svc:' + K.ROOT).codeHash)?.files;
+    let own = false;
+    if (rootFiles && seg) {
+      let wanted = '';
+      try { wanted = decodeURIComponent(url.pathname).replace(/^\/+/, ''); } catch { /* ruta mal codificada: no es del root */ }
+      own = rootFiles.has(wanted);
+      if (!own) for (const f of rootFiles.keys()) if (f.startsWith(seg + '/')) { own = true; break; }
+    }
+    const app = seg && seg !== K.ROOT && !own ? resolveService(seg) : null;
     if (!app) return serveFile(res, K.ROOT, url.pathname, CSP_ROOT);
     if (isHidden('service', app)) return GONE(res);
     if (rest.length === 0) { res.writeHead(308, { location: `/${seg}/${url.search}` }); return res.end(); }
