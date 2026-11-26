@@ -486,6 +486,33 @@ async function main() {
   await start(F);
   s = await converged([...todos, F], 'copia restaurada');
   ok('una copia a la que le falta un dato sin orden, le falta un saldo o tiene un saldo cambiado, no arranca');
+
+  // Un nodo malicioso ofrece esa misma copia recortada a uno nuevo. Los bloques llevan firmas válidas y sus huellas
+  // cuadran, pero falta un dato que nadie ordenó borrar: el nodo nuevo lo detecta ANTES de guardar nada.
+  const badLines = hole.split('\n').filter(Boolean);
+  const goodLines = intacto.split('\n').filter(Boolean);
+  const holeAt = badLines.findIndex((l, i) => l !== goodLines[i]) + 1;
+  const liar = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    const send = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(body); };
+    if (u.pathname === '/_/p2p/genesis') return send(fs.readFileSync(path.join(F.dir, 'genesis.json'), 'utf8'));
+    if (u.pathname === '/_/p2p/hello') return send(JSON.stringify({ height: badLines.length, peers: [] }));
+    if (u.pathname === '/_/p2p/blocks') { const from = Math.max(1, Number(u.searchParams.get('from')) || 1); return send(`[${badLines.slice(from - 1, from + 19).join(',')}]`); }
+    if (u.pathname === '/_/api/status') return send(JSON.stringify({ chain: s.chain, height: badLines.length }));
+    res.writeHead(404); res.end();
+  });
+  await new Promise((r) => liar.listen(PORT + 60, r));
+  const G = make('g', 7);
+  cli(G, 'join', B.url, '--port', String(G.port));
+  const confG = path.join(G.dir, 'config.json');
+  fs.writeFileSync(confG, JSON.stringify({ ...JSON.parse(fs.readFileSync(confG, 'utf8')), peers: [`http://localhost:${PORT + 60}`] }));
+  await start(G);
+  await until(() => /huecos sin orden de borrado/.test(G.log), 'el nodo nuevo detecta la copia recortada');
+  const gs = await status(G);
+  assert.ok(gs.height < holeAt, `el nodo nuevo no acepta el bloque recortado (se queda en ${gs.height}, el hueco está en ${holeAt})`);
+  assert.ok(!fs.existsSync(path.join(G.dir, 'blocks.jsonl')) || !book(G).includes('"erased":true') || gs.height < holeAt);
+  await stop(G); liar.close();
+  ok(`un nodo que ofrece una copia con un hueco sin orden de borrado es descartado: el nodo nuevo no guarda el bloque ${holeAt}`);
   ok(`6 nodos en altura ${s.height} con el mismo estado ${s.results.slice(0, 16)}…`);
   console.log(`\nExisten ${s.supply.total / U} ${s.token.symbol} · destruidos ${s.supply.burned / U}\n\nTODO CORRECTO`);
 }

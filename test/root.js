@@ -384,6 +384,23 @@ console.log('\n▸ Declaración legal del operador de un nodo');
   ok('solo la wallet de un nodo publica su declaración, en una o varias partes; puede cambiarla y retirarla');
 }
 
+console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
+{
+  const { founder, call } = net();
+  const zip = Buffer.from(zipSync({ 'logic.js': strToU8('export function spin({ n }) { let x = 0; for (let i = 0; i < n; i++) x += i; return x; }\nexport function re() { return /^(a+)+$/.test("a".repeat(40) + "!"); }'), 'index.html': strToU8('<!doctype html>x') }));
+  const svc = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') }).result.service;
+  assert.equal(call(founder, 'spin', { n: 1000 }, { service: svc }).ok, true, 'el cómputo normal sigue costando lo mismo que un tramo');
+  for (const [method, args] of [['spin', { n: 1e9 }], ['re', {}]]) {
+    const t0 = performance.now();
+    const r = call(founder, method, args, { service: svc });
+    const ms = performance.now() - t0;
+    assert.equal(r.error, 'out_of_gas', method);
+    assert.ok(ms < 150, `${method}: una operación abusiva se corta en ${ms.toFixed(0)} ms (antes, más de 300)`);
+  }
+  assert.ok(PARAMS_META.gasLimit.max <= 50_000, 'ni una votación puede subir el límite hasta permitir segundos de CPU por operación');
+  ok('un bucle o una expresión regular abusivos se cortan en pocos milisegundos; el uso normal no cambia');
+}
+
 console.log('\n▸ Parada de emergencia');
 {
   const { k, founder, node, call, get } = net();

@@ -17,7 +17,10 @@ export const K = {
   // Intérprete de lógica
   VM_MEMORY: 32 * 1024 * 1024,
   VM_STACK: 256 * 1024,
-  GAS_TICK: 10, // por cada tramo de CPU del intérprete
+  // Por cada tramo de CPU del intérprete (unas 3.000 instrucciones, ~0,7 ms). Una operación normal consume un solo
+  // tramo. Con 10 unidades por tramo, el límite de 5.000 permitía a una operación ocupar la CPU de todos los
+  // validadores un tercio de segundo por media milésima de token; con 250, unos 12 ms.
+  GAS_TICK: 250,
   GAS_CALL: 5, // por cada acceso al almacén
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
@@ -42,7 +45,7 @@ const T = 1_000_000;
 const META = {
   baseFee: [100, 0, 1000 * T, 'fees', 'token'],
   gasPrice: [1, 0, T, 'fees', 'token'],
-  gasLimit: [5_000, 1_000, 5_000_000, 'fees', 'int'],
+  gasLimit: [5_000, 1_000, 50_000, 'fees', 'int'], // el tope acota lo que una votación puede dejar gastar a una operación (~0,13 s)
   burnPct: [50, 0, 100, 'fees', 'pct'],
   rewardBps: [300, 0, 5_000, 'rewards', 'bps'],
   minStake: [10_000 * T, 1, 1_000_000_000 * T, 'validators', 'token'],

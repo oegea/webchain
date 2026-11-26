@@ -187,17 +187,17 @@ export async function startNode({ dir, log = console.log }) {
 
   // Lo que falta en la copia de este nodo tiene que estar justificado por una orden de borrado. Si no lo está, la
   // copia está incompleta o manipulada, y el nodo no la da por buena.
-  function unjustified() {
-    if (kernel.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
-    const ordered = (k) => { const i = k.indexOf('/'); const store = k.slice(0, i); return !!(kernel.get(K.ROOT, `erased:record:${store}:${k.slice(i + 1)}`) ?? kernel.get(K.ROOT, `erased:store:${store}`)); };
-    for (const line of lines) {
+  function unjustified(k = kernel, recs = lines) {
+    if (k.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
+    const ordered = (key) => { const i = key.indexOf('/'); const store = key.slice(0, i); return !!(k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`) ?? k.get(K.ROOT, `erased:store:${store}`)); };
+    for (const line of recs) {
       if (!line.includes('"erased":true') && !line.includes('"blobHash"') && !line.includes('{"h":"')) continue;
       const { block, fx } = JSON.parse(line);
-      for (const [k, v] of fx.writes) if (v && typeof v === 'object' && !ordered(k)) return `bloque ${block.height}: falta el dato ${k} sin orden de borrado`;
+      for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !ordered(key)) return `bloque ${block.height}: falta el dato ${key} sin orden de borrado`;
       for (let j = 0; j < block.txs.length; j++) {
         const tx = block.txs[j], r = fx.receipts[j];
         if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
-        if (tx.blobHash && !kernel.get(K.ROOT, `erased:service:${r.result?.service}`)) return `bloque ${block.height}: falta el código de una app sin orden de borrado`;
+        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`)) return `bloque ${block.height}: falta el código de una app sin orden de borrado`;
       }
     }
     return null;
@@ -255,6 +255,28 @@ export async function startNode({ dir, log = console.log }) {
   const gossip = (msg) => { for (const p of peers) fetchJson(`${p}/_/p2p/msg`, msg).catch(() => {}); };
 
   let syncing = false;
+  let vetted = 0; // hasta qué altura se ha comprobado ya, entera, una copia con huecos
+  const holes = ({ block, fx }) => block.txs.some((t) => t.erased || t.blobHash) || !!fx?.writes?.some(([, v]) => v && typeof v === 'object');
+  async function fetchAll(peer, from) {
+    const out = [];
+    for (let next = from; ;) {
+      const batch = (await fetchJson(`${peer}/_/p2p/blocks?from=${next}`, null, 15_000)).filter((r) => r?.block?.height >= next);
+      if (!batch.length) return out;
+      for (const r of batch) { if (r.block.height !== next) return out; out.push(r); next += 1; }
+    }
+  }
+  // Reproduce, sobre un núcleo aparte, el libro propio más los bloques ofrecidos, y dice si queda algo sin justificar.
+  function stagedCheck(recs) {
+    try {
+      const k = new Kernel(kernel.genesis);
+      for (const line of lines) { const { block, commit: cm, fx } = JSON.parse(line); k.commit(block, k.validate(block, { checkTime: false, fx }), cm); }
+      for (const { block, commit: cm, fx } of recs) {
+        if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return `bloque ${block.height} sin firmas válidas`;
+        k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
+      }
+      return unjustified(k, [...lines, ...recs.map((r) => JSON.stringify({ block: r.block, commit: r.commit, fx: r.fx }))]);
+    } catch (e) { return e.message; }
+  }
   async function syncFrom(peer) {
     if (syncing) return;
     syncing = true;
@@ -262,8 +284,19 @@ export async function startNode({ dir, log = console.log }) {
       for (;;) {
         const batch = await fetchJson(`${peer}/_/p2p/blocks?from=${kernel.height + 1}`, null, 15_000);
         let progressed = false;
-        for (const { block, commit: cm, fx } of batch) {
+        for (const rec of batch) {
+          const { block, commit: cm, fx } = rec;
           if (block.height !== kernel.height + 1) continue;
+          // A un bloque le falta contenido. Solo es legítimo si más adelante hay una orden de borrado que lo ampare,
+          // y eso no se sabe hasta ver el resto. Así que antes de guardar nada se descarga todo lo que ofrece ese
+          // nodo y se comprueba entero sobre una copia aparte; si queda un hueco sin orden, se descarta y se deja de
+          // sincronizar con él. (Sin esto, un nodo malicioso podía dejar a otro con una copia recortada.)
+          if (holes(rec) && vetted < block.height) {
+            const rest = await fetchAll(peer, block.height);
+            const why = stagedCheck(rest);
+            if (why) { peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
+            vetted = rest.at(-1).block.height;
+          }
           if (blockHash(block) !== block.hash || !kernel.verifyCommit(block.hash, block.height, cm, kernel.validators)) throw new Error(`bloque ${block.height} sin firmas válidas`);
           commit(block, kernel.validate(block, { checkTime: false, fx }), cm);
           consensus.reset();
@@ -271,9 +304,7 @@ export async function startNode({ dir, log = console.log }) {
         }
         if (!progressed) break;
       }
-      // Al día con ese nodo: si su copia tenía huecos sin orden de borrado, no es de fiar.
-      const why = unjustified();
-      if (why) log(`ATENCIÓN: la copia recibida de ${peer} está incompleta (${why}). Este nodo no debe usarse hasta sincronizar de otro.`);
+
     } catch (e) {
       log(`sincronización con ${peer} fallida: ${e.message}`);
     } finally {
