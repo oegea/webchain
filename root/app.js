@@ -11,8 +11,9 @@ import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
 import { views as dev } from './views-dev.js';
 import { views as helpViews } from './views-help.js';
+import { views as findViews } from './views-find.js';
 
-const views = { ...home, ...ledger, ...network, ...dev, ...helpViews };
+const views = { ...home, ...ledger, ...network, ...dev, ...helpViews, ...findViews };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
@@ -57,6 +58,8 @@ document.addEventListener('click', (ev) => {
     if (b.closest('dialog')) { if (b.dataset.act === 'copy') copyText(b.dataset.value, b.dataset.what); return; }
     return run(b.tagName === 'BUTTON' ? b : null, () => acts[b.dataset.act]({ ...b.dataset }));
   }
+  const kf = ev.target.closest('[data-kindfilter]');
+  if (kf) { ev.preventDefault(); for (const c of $$('#kinds .chip')) c.classList.toggle('on', c === kf); return filterResults(); }
   // Idioma: el botón abre la lista; cada idioma aparece con su propio nombre.
   const menu = $('#langmenu');
   const choice = ev.target.closest('[data-lang]');
@@ -101,7 +104,19 @@ document.addEventListener('change', (ev) => {
 
 // Filtros al escribir: apps de la portada, disponibilidad de un nombre y datos de una app.
 let typing;
+// Buscador de la red: filtra las filas por texto y por tipo sin recargar.
+function filterResults() {
+  const box = $('#results');
+  if (!box) return;
+  const q = ($('#finder')?.value ?? '').trim().toLowerCase();
+  const kind = $('#kinds .on')?.dataset.kindfilter ?? '';
+  let shown = 0;
+  for (const r of $$('.res', box)) { const hit = r.dataset.name.includes(q) && (!kind || r.dataset.kind === kind); r.hidden = !hit; if (hit) shown += 1; }
+  box.hidden = shown === 0;
+  $('#noresults').hidden = shown > 0 || $$('.results').length > 1;
+}
 document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'finder') filterResults();
   if (ev.target.id === 'goto') {
     const q = ev.target.value.trim().toLowerCase();
     let shown = 0;
@@ -134,13 +149,15 @@ document.addEventListener('input', (ev) => {
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
   document.title = `${t(TITLE[view] ?? TITLE[NAV[view]] ?? 'nav.home')} · webchain`;
   $('#pulse').innerHTML = out(html`<i></i>${t('chrome.block', { n: num(st.S.height) })}`);
   $('#pulse').title = t('chrome.pulse');
+  $('#find').innerHTML = out(icon('search'));
+  $('#find').title = t('find.title');
   $('#lang').textContent = getLang().toUpperCase();
   $('#lang').title = t('chrome.lang');
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));

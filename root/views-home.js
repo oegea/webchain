@@ -106,13 +106,15 @@ export const views = {
       <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/dev">${t('apps.docs_link')}</a>` })}</p>
       ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app" href="#/app/${a.id}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
       <h2>${t('apps.all')}</h2>
+      <p class="hint"><a href="#/find">${icon('search')} ${t('home.find_all')}</a></p>
       ${apps.length ? html`<div class="apps">${apps.map(appCard)}</div>` : html`<div class="card empty">${t('apps.none')}</div>`}`;
   },
 
   async app(id) {
     const v = RE.service.test(id ?? '') ? await node.get('svc:' + id, 'root') : null;
     if (!v) return notFound();
-    const [act, apps, acc] = await Promise.all([node.api('activity?service=' + id), directory(), node.account(id)]);
+    const [act, apps, acc, doms] = await Promise.all([node.api('activity?service=' + id), directory(), node.account(id), node.list('dom:', 'root', 1000)]);
+    const domains = [...new Set(doms.filter((d) => d.value.target === id && (d.value.expires > Date.now() || d.value.auto)).map((d) => d.key.slice(4, d.key.lastIndexOf(':'))))];
     const names = apps.names.filter((n) => n.target === id).map((n) => n.name);
     const isRoot = id === 'root';
     const mine = st.active?.address === v.owner;
@@ -128,6 +130,7 @@ export const views = {
       ${mine && !names.length ? html`<div class="card tip">${icon('tag')}<span>${th('app.tip', { url: html`<code>${location.host}${path}</code>` })}</span><a class="btn" href="#/names">${t('app.rent_name')}</a></div>` : ''}
       <div class="card"><dl class="kv">
         ${isRoot ? '' : html`<dt>${t('app.address')}</dt><dd>${[...names, id].map((n) => html`<a href="/${n}/">${location.host}/${n}/</a><br>`)}</dd>`}
+        ${domains.length ? html`<dt>${t('app.domains')}</dt><dd>${domains.map((d) => html`<a href="#/find/${d}">${d}</a><br>`)}</dd>` : ''}
         <dt>${t('app.by')}</dt><dd>${isRoot ? html`<a href="#/network/gov">${t('app.by_gov')}</a>` : who(v.owner)}</dd>
         <dt>${t('app.version')}</dt><dd>${v.version} · ${num(v.size)} bytes</dd>
         ${isRoot ? '' : html`<dt>${t('app.balance')}</dt><dd>${money(acc.balance)}<small>${t('app.balance.help')}</small></dd>`}
@@ -135,7 +138,7 @@ export const views = {
         <dt>${t('app.code')}</dt><dd class="mono tiny">${v.codeHash}<small>${t('app.code.help')}</small></dd></dl>
       </div>
       ${mine ? html`<h2>${t('app.new_version')}</h2>${dropzone(id)}` : ''}
-      ${isRoot || gone ? '' : html`<p class="hint"><a href="#/network/mod" data-act="report" data-kind="service" data-id="${id}">${icon('shield')} ${t('mod.report.app')}</a></p>`}
+      ${isRoot || gone ? '' : html`<div class="cta"><button type="button" class="ghost small" data-act="report" data-kind="service" data-id="${id}">${icon('shield')} ${t('mod.report.app')}</button></div>`}
       <h2>${t('common.activity')}</h2>${feed(act.items, t('app.no_activity'))}`;
   },
 

@@ -77,7 +77,14 @@ function settle(p) {
 }
 
 function apply(p) {
-  if (p.kind === 'hide') for (const t of p.data.targets) db.set(hiddenKey(t), { case: p.id, time: ctx.time });
+  if (p.kind === 'hide') {
+    for (const t of p.data.targets) {
+      db.set(hiddenKey(t), { case: p.id, time: ctx.time });
+      // Un nombre retirado se le quita a quien lo tenía. Un dominio queda bloqueado: sus alquileres dejan de
+      // funcionar y de renovarse, y nadie puede volver a alquilarlo mientras siga retirado.
+      if (t.kind === 'name') db.del('name:' + t.id);
+    }
+  }
   if (p.kind === 'unhide') for (const t of p.data.targets) db.del(hiddenKey(t));
   if (p.kind === 'params') db.set('params', checkParams(p.data));
   if (p.kind === 'token') db.set('token', { ...db.get('token'), ...p.data });

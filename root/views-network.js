@@ -74,6 +74,8 @@ export const views = {
           <div class="card"><span class="n">2</span><b>${t('mod.step2.title')}</b><p>${t('mod.step2.text', { days: p.flagDays ?? 3 })}</p></div>
           <div class="card"><span class="n">3</span><b>${t('mod.step3.title')}</b><p>${t('mod.step3.text')}</p></div>
         </div>
+        <div class="card tip">${icon('search')}<span><b>${t('mod.ask')}</b> ${t('mod.ask.help')}</span><a class="btn primary" href="#/find">${t('mod.ask')}</a></div>
+        <p class="hint">${t('mod.effect.name')}</p>
         ${help('help.mod')}
         <p class="hint">${th('mod.legal', { link: html`<a href="#/legal">${t('legal.title')}</a>` })}</p>
         <h2>${t('mod.cases')}</h2>
@@ -130,27 +132,28 @@ export const views = {
     const backers = {};
     for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
     const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
+    const myTotal = mine.reduce((sum, [, v]) => sum + v, 0);
     return html`${head('')}
       <div class="card sentence"><span class="ic">${icon('check')}</span><span>${t('network.ok', { n: num(S.validators.length), when: ago(S.time) })} <a href="#/about">${t('network.join')}</a></span></div>
       ${tiles([[t('validators.count'), num(S.validators.length)], [t('supply.staked'), amt(S.supply.staked)], [t('validators.yield'), `${p.rewardBps / 100} %`], [t('validators.min'), amt(p.minStake)]])}
       <div class="card"><b>${t('validators.what.title')}</b><p class="hint">${t('validators.what.text', { rate: p.rewardBps / 100, rest: 100 - p.burnPct })}</p></div>
       ${help('help.stake')}
+      ${me && (mine.length || leaving.length) ? html`<div class="card mystake">
+        <div><small>${t('stake.yours')}</small><div class="big">${cred(myTotal)} <small>${sym()}</small></div><small>${t('stake.yours.help', { rate: p.rewardBps / 100, yearly: money(Math.floor((myTotal * p.rewardBps) / 10000)), weight: myTotal && myTotal / S.supply.staked < 0.001 ? '< 0,1 %' : pct(myTotal, S.supply.staked) })}</small></div>
+        ${leaving.length ? html`<div class="waiting"><small>${t('validators.leaving')}</small>${leaving.map((e) => html`<div class="row"><b>${money(e.amount)}</b><span class="grow"></span>${e.at <= Date.now() ? html`<span class="tag ok">${t('validators.ready')}</span>` : html`<small>${t('stake.from', { date: when(e.at) })}</small>`}</div>`)}
+          ${ready ? html`<button class="primary small" data-act="withdraw">${t('validators.withdraw')}</button>` : ''}</div>` : ''}
+      </div>` : ''}
       <h2>${t('validators.nodes')}</h2>
-      ${table([t('col.node'), t('col.stake'), t('validators.weight'), '', t('validators.backers')], Object.entries(all).sort((a, b) => b[1] - a[1]).map(([n, s]) => [
-    html`${who(n)}${n === S.node ? html` <span class="tag">${t('validators.this')}</span>` : ''}`, amt(s), s >= p.minStake ? pct(s, S.totalStake) : '—',
-    s >= p.minStake ? html`<span class="tag ok">${t('validators.active')}</span>` : html`<span class="tag">${t('validators.short')}</span>`,
-    html`<span class="people">${(backers[n] ?? []).map(([staker, v]) => html`<span>${who(staker)} <small>${cred(v)}</small></span>`)}</span>`]))}
-      <p class="hint">${t('validators.backers.help')} <a href="#/ledger/moves">${t('ledger.tab.moves')}</a></p>
-      <h2>${t('validators.form')}</h2>
-      <form class="card row" data-form="stake">
-        <label class="field"><span>${t('validators.node_address')}</span><input name="node" value="${S.node}" pattern="w[0-9a-f]{64}" required></label>
-        <label class="field narrow"><span>${t('send.amount', { token: sym() })}</span><input name="amount" inputmode="decimal" required></label>
-        <button class="primary" name="op" value="stake">${t('validators.stake')}</button><button class="ghost" name="op" value="unstake">${t('validators.unstake')}</button>
-      </form>
+      <p class="hint">${t('stake.nodes.help')}</p>
+      <div class="nodes">${Object.entries(all).sort((a, b) => b[1] - a[1]).map(([n, s]) => { const own = (backers[n] ?? []).find(([staker]) => staker === me)?.[1] ?? 0; const active = s >= p.minStake; return html`<div class="card vnode">
+        <div class="row">${who(n)}${n === S.node ? html`<span class="tag">${t('validators.this')}</span>` : ''}<span class="grow"></span>${active ? html`<span class="tag ok">${t('validators.active')}</span>` : html`<span class="tag">${t('validators.short')}</span>`}</div>
+        <div class="facts3"><div><small>${t('col.stake')}</small><b>${money(s)}</b></div><div><small>${t('validators.weight')}</small><b>${active ? pct(s, S.totalStake) : '—'}</b></div><div><small>${t('stake.yours_here')}</small><b>${own ? money(own) : '—'}</b></div></div>
+        ${active ? '' : html`<div class="meter" title="${t('validators.min')}"><i style="width:${Math.min(100, (s / p.minStake) * 100)}%"></i></div><small class="hint">${t('stake.missing', { amount: money(p.minStake - s) })}</small>`}
+        <details><summary>${t('stake.backers', { n: (backers[n] ?? []).length })}</summary><div class="people">${(backers[n] ?? []).map(([staker, v]) => html`<span>${who(staker)} <small>${cred(v)}</small></span>`)}</div></details>
+        <div class="cta"><button class="primary small" data-act="stakeAdd" data-node="${n}">${icon('plus')} ${t('stake.add.ok')}</button>${own ? html`<button class="ghost small" data-act="stakeOut" data-node="${n}" data-mine="${own}">${t('validators.unstake')}</button>` : ''}</div>
+      </div>`; })}</div>
+      <p class="hint">${t('validators.backers.help')} <a href="#/ledger/moves">${t('ledger.tab.moves')}</a> · <a href="#/network" data-act="stakeAdd">${t('stake.other_node')}</a></p>
       <p class="hint">${t('validators.form.help', { days: p.unstakeDays ?? 3, pct: p.slashPct ?? 5 })}</p>
-      ${leaving.length ? html`<h2>${t('validators.leaving')}</h2>${table([t('col.node'), t('col.amount'), t('validators.leaving.when')], leaving.map((e) => [who(e.node), amt(e.amount), e.at <= Date.now() ? html`<span class="tag ok">${t('validators.ready')}</span>` : when(e.at)]))}
-        ${ready ? html`<div class="cta"><button class="primary" data-act="withdraw">${t('validators.withdraw')}</button></div>` : ''}` : ''}
-      ${mine.length ? html`<h2>${t('validators.yours')}</h2>${table([t('col.node'), t('col.amount')], mine.map(([n, v]) => [who(n), amt(v)]))}<p class="hint">${t('validators.yours.help', { rate: p.rewardBps / 100 })}</p>` : ''}
       <h2>${t('validators.add')}</h2>
       <div class="card"><p class="hint">${t('validators.add.1')}</p><pre>webchain join ${location.origin}\nwebchain start</pre><p class="hint">${t('validators.add.2')}</p></div>`;
   },

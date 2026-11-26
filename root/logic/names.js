@@ -30,8 +30,13 @@ function ownName(name) {
   return rec;
 }
 
+// Un nombre o dominio retirado por votación (ver governance.js) no se puede alquilar, apuntar ni renovar
+// mientras siga retirado.
+const withdrawn = (kind, id) => db.get(`hidden:${kind}:${id}`) !== undefined;
+
 export function name_rent({ name, days, auto }) {
   if (typeof name !== 'string' || !NAME.test(name) || ID_LIKE.test(name) || RESERVED.includes(name)) fail('bad_name');
+  if (withdrawn('name', name)) fail('withdrawn');
   int(days, 1, 'bad_days');
   if (days > 365) fail('bad_days');
   const cur = db.get('name:' + name);
@@ -66,6 +71,7 @@ function renewOne(name, d) {
   const key = isDomain ? name : 'name:' + name;
   const rec = db.get(key);
   if (!rec || !rec.auto || dayOf(rec.expires) !== d) return;
+  if (isDomain ? withdrawn('domain', name.slice(4, name.lastIndexOf(':'))) : withdrawn('name', name)) { db.set(key, { ...rec, auto: false }); return; }
   const payer = isDomain ? name.slice(name.lastIndexOf(':') + 1) : rec.owner;
   const cost = rec.period * (isDomain ? domainPrice() : namePrice(name));
   if (bal(payer) < cost) { db.set(key, { ...rec, auto: false }); return; }

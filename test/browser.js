@@ -185,8 +185,19 @@ try {
   log('filtro "internet libre": ' + (await p.ev(`[...document.querySelectorAll('.record')].filter((r) => !r.hidden).length`)) + ' de ' + (await p.ev(`document.querySelectorAll('.record').length`)) + ' entradas');
 
   // 8c · Guía para developers
-  await p.go(BASE + '/#/dev'); await p.until(`document.querySelectorAll('.doc').length === 8`, 'guía'); await p.shot('M05-guia');
-  log('guía: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · ejemplos de código: ' + (await p.ev(`document.querySelectorAll('pre.code').length`)));
+  // La guía: seis páginas, cada una con sus apartados y su código; ninguna desborda ni deja textos sin traducir.
+  const guide = [];
+  for (const page of ['', 'web', 'logic', 'recipes', 'deploy', 'ref']) {
+    await p.go(BASE + '/#/dev' + (page ? '/' + page : '')); await p.until(`document.querySelectorAll('.doc').length >= 4 && document.querySelector('.tabs .on')`, 'guía ' + page); await p.shot('M05-guia-' + (page || 'empezar'));
+    const raw = await p.ev(`[...document.querySelectorAll('.doc h2, .doc p, .doc li, .tabs a')].map((e) => e.innerText).filter((x) => /^dev\\.[a-z0-9.]+$/i.test(x.trim()))`);
+    if (raw.length) throw new Error('la guía muestra claves sin texto: ' + raw.join(', '));
+    if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('la guía desborda en ' + page);
+    guide.push(`${await p.text('.tabs .on')}: ${await p.ev(`document.querySelectorAll('.doc').length`)} apartados, ${await p.ev(`document.querySelectorAll('pre.code').length`)} bloques de código`);
+  }
+  log('guía · ' + guide.join(' ‖ '));
+  if (!(await p.ev(`[...document.querySelectorAll('pre.code')].length`))) throw new Error('la guía no tiene código');
+  await p.go(BASE + '/#/dev/deploy'); await p.until(`document.querySelector('#dev-ci')`, 'publicación automática');
+  log('publicar desde GitHub: ' + (await p.ev(`[...document.querySelectorAll('#dev-ci .step b')].map((b) => b.innerText).join(' → ')`)) + ' · workflow con secreto: ' + (await p.ev(`document.querySelector('#dev-ci').innerText.includes('secrets.WEBCHAIN_KEY')`)));
 
   // 8d · App de pago: la wallet enseña el cobro; la red lo verifica y la app desbloquea
   await p.go(BASE + '/#/apps'); await p.until(`document.querySelector('.drop .pick[multiple]')`, 'apps');
@@ -248,8 +259,35 @@ try {
   await p.go(BASE + '/#/ledger/supply'); await p.until(`document.querySelector('.eqs')`, 'suministro'); await p.shot('L05-suministro');
   log('suministro: ' + (await p.ev(`[...document.querySelectorAll('.eq')].map((r) => r.querySelector('.sign').innerText + ' ' + r.querySelector('b').innerText + ' ' + r.querySelector('.num').innerText).join(' ‖ ')`)));
   await p.go(BASE + '/#/ledger/moves'); await p.until(`document.querySelectorAll('table.moves tr').length > 5`, 'movimientos'); await p.shot('L06-movimientos');
-  await p.go(BASE + '/#/network'); await p.until(`document.querySelectorAll('table .tag.ok').length === 3`, 'validadores'); await p.shot('L07-validadores');
-  log('validadores, quién puso el stake: ' + (await p.ev(`[...document.querySelectorAll('table tr')].slice(1).map((r) => r.lastElementChild.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  await p.go(BASE + '/#/network'); await p.until(`document.querySelectorAll('.vnode .tag.ok').length === 3`, 'validadores'); await p.shot('L07-validadores');
+  log('validadores, quién aportó el stake: ' + (await p.ev(`[...document.querySelectorAll('.vnode .people')].map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+
+  // 9b · Buscar en toda la red y llegar a cualquier registro
+  await p.go(BASE + '/#/find'); await p.until(`document.querySelectorAll('#results .res').length >= 4`, 'buscador'); await p.shot('Q01-buscar');
+  log('buscador, todo lo que hay: ' + (await p.ev(`[...document.querySelectorAll('#results .res')].map((r) => r.dataset.kind + ':' + r.querySelector('b').innerText).join(', ')`)));
+  await p.ev(`(() => { const i = document.querySelector('#finder'); i.value = 'miweb'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  log('al escribir "miweb" quedan: ' + (await p.ev(`[...document.querySelectorAll('#results .res:not([hidden])')].map((r) => r.dataset.kind + ':' + r.querySelector('b').innerText + ' [' + [...r.querySelectorAll('.acts > *')].map((b) => b.innerText.trim()).join('|') + ']').join(', ')`)));
+  if ((await p.ev(`document.querySelectorAll('#results .res:not([hidden])').length`)) !== 1) throw new Error('el filtro del buscador no deja solo el dominio');
+  await p.click('[data-kindfilter=name]');
+  await p.ev(`(() => { const i = document.querySelector('#finder'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  log('solo nombres: ' + (await p.ev(`[...document.querySelectorAll('#results .res:not([hidden])')].map((r) => r.querySelector('b').innerText).join(', ')`)));
+  await p.go(BASE + '/#/find/' + principal.address); await p.until(`document.querySelector('.res[data-kind=wallet]')`, 'búsqueda de una wallet');
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#apps .app .info')`, 'tarjetas con acceso a la ficha');
+  await p.click('#apps .app .info'); await p.until(`location.hash.startsWith('#/app/s') && document.querySelector('[data-act=report]')`, 'ficha desde la tarjeta');
+  log('desde la portada, la tarjeta de una app lleva a su ficha: ' + (await p.text('h1')) + ' · botón: ' + (await p.text('[data-act=report]')).trim());
+
+  // 9c · Aportar stake a un nodo y retirarlo, desde su tarjeta
+  await p.go(BASE + '/#/network'); await p.until(`document.querySelectorAll('.vnode').length === 3`, 'tarjetas de nodos'); await p.shot('Q02-nodos');
+  const myNode = await p.ev(`document.querySelector('.vnode [data-act=stakeAdd]').dataset.node`);
+  await p.click('.vnode [data-act=stakeAdd]'); await p.dlgTitle('Aportar stake'); await p.shot('Q03-aportar');
+  log('diálogo de aportar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .facts3 > div')].map((d) => d.innerText.replace(/\\s+/g, ' ')).join(' · ')`)));
+  await p.dlg({ amount: '25' }); await p.noteHas('Has aportado');
+  await p.until(`document.querySelector('.mystake') && document.querySelector('.vnode [data-act=stakeOut]')`, 'mi stake visible');
+  log('tras aportar 25: ' + (await p.text('.mystake')).replace(/\s+/g, ' ').slice(0, 160) + ' · en otro nodo consta: ' + ((await api('store/root/stakers:' + myNode)).value[principal.address] / 1e6));
+  await p.click('.vnode [data-act=stakeOut]'); await p.dlgTitle('Retirar stake'); await p.dlg({ amount: '10' }); await p.noteHas('Retirada en marcha');
+  await p.until(`document.querySelector('.mystake .waiting')`, 'retirada en espera'); await p.shot('Q04-mi-stake');
+  log('tras retirar 10: ' + (await p.text('.mystake .waiting')).replace(/\s+/g, ' ') + ' · queda aportado: ' + ((await api('store/root/stakers:' + myNode)).value[principal.address] / 1e6));
+  if (await p.ev(`[...document.querySelectorAll('.vnode, .mystake')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('las tarjetas de nodos desbordan');
 
   // 10 · Gobierno: sin stake no se puede proponer; con stake, proponer costes y nombre del token
   await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('form[data-form=params] [name=rewardBps]')`, 'costes');
@@ -318,7 +356,7 @@ try {
   log(`tema: ${bgBefore} → ${await p.ev(`getComputedStyle(document.body).backgroundColor`)} (data-theme=${await p.ev(`document.documentElement.dataset.theme`)}); se recuerda: ${await p.ev(`localStorage['wc.theme']`)}`);
   // Desbordes: ningún número se sale de su caja en las pantallas con cifras grandes.
   const overflow = [];
-  for (const route of ['#/', '#/wallets', '#/ledger/supply', '#/network', '#/network/mod', '#/legal', '#/ledger', '#/address/' + founder]) {
+  for (const route of ['#/', '#/wallets', '#/ledger/supply', '#/network', '#/network/mod', '#/find', '#/legal', '#/ledger', '#/address/' + founder]) {
     await p.go(BASE + '/' + route); await sleep(700);
     const bad = await p.ev(`[...document.querySelectorAll('.tile, .card, .who, .eq, .big')].filter((e) => e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('flush')).map((e) => e.className + ': ' + e.innerText.slice(0, 30).replace(/\\s+/g, ' '))`);
     if (bad.length) overflow.push(route + ' → ' + bad.join(' | '));
@@ -338,7 +376,7 @@ try {
   // 10 · Móvil
   await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   const small = [];
-  for (const route of ['#/', '#/wallets', '#/apps', '#/dev', '#/ledger', '#/ledger/supply', '#/network', '#/network/gov', '#/store/' + storeId]) {
+  for (const route of ['#/', '#/wallets', '#/apps', '#/find', '#/dev', '#/dev/recipes', '#/dev/deploy', '#/ledger', '#/ledger/supply', '#/network', '#/network/gov', '#/store/' + storeId]) {
     await p.go(BASE + '/' + route); await sleep(700);
     if (!(await p.ev(`document.documentElement.scrollWidth <= innerWidth`))) small.push(route);
     const bad = await p.ev(`[...document.querySelectorAll('.tile, .who, .eq, .big, .wallet, .record, .drop')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className)`);

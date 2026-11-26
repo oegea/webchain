@@ -6,7 +6,7 @@ import * as V from './vault.js';
 import * as zip from './zip.js';
 import { t } from './i18n.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
-import { node, st, RE, sym, num, cred, money, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -369,8 +369,10 @@ export const forms = {
     const q = v.q.trim().toLowerCase().replace(/^\/+|\/+$/g, '');
     if (!q) throw cancel();
     if ((await node.api('resolve/' + encodeURIComponent(q))).service) { location.href = `/${q}/`; throw keep(); }
-    throw new Error(t('home.no_app', { name: q }));
+    location.hash = '#/find/' + encodeURIComponent(q); // no es el nombre de una app: se busca en toda la red
+    throw keep();
   },
+  async search(v) { location.hash = '#/find/' + encodeURIComponent(v.q.trim()); throw keep(); },
   async rent(v) {
     const name = v.name.trim().toLowerCase();
     if (!RE.name.test(name)) throw new Error(t('err.bad_name'));
@@ -392,15 +394,9 @@ export const forms = {
     else if (RE.service.test(q)) location.hash = '#/app/' + q;
     else {
       const { service } = await node.api('resolve/' + encodeURIComponent(q.toLowerCase()));
-      if (!service) throw new Error(t('ledger.not_found', { q }));
-      location.hash = '#/app/' + service;
+      location.hash = service ? '#/app/' + service : '#/find/' + encodeURIComponent(q);
     }
     throw keep();
-  },
-  async stake(v) {
-    const amount = parseAmount(v.amount);
-    if (!amount) throw new Error(t('send.bad_amount'));
-    await tx('root', v.op, { node: v.node.trim(), amount });
   },
   // Cambiar los ajustes es una propuesta: se aplica cuando la aprueba más de 2/3 del stake.
   async params(v) {
@@ -454,6 +450,40 @@ export const acts = {
     const target = key ? { kind, id, key } : { kind, id };
     govNote(await tx('root', 'propose', { kind: undo ? 'unhide' : 'hide', data: { targets: [target], category: v.category ?? 'other', reason: v.reason.trim() } }));
     location.hash = '#/network/mod';
+  },
+  // Aportar stake a un nodo, o retirarlo. Cada acción tiene su propio diálogo, con lo que hay que saber antes.
+  async stakeAdd({ node: target }) {
+    await ensureActive();
+    const p = st.S.params;
+    const acc = await node.account(st.active.address);
+    const v = await ask({
+      title: t('stake.add.title'), ok: t('stake.add.ok'),
+      text: t('stake.add.text', { rate: p.rewardBps / 100 }),
+      body: html`<div class="facts3"><div><small>${t('stake.have')}</small><b>${money(acc.balance)}</b></div><div><small>${t('validators.yield')}</small><b>${p.rewardBps / 100} %</b></div><div><small>${t('stake.wait')}</small><b>${t('stake.days', { days: p.unstakeDays ?? 3 })}</b></div></div>`,
+      fields: [
+        ...(target ? [] : [{ name: 'node', label: t('validators.node_address'), placeholder: 'w…', hint: t('stake.node.hint') }]),
+        { name: 'amount', label: t('send.amount', { token: st.S.token.symbol }), inputmode: 'decimal', autofocus: true, hint: t('stake.add.hint', { pct: p.slashPct ?? 5 }) },
+      ],
+      validate: (x) => (!target && !RE.wallet.test(x.node.trim()) ? t('stake.bad_node') : !parseAmount(x.amount) ? t('send.bad_amount') : parseAmount(x.amount) < UNIT ? t('err.stake_too_small') : parseAmount(x.amount) > acc.balance ? t('stake.too_much') : null),
+    });
+    if (!v) throw cancel();
+    const amount = parseAmount(v.amount);
+    const r = await tx('root', 'stake', { node: target ?? v.node.trim(), amount });
+    note('ok', t(r.validates ? 'stake.added.validates' : 'stake.added', { amount: money(amount) }));
+  },
+  async stakeOut({ node: target, mine }) {
+    await ensureActive();
+    const p = st.S.params;
+    const v = await ask({
+      title: t('stake.out.title'), ok: t('stake.out.ok'), danger: true,
+      text: t('stake.out.text', { days: p.unstakeDays ?? 3 }),
+      body: html`<div class="facts3"><div><small>${t('stake.yours_here')}</small><b>${money(Number(mine))}</b></div><div><small>${t('stake.wait')}</small><b>${t('stake.days', { days: p.unstakeDays ?? 3 })}</b></div></div>`,
+      fields: [{ name: 'amount', label: t('send.amount', { token: st.S.token.symbol }), inputmode: 'decimal', value: plain(Number(mine)), autofocus: true }],
+      validate: (x) => (!parseAmount(x.amount) ? t('send.bad_amount') : parseAmount(x.amount) > Number(mine) ? t('stake.out.too_much') : null),
+    });
+    if (!v) throw cancel();
+    const r = await tx('root', 'unstake', { node: target, amount: parseAmount(v.amount) });
+    note('ok', t('stake.out.done', { date: when(r.available) }));
   },
   closeCase: async ({ id }) => { govNote(await tx('root', 'close', { id: Number(id) })); },
   withdraw: async () => { const r = await tx('root', 'withdraw', {}); note('ok', t('validators.withdrawn', { amount: money(r.withdrawn) })); },

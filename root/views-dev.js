@@ -1,105 +1,130 @@
-// Documentación para quien quiere publicar una app. Los ejemplos de código son los mismos en todos los idiomas.
+// Guía para quien quiere publicar una app. Seis páginas: empezar, la web, la lógica, ejemplos completos,
+// publicar (también de forma automática) y referencia. El código de los ejemplos vive en dev-examples.js.
 import { t } from './i18n.js';
 import { html, icon } from './ui.js';
-import { st, money, num, th, crumbs, feeHint } from './state.js';
+import { st, money, num, th, crumbs, tabs, feeHint } from './state.js';
+import { LOGIC, CODE } from './dev-examples.js';
 
-const CODE = {
-  tree: `mi-app/
-  index.html      ${'←'} web
-  logic.js        ${'←'} reglas (opcional)
-  app.json        ${'←'} título, descripción, icono y color (opcional)
-  app.js, estilo.css, logo.svg ...`,
-  card: `{
-  "title": "Mi tienda",
-  "description": "Camisetas hechas a mano.",
-  "icon": "icono.svg",
-  "color": "#4f46e5"
-}`,
-  read: `import * as wc from '/_/client.js';
-
-const total = await wc.get('count');        // un valor
-const posts = await wc.list('post:');       // [{ key, value }, ...] con ese prefijo`,
-  logic: `// logic.js
-export function post({ text }) {
-  if (!text) fail('Escribe algo.');                       // rechaza: no se guarda nada
-  const n = (db.get('posts') ?? 0) + 1;
-  db.set('posts', n);
-  db.set('post:' + n, { text, by: ctx.sender, time: ctx.time });
-  return { n };                                           // llega a tu web en el recibo
-}`,
-  write: `boton.onclick = async () => {
-  const recibo = await wc.request('post', { text: campo.value });
-  if (!recibo.ok) return alert(recibo.error);
-  console.log(recibo.result.n, recibo.from);              // resultado y wallet que firmó
-};`,
-  account: `const { address } = await wc.account();                  // el usuario elige wallet; no firma nada
-const ficha = await wc.get('member:' + address);          // ¿qué sabe tu app de esa wallet?`,
-  payLogic: `// logic.js
-const PRICE = 2_000_000;                                  // 2 tokens (1 token = 1.000.000 unidades)
-
-export function join() {
-  if (db.get('member:' + ctx.sender)) fail('Ya eres socio.');
-  if (ctx.value < PRICE) fail('La cuota son 2 tokens.');  // ctx.value: lo que el usuario ha pagado
-  pay(ctx.owner, ctx.value);                              // lo envía a quien publicó la app
-  db.set('member:' + ctx.sender, { since: ctx.time });
-}`,
-  payWeb: `boton.onclick = async () => {
-  const recibo = await wc.request('join', {}, { value: wc.tokens(2) });
-  if (!recibo.ok) return alert(recibo.error);             // si se rechaza, no se ha cobrado nada
-  mostrarZonaDeSocios(recibo.from);
-};
-
-// Más tarde, para saber si quien entra ya pagó:
-const { address } = await wc.account();
-if (await wc.get('member:' + address)) mostrarZonaDeSocios(address);`,
-};
-const code = (src) => html`<pre class="code"><code>${src}</code></pre>`;
+// Un bloque de código, con el nombre del fichero y un botón para copiarlo.
+const code = (src, file = '') => html`<div class="codebox"><div class="cbhead"><span>${file}</span><button type="button" class="ghost small" data-act="copy" data-value="${src}">${icon('copy')} ${t('common.copy')}</button></div><pre class="code"><code>${src}</code></pre></div>`;
 const ref = (rows) => html`<div class="card flush"><table class="ref">${rows.map(([a, b]) => html`<tr><td><code>${a}</code></td><td class="wrap">${b}</td></tr>`)}</table></div>`;
-const sec = (n, id, body) => html`<section class="doc" id="dev-${id}"><h2><span class="n">${n}</span>${t(`dev.${id}.title`)}</h2>${body}</section>`;
-const p = (key, vars) => html`<p>${th(key, vars)}</p>`;
 const c = (s) => html`<code>${s}</code>`;
+const p = (key, vars) => html`<p>${th(key, vars)}</p>`;
+const ul = (prefix, n, vars) => html`<ul class="list">${Array.from({ length: n }, (_, i) => html`<li>${th(`${prefix}.li${i + 1}`, vars)}</li>`)}</ul>`;
+const step = (n, key, body) => html`<div class="step"><span class="n">${n}</span><div><b>${t(key + '.title')}</b><p>${th(key + '.text', { apps: html`<a href="#/apps">${t('nav.apps')}</a>`, names: html`<a href="#/names">${t('nav.names')}</a>` })}</p>${body ?? ''}</div></div>`;
+const tip = (key, kind = '') => html`<div class="card tip ${kind}">${icon(kind ? 'shield' : 'spark')}<span>${th(key)}</span></div>`;
+
+const PAGES = ['', 'web', 'logic', 'recipes', 'deploy', 'ref'];
 
 export const views = {
-  async dev() {
+  async dev(page = '') {
+    if (!PAGES.includes(page)) page = '';
     const S = st.S;
-    const toc = ['what', 'web', 'read', 'write', 'who', 'pay', 'publish', 'ref'];
+    let n = 0;
+    const toc = [];
+    const sec = (id, body) => { n += 1; toc.push(id); return html`<section class="doc" id="dev-${id}"><h2><span class="n">${n}</span>${t(`dev.${id}.title`)}</h2>${body}</section>`; };
+    const recipe = (name, web) => sec('r.' + name, html`${p(`dev.r.${name}.text`)}${code(LOGIC[name], 'logic.js')}${web ? code(CODE[web], 'index.html · <script type="module">') : ''}<p class="hint">${t(`dev.r.${name}.learn`)}</p>`);
+
+    const pages = {
+      // ── 1 · Empezar ──
+      '': () => html`
+        ${sec('start', html`${p('dev.start.1')}
+          <div class="howto">
+            ${step(1, 'dev.start.s1', code(CODE.helloHtml, 'my-app/index.html'))}
+            ${step(2, 'dev.start.s2', code(LOGIC.counter, 'my-app/logic.js'))}
+            ${step(3, 'dev.start.s3')}
+            ${step(4, 'dev.start.s4')}
+          </div>
+          ${tip('dev.start.done')}`)}
+        ${sec('what', html`${p('dev.what.1')}${code(CODE.tree)}${p('dev.what.2', { index: c('index.html'), logic: c('logic.js') })}${p('dev.what.3', { file: c('app.json') })}${code(CODE.card, 'app.json')}
+          <div class="facts">
+            <div><b>${t('dev.what.f1.title')}</b><span>${t('dev.what.f1.text')}</span></div>
+            <div><b>${t('dev.what.f2.title')}</b><span>${t('dev.what.f2.text')}</span></div>
+            <div><b>${t('dev.what.f3.title')}</b><span>${t('dev.what.f3.text')}</span></div>
+          </div>`)}
+        ${sec('local', html`${p('dev.local.1')}${code(CODE.local, 'terminal')}${p('dev.local.2')}`)}
+        ${sec('next', html`<div class="apps">${PAGES.slice(1).map((id) => html`<a class="card nextpage" href="#/dev/${id}"><b>${t('dev.tab.' + id)}</b><small>${t(`dev.tab.${id}.d`)}</small></a>`)}</div>`)}`,
+
+      // ── 2 · La web y los datos ──
+      web: () => html`
+        ${sec('web', html`${p('dev.web.1')}
+          <ul class="list"><li>${th('dev.web.li1', { ex: c('./style.css') })}</li><li>${th('dev.web.li2', { ls: c('localStorage') })}</li><li>${t('dev.web.li3')}</li><li>${th('dev.web.li4', { lib: c('/_/client.js') })}</li></ul>`)}
+        ${sec('read', html`${p('dev.read.1')}${code(CODE.read)}${p('dev.read.2')}`)}
+        ${sec('keys', html`${p('dev.keys.1')}${code(CODE.keys)}${p('dev.keys.2')}`)}
+        ${sec('render', html`${p('dev.render.1')}${code(CODE.render)}${p('dev.read.3', { hidden: c('hidden: true'), nul: c('null') })}`)}
+        ${sec('live', html`${p('dev.live.1')}${code(CODE.live)}`)}
+        ${sec('who', html`${p('dev.who.1')}${code(CODE.account)}${p('dev.who.2')}`)}
+        ${sec('ask', html`${p('dev.write.2')}${code(CODE.write)}${p('dev.write.3', { fee: money(feeHint()) })}
+          <h3>${t('dev.errors.title')}</h3>
+          ${ref([['receipt.ok === false', t('dev.errors.rejected')], ["e.code === 'cancelled'", t('dev.errors.cancelled')], ["e.code === 'popup_blocked'", t('dev.errors.popup')], ["receipt.error === 'insufficient_funds'", t('dev.errors.funds')], ["receipt.error === 'out_of_gas'", t('dev.errors.gas')]])}`)}`,
+
+      // ── 3 · La lógica ──
+      logic: () => html`
+        ${sec('write', html`${p('dev.write.1', { logic: c('logic.js') })}${code(LOGIC.post, 'logic.js')}
+          <ul class="list"><li>${th('dev.write.li1', { x: c('export function') })}</li><li>${th('dev.write.li2', { x: c('ctx.sender') })}</li><li>${th('dev.write.li3', { x: c('fail(...)') })}</li><li>${t('dev.write.li4')}</li></ul>`)}
+        ${sec('rules', html`${p('dev.rules.1')}${ul('dev.rules', 5, { time: c('ctx.time'), rnd: c('Math.random()'), fetch: c('fetch') })}`)}
+        ${sec('ctx', html`${p('dev.ctx.1')}
+          ${ref([['ctx.sender', t('dev.ref.sender')], ['ctx.value', t('dev.ref.value')], ['ctx.owner', t('dev.ref.owner')], ['ctx.time · ctx.height', t('dev.ref.time')], ['ctx.service · ctx.store', t('dev.ctx.service')], ['ctx.tx', t('dev.ctx.tx')],
+    ['db.get(key) · db.set(key, value) · db.del(key)', t('dev.ref.db')], ['fail(message)', t('dev.ref.fail')], ['pay(to, amount)', t('dev.ref.pay')], ['balanceOf(account)', t('dev.ref.balanceOf')], ['emit(type, data)', t('dev.ref.emit')]])}`)}
+        ${sec('perm', html`${p('dev.perm.1')}${ul('dev.perm', 4, { sender: c('ctx.sender'), owner: c('ctx.owner'), key: c("'note:' + ctx.sender + ':' + id") })}${p('dev.perm.2', { recipes: html`<a href="#/dev/recipes">${t('dev.tab.recipes')}</a>` })}`)}
+        ${sec('cost', html`${p('dev.cost.1', { gas: num(S.params.gasLimit) })}
+          ${ref([['db.get · db.set · db.del', t('dev.cost.access')], ['db.set(key, value)', t('dev.cost.bytes')], ['pay(...)', t('dev.cost.pay')], ['for · while · …', t('dev.cost.cpu')]])}
+          ${p('dev.cost.2', { fee: money(S.params.baseFee + S.params.gasLimit * S.params.gasPrice), usual: money(feeHint()) })}`)}
+        ${sec('multi', html`${p('dev.multi.1', { dir: c('logic/') })}${code(CODE.multi)}${p('dev.multi.2', { u: c('_') })}`)}
+        ${sec('migrate', html`${p('dev.migrate.1')}${code(CODE.migrate, 'logic.js')}${p('dev.migrate.2')}`)}`,
+
+      // ── 4 · Ejemplos completos ──
+      recipes: () => html`
+        <p class="lead">${t('dev.recipes.lead')}</p>
+        ${recipe('notes', 'notesWeb')}
+        ${recipe('poll', 'pollWeb')}
+        ${recipe('blog')}
+        ${sec('pay', html`${p('dev.pay.1')}${code(LOGIC.club, 'logic.js')}${code(CODE.payWeb, 'index.html · <script type="module">')}
+          <ul class="list"><li>${t('dev.pay.li1')}</li><li>${th('dev.pay.li2', { pay: c('pay(to, amount)'), owner: c('ctx.owner') })}</li><li>${t('dev.pay.li3')}</li><li>${t('dev.pay.li4')}</li></ul>
+          <div class="card tip">${icon('grid')}<span>${t('dev.pay.example')}</span></div>`)}
+        ${recipe('shop', 'shopWeb')}
+        ${recipe('raffle')}`,
+
+      // ── 5 · Publicar ──
+      deploy: () => html`
+        ${sec('publish', html`${p('dev.publish.1', { apps: html`<a href="#/apps">${t('nav.apps')}</a>` })}
+          <ul class="list"><li>${t('dev.publish.li1', { price: money(S.params.storagePerKb), max: num(S.params.maxZipKb) })}</li><li>${th('dev.publish.li2', { url: c(`${location.host}/<id>/`) })}</li><li>${t('dev.publish.li3')}</li><li>${th('dev.publish.li4', { cmd: c('webchain deploy ./my-app') })}</li></ul>`)}
+        ${sec('cli', html`${p('dev.cli.1')}${code(CODE.cli, 'terminal')}${p('dev.cli.2', { from: c('--from'), update: c('--update') })}`)}
+        ${sec('ci', html`${p('dev.ci.1')}
+          <div class="howto">
+            ${step(1, 'dev.ci.s1')}
+            ${step(2, 'dev.ci.s2', code(CODE.key, 'terminal'))}
+            ${step(3, 'dev.ci.s3', code(CODE.actions, '.github/workflows/deploy.yml'))}
+          </div>
+          ${p('dev.ci.build')}${code(CODE.actionsBuild, '.github/workflows/deploy.yml')}
+          ${p('dev.ci.gitlab')}${code(CODE.gitlab, '.gitlab-ci.yml')}
+          ${tip('dev.ci.safe', 'warn')}`)}
+        ${sec('domain', html`${p('dev.domain.1', { names: html`<a href="#/names">${t('nav.names')}</a>` })}${code(CODE.domain, 'terminal · DNS')}${p('dev.domain.2')}`)}`,
+
+      // ── 6 · Referencia ──
+      ref: () => html`
+        ${sec('ref', html`
+          <h3>${th('dev.ref.client', { lib: c('/_/client.js') })}</h3>
+          ${ref([['wc.get(key)', t('dev.ref.get')], ['wc.list(prefix, store?, limit?)', t('dev.ref.list')], ['wc.request(op, args, { value })', t('dev.ref.request')], ['wc.account()', t('dev.ref.account')],
+    ['wc.tokens(2.5)', t('dev.ref.tokens')], ['wc.balance(account)', t('dev.ref.balance')], ['wc.info()', t('dev.ref.info')], ['wc.status()', t('dev.ref.status')]])}
+          <h3>${th('dev.ref.logic', { logic: c('logic.js') })}</h3>
+          ${ref([['db.get(key) · db.set(key, value) · db.del(key)', t('dev.ref.db')], ['ctx.sender', t('dev.ref.sender')], ['ctx.value', t('dev.ref.value')], ['ctx.owner', t('dev.ref.owner')],
+    ['ctx.time · ctx.height', t('dev.ref.time')], ['fail(message)', t('dev.ref.fail')], ['pay(to, amount)', t('dev.ref.pay')], ['balanceOf(account)', t('dev.ref.balanceOf')], ['emit(type, data)', t('dev.ref.emit')]])}`)}
+        ${sec('limits', html`${p('dev.limits.1')}
+          ${ref([[num(S.params.gasLimit), t('dev.limits.gas')], ['64 KB', t('dev.limits.value')], ['256', t('dev.limits.key')], ['16 KB', t('dev.limits.result')], ['64 × 1 KB', t('dev.limits.events')], ['32 KB', t('dev.limits.tx')],
+    [`${num(S.params.maxZipKb)} KB · 500`, t('dev.limits.zip')], ['200 → 1000', t('dev.limits.list')], ['16', t('dev.limits.pending')]])}`)}
+        ${sec('http', html`${p('dev.http.1')}${code(CODE.curl, 'terminal')}${p('dev.http.2', { tech: html`<a href="#/tech">${t('tech.title')}</a>` })}`)}
+        ${sec('node', html`${p('dev.node.1')}${code(CODE.node, 'bot.mjs')}`)}
+        ${sec('gone', html`${p('dev.gone.1', { mod: html`<a href="#/network/mod">${t('network.tab.mod')}</a>` })}${ul('dev.gone', 3, { hidden: c('hidden: true'), nul: c('null') })}`)}
+        ${sec('check', html`${ul('dev.check', 7)}`)}`,
+    };
+    const body = pages[page]();
     return html`
       ${crumbs([[t('nav.apps'), '#/apps'], [t('dev.title')]])}
       <h1>${t('dev.title')}</h1><p class="lead">${t('dev.lead')}</p>
-      <div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/dev" data-scroll="dev-${id}">${i + 1}. ${t(`dev.${id}.title`)}</a>`)}</div>
-
-      ${sec(1, 'what', html`${p('dev.what.1')}${code(CODE.tree)}${p('dev.what.2', { index: c('index.html'), logic: c('logic.js') })}${p('dev.what.3', { file: c('app.json') })}${code(CODE.card)}
-        <div class="facts">
-          <div><b>${t('dev.what.f1.title')}</b><span>${t('dev.what.f1.text')}</span></div>
-          <div><b>${t('dev.what.f2.title')}</b><span>${t('dev.what.f2.text')}</span></div>
-          <div><b>${t('dev.what.f3.title')}</b><span>${t('dev.what.f3.text')}</span></div>
-        </div>`)}
-
-      ${sec(2, 'web', html`${p('dev.web.1')}
-        <ul class="list"><li>${th('dev.web.li1', { ex: c('./estilo.css') })}</li><li>${th('dev.web.li2', { ls: c('localStorage') })}</li><li>${t('dev.web.li3')}</li><li>${th('dev.web.li4', { lib: c('/_/client.js') })}</li></ul>`)}
-
-      ${sec(3, 'read', html`${p('dev.read.1')}${code(CODE.read)}${p('dev.read.2')}${p('dev.read.3', { hidden: c('hidden: true'), nul: c('null') })}`)}
-
-      ${sec(4, 'write', html`${p('dev.write.1', { logic: c('logic.js') })}${code(CODE.logic)}
-        <ul class="list"><li>${th('dev.write.li1', { x: c('export function') })}</li><li>${th('dev.write.li2', { x: c('ctx.sender') })}</li><li>${th('dev.write.li3', { x: c('fail(...)') })}</li><li>${t('dev.write.li4')}</li></ul>
-        ${p('dev.write.2')}${code(CODE.write)}${p('dev.write.3', { fee: money(feeHint()) })}`)}
-
-      ${sec(5, 'who', html`${p('dev.who.1')}${code(CODE.account)}${p('dev.who.2')}`)}
-
-      ${sec(6, 'pay', html`${p('dev.pay.1')}${code(CODE.payLogic)}${code(CODE.payWeb)}
-        <ul class="list"><li>${t('dev.pay.li1')}</li><li>${th('dev.pay.li2', { pay: c('pay(destino, importe)'), owner: c('ctx.owner') })}</li><li>${t('dev.pay.li3')}</li><li>${t('dev.pay.li4')}</li></ul>
-        <div class="card tip">${icon('grid')}<span>${t('dev.pay.example')}</span></div>`)}
-
-      ${sec(7, 'publish', html`${p('dev.publish.1', { apps: html`<a href="#/apps">${t('nav.apps')}</a>` })}
-        <ul class="list"><li>${t('dev.publish.li1', { price: money(S.params.storagePerKb), max: num(S.params.maxZipKb) })}</li><li>${th('dev.publish.li2', { url: c(`${location.host}/<id>/`) })}</li><li>${t('dev.publish.li3')}</li><li>${th('dev.publish.li4', { cmd: c('webchain deploy ./mi-app') })}</li></ul>`)}
-
-      ${sec(8, 'ref', html`
-        <h3>${th('dev.ref.client', { lib: c('/_/client.js') })}</h3>
-        ${ref([['wc.get(clave)', t('dev.ref.get')], ['wc.list(prefijo)', t('dev.ref.list')], ['wc.request(op, datos, { value })', t('dev.ref.request')], ['wc.account()', t('dev.ref.account')],
-    ['wc.tokens(2.5)', t('dev.ref.tokens')], ['wc.balance(cuenta)', t('dev.ref.balance')], ['wc.info()', t('dev.ref.info')], ['wc.status()', t('dev.ref.status')]])}
-        <h3>${th('dev.ref.logic', { logic: c('logic.js') })}</h3>
-        ${ref([['db.get(clave) · db.set(clave, valor) · db.del(clave)', t('dev.ref.db')], ['ctx.sender', t('dev.ref.sender')], ['ctx.value', t('dev.ref.value')], ['ctx.owner', t('dev.ref.owner')],
-    ['ctx.time · ctx.height', t('dev.ref.time')], ['fail(mensaje)', t('dev.ref.fail')], ['pay(destino, importe)', t('dev.ref.pay')], ['balanceOf(cuenta)', t('dev.ref.balanceOf')], ['emit(tipo, datos)', t('dev.ref.emit')]])}
-        <p class="hint">${t('dev.ref.limits', { gas: num(S.params.gasLimit) })}</p>`)}`;
+      ${tabs('dev', page, PAGES.map((id) => [id, t('dev.tab.' + (id || 'start'))]))}
+      ${toc.length > 2 ? html`<div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/dev/${page}" data-scroll="dev-${id}">${i + 1}. ${t(`dev.${id}.title`)}</a>`)}</div>` : ''}
+      ${body}
+      <p class="hint">${t('dev.code_note')}</p>`;
   },
 };

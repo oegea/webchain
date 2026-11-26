@@ -263,6 +263,21 @@ async function main() {
   }
   ok('lo retirado deja de servirse en los 4 nodos sin tocar la cadena, y se puede revertir');
 
+  step('Publicación automática: una versión nueva firmada con la clave de una variable de entorno');
+  // Lo que hace un sistema de integración continua: sin ficheros de wallet, solo WEBCHAIN_KEY, --node y --update.
+  const ciDir = path.join(TMP, 'ci-vacio');
+  const ciKey = JSON.parse(fs.readFileSync(path.join(A.dir, 'wallets', 'founder.json'), 'utf8')).secret;
+  const ci = (key, ...args) => execFileSync('node', [BIN, '--dir', ciDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WEBCHAIN_KEY: key } });
+  const v0 = (await wc.connect(A.url).get('svc:' + svc, 'root')).version;
+  ci(ciKey, 'deploy', EXAMPLE, '--update', svc, '--node', C.url);
+  await converged(all, 'versión publicada desde CI');
+  for (const n of all) assert.equal((await wc.connect(n.url).get('svc:' + svc, 'root')).version, v0 + 1);
+  assert.equal((await wc.connect(D.url).list('entry:', store)).length, 1, 'los datos se conservan');
+  assert.throws(() => ci('esto-no-es-una-clave', 'deploy', EXAMPLE, '--update', svc, '--node', C.url));
+  assert.throws(() => ci(alice.secret, 'deploy', EXAMPLE, '--update', svc, '--node', C.url), 'otra wallet no puede actualizar la app');
+  assert.equal(fs.existsSync(ciDir), false, 'no deja nada en disco');
+  ok('con solo la clave en una variable se publica una versión nueva; una clave ajena no puede');
+
   step('Rendimiento del stake: para quien lo puso');
   const rewards = (await api(A, 'ledger?limit=200&account=mint')).items.filter((m) => m.why === 'reward');
   assert.ok(rewards.length > 0);

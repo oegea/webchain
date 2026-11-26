@@ -496,3 +496,54 @@ img.av { object-fit: cover; background: var(--soft); display: inline-block; }
 .menu button b { width: 24px; font-size: 11px; color: var(--muted); }
 .menu button:hover, .menu button.on { background: color-mix(in srgb, var(--accent, #4f46e5) 12%, transparent); }
 :lang(zh) body, :lang(ja) body { line-height: 1.7; }
+
+/* ── Buscador de la red ── */
+.results { padding: 6px; display: flex; flex-direction: column; }
+.results[hidden] { display: none; }
+.res { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; flex-wrap: wrap; }
+.res[hidden] { display: none; }
+.res + .res { border-top: 1px solid var(--line); border-radius: 0; }
+.res .main { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-width: 0; color: var(--fg); }
+.res .main:hover { text-decoration: none; }
+.res .main:hover b { color: var(--accent); }
+.res .what small { white-space: normal; overflow-wrap: anywhere; }
+.res .tags, .res .acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.res .acts .btn, .res .acts button { white-space: nowrap; }
+.search .primary.small { margin-inline-start: auto; }
+a.tool { display: inline-flex; align-items: center; justify-content: center; }
+/* Tarjeta de app: abrir, o ir a su ficha */
+.app { padding: 0; gap: 0; align-items: stretch; }
+.app .go { display: flex; align-items: center; gap: 13px; padding: 14px; flex: 1; min-width: 0; color: var(--fg); }
+.app .go:hover { text-decoration: none; }
+.app .info { display: flex; align-items: center; padding: 0 14px; color: var(--muted); border-inline-start: 1px solid var(--line); }
+.app .info:hover { color: var(--accent); }
+/* ── Stake ── */
+.facts3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
+.facts3 > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--soft); min-width: 0; }
+.facts3 small { color: var(--muted); font-size: 12px; }
+.facts3 b { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.vnode { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.vnode .row { flex-wrap: wrap; }
+.vnode details { margin: 4px 0; }
+.vnode summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+.vnode .people { margin-top: 8px; }
+.meter { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.mystake { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; align-items: start; }
+.mystake .waiting { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Guía de desarrollo ── */
+.codebox { margin: 12px 0; border-radius: 14px; overflow: hidden; background: #11131a; box-shadow: var(--shadow); max-width: 100%; }
+.codebox .cbhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 16px; background: #191c26; color: #9aa1b5; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.codebox .cbhead span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codebox .cbhead button { color: #c9cee0; background: transparent; white-space: nowrap; }
+.codebox .cbhead button:hover { color: #fff; }
+.codebox pre.code { margin: 0; border-radius: 0; box-shadow: none; }
+.howto { display: flex; flex-direction: column; gap: 18px; margin: 16px 0; }
+.howto .step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; }
+.howto .step > .n { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-weight: 700; }
+.howto .step p { margin: 4px 0 0; color: var(--muted); }
+a.nextpage { display: flex; flex-direction: column; gap: 6px; margin: 0; color: var(--fg); transition: transform .28s var(--ease), border-color .2s; }
+a.nextpage:hover { text-decoration: none; transform: translateY(-3px); border-color: var(--accent); }
+a.nextpage small { color: var(--muted); line-height: 1.45; }

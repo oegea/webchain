@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { K, RE, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { newWallet, signTx, sha256 } from '../src/crypto.js';
+import { walletFromSecret } from '../src/client.js';
 import { zipDir } from '../src/blobs.js';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 
@@ -65,7 +66,8 @@ async function status() {
 
 /** Firma con una wallet local, envía y espera a que la red confirme. Sale con error si la red lo rechaza. */
 async function send(service, method, callArgs, blob) {
-  const wallet = loadWallet(flags.from ?? 'founder');
+  // En automatizaciones (CI) la clave llega por la variable WEBCHAIN_KEY, sin ficheros en disco.
+  const wallet = process.env.WEBCHAIN_KEY && !flags.from ? await walletFromSecret(process.env.WEBCHAIN_KEY).catch(() => die(t('cli.bad_key'))) : loadWallet(flags.from ?? 'founder');
   const { chain } = await status();
   const { next } = await api('account/' + wallet.address);
   const out = await api('tx', { tx: signTx(chain, { service, method, args: callArgs, nonce: next, blob }, wallet) });

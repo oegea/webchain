@@ -14,6 +14,7 @@ const domainPrice = () => params().domainDay ?? DOMAIN_DAY;
 const domainKey = (domain, wallet) => `dom:${domain}:${wallet}`;
 
 function ownDomain(domain) {
+  if (withdrawn('domain', domain)) fail('withdrawn');
   const rec = db.get(domainKey(domain, ctx.sender));
   if (!rec || (rec.expires <= ctx.time && !rec.auto)) fail('not_domain_owner');
   return rec;
@@ -21,6 +22,7 @@ function ownDomain(domain) {
 
 export function domain_rent({ domain, days, auto, target }) {
   if (typeof domain !== 'string' || !HOST.test(domain)) fail('bad_domain');
+  if (withdrawn('domain', domain)) fail('withdrawn');
   int(days, 1, 'bad_days');
   if (days > 365) fail('bad_days');
   if (target != null && !db.get('svc:' + target)) fail('no_target');

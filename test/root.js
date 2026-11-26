@@ -5,6 +5,8 @@ import { Kernel, voteBody } from '../src/kernel.js';
 import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
 import { DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
+import { zipSync, strToU8 } from 'fflate';
+import { LOGIC } from '../root/dev-examples.js';
 
 const ok = (s) => console.log(`  ✓ ${s}`);
 const U = 1_000_000;
@@ -347,6 +349,25 @@ console.log('\n▸ Retirada de contenido');
   assert.equal(sums.get('moderation') ?? 0, 0, 'ningún depósito queda retenido');
   for (const x of [founder, eve]) assert.equal(sums.get(x.address) ?? 0, k.balance(x.address));
   ok('un caso sin respuesta caduca; los depósitos nunca quedan retenidos y el libro cuadra');
+
+  // Retirar un nombre o un dominio se lo quita a quien lo tenía, y nadie puede volver a alquilarlo mientras tanto.
+  assert.equal(call(eve, 'name_rent', { name: 'banco-falso', days: 5, auto: true }).ok, true);
+  assert.equal(call(eve, 'domain_rent', { domain: 'banco-falso.test', days: 5, auto: true, target: service }).ok, true);
+  const why = { category: 'fraud', reason: 'Suplanta a una entidad para robar credenciales.' };
+  assert.equal(call(founder, 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'banco-falso' }, { kind: 'domain', id: 'banco-falso.test' }], ...why } }).result.status, 'passed');
+  assert.equal(get('name:banco-falso'), undefined, 'el nombre deja de ser suyo');
+  assert.equal(call(eve, 'name_rent', { name: 'banco-falso', days: 1 }).error, 'withdrawn');
+  assert.equal(call(founder, 'name_rent', { name: 'banco-falso', days: 1 }).error, 'withdrawn');
+  assert.equal(call(eve, 'domain_point', { domain: 'banco-falso.test', target: null }).error, 'withdrawn');
+  assert.equal(call(eve, 'domain_rent', { domain: 'banco-falso.test', days: 1 }).error, 'withdrawn');
+  const before = k.balance(eve.address);
+  call(founder, 'transfer', { to: founder.address, amount: 1 }, { after: 5.1 * 86_400_000 }); // llega el día de renovar
+  call(founder, 'transfer', { to: founder.address, amount: 1 });
+  assert.equal(k.balance(eve.address), before, 'un dominio retirado no se renueva ni se cobra');
+  assert.equal(get('dom:banco-falso.test:' + eve.address).auto, false);
+  assert.equal(call(founder, 'propose', { kind: 'unhide', data: { targets: [{ kind: 'name', id: 'banco-falso' }], category: 'other', reason: 'Queda libre para quien lo quiera.' } }).result.status, 'passed');
+  assert.equal(call(founder, 'name_rent', { name: 'banco-falso', days: 1 }).ok, true);
+  ok('un nombre retirado se le quita a quien lo tenía; un dominio retirado deja de funcionar y de renovarse');
 }
 
 console.log('\n▸ Límites contra el abuso');
@@ -367,6 +388,101 @@ console.log('\n▸ Límites contra el abuso');
   call(founder, 'transfer', { to: other.address, amount: 1 });
   assert.equal(renewed(), 130);
   ok('miles de renovaciones el mismo día no atascan ningún bloque: se reparten entre los siguientes');
+}
+
+console.log('\n▸ Los ejemplos de la guía para desarrolladores funcionan');
+{
+  const { k, founder, call } = net();
+  const ana = newWallet(), bob = newWallet();
+  call(founder, 'transfer', { to: ana.address, amount: 50 * U });
+  call(founder, 'transfer', { to: bob.address, amount: 50 * U });
+  // Publica un ejemplo tal cual aparece en la guía y devuelve cómo llamarlo y cómo leer sus datos.
+  const publish = (name) => {
+    const zip = Buffer.from(zipSync({ 'index.html': strToU8('<h1>' + name + '</h1>'), 'logic.js': strToU8(LOGIC[name]) }));
+    const dep = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') });
+    assert.equal(dep.ok, true, `${name}: ${dep.error}`);
+    const { service, store } = dep.result;
+    return { service, get: (key) => k.get(store, key), run: (w, method, args = {}, opts = {}) => call(w, method, args, { service, ...opts }) };
+  };
+  const yes = (r, what) => { assert.equal(r.ok, true, `${what}: ${r.error}`); return r.result; };
+
+  let app = publish('counter');
+  assert.equal(yes(app.run(ana, 'add', { by: 3 }), 'counter').total, 3);
+  assert.equal(yes(app.run(bob, 'add', { by: 1 }), 'counter').total, 4);
+  assert.match(app.run(bob, 'add', { by: 99 }).error, /1 to 10/);
+  assert.equal(app.get('last').wallet, bob.address);
+
+  app = publish('post');
+  assert.equal(yes(app.run(ana, 'post', { text: 'hello' }), 'post').n, 1);
+  assert.match(app.run(ana, 'post', { text: ' ' }).error, /Write something/);
+  assert.equal(app.get('post:00000001').by, ana.address);
+
+  app = publish('notes');
+  assert.equal(yes(app.run(ana, 'save', { text: 'mine' }), 'notes').id, 1);
+  assert.equal(yes(app.run(bob, 'save', { text: 'his' }), 'notes').id, 1);
+  yes(app.run(ana, 'save', { id: 1, text: 'edited' }), 'notes edit');
+  assert.equal(app.get(`note:${ana.address}:000001`).text, 'edited');
+  assert.equal(app.get(`note:${bob.address}:000001`).text, 'his', 'cada wallet solo alcanza sus notas');
+  assert.match(app.run(bob, 'save', { id: 7, text: 'x' }).error, /does not exist/);
+  yes(app.run(ana, 'remove', { id: 1 }), 'notes remove');
+  assert.equal(app.get(`note:${ana.address}:000001`), undefined);
+  assert.equal(app.get('count:' + ana.address), 0);
+  assert.equal(yes(app.run(ana, 'save', { text: 'x'.repeat(1000) }), 'nota de tamaño máximo').id, 2);
+
+  app = publish('poll');
+  assert.match(app.run(ana, 'open', { question: 'Pizza or pasta?', options: ['Pizza', 'Pasta'], days: 2 }).error, /Only the publisher/);
+  assert.equal(yes(app.run(founder, 'open', { question: 'Pizza or pasta?', options: ['Pizza', 'Pasta'], days: 2 }), 'poll').id, 1);
+  assert.deepEqual(yes(app.run(ana, 'vote', { id: 1, option: 1 }), 'vote').votes, [0, 1]);
+  assert.match(app.run(ana, 'vote', { id: 1, option: 0 }).error, /already voted/);
+  assert.match(app.run(bob, 'vote', { id: 1, option: 5 }).error, /Pick one/);
+  assert.match(app.run(bob, 'vote', { id: 1, option: 0 }, { after: 3 * 86_400_000 }).error, /closed/);
+
+  app = publish('blog');
+  assert.match(app.run(ana, 'publish', { title: 'Hi', body: 'x' }).error, /Only the publisher/);
+  assert.equal(yes(app.run(founder, 'publish', { title: 'Hi', body: 'y'.repeat(3000) }), 'entrada de tamaño máximo').post, 1);
+  assert.equal(yes(app.run(ana, 'comment', { post: 1, text: 'Nice' }), 'comment').comment, 1);
+  assert.match(app.run(ana, 'comment', { post: 1, text: 'Again' }).error, /Wait a few seconds/);
+  assert.equal(yes(app.run(ana, 'comment', { post: 1, text: 'Again' }, { after: 40_000 }), 'comment 2').comment, 2);
+  assert.match(app.run(bob, 'erase', { post: 1, comment: 1 }).error, /Only its author/);
+  yes(app.run(ana, 'erase', { post: 1, comment: 1 }), 'erase own');
+  yes(app.run(founder, 'erase', { post: 1, comment: 2 }), 'erase as publisher');
+  assert.equal(app.get('comment:00000001:00000002'), undefined);
+
+  app = publish('club');
+  assert.match(app.run(ana, 'join', { name: 'Ana' }, { value: 1 * U }).error, /fee is 2 tokens/);
+  const before = k.balance(founder.address);
+  yes(app.run(ana, 'join', { name: 'Ana' }, { value: 2 * U }), 'club');
+  assert.ok(k.balance(founder.address) - before >= 2 * U, 'la cuota llega a quien publicó la app');
+  assert.equal(app.get('member:' + ana.address).name, 'Ana');
+
+  app = publish('shop');
+  assert.match(app.run(ana, 'setItem', { id: 'tee', title: 'T-shirt', price: 3 * U, stock: 2 }).error, /Only the seller/);
+  yes(app.run(founder, 'setItem', { id: 'tee', title: 'T-shirt', price: 3 * U, stock: 2 }), 'setItem');
+  assert.match(app.run(ana, 'buy', { item: 'tee' }, { value: 1 * U }).error, /price is 3 tokens/);
+  assert.equal(yes(app.run(ana, 'buy', { item: 'tee', note: 'M' }, { value: 3 * U }), 'buy').order, 1);
+  assert.equal(yes(app.run(bob, 'buy', { item: 'tee' }, { value: 3 * U }), 'buy 2').order, 2);
+  assert.match(app.run(bob, 'buy', { item: 'tee' }, { value: 3 * U }).error, /Sold out/);
+  assert.equal(k.balance(app.service), 6 * U, 'el dinero espera en el saldo de la app');
+  const bobBefore = k.balance(bob.address);
+  yes(app.run(founder, 'settle', { order: 1, ship: true }), 'ship');
+  yes(app.run(founder, 'settle', { order: 2, ship: false }), 'refund');
+  assert.equal(k.balance(bob.address) - bobBefore, 3 * U, 'el reembolso vuelve íntegro al comprador');
+  assert.equal(k.balance(app.service), 0);
+  assert.deepEqual([app.get('order:00000001').status, app.get('order:00000002').status, app.get('item:tee').stock], ['shipped', 'refunded', 1]);
+  assert.match(app.run(founder, 'settle', { order: 2, ship: true }).error, /not waiting/);
+
+  app = publish('raffle');
+  assert.match(app.run(ana, 'enter', {}, { value: 2 * U }).error, /costs 1 token/);
+  yes(app.run(ana, 'enter', {}, { value: 1 * U }), 'enter');
+  assert.match(app.run(founder, 'draw').error, /two players/);
+  yes(app.run(bob, 'enter', {}, { value: 1 * U }), 'enter 2');
+  assert.match(app.run(ana, 'enter', {}, { value: 1 * U }).error, /One ticket/);
+  const winner = yes(app.run(founder, 'draw'), 'draw').winner;
+  assert.ok([ana.address, bob.address].includes(winner));
+  assert.equal(k.balance(app.service), 0, 'el bote entero va al ganador');
+  assert.match(app.run(founder, 'draw').error, /two players|Already drawn/);
+  assert.equal(Object.keys(LOGIC).length, 8, 'un ejemplo nuevo en la guía necesita su prueba aquí');
+  ok('los 8 ejemplos de lógica de la guía se publican y se comportan como dicen, con pagos y reembolsos incluidos');
 }
 
 console.log('\n▸ Pagos en apps');

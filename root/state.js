@@ -85,11 +85,11 @@ export function describe(e) {
     case 'transfer': return th('op.transfer', { amount: amt(a.amount), to: who(a.to) });
     case 'stake': return th('op.stake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
     case 'unstake': return th('op.unstake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
-    case 'name_rent': return th('op.name_rent', { name: html`<b>${a.name}</b>`, days: a.days });
+    case 'name_rent': return th('op.name_rent', { name: html`<a href="#/find/${a.name}"><b>${a.name}</b></a>`, days: a.days });
     case 'name_point': return a.target ? th('op.name_point', { name: html`<b>${a.name}</b>`, app: appLink(a.target) }) : th('op.name_unpoint', { name: html`<b>${a.name}</b>` });
     case 'name_auto': return th(a.auto ? 'op.name_auto_on' : 'op.name_auto_off', { name: html`<b>${a.name}</b>` });
     case 'deploy': return a.service ? th('op.deploy_update', { app: appLink(a.service) }) : th('op.deploy_new', { app: r.service ? appLink(r.service) : '' });
-    case 'domain_rent': return th('op.domain_rent', { name: html`<b>${a.domain}</b>`, days: a.days });
+    case 'domain_rent': return th('op.domain_rent', { name: html`<a href="#/find/${a.domain}"><b>${a.domain}</b></a>`, days: a.days });
     case 'domain_point': return a.target ? th('op.name_point', { name: html`<b>${a.domain}</b>`, app: appLink(a.target) }) : th('op.name_unpoint', { name: html`<b>${a.domain}</b>` });
     case 'domain_auto': return th(a.auto ? 'op.name_auto_on' : 'op.name_auto_off', { name: html`<b>${a.domain}</b>` });
     case 'report': return th('op.report', { node: who(a.a?.from), amount: r.slashed ? amt(r.slashed) : '' });
@@ -125,8 +125,10 @@ export function movesTable(items, { me, empty } = {}) {
       <td>${m.tx ? html`<a href="#/tx/${m.tx}">${t('ledger.see_op')}</a>` : html`<small>${t('ledger.by_network')}</small>`}</td></tr>`)}</table></div>`;
 }
 
-export const appCard = (a) => html`<a class="app" href="${a.path}" data-name="${a.label} ${a.title ?? ''} ${a.names.join(' ')}" title="${location.host}${a.path}">
-  ${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${a.description ?? (a.names.length ? `${location.host}/${a.names[0]}` : t('apps.unnamed'))}</small></span>${icon('arrow')}</a>`;
+// Tarjeta de una app: pulsarla abre la app; el botón de la derecha lleva a su ficha (titular, datos, actividad).
+export const appCard = (a) => html`<div class="app" data-name="${a.label} ${a.title ?? ''} ${a.names.join(' ')}">
+  <a class="go" href="${a.path}" title="${location.host}${a.path}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${a.description ?? (a.names.length ? `${location.host}/${a.names[0]}` : t('apps.unnamed'))}</small></span></a>
+  <a class="info" href="#/app/${a.id}" title="${t('find.record.app')}" aria-label="${t('find.record.app')}">${icon('file')}</a></div>`;
 export const tiles = (items) => html`<div class="tiles">${items.map(([k, v, href]) => (href ? html`<a class="tile" href="${href}"><b>${v}</b><span>${k}</span></a>` : html`<div class="tile"><b>${v}</b><span>${k}</span></div>`))}</div>`;
 export const table = (head, rows, empty) => (rows.length
   ? html`<div class="card flush"><table><tr>${head.map((h) => html`<th>${h}</th>`)}</tr>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</table></div>`
@@ -139,15 +141,15 @@ export const help = (key) => html`<details class="help"><summary>${icon('spark')
 export const notFound = () => html`<div class="card hero"><h1>${t('nf.title')}</h1><p class="lead">${t('nf.text')}</p><a class="btn" href="#/">${t('nf.home')}</a></div>`;
 
 /** Apps publicadas y nombres vigentes, cruzados. */
-export async function directory() {
+export async function directory(all = false) { // all: incluye también las apps retiradas (marcadas con hidden)
   const [svcs, names, cards] = await Promise.all([node.list('svc:', 'root', 1000), node.list('name:', 'root', 1000), node.api('apps').catch(() => ({ apps: [] }))]);
   for (const c of cards.apps) manifests.set(c.id, c);
   const live = names.filter((n) => n.value.expires > Date.now() || n.value.auto).map((n) => ({ name: n.key.slice(5), ...n.value }));
-  const apps = svcs.filter((s) => s.key !== 'svc:root' && !manifests.get(s.key.slice(4))?.hidden).map((s) => {
+  const apps = svcs.filter((s) => s.key !== 'svc:root' && (all || !manifests.get(s.key.slice(4))?.hidden)).map((s) => {
     const id = s.key.slice(4);
     const its = live.filter((n) => n.target === id).map((n) => n.name);
     const m = manifests.get(id) ?? {};
-    return { id, ...s.value, names: its, label: its[0] ?? short(id), path: `/${its[0] ?? id}/`, title: m.title, description: m.description, color: m.color };
+    return { id, ...s.value, names: its, label: its[0] ?? short(id), path: `/${its[0] ?? id}/`, hidden: !!m.hidden, title: m.title, description: m.description, color: m.color };
   }).sort((a, b) => (b.names.length ? 1 : 0) - (a.names.length ? 1 : 0) || a.label.localeCompare(b.label));
   apps.names = live;
   return apps;
