@@ -48,6 +48,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0038](0038-revisiones-independientes.md) | Revisiones independientes de seguridad, velocidad, eficiencia e interfaz | Vigente |
 | [0039](0039-dominios-en-el-libro-y-eficiencia.md) | Dominios comprobados en el libro, nodos que no sirven de trampolín y menos memoria | Vigente |
 | [0040](0040-version-de-protocolo.md) | Versión de protocolo: cambiar las reglas del núcleo sin recrear la red | Vigente |
+| [0041](0041-protocolo-2-proponente-y-nodos-apartados.md) | Versión 2 del protocolo: sorteo del proponente, nodos apartados por votación y rendimiento acumulado | Vigente |
 
 ## Cómo añadir uno
 

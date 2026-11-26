@@ -435,25 +435,43 @@ console.log('\n▸ Versión de protocolo: cambiar las reglas del núcleo sin rom
   assert.deepEqual([get('protocol_next').version, get('protocol_next').height, k.protocolAt()], [2, at, 1], 'aprobada, pero aún no rige');
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 2, height: at + 100 } }).error, 'bad_protocol', 'no se aprueba otra mientras hay una pendiente');
   // Hasta el bloque acordado todo sigue igual; al llegar, la red pasa a la versión 2 sin interrupción.
-  while (k.height < at + 1) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }).ok, true);
-  assert.deepEqual([k.protocolAt(), get('protocol').version, get('protocol').since, get('protocol_next')], [2, 2, at, undefined]);
+  while (k.height < at + 3) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }).ok, true);
+  assert.deepEqual([k.protocolAt(undefined, undefined, k.time), get('protocol'), get('protocol_next').version], [1, undefined, 2], 'pasada la altura pero no el día de margen: aún no rige');
+  assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }, { after: 86_400_000 }).ok, true);
+  assert.deepEqual([k.protocolAt(undefined, undefined, k.time), get('protocol').version, get('protocol_next')], [2, 2, undefined], 'con la altura y el día cumplidos, rige');
   // Una versión aprobada que aún no rige se puede anular por votación.
   const far = k.height + 500;
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 3, height: far } }).result.status, 'passed');
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { cancel: true } }).result.status, 'passed');
-  assert.deepEqual([get('protocol_next'), k.protocolAt(far + 1)], [undefined, 2], 'anulada: la red sigue en la 2');
+  assert.deepEqual([get('protocol_next'), k.protocolAt(far + 1, undefined, k.time + 10 * 86_400_000)], [undefined, 2], 'anulada: la red sigue en la 2');
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { cancel: true } }).error, 'bad_protocol', 'no hay nada que anular');
   // Y una versión que este software NO conoce: el nodo se para en seco justo antes de ese bloque.
   const at3 = k.height + 25;
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 3, height: at3 } }).result.status, 'passed');
   let stopped = null;
   for (let i = 0; i < 40 && !stopped; i++) {
-    try { const r = call(other, 'transfer', { to: founder.address, amount: 1 }); assert.equal(r.ok, true); } catch (e) { stopped = e; }
+    try { const r = call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }); assert.equal(r.ok, true); } catch (e) { stopped = e; }
   }
   assert.ok(stopped?.unsupportedProtocol, 'el nodo sin actualizar no sigue por su cuenta');
   assert.equal(k.height, at3 - 1, 'se detiene justo antes del bloque en que cambian las reglas');
   assert.match(stopped.message, /actualizar el software/);
   ok('la red vota a partir de qué bloque rige la versión nueva y puede anularla antes; un nodo que no la conoce se detiene en vez de separarse');
+  // Un voto tardío no puede activar una versión cuando su bloque ya está encima (antes se aplicaba dos bloques después).
+  {
+    const g = net({ protocol: 2 });
+    const big = newWallet(), late = newWallet();
+    g.call(g.founder, 'transfer', { to: big.address, amount: 3000 * U });
+    g.call(g.founder, 'transfer', { to: late.address, amount: 1500 * U });
+    g.call(big, 'stake', { node: g.node.address, amount: 2500 * U });
+    g.call(late, 'stake', { node: g.node.address, amount: 1200 * U }); // fundador 5.000 (57 %) · big 29 % · late 14 %
+    const r = g.call(g.founder, 'propose', { kind: 'protocol', data: { version: 3, height: g.k.height + 25 } });
+    assert.equal(r.result.status, 'open', 'con el 57 % queda abierta');
+    for (let i = 0; i < 30; i++) g.call(g.founder, 'transfer', { to: late.address, amount: 1 });
+    const v = g.call(late, 'vote', { id: r.result.id, yes: true });
+    assert.deepEqual([v.ok, v.error, g.get('protocol_next')], [false, 'protocol_too_soon', undefined], 'el voto decisivo llega con el bloque ya pasado: no se aplica');
+    assert.equal(g.call(g.founder, 'transfer', { to: late.address, amount: 1 }, { after: 2 * 86_400_000 }).ok, true, 'y la red sigue funcionando');
+  }
+  ok('una propuesta de versión cuyo bloque ya ha pasado no se activa con un voto tardío');
 }
 
 console.log('\n▸ Versión 2: nodos inactivos y rendimiento acumulado');
@@ -479,59 +497,76 @@ console.log('\n▸ Versión 2: nodos inactivos y rendimiento acumulado');
   }
   const { k, founder, node, call, get } = net({ protocol: 2 });
   assert.equal(k.protocolAt(), 2, 'una red nueva nace en la versión del software');
-  const lazy = newWallet(), backer = newWallet(), third = newWallet();
+  const lazy = newWallet(), backer = newWallet(), small = newWallet();
   call(founder, 'transfer', { to: backer.address, amount: 900 * U });
   call(founder, 'transfer', { to: lazy.address, amount: 5 * U });
   call(founder, 'stake', { node: lazy.address, amount: 400 * U });
   call(backer, 'stake', { node: lazy.address, amount: 800 * U }); // 1.200 en un nodo frente a 5.000 en el otro: el 19 % del stake que valida
-  call(founder, 'stake', { node: third.address, amount: 1 * U }); // consta como nodo, pero no llega al mínimo para validar
   assert.equal(k.validators.has(lazy.address), true);
   const votes = get('staked:' + backer.address);
-  // Muchos bloques seguidos sin firmar, pero en poco tiempo (una ráfaga): no se le aparta.
-  for (let i = 0; i < 60; i++) call(founder, 'transfer', { to: backer.address, amount: 1 }, { after: 1000 });
-  assert.equal(get('jailed:' + lazy.address), undefined, '60 bloques en un minuto no bastan');
-  assert.ok(get('misses')[lazy.address].n >= 50);
-  // Con horas de por medio, sí: deja de contar para el quórum. Nada más cambia.
-  call(founder, 'transfer', { to: backer.address, amount: 1 }, { after: 7 * H });
-  const j = get('jailed:' + lazy.address);
-  assert.ok(j && j.missed >= 50, 'apartado: ' + JSON.stringify(j));
+  // No firmar NO aparta a nadie por sí solo, por muchos bloques y horas que pasen: solo se lleva la cuenta.
+  for (let i = 0; i < 70; i++) call(founder, 'transfer', { to: backer.address, amount: 1 }, { after: H });
+  assert.deepEqual([get('jailed:' + lazy.address), k.validators.has(lazy.address)], [undefined, true], 'la cuenta de faltas no es una prueba: quien propone elige qué firmas incluye');
+  assert.ok(get('misses')[lazy.address].n >= 60, 'pero queda a la vista como indicio: ' + JSON.stringify(get('misses')));
+  // Lo deciden los stakers, con más de dos tercios y un motivo.
+  const reason = 'El nodo lleva tres días sin responder y su operador no contesta; se propone apartarlo del quórum hasta que vuelva.';
+  assert.equal(call(lazy, 'propose', { kind: 'jail', data: { node: lazy.address, reason } }).error, 'not_staker', 'lo proponen quienes tienen stake');
+  assert.equal(call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason: 'corto' } }).error, 'bad_halt_reason');
+  assert.equal(call(founder, 'propose', { kind: 'jail', data: { node: small.address, reason } }).error, 'bad_node', 'solo un nodo que valida');
+  // Tope: no se puede apartar a un nodo si con él quedaría fuera más stake del permitido (aquí, el 19 % del que valida).
+  assert.equal(call(founder, 'propose', { kind: 'params', data: { inactiveMaxPct: 10 } }).result.status, 'passed');
+  let r = call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason } });
+  assert.deepEqual([r.error, r.detail.pct], ['jail_cap', 10]);
+  assert.equal(call(founder, 'propose', { kind: 'params', data: { inactiveMaxPct: 20 } }).result.status, 'passed');
+  r = call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason } });
+  assert.equal(r.result.status, 'passed', r.error);
+  assert.equal(call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason } }).error, 'bad_node', 'ya está apartado');
   call(founder, 'transfer', { to: backer.address, amount: 1 });
   assert.deepEqual([k.validators.has(lazy.address), [...k.validators.keys()]], [false, [node.address]]);
   assert.deepEqual([get('validators')[lazy.address], get('staked:' + backer.address), get('stakers:' + lazy.address)[backer.address]], [1200 * U, votes, 800 * U], 'el stake no se toca, y sigue votando');
-  assert.equal(get('misses')?.[lazy.address], undefined);
-  // Quien aportó stake puede llevárselo a otro nodo sin espera; con un nodo que valida no se puede.
+  assert.ok(get('jailed:' + lazy.address).missed >= 60);
+  // Mover el stake a otro nodo: no antes del plazo de retirada (si no, se esquivaría una penalización por doble firma).
   assert.equal(call(backer, 'restake', { from: node.address, to: lazy.address }).error, 'not_jailed');
-  assert.equal(call(backer, 'restake', { from: lazy.address, to: lazy.address }).error, 'bad_node');
+  assert.equal(call(backer, 'restake', { from: lazy.address, to: node.address }).error, 'restake_wait');
+  assert.equal(call(backer, 'restake', { from: lazy.address, to: node.address, amount: 1 }, { after: 4 * 24 * H }).error, 'stake_too_small', 'ni migajas');
   assert.equal(call(founder, 'restake', { from: lazy.address, to: node.address, amount: 5000 * U }).error, 'not_your_stake');
   const total = get('staked_total'), sq = get('staked_sq');
-  let r = call(backer, 'restake', { from: lazy.address, to: node.address });
+  r = call(backer, 'restake', { from: lazy.address, to: node.address });
   assert.deepEqual([r.ok, r.result.amount], [true, 800 * U]);
   assert.deepEqual([get('stakers:' + node.address)[backer.address], get('stakers:' + lazy.address)[backer.address], get('validators')[lazy.address], get('staked:' + backer.address), get('staked_total'), get('staked_sq')], [800 * U, undefined, 400 * U, votes, total, sq], 'cambia de nodo; su peso y el total no cambian');
-  assert.equal(get('unbond:' + backer.address), undefined, 'sin pasar por la espera de retirada');
+  assert.equal(get('unbond:' + backer.address), undefined, 'sin pasar por la cola de retirada');
   // El nodo vuelve cuando su operador lo pide con la wallet del nodo.
   assert.equal(call(founder, 'rejoin', {}).error, 'not_jailed');
   assert.equal(call(lazy, 'rejoin', {}).ok, true);
   call(founder, 'stake', { node: lazy.address, amount: 700 * U }); // tras irse su otro staker ya no llegaba al mínimo
   call(founder, 'transfer', { to: backer.address, amount: 1 });
   assert.deepEqual([get('jailed:' + lazy.address), k.validators.has(lazy.address)], [undefined, true]);
-  // Tope: no se aparta a un nodo si con él quedaría apartado más del 20 % del stake que valida.
+  // Nunca se aparta al último nodo que valida; y quien queda solo no puede retirar todo su stake y seguir validando.
   {
-    const big = net({ protocol: 2 });
-    const heavy = newWallet();
-    big.call(big.founder, 'stake', { node: heavy.address, amount: 2000 * U }); // 2.000 de 7.000: el 28 %
-    for (let i = 0; i < 60; i++) big.call(big.founder, 'transfer', { to: heavy.address, amount: 1 }, { after: H });
-    assert.deepEqual([big.get('jailed:' + heavy.address), big.k.validators.has(heavy.address)], [undefined, true], 'apartarlo dejaría el quórum en demasiado poco stake');
-    assert.equal(big.call(big.founder, 'propose', { kind: 'params', data: { inactiveMaxPct: 30 } }).result.status, 'passed');
-    big.call(big.founder, 'transfer', { to: heavy.address, amount: 1 }, { after: H });
-    assert.ok(big.get('jailed:' + heavy.address), 'con el tope en el 30 %, sí');
+    const g = net({ protocol: 2 });
+    assert.equal(g.call(g.founder, 'propose', { kind: 'jail', data: { node: g.node.address, reason } }).error, 'last_validator');
+    const b = newWallet();
+    g.call(g.founder, 'stake', { node: b.address, amount: 1100 * U }); // 18 %
+    assert.equal(g.call(g.founder, 'propose', { kind: 'jail', data: { node: b.address, reason } }).result.status, 'passed');
+    assert.equal(g.call(g.founder, 'unstake', { node: g.node.address, amount: 5000 * U }).error, 'last_validator', 'el nodo apartado no cuenta como validador');
   }
-  // Nunca se aparta al último nodo que valida, aunque no firme.
+  // El sorteo de quién propone no depende del bloque anterior: quien propone no puede amañarse el turno siguiente.
   {
-    const solo = net({ protocol: 2 });
-    for (let i = 0; i < 70; i++) solo.call(solo.founder, 'transfer', { to: lazy.address, amount: 1 }, { after: H });
-    assert.equal(solo.k.validators.size, 1);
+    const g = net({ protocol: 2 });
+    const before = g.k.proposer(0);
+    const saved = g.k.lastHash;
+    const seen = new Set();
+    for (let i = 0; i < 50; i++) { g.k.lastHash = sha256('intento ' + i); seen.add(g.k.proposer(0)); }
+    g.k.lastHash = saved;
+    assert.deepEqual([...seen], [before], 'cambiar el bloque anterior no cambia a quién le toca');
+    const old = net();
+    const s1 = new Set();
+    const two = newWallet();
+    old.call(old.founder, 'stake', { node: two.address, amount: 3000 * U });
+    for (let i = 0; i < 200; i++) { old.k.lastHash = sha256('x' + i); s1.add(old.k.proposer(0)); }
+    assert.equal(s1.size, 2, 'en la versión 1 sí dependía (por eso cambia en la 2)');
   }
-  ok('quien no firma 50 bloques seguidos durante horas sale del quórum; su stake no se toca y sigue votando, puede moverse sin espera, y el nodo vuelve cuando lo pide');
+  ok('apartar a un nodo lo votan los stakers (2/3, con tope del 20 % y nunca al último); su stake no se toca; el turno de proponer no se puede amañar');
 }
 
 console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');

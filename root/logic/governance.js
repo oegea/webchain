@@ -154,21 +154,49 @@ const protocolNow = () => (db.get('protocol') ?? { version: 1 }).version;
 const PROTOCOL_MARGIN = 20; // bloques de margen, como mínimo, entre la propuesta y la entrada en vigor
 function checkProtocol(d) {
   // Anular la versión aprobada que aún no ha entrado en vigor (por si se aprobó por error, o los nodos no llegan).
-  if (d && d.cancel === true) { if (db.get('protocol_next') === undefined) fail('bad_protocol'); return { cancel: true, version: db.get('protocol_next').version }; }
+  // Se anula esa aprobación en concreto (case), no «la versión N»: una anulación antigua no puede tumbar otra posterior.
+  if (d && d.cancel === true) { const next = db.get('protocol_next'); if (next === undefined) fail('bad_protocol'); return { cancel: true, version: next.version, case: next.case }; }
   if (!d || !Number.isSafeInteger(d.version) || !Number.isSafeInteger(d.height)) fail('bad_protocol');
   if (d.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol'); // de una en una
   if (d.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
   return { version: d.version, height: d.height };
 }
 
+// Apartar a un nodo del quórum ("jail"). Lo deciden los stakers, con más de dos tercios: no hay regla automática.
+// Su stake no se toca y sigue votando; solo deja de contar para confirmar bloques y de rendir, hasta que su operador
+// lo reactive (rejoin). Dos límites que no dependen del voto: nunca se aparta al último nodo que valida, y el stake
+// apartado no puede superar inactiveMaxPct del stake que valida (con el 20 %, los bloques los confirma siempre al
+// menos el 80 %).
+function jailRoom(node) {
+  const stakes = db.get('validators') ?? {};
+  const min = params().minStake;
+  if (!((stakes[node] ?? 0) >= min) || db.get('jailed:' + node) !== undefined) fail('bad_node');
+  let total = 0, out = 0, others = 0;
+  for (const n of Object.keys(stakes).sort()) {
+    if (stakes[n] < min) continue;
+    total += stakes[n];
+    if (db.get('jailed:' + n) !== undefined) out += stakes[n]; else if (n !== node) others += 1;
+  }
+  if (others === 0) fail('last_validator');
+  if ((out + stakes[node]) * 100 > total * (params().inactiveMaxPct ?? 20)) fail('jail_cap', { pct: params().inactiveMaxPct ?? 20 });
+}
+
 function apply(p) {
+  if (p.kind === 'jail') {
+    jailRoom(p.data.node);
+    const m = (db.get('misses') ?? {})[p.data.node];
+    db.set('jailed:' + p.data.node, { time: ctx.time, height: ctx.height, missed: m ? m.n : 0, case: p.id });
+    emit('jail', { node: p.data.node, case: p.id });
+  }
   if (p.kind === 'protocol' && p.data.cancel) {
     const next = db.get('protocol_next');
-    if (next && next.version === p.data.version && next.height > ctx.height) db.del('protocol_next'); // si ya rige, no hay nada que anular
+    if (next && next.case === p.data.case) db.del('protocol_next'); // mientras siga pendiente; si ya rige, no hay nada que anular
   } else if (p.kind === 'protocol') {
     if (p.data.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol');
-    // Si la votación acaba después del bloque previsto, entra en vigor en el siguiente margen: nunca hacia atrás.
-    db.set('protocol_next', { version: p.data.version, height: Math.max(p.data.height, ctx.height + 2), case: p.id });
+    // Si la votación se decide cuando el bloque previsto ya está encima, la propuesta no vale: hay que presentar
+    // otra. (Antes se aplicaba dos bloques después del voto decisivo, sin margen para reaccionar.)
+    if (p.data.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
+    db.set('protocol_next', { version: p.data.version, height: p.data.height, notBefore: ctx.time + DAY, case: p.id });
   }
   if (p.kind === 'erase') {
     for (const t of p.data.targets) {
@@ -249,6 +277,7 @@ export function propose({ kind, data }) {
   else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
   else if (kind === 'erase') data = checkErase(data);
   else if (kind === 'protocol') data = checkProtocol(data);
+  else if (kind === 'jail') { if (!data || typeof data.node !== 'string') fail('bad_node'); jailRoom(data.node); data = { node: data.node, ...checkHalt(data, false) }; }
   else if (kind === 'halt_extend') {
     const cur = db.get('halt');
     if (!cur || ctx.time >= cur.until) fail('not_halted');

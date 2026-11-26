@@ -7,7 +7,8 @@
 //   staked:<staker>       lo que ese staker tiene en total (su peso al votar)
 //   staked_total          todo el stake de la red
 
-const validating = (vals, min) => Object.values(vals).filter((s) => s >= min).length;
+// Nodos que de verdad validan: reúnen el mínimo y no están apartados.
+const validating = (vals, min) => Object.keys(vals).filter((n) => vals[n] >= min && db.get('jailed:' + n) === undefined).length;
 
 // Límites para que nadie pueda inutilizar un nodo o su propia cola a base de operaciones minúsculas.
 const MIN_STAKE = 1000000; // 1 token por aportación
@@ -163,14 +164,19 @@ export function rejoin() {
 // en ningún momento, así que su peso al votar no cambia.
 export function restake({ from, to, amount }) {
   if (!WALLET.test(from ?? '') || !WALLET.test(to ?? '') || from === to) fail('bad_node');
-  if (db.get('jailed:' + from) === undefined) fail('not_jailed');
+  const j = db.get('jailed:' + from);
+  if (j === undefined) fail('not_jailed');
+  // No antes de que pase el plazo de retirada desde que se apartó al nodo: mientras, ese stake sigue respondiendo
+  // de una posible doble firma del nodo (si se pudiera mover al instante, la penalización se esquivaría).
+  const free = j.time + (params().unstakeDays ?? 3) * DAY;
+  if (ctx.time < free) fail('restake_wait', { until: free });
   if (db.get('jailed:' + to) !== undefined) fail('bad_node');
   const src = db.get('stakers:' + from) ?? {};
   const mine = src[ctx.sender] ?? 0;
   amount = amount ?? mine;
   int(amount, 1, 'bad_amount');
   if (amount > mine) fail('not_your_stake', { have: mine });
-  if (mine - amount !== 0 && mine - amount < MIN_STAKE) fail('stake_too_small');
+  if (amount < MIN_STAKE || (mine - amount !== 0 && mine - amount < MIN_STAKE)) fail('stake_too_small');
   const vals = db.get('validators');
   if (!(to in vals) && Object.keys(vals).length >= params().maxValidators) fail('max_validators');
   const dst = db.get('stakers:' + to) ?? {};

@@ -27,8 +27,6 @@ const ADDED_PARAMS = {
   proposeShare: { def: 10, min: 0, max: 100, group: 'gov', kind: 'pct' },
   domainCheckFee: { def: 100000, min: 0, max: 1000000000, group: 'names', kind: 'token' },
   rewardMaxDays: { def: 30, min: 1, max: 365, group: 'rewards', kind: 'int' },
-  inactiveBlocks: { def: 50, min: 10, max: 100000, group: 'validators', kind: 'int' },
-  inactiveHours: { def: 6, min: 0, max: 720, group: 'validators', kind: 'int' },
   inactiveMaxPct: { def: 20, min: 0, max: 33, group: 'validators', kind: 'pct' },
   haltHours: { def: 2, min: 1, max: 12, group: 'gov', kind: 'int' },
   haltExtendHours: { def: 24, min: 1, max: 72, group: 'gov', kind: 'int' },
@@ -67,7 +65,7 @@ function migrateData() {
 export function _tick({ signers, validators } = {}) {
   // Llegado su bloque, la versión de protocolo aprobada pasa a ser la vigente.
   const next = db.get('protocol_next');
-  if (next && ctx.height >= next.height) { db.set('protocol', { version: next.version, since: next.height }); db.del('protocol_next'); }
+  if (next && ctx.height >= next.height && ctx.time >= (next.notBefore ?? 0)) { db.set('protocol', { version: next.version, since: ctx.height }); db.del('protocol_next'); }
   // Constancia de quién ha sido nodo: la wallet que propone un bloque queda anotada, una sola vez y para siempre.
   // Es la prueba de que detrás hay una máquina que ha participado en la red (ver statements.js).
   if (ctx.proposer && db.get('wasnode:' + ctx.proposer) === undefined) db.set('wasnode:' + ctx.proposer, ctx.time);
@@ -77,62 +75,28 @@ export function _tick({ signers, validators } = {}) {
   if (Array.isArray(signers) && Array.isArray(validators)) trackInactive(signers, validators);
 }
 
-// ── Nodos inactivos (versión 2 del protocolo) ───────────────────────────────
+// ── Nodos que no firman (versión 2 del protocolo) ───────────────────────────
 // El stake de un nodo caído sigue contando para los dos tercios que hacen falta para confirmar un bloque: con
-// bastantes nodos caídos, la red se para. Por eso un nodo que deja de firmar se aparta del grupo que valida.
+// bastantes nodos caídos, la red se para. Aquí solo se LLEVA LA CUENTA de cuántos bloques seguidos lleva cada nodo
+// sin figurar entre las firmas:
 //
-// Lo único que la red sabe con certeza es quién firmó cada bloque, así que se cuenta eso, no el tiempo: se aparta
-// al nodo que no ha firmado NINGUNO de los últimos inactiveBlocks bloques seguidos, siempre que entre el primero
-// y el último hayan pasado al menos inactiveHours horas. La segunda condición evita apartar a quien reinicia
-// durante una ráfaga de operaciones; y si la red pasa días sin bloques, no hay pruebas y no se aparta a nadie.
+//   misses   { nodo: { n, since } }
 //
-//   misses          { nodo: { n, since } }    bloques seguidos sin firmar y desde cuándo
-//   jailed:<nodo>   { time, height, missed, since }
-//
-// Apartar a un nodo baja el stake que hace falta para confirmar un bloque, y eso podría aprovecharse: si se pudiera
-// apartar a muchos, quien quedase necesitaría menos stake para decidir. Por eso hay un tope (inactiveMaxPct): el
-// stake apartado nunca supera ese porcentaje del stake que valida. Con el 20 %, siempre confirma al menos el 80 %
-// del stake, y para controlar los bloques sigue haciendo falta más de la mitad del total (2/3 del 80 %). Llegado
-// el tope no se aparta a nadie más: es preferible que la red se detenga a que la confirme una minoría.
-//
-// Apartar no quita nada: el stake sigue siendo de quien lo aportó y sigue votando. Solo deja de contar para el
-// quórum y de rendir. El nodo vuelve cuando su operador lo pide (rejoin), y quien le dio stake puede moverlo a
-// otro nodo sin espera (restake). Nunca se aparta al último nodo que queda.
+// No se aparta a nadie automáticamente. Esa cuenta no es una prueba fiable de inactividad: quien propone un bloque
+// decide qué firmas incluye, y una firma que llega tarde no entra, así que un nodo honrado y lento puede acumular
+// faltas. Apartar a un nodo del quórum lo deciden los stakers con una propuesta ("jail", ver governance.js), con
+// esta cuenta a la vista como indicio.
 function trackInactive(signers, validators) {
-  const p = params();
-  const need = p.inactiveBlocks ?? 50;
-  const span = (p.inactiveHours ?? 6) * 3600000;
   const signed = {};
   for (const s of signers) signed[s] = true;
   const misses = db.get('misses') ?? {};
   let changed = false;
-  let active = validators.length;
-  let room = null; // cuánto stake más se puede apartar sin pasar del tope (se calcula solo si hace falta)
   for (const v of [...validators].sort()) {
     if (signed[v]) { if (misses[v]) { delete misses[v]; changed = true; } continue; }
-    if (db.get('jailed:' + v) !== undefined) continue; // recién apartado: aún figura en el bloque anterior
     const m = misses[v] ?? { n: 0, since: ctx.time };
     m.n += 1;
     misses[v] = m;
     changed = true;
-    if (m.n >= need && ctx.time - m.since >= span && active > 1) {
-      const stakes = db.get('validators') ?? {};
-      if (room === null) {
-        let total = 0, out = 0;
-        for (const n of Object.keys(stakes).sort()) {
-          if (stakes[n] < p.minStake) continue;
-          total += stakes[n];
-          if (db.get('jailed:' + n) !== undefined) out += stakes[n];
-        }
-        room = Math.floor((total * (p.inactiveMaxPct ?? 20)) / 100) - out;
-      }
-      if ((stakes[v] ?? 0) > room) continue; // apartarlo dejaría el quórum en manos de demasiado poco stake
-      room -= stakes[v] ?? 0;
-      db.set('jailed:' + v, { time: ctx.time, height: ctx.height, missed: m.n, since: m.since });
-      delete misses[v];
-      active -= 1;
-      emit('jail', { node: v, missed: m.n });
-    }
   }
   for (const v of Object.keys(misses)) if (!validators.includes(v)) { delete misses[v]; changed = true; } // ya no valida
   if (changed) db.set('misses', misses);

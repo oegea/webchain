@@ -119,11 +119,13 @@ export class Kernel {
   /** Valores borrados que siguen en el estado. Con el libro completo y al día, tiene que ser cero. */
   tombs() { let n = 0; for (const v of this.kv.values()) if (isTomb(v)) n += 1; return n; }
   /** Versión de protocolo que rige en una altura: la vigente, o la siguiente si ya ha llegado su bloque. */
-  protocolAt(height = this.height + 1, read = (k) => this.kv.get(k)) {
+  protocolAt(height = this.height + 1, read = (k) => this.kv.get(k), time = Date.now()) {
     const j = (k) => { const v = read(k); try { return v === undefined || isTomb(v) ? null : JSON.parse(v); } catch { return null; } };
     const cur = j(`${ROOT}/protocol`)?.version ?? 1;
     const next = j(`${ROOT}/protocol_next`);
-    return next && Number.isSafeInteger(next.version) && height >= next.height ? Math.max(cur, next.version) : cur;
+    // Entra en vigor en el primer bloque que alcanza su altura Y su hora (un día, al menos, desde que se aprobó):
+    // así queda tiempo para anularla aunque la red produzca bloques muy deprisa.
+    return next && Number.isSafeInteger(next.version) && height >= next.height && time >= (next.notBefore ?? 0) ? Math.max(cur, next.version) : cur;
   }
   token() { return this.get(ROOT, 'token') ?? { ...DEFAULT_TOKEN, decimals: K.DECIMALS }; }
   nonce(address) { return this.get('k', 'nonce:' + address) ?? 0; }
@@ -144,7 +146,12 @@ export class Kernel {
 
   /** Proponente de una ronda: sorteo determinista ponderado por stake. */
   proposer(round) {
-    let x = BigInt('0x' + sha256(`${this.lastHash}:${round}`)) % BigInt(this.totalStake);
+    // Hasta la versión 1 el sorteo salía de la huella del bloque anterior, y quien proponía ese bloque podía probar
+    // horas hasta dar con una huella que le diese también el turno siguiente: con muy poco stake se quedaba de
+    // proponente indefinidamente, y podía dejar fuera las operaciones y las firmas que quisiera. Desde la versión 2
+    // sale de datos que nadie elige: el origen de la red, la altura y la ronda.
+    const seed = this.protocolAt() >= 2 ? `${this.genesisHash}:${this.height + 1}:${round}` : `${this.lastHash}:${round}`;
+    let x = BigInt('0x' + sha256(seed)) % BigInt(this.totalStake);
     for (const [addr, s] of this.validators) {
       if (x < BigInt(s)) return addr;
       x -= BigInt(s);
@@ -239,7 +246,7 @@ export class Kernel {
     // siguiente a partir de un bloque dado (root/protocol_next); desde ese bloque, las reglas nuevas del núcleo se
     // aplican en todos los nodos a la vez. Un nodo cuyo software no conoce esa versión se detiene: seguir con las
     // reglas viejas le haría calcular otro resultado y quedarse en una cadena distinta sin saberlo.
-    const protocol = this.protocolAt(block.height, read);
+    const protocol = this.protocolAt(block.height, read, block.time);
     if (protocol > K.PROTOCOL) throw Object.assign(new Error(`este nodo aplica la versión ${K.PROTOCOL} de las reglas y la red usa la ${protocol} desde el bloque ${block.height}: hay que actualizar el software del nodo`), { unsupportedProtocol: true });
     // (En la versión 1 el contexto que ve la lógica es exactamente el de siempre: así los libros ya escritos se
     // recalculan igual. La versión solo se le pasa a partir de la 2.)
@@ -423,6 +430,7 @@ export class Kernel {
       throw new Error('firmas del bloque anterior inválidas');
     }
     if (blockHash(block) !== block.hash) throw new Error('hash de bloque inválido');
+    if (this.protocolAt(block.height, undefined, block.time) > K.PROTOCOL) throw Object.assign(new Error(`la red usa una versión de las reglas que este nodo no conoce desde el bloque ${block.height}: hay que actualizar el software del nodo`), { unsupportedProtocol: true });
     // Mientras se pueda, el bloque se vuelve a ejecutar entero: es la comprobación más fuerte. Solo si le falta un
     // contenido borrado, o lee uno, se recurre a su acta.
     if (block.txs.every((t) => !t.erased && !t.blobHash)) {
