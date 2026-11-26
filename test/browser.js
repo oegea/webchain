@@ -431,10 +431,18 @@ try {
   await p.click('#posts a.post'); await p.until(`document.querySelector('article .body') && document.querySelector('#view textarea')`, 'entrada abierta'); await p.shot('R03-blog-entrada');
   log('entrada publicada: ' + (await p.text('article h1')) + ' · subtítulo: ' + (await p.text('article h3')) + ' · HTML ejecutado: ' + (await p.ev(`!!document.querySelector('article .body b')`)) + ' · botón: ' + (await p.text('#comment')));
   if (await p.ev(`!!document.querySelector('article .body b')`)) throw new Error('el blog ejecuta HTML escrito por terceros');
+  // El registro de la noticia: quién la propuso, quién votó, y dónde está cada cosa en el libro.
+  await p.until(`document.querySelector('#record .kv')`, 'registro de la noticia');
+  log('registro de la noticia: ' + (await p.ev(`[...document.querySelectorAll('#record .kv dt')].map((dt) => dt.innerText + ' → ' + dt.nextElementSibling.innerText.replace(/\\s+/g, ' ').slice(0, 95)).join(' ‖ ')`)));
+  const recLinks = await p.ev(`[...document.querySelectorAll('#record a')].map((a) => a.getAttribute('href').replace(/^[^#]*/, '').replace(/[0-9a-f]{20,}/, '…'))`);
+  log('enlaces del registro: ' + [...new Set(recLinks)].join(' · '));
+  if (/https?:\/\//.test(await p.text('#record'))) throw new Error('el registro muestra direcciones en bruto en vez de enlaces');
+  for (const need of ['#/address/', '#/tx/', '#/store/']) if (!recLinks.some((h) => h.startsWith(need))) throw new Error('al registro de la noticia le falta un enlace a ' + need);
   const authorBefore = (await api('account/' + founder)).balance;
   await p.ev(`(() => { document.querySelector('#view textarea').value = 'Enhorabuena por el blog.'; document.querySelector('#comment').click(); })()`);
   await signAs(principal.address);
   await p.until(`document.querySelectorAll('.comment').length === 1`, 'comentario publicado'); await p.shot('R04-blog-comentario');
+  log('operaciones en el registro tras comentar: ' + (await p.ev(`[...document.querySelectorAll('#record .kv dt')].at(-1).nextElementSibling.innerText.replace(/\\s+/g, ' ')`)));
   log('comentario: ' + (await p.text('.comment')).replace(/\s+/g, ' ') + ' · quien escribió la entrada recibió ' + (((await api('account/' + founder)).balance - authorBefore) / 1e6).toFixed(6));
   await p.ev(`location.hash = '#/config'`); await p.until(`document.querySelectorAll('#cfg input').length === 6`, 'configuración del blog'); await p.shot('R05-blog-config');
   log('configuración del blog: ' + (await p.ev(`[...document.querySelectorAll('#cfg .cfgrow')].map((r) => r.firstChild.innerText + ' = ' + r.querySelector('input').value).join(' ‖ ')`)));

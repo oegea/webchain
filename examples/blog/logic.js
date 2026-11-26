@@ -11,16 +11,18 @@
 // Lo que guarda:
 //   config                       { approvePct, removePct, configPct, voteDays, commentFee, commentMax }
 //   props, posts                 contadores
-//   prop:<nº>                    una propuesta: { id, kind, by, data, created, expires, status, votes, yes, no, total }
+//   prop:<nº>                    una propuesta: { id, kind, by, tx, data, created, expires, status, votes, yes, no, total }
+//                                (tx: la operación del libro que la abrió)
 //   body:<nº de propuesta>       el texto de una entrada propuesta (se guarda una sola vez)
-//   post:<nº>                    una entrada publicada: { title, body: <nº de propuesta>, by, time, comments }
+//   post:<nº>                    una entrada publicada: { title, body: <nº de propuesta>, by, time, tx, comments }
+//                                (tx: la operación cuyo voto la aprobó)
 //   comment:<entrada>:<nº>       un comentario: { text, by, time, paid }
 
 const DAY = 86400000;
 const DEFAULTS = { approvePct: 50, removePct: 34, configPct: 67, voteDays: 7, commentFee: 5000, commentMax: 500 };
 // Límites de cada ajuste: [mínimo, máximo]. commentFee va en unidades mínimas (1 token = 1.000.000).
 const LIMITS = { approvePct: [1, 100], removePct: [1, 100], configPct: [34, 100], voteDays: [1, 30], commentFee: [0, 100000000], commentMax: [50, 1000] };
-const MAX_VOTERS = 100;
+const MAX_VOTERS = 40; // cada voto reescribe la propuesta: con más votantes no cabría en el cómputo de una operación
 const pad = (n) => String(n).padStart(8, '0');
 const config = () => ({ ...DEFAULTS, ...(db.get('config') ?? {}) });
 
@@ -73,7 +75,7 @@ export function propose({ kind, title, body, post, comment, reason, changes }) {
     data = { post, ...(comment === undefined ? {} : { comment }), reason: text(reason, 10, 300, 'Explica el motivo (de 10 a 300 caracteres).') };
   } else fail('Tipo de propuesta desconocido.');
   db.set('props', id);
-  const p = { id, kind, by: ctx.sender, data, created: ctx.time, expires: ctx.time + config().voteDays * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: 0 };
+  const p = { id, kind, by: ctx.sender, tx: ctx.tx, data, created: ctx.time, expires: ctx.time + config().voteDays * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: 0 };
   return cast(p, true); // quien propone, vota a favor
 }
 
@@ -117,7 +119,7 @@ function apply(p) {
   if (p.kind === 'post') {
     const n = (db.get('posts') ?? 0) + 1;
     db.set('posts', n);
-    db.set('post:' + pad(n), { title: p.data.title, body: p.id, by: p.by, time: ctx.time, comments: 0 });
+    db.set('post:' + pad(n), { title: p.data.title, body: p.id, by: p.by, time: ctx.time, tx: ctx.tx, comments: 0 });
     p.post = n;
   } else if (p.kind === 'config') db.set('config', { ...config(), ...p.data.changes });
   else if (p.data.comment !== undefined) db.del('comment:' + pad(p.data.post) + ':' + pad(p.data.comment));

@@ -84,6 +84,30 @@ deliberado (es el blog oficial), pero un cambio en ellos obliga a revisar el blo
 hacer lo mismo para parecerse a la web de la red; eso incluye a quien quiera imitarla, y es un motivo más para
 que la ventana de firma, que no controla ninguna app, sea la que muestre siempre lo que se firma.
 
+### El registro de cada noticia
+
+Petición del autor: «Me gustaría que cada post mostrase qué wallet lo escribió y el registro de su propuesta y
+registros relacionados en el libro: wallet que propone, con enlace; stakes que votaron a favor y en contra; y
+los registros que apuntan al post y que, si se censuran, provocan que el post se borre.»
+
+Bajo cada noticia hay una ficha, **Registro de esta noticia**, con:
+
+- quién la propuso, con enlace a su wallet en el libro;
+- su propuesta: número, fecha y enlace a la operación que la abrió;
+- cuándo se aprobó, con qué porcentaje del stake y cuál hacía falta, y la operación cuyo voto la aprobó;
+- quién votó a favor y quién en contra, cada wallet enlazada y con el stake que tiene hoy;
+- **en el libro**: los tres registros del almacén del blog en que se apoya (`post:<nº>`, `body:<nº>`,
+  `prop:<nº>`), cada uno enlazado al visor de datos de la web, donde se puede pedir su retirada. Se avisa de
+  cuáles importan: si la red retira el registro de la noticia o el de su texto, la noticia deja de mostrarse;
+  retirar la propuesta no la afecta;
+- las operaciones relacionadas: la propuesta, los votos, los comentarios y las peticiones de retirada.
+
+Para ello, la lógica guarda la huella de la operación que propuso cada entrada y la de la que la aprobó. Los
+votos y comentarios se localizan con la actividad reciente de la app que da el nodo (las últimas 50
+operaciones): en una noticia antigua con mucha actividad posterior, esa lista puede estar incompleta. El número
+de votantes por propuesta baja a 40, porque cada voto reescribe la propuesta y con más no cabría en el cómputo
+de una operación.
+
 ### Cómo está hecho
 
 - El texto de una entrada se guarda una sola vez, al proponerla (`body:<nº>`); la entrada publicada lo

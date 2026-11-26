@@ -33,6 +33,8 @@
     .compose textarea { margin-bottom: 12px; }
     .compose .cta { margin-top: 0; }
     .prop .bar u { left: var(--needs, 50%); }
+    #record .kv dd > div { margin-bottom: 4px; }
+    #record .people small { color: var(--muted); }
     .cfgrow { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
     .cfgrow:first-child { border-top: 0; padding-top: 0; }
     .cfgrow span { flex: 1; min-width: 0; }
@@ -83,7 +85,7 @@
   const short = (w) => w.slice(0, 7) + '…' + w.slice(-5);
   const day = (ms) => new Date(ms).toLocaleDateString(getLocale(), { dateStyle: 'medium' });
   // Crea un elemento. El texto se inserta siempre con textContent: nada de lo que escriba otra persona se ejecuta.
-  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
   const glyph = (name) => { const s = el('span', { style: 'display:contents' }); s.innerHTML = out(icon(name)); return s.firstChild; }; // iconos propios de la web: contenido fijo, no de terceros
   const face = (address) => { const s = el('span', { style: 'display:contents' }); s.innerHTML = out(avatar(address)); return s.firstChild; };
   const field = (label, control, hint) => el('label', { class: 'field' }, el('span', { text: label }), control, hint ? el('small', { text: hint }) : null);
@@ -132,7 +134,8 @@
     const crumbs = el('nav', { class: 'crumbs' }, el('a', { href: '#/', text: t('foot.news') }), el('span', { text: '›' }), el('b', { text: '#' + n }));
     const p = await wc.get('post:' + pad(n));
     if (!p || p.removed) return [el('div', { class: 'column' }, crumbs, el('div', { class: 'card empty', text: t('blog.removed') }))];
-    const [body, comments] = await Promise.all([wc.get('body:' + p.body), wc.list('comment:' + pad(n) + ':')]);
+    const [body, comments, prop, info, activity] = await Promise.all([wc.get('body:' + p.body), wc.list('comment:' + pad(n) + ':'), wc.get('prop:' + pad(p.body)), wc.info(), wc.connect().api('activity?service=' + (await wc.info()).service).catch(() => ({ items: [] }))]);
+    if (body == null) return [el('div', { class: 'column' }, crumbs, el('div', { class: 'card empty', text: t('blog.removed') }))]; // el texto fue retirado por la red
     const text = el('textarea', { placeholder: t('blog.write'), maxlength: cfg.commentMax, rows: 3 });
     const reason = el('input', { placeholder: t('blog.reason'), maxlength: 300 });
     return [el('div', { class: 'column' }, crumbs,
@@ -144,7 +147,30 @@
           mine.stake > 0 ? el('button', { class: 'ghost small', text: t('blog.flag'), onclick: () => { const r = prompt(t('blog.reason')); if (r) act('propose', { kind: 'remove', post: n, comment: cn, reason: r }); } }) : null)]); }))
         : el('div', { class: 'card empty', text: t('blog.nocomments') }),
       el('div', { class: 'card compose' }, text, el('div', { class: 'cta' }, el('button', { class: 'primary', id: 'comment', text: cfg.commentFee ? t('blog.send', { cost: money(cfg.commentFee) }) : t('blog.send_free'), onclick: () => act('comment', { post: n, text: text.value }, cfg.commentFee) }), cfg.commentFee ? el('small', { class: 'hint', text: t('blog.costs', { fee: money(cfg.commentFee) }) }) : null)),
+      await record(n, p, prop, info, activity.items),
       mine.stake > 0 ? el('details', { class: 'help' }, el('summary', {}, glyph('shield'), ' ' + t('blog.flag_post')), el('div', { style: 'padding:12px 0 14px' }, reason, el('div', { class: 'cta' }, el('button', { class: 'ghost small', text: t('blog.flag'), onclick: () => act('propose', { kind: 'remove', post: n, reason: reason.value }) })))) : null)];
+  }
+
+  // El rastro de una noticia: quién la propuso, quién votó qué, y dónde está cada cosa en el libro de la red.
+  const person = (w) => el('a', { class: 'person', href: rootHref('#/address/' + w), title: w }, face(w), el('span', { text: short(w) }));
+  const opLink = (hash, label) => el('a', { href: rootHref('#/tx/' + hash), text: label });
+  async function record(n, p, prop, info, ops) {
+    const votes = Object.entries(prop?.votes ?? {});
+    const stakes = Object.fromEntries(await Promise.all(votes.map(async ([w]) => [w, (await wc.get('staked:' + w, 'root')) ?? 0])));
+    const voters = (yes) => { const list = votes.filter(([, v]) => v === yes); return list.length ? el('div', { class: 'people' }, list.map(([w]) => el('span', {}, person(w), el('small', { text: money(stakes[w]) })))) : el('span', { class: 'hint', text: '—' }); };
+    const storeLink = (group, key) => el('a', { class: 'mono', href: rootHref('#/store/' + info.store + '/' + group), text: key });
+    // Operaciones del libro que tienen que ver con esta noticia: la propuesta, sus votos y sus comentarios.
+    const related = ops.filter((o) => o.receipt?.ok && ((o.tx.method === 'propose' && o.hash === prop?.tx) || (o.tx.method === 'vote' && o.tx.args?.id === p.body) || (['comment', 'erase'].includes(o.tx.method) && o.tx.args?.post === n) || (o.tx.method === 'propose' && o.tx.args?.kind === 'remove' && o.tx.args?.post === n))).reverse();
+    const row = (label, value) => [el('dt', { text: label }), el('dd', {}, value)];
+    return [el('h2', { text: t('blog.rec.title') }), el('div', { class: 'card', id: 'record' }, el('dl', { class: 'kv' },
+      row(t('blog.rec.by'), person(p.by)),
+      prop ? row(t('blog.rec.proposal'), [el('a', { href: '#/props', text: '#' + prop.id }), ' · ' + day(prop.created), prop.tx ? [' · ', opLink(prop.tx, t('blog.rec.see_op'))] : null]) : [],
+      row(t('blog.rec.approved'), [day(p.time) + (prop?.total ? ' · ' + t('blog.rec.with', { pct: ((prop.yes / prop.total) * 100).toFixed(1), needs: prop.needs ?? '' }) : ''), p.tx ? [' · ', opLink(p.tx, t('blog.rec.see_op'))] : null]),
+      row(t('blog.rec.yes', { n: votes.filter(([, v]) => v).length }), voters(true)),
+      row(t('blog.rec.no', { n: votes.filter(([, v]) => !v).length }), voters(false)),
+      row(t('blog.rec.ledger'), [el('div', {}, storeLink('post', 'post:' + pad(n)), ' · ' + t('blog.rec.entry')), el('div', {}, storeLink('body', 'body:' + p.body), ' · ' + t('blog.rec.text')), prop ? el('div', {}, storeLink('prop', 'prop:' + pad(prop.id)), ' · ' + t('blog.rec.prop')) : null,
+        el('small', { text: t('blog.rec.depends') })]),
+      related.length ? row(t('blog.rec.ops'), related.map((o) => el('div', {}, opLink(o.hash, t('blog.rec.op.' + (o.tx.method === 'propose' && o.tx.args?.kind === 'remove' ? 'flag' : o.tx.method))), ' · ', person(o.tx.from), el('small', { class: 'hint', text: ' · ' + day(o.time) })))) : []))];
   }
 
   const titleOf = (p) => (p.kind === 'post' ? t('blog.k.post', { title: p.data.title }) : p.kind === 'config' ? t('blog.k.config') : t(p.data.comment === undefined ? 'blog.k.remove_post' : 'blog.k.remove_comment', p.data));

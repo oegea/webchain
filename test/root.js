@@ -563,6 +563,11 @@ console.log('\n▸ El blog de novedades: una app independiente gobernada por el 
   r = blog(founder, 'vote', { id: 1, yes: true });
   assert.deepEqual([r.result.status, r.result.post], ['passed', 1], 'con más del 50 % a favor, se publica');
   assert.deepEqual([at('post:00000001').title, at('post:00000001').by, at('post:00000001').body], ['Ya tenemos blog', big.address, 1]);
+  // Cada noticia guarda su rastro en el libro: la operación que la propuso y la que la aprobó, y quién votó qué.
+  assert.match(at('prop:00000001').tx, /^[0-9a-f]{64}$/);
+  assert.match(at('post:00000001').tx, /^[0-9a-f]{64}$/);
+  assert.notEqual(at('prop:00000001').tx, at('post:00000001').tx);
+  assert.deepEqual(at('prop:00000001').votes, { [big.address]: true, [small.address]: true, [founder.address]: true });
   assert.match(blog(founder, 'vote', { id: 1, yes: false }).error, /ya está cerrada/);
   ok('proponen entradas quienes pueden proponer en el gobierno; se publican al votar a favor el 50 % del stake de la red');
 
