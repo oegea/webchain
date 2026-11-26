@@ -198,6 +198,19 @@ async function main() {
   }
   ok('los ficheros de la web de la red tienen prioridad sobre cualquier nombre alquilado');
 
+  // Los ficheros se sirven comprimidos y con huella: si el navegador ya los tiene, no se reenvían.
+  {
+    const plain = await fetch(`${B.url}/i18n/es.js`, { headers: { 'accept-encoding': 'identity' } });
+    const body = Buffer.from(await plain.arrayBuffer());
+    const br = await new Promise((resolve) => http.get(`${B.url}/i18n/es.js`, { headers: { 'accept-encoding': 'br' } }, (r) => { const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => resolve({ head: r.headers, body: Buffer.concat(c) })); }));
+    assert.equal(br.head['content-encoding'], 'br');
+    assert.ok(br.body.length < body.length / 3, `comprimido ocupa ${br.body.length} de ${body.length}`);
+    assert.deepEqual((await import('node:zlib')).brotliDecompressSync(br.body), body, 'descomprimido es idéntico');
+    const again = await fetch(`${B.url}/i18n/es.js`, { headers: { 'if-none-match': plain.headers.get('etag') } });
+    assert.equal(again.status, 304);
+    ok(`ficheros comprimidos (${Math.round(body.length / 1024)} → ${Math.round(br.body.length / 1024)} KB) y sin reenviar lo que el navegador ya tiene`);
+  }
+
   step('Dominio propio verificado por DNS');
   root('domain', 'rent', 'miweb.test', '--days', '5', '--target', svc);
   await converged(all, 'alquiler del dominio');
@@ -422,6 +435,8 @@ async function main() {
   const book = (n) => fs.readFileSync(path.join(n.dir, 'blocks.jsonl'), 'utf8');
   const clubZip = book(A).split('\n').filter(Boolean).map((l) => JSON.parse(l)).flatMap(({ block, fx }) => block.txs.filter((tx, i) => tx.blob && fx.receipts[i].result?.service === club)).map((tx) => tx.blob.slice(0, 300))[0];
   assert.ok(clubZip && todos.every((n) => book(n).includes(SECRET) && book(n).includes(clubZip)), 'antes del borrado, todos los nodos guardan el contenido');
+  const clubHash = (await api(A, 'store/root/svc:' + club)).value.codeHash;
+  assert.ok(todos.every((n) => fs.existsSync(path.join(n.dir, 'blobs', clubHash + '.zip'))), 'cada nodo guarda en disco el zip de la app');
   const clubFunds = (await api(A, 'account/' + club)).balance;
   const ownerBefore = (await api(A, 'account/' + s.founder)).balance;
   const motivo = 'Se ha publicado en el libro de visitas un contenido gravemente lesivo, y una app que lo difunde: se pide detener la red y eliminarlos.';
@@ -435,6 +450,8 @@ async function main() {
   for (const n of todos) {
     assert.ok(!book(n).includes(SECRET), `${n.name} sigue guardando el dato borrado`);
     assert.ok(!book(n).includes(clubZip), `${n.name} sigue guardando el código de la app borrada`);
+    assert.ok(!fs.existsSync(path.join(n.dir, 'blobs', clubHash + '.zip')), `${n.name} sigue guardando el zip de la app borrada`);
+    assert.ok(fs.readdirSync(path.join(n.dir, 'blobs')).length >= 2, 'los zips de las demás apps siguen en disco');
     assert.deepEqual((await wc.connect(n.url).list('entry:', store)).map((x) => x.key), [kept.key], 'queda el dato que no se pidió borrar');
     const seen = await api(n, 'tx/' + lesivo.hash);
     assert.deepEqual([seen.erased, seen.tx.args, seen.receipt.fee], [true, {}, lesivo.receipt.fee], 'de la operación queda quién, cuándo y qué pagó; no su contenido');

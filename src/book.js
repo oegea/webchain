@@ -1,0 +1,160 @@
+// El libro en disco y los ficheros de las apps, fuera de la memoria.
+//
+// Un nodo guarda una línea por bloque (el bloque, sus firmas y su acta). Tenerlas todas en memoria costaba la mitad
+// de lo que consumía un nodo; aquí solo se recuerda dónde empieza cada una y se leen del fichero cuando hacen falta
+// (al servir bloques a otro nodo, al limpiar un borrado, al comprobar la copia).
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseBlob } from './blobs.js';
+
+export class Book {
+  constructor(file) {
+    this.file = file;
+    this.off = []; // dónde empieza cada línea
+    this.len = []; // cuánto ocupa, sin el salto de línea
+    this.size = 0;
+    this.fd = null;
+  }
+
+  get length() { return this.off.length; }
+
+  /** Recorre el fichero existente, línea a línea y por partes, llamando a fn(texto) con cada bloque. */
+  load(fn) {
+    if (!fs.existsSync(this.file)) return;
+    const fd = fs.openSync(this.file, 'r');
+    const chunk = Buffer.alloc(4 * 1024 * 1024);
+    let pending = [];
+    let pendingBytes = 0;
+    let pos = 0; // posición en el fichero del primer byte aún no entregado
+    const take = (buf) => {
+      const start = pos;
+      pos += buf.length + 1;
+      this.size = pos;
+      const text = buf.toString('utf8');
+      if (!text.trim()) return;
+      this.off.push(start);
+      this.len.push(buf.length);
+      fn(text);
+    };
+    try {
+      for (let n; (n = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0;) {
+        let from = 0;
+        for (let i = chunk.indexOf(10, 0); i !== -1 && i < n; i = chunk.indexOf(10, from)) {
+          pending.push(Buffer.from(chunk.subarray(from, i)));
+          take(pending.length === 1 ? pending[0] : Buffer.concat(pending));
+          pending = [];
+          pendingBytes = 0;
+          from = i + 1;
+        }
+        if (from < n) { pending.push(Buffer.from(chunk.subarray(from, n))); pendingBytes += n - from; }
+      }
+      // Una última línea sin salto final (escritura interrumpida) se completa, para que lo siguiente no se le pegue.
+      if (pendingBytes) { take(Buffer.concat(pending)); fs.appendFileSync(this.file, '\n'); }
+    } finally { fs.closeSync(fd); }
+  }
+
+  append(line) {
+    const buf = Buffer.from(line + '\n', 'utf8');
+    fs.appendFileSync(this.file, buf);
+    this.off.push(this.size);
+    this.len.push(buf.length - 1);
+    this.size += buf.length;
+  }
+
+  get(i) {
+    if (i < 0 || i >= this.off.length) return undefined;
+    if (this.fd === null) this.fd = fs.openSync(this.file, 'r');
+    const buf = Buffer.allocUnsafe(this.len[i]);
+    let got = 0;
+    while (got < buf.length) {
+      const n = fs.readSync(this.fd, buf, got, buf.length - got, this.off[i] + got);
+      if (n <= 0) throw new Error('el fichero del libro está truncado');
+      got += n;
+    }
+    return buf.toString('utf8');
+  }
+
+  * [Symbol.iterator]() { for (let i = 0; i < this.off.length; i++) yield this.get(i); }
+
+  /**
+   * Reescribe el fichero sustituyendo algunas líneas: fn(i) devuelve el texto nuevo, o undefined para dejarla igual.
+   * Escribe en un fichero aparte y lo cambia de una vez, para que un apagón no deje el libro a medias.
+   */
+  rewrite(fn) {
+    const tmp = this.file + '.tmp';
+    const out = fs.openSync(tmp, 'w');
+    const off = [];
+    const len = [];
+    let size = 0;
+    try {
+      for (let i = 0; i < this.off.length; i++) {
+        const buf = Buffer.from((fn(i) ?? this.get(i)) + '\n', 'utf8');
+        fs.writeSync(out, buf);
+        off.push(size);
+        len.push(buf.length - 1);
+        size += buf.length;
+      }
+      fs.fsyncSync(out);
+    } finally { fs.closeSync(out); }
+    if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
+    fs.renameSync(tmp, this.file);
+    this.off = off;
+    this.len = len;
+    this.size = size;
+  }
+}
+
+// ── Ficheros de las apps ─────────────────────────────────────────────────────
+// El zip de cada versión de cada app se guarda en disco, por su huella. En memoria queda la lista de nombres y, de
+// las apps que se están visitando, sus ficheros abiertos, hasta un tope: los que llevan más tiempo sin usarse salen.
+const CACHE_BYTES = 96 * 1024 * 1024;
+const open = new Map(); // ruta del zip → { files, bytes } (el orden de inserción es el de uso)
+let openBytes = 0;
+
+function filesOf(zipPath) {
+  const hit = open.get(zipPath);
+  if (hit) { open.delete(zipPath); open.set(zipPath, hit); return hit.files; }
+  const { files } = parseBlob(fs.readFileSync(zipPath));
+  let bytes = 0;
+  for (const data of files.values()) bytes += data.length;
+  open.set(zipPath, { files, bytes });
+  openBytes += bytes;
+  for (const [p, e] of open) {
+    if (openBytes <= CACHE_BYTES || p === zipPath) break;
+    open.delete(p);
+    openBytes -= e.bytes;
+  }
+  return files;
+}
+
+/** Lo mismo que el Map de ficheros de una app (has, get, keys), pero leyendo del zip en disco cuando hace falta. */
+export class LazyFiles {
+  constructor(zipPath, names) { this.zipPath = zipPath; this.names = new Set(names); }
+  has(name) { return this.names.has(name); }
+  keys() { return this.names.values(); }
+  get(name) { return this.names.has(name) ? filesOf(this.zipPath).get(name) : undefined; }
+}
+
+export class BlobStore {
+  constructor(dir) { this.dir = dir; }
+  path(codeHash) { return path.join(this.dir, codeHash + '.zip'); }
+  /** Pasa a disco los ficheros de una app ya abierta en el núcleo. zip(): devuelve los bytes del zip. */
+  offload(blob, codeHash, zip) {
+    if (!blob || !(blob.files instanceof Map)) return;
+    const file = this.path(codeHash);
+    if (!fs.existsSync(file)) {
+      fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+      const tmp = file + '.tmp';
+      fs.writeFileSync(tmp, zip());
+      fs.renameSync(tmp, file);
+    }
+    blob.files = new LazyFiles(file, blob.files.keys());
+  }
+  /** Elimina del disco y de la memoria el zip de una app borrada. */
+  drop(codeHash) {
+    const file = this.path(codeHash);
+    const e = open.get(file);
+    if (e) { open.delete(file); openBytes -= e.bytes; }
+    fs.rmSync(file, { force: true });
+  }
+}

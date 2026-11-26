@@ -11,6 +11,8 @@ import { Kernel, blockHash, protectedKey, redactReceipt, redactTx } from './kern
 import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx } from './crypto.js';
+import { Book, BlobStore } from './book.js';
+import zlib from 'node:zlib';
 
 const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
 const TYPES = {
@@ -84,11 +86,13 @@ export async function startNode({ dir, log = console.log }) {
 
   // ── Historial e índices ───────────────────────────────────────────────────
   // No forman parte del consenso: se reconstruyen a partir de los bloques y sirven para leer el libro.
-  const lines = []; // bloque + firmas, serializado, por altura
+  const lines = new Book(blocksFile); // bloque + firmas + acta, una línea por altura: en disco, no en memoria
+  const blobStore = new BlobStore(path.join(dir, 'blobs')); // los zips de las apps, por su huella
   const index = {
     txs: new Map(), // hash → operación con su recibo
     blocks: [], // por altura (0 = génesis)
     recent: [], byAddr: new Map(), bySvc: new Map(),
+    byTx: new Map(), byHeight: new Map(), // movimientos de cada operación y de cada bloque
     ledger: [], // todos los movimientos de tokens, en orden
     byAccount: new Map(), // cuenta → posiciones en el libro
     totals: { genesis: 0, rewards: 0, feesBurned: 0, servicesBurned: 0 },
@@ -102,6 +106,8 @@ export async function startNode({ dir, log = console.log }) {
     const e = { i: index.ledger.length, height, time, tx, from, to, amount, why, ...(node ? { node } : {}) };
     index.ledger.push(e);
     for (const a of new Set([from, to])) push(index.byAccount, a, e.i);
+    if (tx) push(index.byTx, tx, e.i);
+    push(index.byHeight, height, e.i);
     if (from === 'mint') index.totals[why === 'reward' ? 'rewards' : 'genesis'] += amount;
     if (to === 'burn') index.totals[why === 'fee' ? 'feesBurned' : 'servicesBurned'] += amount;
     return e;
@@ -169,27 +175,26 @@ export async function startNode({ dir, log = console.log }) {
   // que guarda este nodo: de las actas de los bloques anteriores, de las operaciones que lo escribieron y, si es
   // una app, de sus zips. De cada cosa borrada queda su huella, con la que el bloque sigue pudiendo comprobarse.
   // Solo alcanza a contenido de apps (protectedKey): la contabilidad no se toca nunca.
-  // Se escribe línea a línea: unido en una sola cadena, un libro de más de 512 MB no cabría.
-  const saveLines = () => {
-    const tmp = blocksFile + '.tmp';
-    const fd = fs.openSync(tmp, 'w');
-    try { for (const line of lines) fs.writeSync(fd, line + '\n'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.renameSync(tmp, blocksFile);
-  };
-  let loading = false; // mientras se carga el libro, `lines` está incompleto: no se reescribe el fichero
-  let dirtyOnLoad = false;
-  function scrub(targets, persist) {
-    const keys = new Set(), stores = [], services = new Set();
-    for (const t of targets) {
-      if (t.kind === 'record') keys.add(`${t.id}/${t.key}`); else if (t.kind === 'store') stores.push(t.id + '/'); else if (t.kind === 'service') services.add(t.id);
-    }
-    const hit = (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x)));
-    const ids = [...new Set(targets.map((t) => t.id))];
+  let loading = false; // mientras se carga el libro, los borrados se apuntan y se limpian juntos al terminar
+  const pendingScrubs = [];
+  // batch: [{ targets, upTo }], donde upTo es el número de bloques a los que alcanza esa orden (los anteriores a ella).
+  function scrub(batch, announce) {
+    const jobs = batch.map(({ targets, upTo }) => {
+      const keys = new Set(), stores = [], services = new Set();
+      for (const t of targets) {
+        if (t.kind === 'record') keys.add(`${t.id}/${t.key}`); else if (t.kind === 'store') stores.push(t.id + '/'); else if (t.kind === 'service') services.add(t.id);
+      }
+      return { upTo, services, ids: [...new Set(targets.map((t) => t.id))], hit: (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x))) };
+    });
+    const top = Math.min(lines.length, Math.max(0, ...jobs.map((j) => j.upTo)));
+    const changes = new Map();
     const gone = new Set();
-    let changed = false;
-    for (let i = 0; i < lines.length; i++) {
-      if (!ids.some((id) => lines[i].includes(id))) continue;
-      const rec = JSON.parse(lines[i]);
+    for (let i = 0; i < top; i++) {
+      const line = lines.get(i);
+      const act = jobs.filter((j) => i < j.upTo && j.ids.some((id) => line.includes(id)));
+      if (!act.length) continue;
+      const hit = (k) => act.some((j) => j.hit(k));
+      const rec = JSON.parse(line);
       let dirty = false;
       rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && hit(k) ? (dirty = true, [k, { h: sha256(v) }]) : [k, v]));
       rec.block.txs = rec.block.txs.map((tx, j) => {
@@ -201,7 +206,7 @@ export async function startNode({ dir, log = console.log }) {
           if (seen) { seen.tx = redactTx(tx); seen.receipt = { ...rec.fx.receipts[j], events: rec.fx.receipts[j].moves }; }
           return redactTx(tx);
         }
-        if (tx.blob && tx.service === K.ROOT && tx.method === 'deploy' && services.has(r.result?.service)) {
+        if (tx.blob && tx.service === K.ROOT && tx.method === 'deploy' && act.some((j2) => j2.services.has(r.result?.service))) {
           dirty = true;
           gone.add(tx.args.codeHash);
           const { blob, ...rest } = tx;
@@ -209,13 +214,15 @@ export async function startNode({ dir, log = console.log }) {
         }
         return tx;
       });
-      if (dirty) { lines[i] = JSON.stringify(rec); changed = true; }
+      if (dirty) changes.set(i, JSON.stringify(rec));
     }
-    // Un zip solo sale de la memoria si ninguna otra app viva usa exactamente el mismo.
+    // Un zip solo desaparece si ninguna otra app viva usa exactamente el mismo.
     for (const { value } of kernel.list(K.ROOT, 'svc:', 1e9)) if (!value.erased) gone.delete(value.codeHash);
-    for (const h of gone) kernel.blobs.delete(h);
-    if (changed && loading) dirtyOnLoad = true;
-    else if (changed) { saveLines(); if (persist) log(`borrado: ${targets.length} contenido(s) eliminados de este nodo por orden de los stakers`); }
+    for (const h of gone) { kernel.blobs.delete(h); blobStore.drop(h); }
+    if (changes.size) {
+      lines.rewrite((i) => changes.get(i));
+      if (announce) log(`borrado: contenido eliminado de este nodo por orden de los stakers (${changes.size} bloque(s) limpiados)`);
+    }
   }
   const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => e.targets) : []));
 
@@ -239,43 +246,31 @@ export async function startNode({ dir, log = console.log }) {
 
   function commit(block, exec, cm, persist = true) {
     kernel.commit(block, exec, cm);
-    const line = JSON.stringify({ block, commit: cm, fx: exec.fx });
-    lines.push(line);
-    if (persist) fs.appendFileSync(blocksFile, line + '\n');
+    if (persist) lines.append(JSON.stringify({ block, commit: cm, fx: exec.fx })); // al cargar, la línea ya está en el fichero
     indexBlock(block, exec, cm);
-    for (const targets of eraseOrders(block, exec)) scrub(targets, persist);
+    // Los zips de las apps publicadas en este bloque pasan a disco: en memoria queda solo su lógica.
+    for (const tx of block.txs) {
+      const codeHash = typeof tx.blob === 'string' && tx.service === K.ROOT ? tx.args?.codeHash ?? tx.args?.data?.codeHash : null;
+      if (codeHash) blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64'));
+    }
+    for (const targets of eraseOrders(block, exec)) {
+      if (loading) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
+    }
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
     if (persist) log(`bloque #${block.height} · ${block.txs.length} op · ronda ${cm.round} · ${cm.sigs.length}/${kernel.prevValidators.size} firmas`);
   }
 
-  if (fs.existsSync(blocksFile)) {
-    // Se lee por partes y línea a línea: el fichero entero no cabe en una cadena cuando el libro crece.
+  {
+    const rootZip = Buffer.from(kernel.genesis.rootBlob, 'base64');
+    blobStore.offload(kernel.blobs.get(sha256(rootZip)), sha256(rootZip), () => rootZip);
     loading = true;
-    const fd = fs.openSync(blocksFile, 'r');
-    const chunk = Buffer.alloc(4 * 1024 * 1024);
-    let pending = [];
-    const take = (buf) => {
-      const line = buf.toString('utf8');
-      if (!line.trim()) return;
-      const { block, commit: cm, fx } = JSON.parse(line);
+    lines.load((text) => {
+      const { block, commit: cm, fx } = JSON.parse(text);
       commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
-    };
-    try {
-      for (let n; (n = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0;) {
-        let from = 0;
-        for (let i = chunk.indexOf(10, 0); i !== -1 && i < n; i = chunk.indexOf(10, from)) {
-          pending.push(Buffer.from(chunk.subarray(from, i)));
-          take(pending.length === 1 ? pending[0] : Buffer.concat(pending));
-          pending = [];
-          from = i + 1;
-        }
-        if (from < n) pending.push(Buffer.from(chunk.subarray(from, n)));
-      }
-      if (pending.length) take(Buffer.concat(pending));
-    } finally { fs.closeSync(fd); }
+    });
     loading = false;
-    if (dirtyOnLoad) saveLines(); // un borrado que quedó a medias al apagarse: se termina ahora, con el libro entero
+    if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
     const why = unjustified();
     if (why) throw new Error('la copia del libro de este nodo no es válida: ' + why);
   }
@@ -329,7 +324,7 @@ export async function startNode({ dir, log = console.log }) {
         if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return `bloque ${block.height} sin firmas válidas`;
         k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
       }
-      return unjustified(k, [...lines, ...recs.map((r) => JSON.stringify({ block: r.block, commit: r.commit, fx: r.fx }))]);
+      return unjustified(k, (function* all() { yield* lines; for (const r of recs) yield JSON.stringify({ block: r.block, commit: r.commit, fx: r.fx }); })());
     } catch (e) { return e.message; }
   }
   async function syncFrom(peer) {
@@ -544,14 +539,35 @@ export async function startNode({ dir, log = console.log }) {
     if (!files?.has(name) && !/\.[a-z0-9]+$/i.test(name)) name = 'index.html'; // rutas de SPA
     const data = files?.get(name);
     if (!data) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('404'); }
-    res.writeHead(200, {
-      'content-type': TYPES[name.split('.').pop().toLowerCase()] ?? 'application/octet-stream',
-      'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache',
+    const ext = name.split('.').pop().toLowerCase();
+    // La huella del código más el nombre identifican el contenido: si el navegador ya lo tiene, no se le reenvía.
+    const etag = `"${svc.codeHash.slice(0, 20)}-${sha256(name).slice(0, 12)}"`;
+    const head = {
+      'content-type': TYPES[ext] ?? 'application/octet-stream',
+      'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', etag, vary: 'accept-encoding',
       'x-webchain-service': id, 'x-webchain-code': svc.codeHash,
       'access-control-allow-origin': '*', // ficheros públicos: el origen aislado de una app carga sus módulos, y puede reutilizar los del root
-    });
+    };
+    const reqHead = res.req?.headers ?? {};
+    if (reqHead['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
+    // Texto comprimido una vez y guardado; lo ya comprimido (imágenes, fuentes) se envía tal cual.
+    if (COMPRESSIBLE.has(ext) && data.length > 1024 && /\bbr\b/.test(String(reqHead['accept-encoding'] ?? ''))) {
+      let small = packed.get(etag);
+      if (!small) {
+        small = zlib.brotliCompressSync(Buffer.from(data), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } });
+        packedBytes += small.length;
+        packed.set(etag, small);
+        for (const [k, v] of packed) { if (packedBytes <= 48 * 1024 * 1024 || k === etag) break; packed.delete(k); packedBytes -= v.length; }
+      }
+      res.writeHead(200, { ...head, 'content-encoding': 'br' });
+      return res.end(small);
+    }
+    res.writeHead(200, head);
     res.end(Buffer.from(data));
   }
+  const COMPRESSIBLE = new Set(['html', 'js', 'mjs', 'css', 'json', 'svg', 'txt', 'md', 'xml', 'map', 'wasm']);
+  const packed = new Map(); // huella → fichero comprimido
+  let packedBytes = 0;
 
   // Ficha de presentación de una app: un app.json opcional en su .zip con título, descripción, icono y color.
   const manifests = new Map(); // huella del código → ficha
@@ -612,9 +628,10 @@ export async function startNode({ dir, log = console.log }) {
         const out = [];
         let bytes = 0;
         for (let i = from - 1; i < lines.length && out.length < 50; i++) {
-          bytes += lines[i].length;
+          const line = lines.get(i);
+          bytes += line.length;
           if (bytes > 8 * 1024 * 1024 && out.length) break;
-          out.push(lines[i]);
+          out.push(line);
         }
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(`[${out.join(',')}]`);
@@ -717,7 +734,7 @@ export async function startNode({ dir, log = console.log }) {
     if (a === 'tx') {
       const e = txView(b);
       if (!e) throw fail(404, 'not_found');
-      return json(res, 200, { ...e, moves: index.ledger.filter((m) => m.tx === b) });
+      return json(res, 200, { ...e, moves: (index.byTx.get(b) ?? []).map((i) => index.ledger[i]) });
     }
     if (a === 'blocks') {
       const heights = page(index.blocks.map((x) => x.height), url, 20);
@@ -726,7 +743,7 @@ export async function startNode({ dir, log = console.log }) {
     if (a === 'block') {
       const blk = index.blocks[Number(b)];
       if (!blk) throw fail(404, 'not_found');
-      return json(res, 200, { ...blk, txs: blk.txs.map(txView), moves: index.ledger.filter((m) => m.height === blk.height), last: kernel.height });
+      return json(res, 200, { ...blk, txs: blk.txs.map(txView), moves: (index.byHeight.get(blk.height) ?? []).map((i) => index.ledger[i]), last: kernel.height });
     }
     if (a === 'activity') {
       const src = url.searchParams.has('address') ? index.byAddr.get(url.searchParams.get('address')) : url.searchParams.has('service') ? index.bySvc.get(url.searchParams.get('service')) : index.recent;
@@ -738,7 +755,9 @@ export async function startNode({ dir, log = console.log }) {
     // El libro: todos los movimientos de tokens, o los de una cuenta.
     if (a === 'ledger') {
       const account = url.searchParams.get('account');
-      const positions = account ? index.byAccount.get(account) ?? [] : index.ledger.map((m) => m.i);
+      // Sin cuenta, las posiciones son 0..n-1: no hace falta construir la lista entera para paginar desde el final.
+      const all = { length: index.ledger.length };
+      const positions = account ? index.byAccount.get(account) ?? [] : new Proxy(all, { get: (t, k) => (k === 'length' ? t.length : Number(k)) });
       const items = page(positions, url).map((i) => index.ledger[i]);
       return json(res, 200, { items, total: positions.length, next: items.length && items.at(-1).i > 0 ? items.at(-1).i : null });
     }
