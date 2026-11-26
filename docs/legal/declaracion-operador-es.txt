@@ -14,7 +14,7 @@ Este nodo lo mantiene Oriol Egea, persona física, a título personal y desde Es
 
 3. SIN ÁNIMO DE LUCRO
 
-Mantengo este nodo como parte de un proyecto de experimentación técnica. No cobro por alojar ni por servir contenido, y no obtengo ingresos de esta actividad. Las reglas de la red asignan automáticamente tokens a quienes respaldan la validación; esos tokens no se venden ni se ofrecen a nadie, no existe un mercado en el que se negocien y no los convierto en dinero.
+Mantengo este nodo como parte de un proyecto de experimentación técnica. No cobro por alojar ni por servir contenido, y no obtengo ingresos de esta actividad. Las reglas de la red asignan automáticamente tokens a quienes respaldan la validación; a día de hoy, esos tokens no se venden ni se ofrecen a nadie, no existe un mercado en el que se negocien y no los convierto en dinero.
 
 4. QUÉ HACE ESTE NODO Y QUÉ ESTÁ FUERA DE MI ALCANCE
 

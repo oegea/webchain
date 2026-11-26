@@ -122,6 +122,22 @@ despachos, no leyendo su texto íntegro; y *Scania*, *Fashion ID*, *Google Spain
 doctrina conocida. Antes de usar este apartado frente a terceros conviene que un profesional contraste cada
 cita con el texto de la sentencia.
 
+### Sin compromisos de futuro sobre la venta de tokens
+
+Las primeras versiones decían que el autor «no venderá» tokens, que «no participará» en una oferta futura y que
+no pedir la admisión a negociación era «un compromiso expreso». El autor pidió retirarlo: no quiere
+comprometerse a algo que no puede garantizar. Si la red creciera, él hubiese dejado de gobernarla y sus tokens
+llegasen a tener valor, buscaría venderlos, cumpliendo entonces lo que la ley exija.
+
+El texto pasa a describir **la situación actual**: a día de hoy el autor no vende tokens ni los ofrece al
+público a cambio de dinero, servicios ni otra contraprestación; no se ha solicitado la admisión a negociación ni
+se ha anunciado la intención de hacerlo. Y dice expresamente que eso describe el presente, no el futuro, y que
+si cambia, el texto cambiará y quien ofrezca tokens asumirá sus obligaciones.
+
+Es más honesto y no debilita el razonamiento: las exenciones en que se apoya dependen de lo que se hace, no de
+lo que se promete. Lo único que las retira es comunicar la intención de solicitar la admisión a negociación, y
+eso sigue sin ocurrir.
+
 ## Alternativas descartadas
 
 - **Mantener la reserva de 0021 y no razonar nada.** Deja al visitante sin respuestas y al operador sin marco.
