@@ -3,8 +3,12 @@
 //   await wc.list('prefijo')                 → lee del almacén del servicio (gratis)
 //   await wc.request('metodo', { ... })      → pide a la wallet del usuario que firme una escritura
 const inBrowser = typeof location !== 'undefined';
-// El nodo que sirve esta librería; la página de una app corre en un origen aislado, así que no vale location.origin.
+const HOSTED = typeof __WC__ !== 'undefined' ? __WC__ : null; // lo inyecta el nodo cuando la app se sirve en un dominio propio
+// De dónde se leen los datos: el sitio que sirve esta librería (la página de una app corre en un origen aislado,
+// así que no vale location.origin).
 export const rootOrigin = inBrowser ? new URL(import.meta.url).origin : '';
+// Dónde vive la wallet del usuario: el nodo. Coincide con lo anterior salvo en un dominio propio.
+export const walletOrigin = HOSTED ? HOSTED.wallet : rootOrigin;
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => new Uint8Array(s.match(/../g).map((b) => parseInt(b, 16)));
@@ -91,6 +95,7 @@ const node = connect();
 let self;
 export function info() {
   self ??= (async () => {
+    if (HOSTED) return { service: HOSTED.service, store: HOSTED.store, name: location.host };
     const seg = inBrowser ? location.pathname.split('/')[1] : '';
     const r = seg ? await node.api('resolve/' + encodeURIComponent(seg)) : null;
     return r?.service ? { service: r.service, store: r.store, name: seg } : { service: 'root', store: 'root', name: '' };
@@ -111,13 +116,13 @@ export const balance = async (account) => (await node.account(account ?? (await 
 
 // Abre la ventana de la wallet, le envía una petición y espera su respuesta. Debe invocarse desde un clic.
 function askWallet(build) {
-  const popup = window.open(`${rootOrigin}/?sign=1`, 'webchain-wallet', 'width=480,height=720');
+  const popup = window.open(`${walletOrigin}/?sign=1`, 'webchain-wallet', 'width=480,height=720');
   return new Promise((resolve, reject) => {
     if (!popup) return reject(Object.assign(new Error('popup_blocked'), { code: 'popup_blocked' }));
     const id = crypto.randomUUID();
     const onMessage = async (ev) => {
-      if (ev.source !== popup || ev.origin !== rootOrigin) return;
-      if (ev.data?.type === 'webchain-ready') popup.postMessage({ id, ...(await build()) }, rootOrigin);
+      if (ev.source !== popup || ev.origin !== walletOrigin) return;
+      if (ev.data?.type === 'webchain-ready') popup.postMessage({ id, ...(await build()) }, walletOrigin);
       if (ev.data?.type === 'webchain-result' && ev.data.id === id) {
         cleanup();
         if (ev.data.ok) resolve(ev.data); else reject(Object.assign(new Error(ev.data.error), { code: ev.data.error }));

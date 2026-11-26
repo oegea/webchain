@@ -12,6 +12,9 @@ Red blockchain *HTTP-first*. Cada nodo responde por HTTP y sirve lo mismo: la we
 - **Almacén de datos**: clave-valor adscrito a uno o varios servicios. Solo lo modifica la lógica de esos servicios.
 - **Nombre de servicio**: se alquila por días (con renovación automática opcional) y apunta a un servicio:
   `<nodo>/nombre/`. Sin nombre, el servicio sigue accesible por su id: `<nodo>/<id>/`.
+- **Dominio propio**: un dominio convencional (`midominio.com`) que abre directamente una app. Se alquila por
+  días; cada nodo comprueba en el DNS (registro `TXT _webchain.<dominio>` = `webchain=<wallet>`) que es de quien
+  lo alquiló.
 - **Servicio root**: es un servicio más (`root/`). Su lógica lleva saldos, stake, nombres, servicios, ajustes y
   gobierno; su web es lo que ves al entrar a un nodo. **No tiene dueño**: solo cambia por votación.
 
@@ -117,8 +120,9 @@ webchain start                                   # http://localhost:8080
 webchain wallet export founder                   # clave privada para añadir la wallet fundadora en la web
 ```
 
-A partir de ahí, desde la web: crear wallets, enviar, publicar apps, alquilar nombres, poner stake, proponer y
-votar cambios, y revisar el libro. El CLI ofrece lo mismo (`webchain --help`, `--lang en`).
+A partir de ahí, desde la web: crear wallets, enviar, publicar apps, alquilar nombres y dominios, poner stake,
+proponer y votar cambios, y revisar el libro. La web trae ayuda para quien empieza (Ayuda), una explicación
+técnica con la referencia de la API (Cómo funciona por dentro) y una guía para crear apps. El CLI ofrece lo mismo (`webchain --help`, `--lang en`).
 
 ### Añadir nodos
 

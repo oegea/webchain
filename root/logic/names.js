@@ -1,6 +1,6 @@
 // ── Nombres de servicio ─────────────────────────────────────────────────────
 //   name:<nombre>   { owner, target, expires, period, auto }
-//   exp:<día>       nombres que caducan ese día (para la renovación automática)
+//   exp:<día>       lo que caduca ese día (nombres y dominios), para la renovación automática
 
 const NAME = /^[a-z][a-z0-9-]{2,31}$/;
 const ID_LIKE = /^[wsd][0-9a-f]{24,}$/; // un nombre no puede hacerse pasar por un id
@@ -53,7 +53,8 @@ export function name_auto({ name, auto }) {
   return { name, auto: !!auto };
 }
 
-// Lo llama el mantenimiento de cada bloque: renueva los nombres que caducan y tienen renovación automática.
+// Lo llama el mantenimiento de cada bloque: renueva lo que caduca y tiene renovación automática.
+// Cada entrada de la lista es un nombre, o la clave de un dominio ("dom:<dominio>:<wallet>").
 function renewNames() {
   const today = dayOf(ctx.time);
   const last = db.get('tick_day') ?? today;
@@ -61,13 +62,16 @@ function renewNames() {
     const names = db.get('exp:' + d);
     if (!names) continue;
     for (const name of names) {
-      const rec = db.get('name:' + name);
+      const isDomain = name.startsWith('dom:');
+      const key = isDomain ? name : 'name:' + name;
+      const rec = db.get(key);
       if (!rec || !rec.auto || dayOf(rec.expires) !== d) continue;
-      const cost = rec.period * namePrice(name);
-      if (bal(rec.owner) < cost) { db.set('name:' + name, { ...rec, auto: false }); continue; }
-      charge(rec.owner, cost, 'renew');
+      const payer = isDomain ? name.slice(name.lastIndexOf(':') + 1) : rec.owner;
+      const cost = rec.period * (isDomain ? domainPrice() : namePrice(name));
+      if (bal(payer) < cost) { db.set(key, { ...rec, auto: false }); continue; }
+      charge(payer, cost, 'renew');
       const expires = rec.expires + rec.period * DAY;
-      db.set('name:' + name, { ...rec, expires });
+      db.set(key, { ...rec, expires });
       schedule(name, expires);
     }
     db.del('exp:' + d);

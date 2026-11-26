@@ -16,14 +16,18 @@ const pw2 = (x) => (x.a.length < 8 ? t('pw.short') : x.a !== x.b ? t('pw.mismatc
 // ── Sesión y firma ──────────────────────────────────────────────────────────
 function activate(w) {
   st.active = w;
+  V.saveSession(w); // sigue desbloqueada en esta pestaña durante unos minutos
   if (w) V.remember(w.address);
 }
+// El sello personal acompaña a toda petición de contraseña: una pantalla falsa no puede mostrarlo.
+const sealBox = () => html`<div class="seal"><span>${V.mySeal()}</span><small>${t('seal.hint')}</small></div>`;
 
 /** Pide la contraseña maestra (o la crea la primera vez) y devuelve la bóveda abierta. */
 export async function authorize(reason, step) {
   if (!V.exists()) {
     const v = await ask({
       step, title: t('pw.create.title'), text: t('pw.create.text'), ok: t('common.save'),
+      body: html`<div class="seal big"><span>${V.mySeal()}</span><small>${t('seal.new')}</small></div>`,
       fields: [{ name: 'a', label: t('pw.master'), type: 'password', autocomplete: 'new-password' }, { name: 'b', label: t('pw.repeat'), type: 'password', autocomplete: 'new-password' }],
       validate: pw2,
     });
@@ -32,7 +36,7 @@ export async function authorize(reason, step) {
   }
   let vault;
   const v = await ask({
-    step, title: t('pw.master'), text: reason, ok: t('pw.unlock'),
+    step, title: t('pw.master'), text: reason, ok: t('pw.unlock'), body: sealBox(),
     fields: [{ name: 'a', label: t('pw.master'), type: 'password', autocomplete: 'current-password' }],
     validate: async (x) => { try { vault = await V.open(x.a); return null; } catch { return t('pw.wrong'); } },
   });
@@ -64,6 +68,7 @@ export async function tx(service, method, args, blob) {
   try { res = await node.call(w, service, method, args, blob); } catch (e) { note(null); throw new Error(errOf(e)); }
   if (!res.receipt.ok) throw new Error(t('tx.rejected', { reason: errOf(res.receipt) }));
   note('ok', t('tx.done', { fee: money(res.receipt.fee) }));
+  V.saveSession(st.active);
   return res.receipt.result;
 }
 
@@ -196,7 +201,7 @@ async function removeFlow({ address }) {
   const { password, vault } = await authorize(t('pw.for.confirm'));
   vault.wallets = vault.wallets.filter((x) => x.address !== address);
   await V.save(password, vault);
-  if (st.active?.address === address) st.active = null;
+  if (st.active?.address === address) activate(null);
 }
 
 // ── Enviar, recibir, publicar ───────────────────────────────────────────────
@@ -370,6 +375,11 @@ export const forms = {
     await tx('root', 'name_rent', { name, days: Number(v.days), auto: v.auto === 'on' });
   },
   async point(v) { await tx('root', 'name_point', { name: v.name, target: v.target || null }); },
+  async domain(v) {
+    const domain = v.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    await tx('root', 'domain_rent', { domain, days: Number(v.days), auto: v.auto === 'on', ...(v.target ? { target: v.target } : {}) });
+  },
+  async dpoint(v) { await tx('root', 'domain_point', { domain: v.domain, target: v.target || null }); },
   // Buscador del libro: una wallet, una operación, un bloque o el nombre de una app.
   async find(v) {
     const q = v.q.trim();
@@ -423,7 +433,14 @@ export const acts = {
   proposeToken,
   proposeUpgrade,
   use: ({ address }) => unlock(address),
-  lock: () => { st.active = null; },
+  lock: () => { activate(null); },
+  newSeal: () => { V.newSeal(); note('ok', t('seal.changed')); },
+  dauto: ({ domain, auto }) => tx('root', 'domain_auto', { domain, auto: !!auto }),
+  async drenew({ domain }) {
+    const v = await ask({ title: t('names.renew.title', { name: domain }), fields: [{ name: 'days', label: t('names.days'), type: 'number', value: 30 }], ok: t('names.rent') });
+    if (!v) throw cancel();
+    await tx('root', 'domain_rent', { domain, days: Number(v.days) });
+  },
   copy: async ({ value, what }) => { await copyText(value, what ?? t('common.copied')); throw keep(); },
   async have() {
     const v = await ask({ title: t('have.title'), ok: t('common.continue'), fields: [{ name: 'how', label: t('have.label'), type: 'select', value: 'restore', options: [['restore', t('have.phrase')], ['importKey', t('have.key')], ['importBackup', t('have.file')]] }] });

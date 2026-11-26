@@ -40,7 +40,8 @@ export class Kernel {
     const r = this.#call((k) => this.kv.get(k), {
       service: ROOT, method: '_genesis', system: true, gasLimit: K.SYSTEM_GAS,
       args: {
-        founder: genesis.founder, alloc: genesis.alloc, validators: genesis.validators, params: DEFAULT_PARAMS, meta: PARAMS_META,
+        // Los ajustes iniciales son parte del génesis: una red ya creada no cambia aunque el código añada ajustes.
+        founder: genesis.founder, alloc: genesis.alloc, validators: genesis.validators, params: genesis.params ?? DEFAULT_PARAMS, meta: genesis.meta ?? PARAMS_META,
         token: { ...DEFAULT_TOKEN, ...genesis.token, decimals: K.DECIMALS },
       },
       ctx: { sender: null, time: genesis.time, height: 0, proposer: null, tx: this.lastHash, seed: this.lastHash },

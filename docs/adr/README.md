@@ -26,6 +26,8 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0016](0016-publicacion-de-apps.md) | Las apps se publican como .zip dentro de la cadena; se empaquetan en el navegador | Vigente |
 | [0017](0017-estrategia-de-pruebas.md) | Cuatro niveles de pruebas, incluida una red real de varios nodos | Vigente |
 | [0018](0018-riesgos-y-deuda.md) | Riesgos conocidos y lo que falta, ordenado por gravedad | Vivo: se actualiza |
+| [0019](0019-dominios-propios.md) | Dominios propios: alquiler en la cadena, verificación por DNS en cada nodo | Vigente |
+| [0020](0020-sello-sesion-y-ayuda.md) | Sello personal contra pantallas falsas, sesión de pestaña y ayuda en dos niveles | Vigente |
 
 ## Cómo añadir uno
 

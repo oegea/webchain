@@ -52,6 +52,7 @@ const META = {
   nameShort: [T, 0, 100_000 * T, 'names', 'token'],
   nameMid: [100_000, 0, 100_000 * T, 'names', 'token'],
   nameLong: [10_000, 0, 100_000 * T, 'names', 'token'],
+  domainDay: [50_000, 0, 100_000 * T, 'names', 'token'],
 };
 
 export const DEFAULT_PARAMS = Object.fromEntries(Object.entries(META).map(([k, v]) => [k, v[0]]));

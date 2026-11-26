@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Kernel, voteBody } from '../src/kernel.js';
 import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
+import { DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 
 const ok = (s) => console.log(`  ✓ ${s}`);
 const U = 1_000_000;
@@ -12,9 +13,11 @@ const CLUB = zipDir(fileURLToPath(new URL('../examples/club', import.meta.url)))
 const GUESTBOOK = zipDir(fileURLToPath(new URL('../examples/guestbook', import.meta.url)));
 
 // Una red de bolsillo: un nodo validador y las wallets que haga falta.
-function net({ token } = {}) {
+function net({ token, without } = {}) {
   const founder = newWallet(), node = newWallet();
-  const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, token, alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
+  // "without": simula una red nacida antes de que existiera ese ajuste.
+  const drop = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== without));
+  const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, token, ...(without ? { params: drop(DEFAULT_PARAMS), meta: drop(PARAMS_META) } : {}), alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
   const nonces = new Map();
   let now = k.time;
   let last = null;
@@ -156,6 +159,51 @@ console.log('\n▸ Apps y nombres');
   assert.equal(call(founder, 'name_point', { name: 'tienda', target: service }).ok, true);
   assert.equal(get('name:tienda').target, service);
   ok('nombres: formato, precio por longitud, titularidad y destino');
+}
+
+console.log('\n▸ Dominios propios');
+{
+  const { k, founder, call, get } = net();
+  const eve = newWallet();
+  call(founder, 'transfer', { to: eve.address, amount: 50 * U });
+  const dep = call(founder, 'deploy', { codeHash: sha256(GUESTBOOK), size: GUESTBOOK.length }, { blob: GUESTBOOK.toString('base64') });
+  const service = dep.result.service;
+  for (const bad of ['http://miweb.com', 'sinpunto', 'MAYUS.com', 'a..b.com', 'miweb.com/ruta', '-mal.com']) assert.equal(call(founder, 'domain_rent', { domain: bad, days: 1 }).error, 'bad_domain', bad);
+  assert.equal(call(founder, 'domain_rent', { domain: 'miweb.com', days: 400 }).error, 'bad_days');
+  assert.equal(call(founder, 'domain_rent', { domain: 'miweb.com', days: 1, target: 's' + '0'.repeat(24) }).error, 'no_target');
+  let r = call(founder, 'domain_rent', { domain: 'miweb.com', days: 10, target: service });
+  assert.equal(r.result.cost, 10 * k.params().domainDay);
+  assert.deepEqual(r.events.map((e) => e.why), ['domain', 'domain']);
+  assert.equal(get(`dom:miweb.com:${founder.address}`).target, service);
+  ok('alquilar un dominio: formato, precio por día y destino');
+
+  // Otra wallet puede reclamar el mismo dominio: en la cadena conviven; lo que decide es el DNS, que mira cada nodo.
+  assert.equal(call(eve, 'domain_rent', { domain: 'miweb.com', days: 1 }).ok, true);
+  assert.equal(get(`dom:miweb.com:${eve.address}`).target, null);
+  assert.equal(get(`dom:miweb.com:${founder.address}`).target, service);
+  assert.equal(call(eve, 'domain_point', { domain: 'otra.com', target: service }).error, 'not_domain_owner');
+  assert.equal(call(founder, 'domain_point', { domain: 'miweb.com', target: null }).ok, true);
+  assert.equal(get(`dom:miweb.com:${founder.address}`).target, null);
+  ok('dos wallets pueden reclamar un mismo dominio sin pisarse; cada una gestiona solo lo suyo');
+
+  r = call(founder, 'domain_rent', { domain: 'auto.com', days: 1, auto: true });
+  const first = r.result.expires;
+  call(eve, 'domain_rent', { domain: 'manual.com', days: 1 });
+  call(founder, 'transfer', { to: eve.address, amount: 1 }, { after: 1.5 * 86_400_000 });
+  assert.equal(get(`dom:auto.com:${founder.address}`).expires, first + 86_400_000);
+  assert.equal(call(eve, 'domain_point', { domain: 'manual.com', target: service }).error, 'not_domain_owner'); // caducó
+  ok('el alquiler de un dominio se renueva solo si así se pidió; si no, caduca');
+}
+{
+  // Una red nacida antes de que existieran los dominios recibe el ajuste nuevo al activarse la lógica.
+  const { k, founder, call, get } = net({ without: 'domainDay' });
+  assert.equal(get('params').domainDay, undefined);
+  call(founder, 'transfer', { to: newWallet().address, amount: 1 });
+  assert.equal(get('params').domainDay, 50_000);
+  assert.equal(get('params_meta').domainDay.kind, 'token');
+  assert.equal(call(founder, 'propose', { kind: 'params', data: { domainDay: 70_000 } }).result.status, 'passed');
+  assert.equal(k.params().domainDay, 70_000);
+  ok('una red anterior incorpora el ajuste nuevo y puede cambiarlo por votación');
 }
 
 console.log('\n▸ Pagos en apps');

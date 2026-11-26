@@ -46,6 +46,9 @@ Las apps se sirven en el mismo dominio que la wallet ([0009](0009-apps-por-ruta-
 tocarla, pero sí dibujar una pantalla falsa que pida la contraseña maestra; la barra de direcciones mostrará el
 dominio del nodo. No tiene solución técnica completa con rutas.
 
+*Mitigado, no resuelto:* cada usuario tiene un sello de tres símbolos que solo la web real puede mostrar
+([0020](0020-sello-sesion-y-ayuda.md)). Depende de que el usuario se fije.
+
 ### 6. Nombres caducados
 
 Sin registro en dos pasos ni periodo de gracia, alguien puede quedarse con un nombre recién caducado y apuntarlo
@@ -61,12 +64,21 @@ Se paga una vez por publicar o escribir, y queda en todos los nodos indefinidame
 Depende de la versión exacta del intérprete, y una llamada nativa muy cara podría no contarse
 ([0003](0003-interprete-quickjs-wasm.md)).
 
+### 8 bis. Dominios propios: dependen de un nodo y de su DNS
+
+Un dominio propio apunta a un nodo concreto y cada nodo verifica el DNS por su cuenta
+([0019](0019-dominios-propios.md)). Si ese nodo cae, el dominio cae; y el certificado TLS es cosa del operador.
+
 ## De escala y mantenimiento
 
 ### 9. Sin versiones del protocolo
 
 Un cambio en el núcleo que altere el resultado de ejecutar bloques antiguos rompe la cadena existente. Durante el
 desarrollo se ha resuelto recreando la red local; con una red real no se puede.
+
+*Primer paso dado:* los ajustes iniciales forman parte del génesis de cada red, y la lógica del root incorpora
+por sí misma los ajustes añadidos después. Con eso, la función de dominios llegó a una red ya existente por
+votación, sin recrearla. Falta lo mismo para cambios del núcleo.
 
 ### 10. Todo en memoria y re-ejecución completa
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { K, RE } from '../src/params.js';
+import { K, RE, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
 import { t, setLang, getLang, errorText } from '../root/i18n.js';
@@ -99,6 +99,7 @@ if (!cmd || flags.help) {
     chain: 'webchain-' + crypto.randomBytes(3).toString('hex'), time: Date.now(), founder: founder.address,
     token: { ...(typeof flags.token === 'string' ? { name: flags.token } : {}), ...(symbolFlag ? { symbol: symbolFlag } : {}) },
     alloc: { [founder.address]: 1_000_000_000 * K.UNIT }, validators: { [node.address]: units(flags.stake ?? '1000000') },
+    params: DEFAULT_PARAMS, meta: PARAMS_META, // los ajustes con los que nace la red
     rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64'),
   });
   say('cli.created', { dir });
@@ -164,6 +165,17 @@ if (!cmd || flags.help) {
 } else if (cmd === 'name' && sub === 'point') {
   await send('root', 'name_point', { name: need(rest[0], 'name'), target: need(rest[1], 'service') });
   say('cli.pointed', { name: rest[0], target: rest[1], url: `${nodeUrl()}/${rest[0]}/` });
+} else if (cmd === 'domain' && sub === 'rent') {
+  const founderOrFrom = loadWallet(flags.from ?? 'founder');
+  const { receipt } = await send('root', 'domain_rent', { domain: need(rest[0], 'domain').toLowerCase(), days: flags.days ? int(flags.days, 'days') : 30, auto: !!flags.auto, ...(typeof flags.target === 'string' ? { target: flags.target } : {}) });
+  console.log(t('cli.rented', { name: receipt.result.domain, date: new Date(receipt.result.expires).toLocaleDateString(locale()), cost: cred(receipt.result.cost) }) + (receipt.result.auto ? t('cli.auto') : ''));
+  say('cli.domain_dns', { record: `_webchain.${receipt.result.domain}`, value: `webchain=${founderOrFrom.address}`, node: new URL(nodeUrl()).host });
+} else if (cmd === 'domain' && sub === 'point') {
+  await send('root', 'domain_point', { domain: need(rest[0], 'domain').toLowerCase(), target: need(rest[1], 'service') });
+  console.log(`${rest[0]} → ${rest[1]}`);
+} else if (cmd === 'domain' && sub === 'check') {
+  const d = await api('domain/' + need(rest[0], 'domain').toLowerCase());
+  say(d.service ? 'cli.domain_ok' : 'cli.domain_pending', { domain: d.domain, service: d.service ?? '', record: d.record, txt: d.txt.join(', ') || '—' });
 } else if (cmd === 'propose') {
   // Los cambios en la red los proponen y aprueban los stakers.
   let out;

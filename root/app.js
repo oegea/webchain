@@ -10,8 +10,9 @@ import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
 import { views as dev } from './views-dev.js';
+import { views as helpViews } from './views-help.js';
 
-const views = { ...home, ...ledger, ...network, ...dev };
+const views = { ...home, ...ledger, ...network, ...dev, ...helpViews };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
@@ -124,11 +125,11 @@ document.addEventListener('input', (ev) => {
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
-  document.title = `${t(TITLE[NAV[view] ?? view] ?? 'nav.home')} · webchain`;
+  document.title = `${t(TITLE[view] ?? TITLE[NAV[view]] ?? 'nav.home')} · webchain`;
   $('#pulse').innerHTML = out(html`<i></i>${t('chrome.block', { n: num(st.S.height) })}`);
   $('#pulse').title = t('chrome.pulse');
   $('#lang').textContent = getLang().toUpperCase();
@@ -136,7 +137,7 @@ function paintChrome(view = paintChrome.view) {
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
   $('#theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    <a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
+    <a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
     <a href="/_/api/status" target="_blank" rel="noopener">API</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');
@@ -208,7 +209,8 @@ function signMode() {
         ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}</b><small>${short(w.address)}</small></span>
         <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint())) })}</small>`}</span></label>`;
     })}</div>`;
-    const head = html`<div class="signhead">${avatar(req.service, 'sq xl')}<div><small>${t('sign.app')}</small><b>${appName}</b><code class="tiny">${req.service}</code></div></div>`;
+    const head = html`<div class="signhead">${avatar(req.service, 'sq xl')}<div><small>${t('sign.app')}</small><b>${appName}</b><code class="tiny">${req.service}</code></div></div>
+      <div class="seal"><span>${V.mySeal()}</span><small>${t('seal.hint')}</small></div>`;
     const none = html`<div class="card tip">${icon('wallet')}<span>${t('sign.no_wallet')} <a href="/" target="_blank">${t('sign.create')}</a></span></div>`;
 
     if (identify) {
@@ -260,6 +262,7 @@ if (new URLSearchParams(location.search).has('sign')) {
   // nodo.com/<wallet>, /<nº de bloque> o /<huella de operación> abren su ficha.
   const seg = location.pathname.slice(1);
   if (seg) history.replaceState(null, '', `/#/${RE.wallet.test(seg) ? 'address' : /^\d+$/.test(seg) ? 'block' : RE.hash.test(seg) ? 'tx' : 'none'}/${seg}`);
+  st.active = V.loadSession(); // si esta pestaña la tenía desbloqueada hace poco, sigue así
   window.addEventListener('hashchange', () => refresh());
   refresh();
   // El indicador de red se actualiza solo; la portada y el libro, también, si no estás escribiendo.

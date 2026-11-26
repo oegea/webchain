@@ -5,6 +5,7 @@
 //   tokens.js      enviar tokens
 //   stake.js       poner y retirar stake
 //   names.js       nombres de servicio
+//   domains.js     dominios propios apuntados a una app
 //   apps.js        publicar servicios y almacenes
 //   governance.js  propuestas y votos de los stakers
 //   system.js      génesis y mantenimiento (solo los llama el núcleo)

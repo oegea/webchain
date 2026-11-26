@@ -15,7 +15,23 @@ export function _genesis({ founder, alloc, validators, params, meta, token }) {
   }
 }
 
+// Ajustes que se añadieron después de que algunas redes naciesen. Al activarse una versión nueva del root,
+// se incorporan con su valor por defecto para que se puedan cambiar por votación como los demás.
+const ADDED_PARAMS = {
+  domainDay: { def: 50000, min: 0, max: 100000000000, group: 'names', kind: 'token' },
+};
+function migrate() {
+  const meta = db.get('params_meta');
+  const missing = Object.keys(ADDED_PARAMS).filter((k) => !meta[k]);
+  if (!missing.length) return;
+  const p = { ...params() };
+  for (const k of missing) { meta[k] = ADDED_PARAMS[k]; p[k] = ADDED_PARAMS[k].def; }
+  db.set('params_meta', meta);
+  db.set('params', p);
+}
+
 // Mantenimiento al inicio de cada bloque.
 export function _tick() {
+  migrate();
   renewNames();
 }

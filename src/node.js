@@ -1,6 +1,8 @@
 // Nodo: servidor HTTP (web del root, apps, API), cola de operaciones y red entre nodos.
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
+import dns from 'node:dns/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
@@ -235,6 +237,35 @@ export async function startNode({ dir, log = console.log }) {
     return n && n.target && (n.expires > Date.now() || n.auto) && kernel.get(K.ROOT, 'svc:' + n.target) ? n.target : null;
   }
 
+  // ── Dominios propios ──────────────────────────────────────────────────────
+  // Un dominio lleva a una app si (1) alguien lo ha alquilado en la red y (2) su DNS publica, en el registro
+  // TXT _webchain.<dominio>, la wallet que lo alquiló:  webchain=w…  La consulta al DNS es local de cada nodo
+  // (no forma parte del consenso) y se recuerda unos minutos.
+  const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+  const base = new URL(myUrl);
+  const dnsCache = new Map(); // dominio → { at, wallets }
+  const isCustomHost = (host) => host !== base.hostname && host !== 'localhost' && !net.isIP(host) && HOST.test(host);
+
+  async function domainWallets(host) {
+    const hit = dnsCache.get(host);
+    if (hit && Date.now() - hit.at < (hit.wallets.length ? 300_000 : 60_000)) return hit.wallets;
+    let lines = config.dns?.[host]; // registros fijados a mano en config.json, para pruebas en local
+    if (!lines) { try { lines = (await dns.resolveTxt('_webchain.' + host)).map((r) => r.join('')); } catch { lines = []; } }
+    const wallets = lines.map((l) => /^webchain=(w[0-9a-f]{64})$/.exec(String(l).trim())?.[1]).filter(Boolean);
+    if (dnsCache.size > 5000) dnsCache.clear();
+    dnsCache.set(host, { at: Date.now(), wallets });
+    return wallets;
+  }
+  const liveClaim = (rec) => rec && (rec.expires > Date.now() || rec.auto);
+  /** Servicio al que lleva un dominio, o null si no está alquilado, no apunta a nada o el DNS no lo confirma. */
+  async function domainService(host) {
+    for (const w of await domainWallets(host)) {
+      const rec = kernel.get(K.ROOT, `dom:${host}:${w}`);
+      if (liveClaim(rec) && rec.target && kernel.get(K.ROOT, 'svc:' + rec.target)) return rec.target;
+    }
+    return null;
+  }
+
   function serveFile(res, id, pathname, csp, isApp = false) {
     const svc = kernel.get(K.ROOT, 'svc:' + id);
     const files = kernel.blobs.get(svc.codeHash)?.files;
@@ -260,12 +291,14 @@ export async function startNode({ dir, log = console.log }) {
     return out;
   };
 
-  async function system(req, res, url) {
+  async function system(req, res, url, hostApp = null) {
     const [, , area, a, b, c] = url.pathname.split('/');
 
     if (area === 'client.js') {
       res.writeHead(200, { 'content-type': TYPES.js, 'access-control-allow-origin': '*', 'cache-control': 'no-cache' });
-      return res.end(CLIENT_JS);
+      // En un dominio propio la app ocupa todo el dominio: la librería necesita saber qué app es y dónde está la wallet.
+      const cfg = hostApp ? `const __WC__ = ${JSON.stringify({ wallet: myUrl, service: hostApp, store: kernel.get(K.ROOT, 'svc:' + hostApp).stores[0] })};\n` : '';
+      return res.end(cfg + CLIENT_JS);
     }
 
     if (area === 'p2p') {
@@ -335,6 +368,14 @@ export async function startNode({ dir, log = console.log }) {
       const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 200));
       return json(res, 200, { items: kernel.list(b, url.searchParams.get('prefix') ?? '', limit) });
     }
+    // Estado de un dominio: qué wallets publica su DNS y quién lo ha alquilado en la red.
+    if (a === 'domain' && HOST.test(b ?? '')) {
+      const wallets = await domainWallets(b);
+      const claims = kernel.list(K.ROOT, `dom:${b}:`, 50).map(({ key, value }) => { const owner = key.slice(key.lastIndexOf(':') + 1); return { owner, ...value, live: !!liveClaim(value), verified: wallets.includes(owner) }; });
+      return json(res, 200, { domain: b, txt: wallets, record: `_webchain.${b}`, claims, service: await domainService(b), node: base.host });
+    }
+    // Para que un proxy con certificados automáticos sepa si debe pedir uno para ese dominio.
+    if (a === 'tls') return (await domainService(String(url.searchParams.get('domain') ?? '').toLowerCase())) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
     if (a === 'resolve') {
       const service = resolveService(b ?? '');
       return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null });
@@ -383,11 +424,18 @@ export async function startNode({ dir, log = console.log }) {
   }
 
   // Capa de enrutado: decide si la petición va al sistema, a una app o al root.
+  //   Host = dominio propio   la app a la que ese dominio apunta
   //   /_/...               API, librería cliente y red entre nodos
   //   /<nombre|id>/...     la app de ese servicio
   //   todo lo demás        el servicio root
   async function handle(req, res) {
     const url = new URL(req.url, 'http://node');
+    // Un dominio propio verificado lleva directamente a su app, que ocupa todo el dominio.
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
+    if (isCustomHost(host)) {
+      const app = await domainService(host);
+      if (app) return url.pathname.startsWith('/_/') ? system(req, res, url, app) : serveFile(res, app, url.pathname, CSP_APP, true);
+    }
     if (url.pathname.startsWith('/_/')) return system(req, res, url);
     const [, seg, ...rest] = url.pathname.split('/');
     const app = seg && seg !== K.ROOT ? resolveService(seg) : null;

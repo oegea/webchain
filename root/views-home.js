@@ -63,7 +63,8 @@ export const views = {
           <div><b>${t('welcome.fact2.title')}</b><span>${th('welcome.fact2.text', { ledger: html`<a href="#/ledger">${t('nav.ledger').toLowerCase()}</a>` })}</span></div>
           <div><b>${t('welcome.fact3.title', { fee: money(feeHint()) })}</b><span>${t('welcome.fact3.text')}</span></div>
         </div>
-        <h2>${t('welcome.look')}</h2><p class="hint">${t('welcome.look_hint')}</p>${search}${appGrid}`;
+        <h2>${t('welcome.look')}</h2><p class="hint">${t('welcome.look_hint')}</p>${search}${appGrid}
+        <p class="hint"><a href="#/help">${t('welcome.help')}</a></p>`;
     }
 
     const me = st.active;
@@ -139,6 +140,11 @@ export const views = {
     const mine = me ? apps.names.filter((n) => n.owner === me) : [];
     const myApps = me ? apps.filter((a) => a.owner === me) : [];
     const p = st.S.params;
+    // Dominios propios de esta wallet, con lo que dice su DNS ahora mismo.
+    const myDomains = me ? (await node.list('dom:', 'root', 1000)).filter((d) => d.key.endsWith(':' + me)).map((d) => ({ domain: d.key.slice(4, -(me.length + 1)), ...d.value })).filter((d) => d.expires > Date.now() || d.auto) : [];
+    const dnsOf = Object.fromEntries(await Promise.all(myDomains.map(async (d) => [d.domain, await node.api('domain/' + d.domain).catch(() => null)])));
+    const targetSelect = (current) => html`<select name="target" aria-label="${t('names.points_to')}"><option value="">${t('names.no_target')}</option>${myApps.map((a) => html`<option value="${a.id}" ${current === a.id ? raw('selected') : ''}>${a.label}</option>`)}
+      ${current && !myApps.some((a) => a.id === current) ? html`<option value="${current}" selected>${short(current)}</option>` : ''}</select>`;
     return html`
       <h1>${t('nav.names')}</h1><p class="lead">${th('names.lead', { url: html`<code>${location.host}/${t('names.example')}</code>` })}</p>
       <form class="card rent" data-form="rent">
@@ -160,6 +166,28 @@ export const views = {
           <button class="${n.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
         <div class="row"><button class="ghost small" data-act="auto" data-name="${n.name}" data-auto="${n.auto ? '' : '1'}">${t(n.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="renew" data-name="${n.name}">${t('names.add_days')}</button></div>
       </div>`)}${myApps.length ? '' : html`<p class="hint">${t('names.no_apps')} <a href="#/apps">${t('home.publish_first')}</a></p>`}` : ''}
+      <h2>${t('domains.title')}</h2>
+      <p class="lead">${t('domains.lead')}</p>
+      <form class="card rent" data-form="domain">
+        <div class="search">${icon('globe')}<input name="domain" placeholder="${t('domains.placeholder')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+        <div class="row">
+          <label class="field narrow"><span>${t('names.days')}</span><input name="days" type="number" min="1" max="365" value="30" required></label>
+          <label class="field"><span>${t('names.points_to')}</span>${targetSelect(null)}</label>
+          <label class="check"><input name="auto" type="checkbox" checked><span>${t('names.auto')}</span></label>
+          <button class="primary">${t('domains.rent')}</button>
+        </div>
+      </form>
+      <p class="hint">${t('domains.price', { price: money(p.domainDay ?? 50000) })}</p>
+      ${help('help.domains')}
+      ${myDomains.map((d) => { const info = dnsOf[d.domain]; const ok = info?.claims.some((c) => c.owner === me && c.verified); const live = ok && d.target; return html`<div class="card domain ${live ? '' : 'todo'}">
+        <div class="row"><div class="what"><a href="http://${d.domain}/" target="_blank" rel="noopener"><b>${d.domain}</b></a><small>${t('names.until', { date: day(d.expires) })} · ${t(d.auto ? 'names.renews' : 'names.no_renew')}</small></div>
+          <span class="tag ${live ? 'ok' : 'burn'}">${t(live ? 'domains.live' : ok ? 'domains.no_target' : 'domains.pending')}</span></div>
+        ${ok ? '' : html`<div class="dns"><b>${t('domains.todo')}</b>
+          <dl class="kv"><dt>TXT</dt><dd><code>_webchain.${d.domain}</code> → <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></dd>
+          <dt>CNAME / A</dt><dd><code>${d.domain}</code> → <code>${location.hostname}</code><small>${t('domains.todo.help')}</small></dd></dl></div>`}
+        <form class="row" data-form="dpoint"><input type="hidden" name="domain" value="${d.domain}">${targetSelect(d.target)}<button class="${d.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
+        <div class="row"><button class="ghost small" data-act="dauto" data-domain="${d.domain}" data-auto="${d.auto ? '' : '1'}">${t(d.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="drenew" data-domain="${d.domain}">${t('names.add_days')}</button></div>
+      </div>`; })}
       <h2>${t('names.all')}</h2>
       ${table([t('col.name'), t('names.goes_to'), t('col.owner'), t('names.col_until')], apps.names.map((n) => [html`<a href="/${n.name}/"><b>${n.name}</b></a>`, n.target ? appLink(n.target) : '—', who(n.owner), html`${day(n.expires)}${n.auto ? ` · ${t('names.renews')}` : ''}`]), t('names.none'))}`;
   },

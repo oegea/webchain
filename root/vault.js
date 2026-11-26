@@ -113,3 +113,36 @@ export function merge(v, incoming) {
   }
   return added;
 }
+
+// ── Sello personal ──────────────────────────────────────────────────────────
+// Tres símbolos que solo la web real del nodo puede mostrar (las apps corren aisladas y no pueden leerlos).
+// Aparecen cada vez que se pide la contraseña maestra: si no están, o son otros, es una pantalla falsa.
+const SEALS = ['🦊', '🌵', '🚀', '🍋', '🐙', '🌙', '🎈', '🍄', '🦉', '⚓', '🌻', '🧩', '🥝', '🪁', '🐢', '🔔', '🍉', '🦜', '⛵', '🎲', '🧭', '🪴', '🐝', '🍒'];
+export function newSeal() {
+  const pick = new Set();
+  while (pick.size < 3) pick.add(SEALS[crypto.getRandomValues(new Uint8Array(1))[0] % SEALS.length]);
+  const seal = [...pick].join(' ');
+  store.set('wc.seal', seal);
+  return seal;
+}
+export const mySeal = () => store.get('wc.seal', null) ?? newSeal();
+
+// ── Sesión ──────────────────────────────────────────────────────────────────
+// La wallet en uso sigue desbloqueada en esta pestaña durante un rato sin actividad, para no pedir la
+// contraseña en cada recarga. Se guarda solo en la pestaña (sessionStorage) y se borra al bloquear o cerrarla.
+const SESSION = 'wc.session';
+export const SESSION_MINUTES = 15;
+export function saveSession(w) {
+  try {
+    if (w) sessionStorage.setItem(SESSION, JSON.stringify({ w, until: Date.now() + SESSION_MINUTES * 60_000 }));
+    else sessionStorage.removeItem(SESSION);
+  } catch { /* sin almacenamiento de sesión */ }
+}
+export function loadSession() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SESSION));
+    if (!s || s.until < Date.now() || !wallets().some((x) => x.address === s.w.address)) { sessionStorage.removeItem(SESSION); return null; }
+    saveSession(s.w); // usarla renueva el plazo
+    return s.w;
+  } catch { return null; }
+}

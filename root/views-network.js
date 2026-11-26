@@ -143,6 +143,8 @@ export const views = {
         <button class="option" data-act="importKey">${icon('key')}<b>${t('wallets.opt.key')}</b><small>${t('wallets.opt.key.help')}</small></button>
         <button class="option" data-act="importBackup">${icon('file')}<b>${t('wallets.opt.file')}</b><small>${t('wallets.opt.file.help')}</small></button>
       </div>
+      <h2>${t('seal.title')}</h2>
+      <div class="card row"><div class="seal big"><span>${V.mySeal()}</span></div><span class="grow hint">${t('seal.text')}</span><button class="ghost" data-act="newSeal">${t('seal.change')}</button></div>
       <h2>${t('wallets.backup')}</h2>
       <div class="options">
         <button class="option" data-act="showPhrase">${icon('eye')}<b>${t('wallets.opt.phrase')}</b><small>${t('wallets.opt.phrase.help')}</small></button>

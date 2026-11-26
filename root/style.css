@@ -465,3 +465,21 @@ a.card:hover { text-decoration: none; }
   .drop { padding: 28px 14px; }
   .choice .bal small { display: none; }
 }
+
+/* Sello personal, dominios, ayuda */
+.seal { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin: 0 0 14px; border-radius: 14px; background: var(--soft); }
+.seal span { font-size: 22px; letter-spacing: 4px; white-space: nowrap; }
+.seal small { color: var(--muted); }
+.seal.big { flex-direction: column; align-items: flex-start; gap: 6px; }
+.seal.big span { font-size: 30px; }
+.card.row > .seal.big { margin: 0; background: none; padding: 0; }
+.domain { display: flex; flex-direction: column; gap: 12px; }
+.domain.todo { border-color: color-mix(in srgb, var(--bad) 30%, var(--line)); }
+.dns { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.dns .kv { margin-top: 10px; gap: 8px 16px; }
+.dns code { word-break: break-all; }
+.terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.term { margin: 0 !important; transition: transform .28s var(--ease), border-color .2s; }
+.term:hover { transform: translateY(-3px); border-color: var(--accent); }
+.term p { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+ol.list { padding-left: 22px; }

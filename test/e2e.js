@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as wc from '../src/client.js'; // el mismo código de firma que usa el navegador
@@ -28,6 +29,13 @@ function make(name, i) {
 const cli = (n, ...args) => execFileSync('node', [BIN, '--dir', n.dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const api = async (n, p, body) => (await fetch(`${n.url}/_/api/${p}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined)).json();
 const status = (n) => api(n, 'status');
+// Petición a un nodo como si se entrara por otro dominio (cabecera Host).
+const visit = (n, host, pathname = '/') => new Promise((resolve, reject) => {
+  http.get({ host: 'localhost', port: n.port, path: pathname, headers: { host } }, (res) => {
+    let text = '';
+    res.on('data', (c) => { text += c; }).on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+  }).on('error', reject);
+});
 
 async function start(n) {
   n.proc = spawn('node', [BIN, 'start', '--dir', n.dir], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -67,6 +75,10 @@ async function main() {
 
   step('Red nueva con un nodo, y tres nodos más que se unen');
   cli(A, 'init', '--port', String(A.port));
+  // Para probar dominios propios sin DNS real: el nodo A tiene fijado el registro TXT de un dominio de prueba.
+  const founderAddress = JSON.parse(fs.readFileSync(path.join(A.dir, 'wallets', 'founder.json'), 'utf8')).address;
+  const confA = path.join(A.dir, 'config.json');
+  fs.writeFileSync(confA, JSON.stringify({ ...JSON.parse(fs.readFileSync(confA, 'utf8')), dns: { 'miweb.test': [`webchain=${founderAddress}`] } }));
   await start(A);
   for (const n of [B, C, D]) { cli(n, 'join', A.url, '--port', String(n.port)); await start(n); }
   await until(async () => (await Promise.all(all.map(status))).every((s) => s.peers.length === 3), 'descubrimiento de pares');
@@ -169,6 +181,32 @@ async function main() {
   }
   assert.equal((await api(A, 'resolve/noexiste')).service, null);
   ok('app servida por ruta en los 4 nodos, aislada de la wallet y con el exterior bloqueado');
+
+  step('Dominio propio verificado por DNS');
+  root('domain', 'rent', 'miweb.test', '--days', '5', '--target', svc);
+  await converged(all, 'alquiler del dominio');
+  let site = await visit(A, 'miweb.test');
+  assert.match(site.text, /Libro de visitas/);
+  assert.match(site.headers['content-security-policy'], /sandbox allow-scripts/);
+  const lib = (await visit(A, 'miweb.test', '/_/client.js')).text;
+  assert.ok(lib.startsWith('const __WC__ = ') && lib.includes(svc) && lib.includes(A.url), 'la librería sabe qué app es y dónde está la wallet');
+  assert.equal(JSON.parse((await visit(A, 'miweb.test', '/_/api/status')).text).chain, s.chain); // la API también responde en ese dominio
+  const dom = await api(A, 'domain/miweb.test');
+  assert.equal(dom.service, svc);
+  assert.deepEqual(dom.claims.map((c) => [c.owner === founderAddress, c.verified]), [[true, true]]);
+  // Otra wallet reclama el mismo dominio apuntando a otra app: el DNS no la señala, así que no cuenta.
+  const squat = await viaC.call(alice, 'root', 'domain_rent', { domain: 'miweb.test', days: 1, target: club });
+  assert.equal(squat.receipt.ok, true);
+  await converged(all, 'reclamación ajena');
+  site = await visit(A, 'miweb.test');
+  assert.match(site.text, /Libro de visitas/);
+  assert.equal((await api(A, 'domain/miweb.test')).claims.filter((c) => c.verified).length, 1);
+  // Un nodo cuyo DNS no confirma el dominio no lo sirve como app.
+  assert.doesNotMatch((await visit(B, 'miweb.test')).text, /Libro de visitas/);
+  assert.equal((await api(B, 'domain/miweb.test')).service, null);
+  assert.equal((await fetch(`${A.url}/_/api/tls?domain=miweb.test`)).status, 200);
+  assert.equal((await fetch(`${A.url}/_/api/tls?domain=otro.test`)).status, 404);
+  ok('el dominio abre la app solo donde el DNS confirma a la wallet que lo alquiló; una reclamación ajena no lo secuestra');
 
   step('Gobierno: los cambios los aprueban los stakers');
   const denied = await viaC.call(alice, 'root', 'propose', { kind: 'params', data: { baseFee: 0 } });
