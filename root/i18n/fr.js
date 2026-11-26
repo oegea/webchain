@@ -1495,4 +1495,5 @@ Tout, sauf démarrer des nœuds, peut aussi se faire depuis le site du nœud.`,
   'param.proposeShare': 'Stake minimum pour proposer',
   'param.proposeShare.help': 'Pourcentage de ce que détient un staker typique (le stake total divisé par le nombre effectif de stakers). Avec 0, il suffit d’avoir un peu de stake.',
   'err.not_enough_stake': 'pour proposer, il faut au moins {need} en stake, et ce portefeuille a {have}',
+  'foot.news': 'Actualités',
 };

@@ -13,6 +13,7 @@ const U = 1_000_000;
 const ROOT_ZIP = zipDir(fileURLToPath(new URL('../root', import.meta.url)));
 const CLUB = zipDir(fileURLToPath(new URL('../examples/club', import.meta.url)));
 const GUESTBOOK = zipDir(fileURLToPath(new URL('../examples/guestbook', import.meta.url)));
+const BLOG = zipDir(fileURLToPath(new URL('../examples/blog', import.meta.url)));
 
 // Una red de bolsillo: un nodo validador y las wallets que haga falta.
 function net({ token, without } = {}) {
@@ -527,6 +528,110 @@ console.log('\n▸ Los ejemplos de la guía para desarrolladores funcionan');
   assert.match(app.run(founder, 'draw').error, /two players|Already drawn/);
   assert.equal(Object.keys(LOGIC).length, 8, 'un ejemplo nuevo en la guía necesita su prueba aquí');
   ok('los 8 ejemplos de lógica de la guía se publican y se comportan como dicen, con pagos y reembolsos incluidos');
+}
+
+console.log('\n▸ El blog de novedades: una app independiente gobernada por el stake de la red');
+{
+  const { k, founder, node, call, get } = net();
+  const big = newWallet(), small = newWallet(), reader = newWallet();
+  call(founder, 'transfer', { to: big.address, amount: 3000 * U });
+  call(founder, 'transfer', { to: small.address, amount: 100 * U });
+  call(founder, 'transfer', { to: reader.address, amount: 10 * U });
+  call(big, 'stake', { node: node.address, amount: 2500 * U }); // fundador 5000 + big 2500 + small 20 = 7520
+  call(small, 'stake', { node: node.address, amount: 20 * U });
+  // La publica una wallet cualquiera, sin stake: ser quien la publicó no da ningún poder dentro del blog.
+  const dep = call(reader, 'deploy', { codeHash: sha256(BLOG), size: BLOG.length }, { blob: BLOG.toString('base64') });
+  assert.equal(dep.ok, true, dep.error);
+  const { service, store } = dep.result;
+  const blog = (w, method, args = {}, opts = {}) => call(w, method, args, { service, ...opts });
+  const at = (key) => k.get(store, key);
+  const body = 'Primera novedad de la red.\n\n# Qué cambia\n\nAhora hay un blog donde contar lo que pasa.';
+
+  // Proponer una entrada: mismo mínimo que para proponer cambios de gobierno.
+  assert.match(blog(reader, 'propose', { kind: 'post', title: 'Hola', body }).error, /tener stake/);
+  assert.match(blog(small, 'propose', { kind: 'post', title: 'Hola', body }).error, /mismo stake que para proponer cambios de gobierno/);
+  assert.match(blog(big, 'propose', { kind: 'post', title: 'Hola', body: 'corto' }).error, /entre 20 y 3500/);
+  let r = blog(big, 'propose', { kind: 'post', title: 'Ya tenemos blog', body });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual([r.result.status, r.result.yes, r.result.total], ['open', 2500 * U, 7520 * U], 'quien propone vota a favor con su stake: 33 %, no basta');
+  assert.equal(at('posts'), undefined, 'proponer no publica');
+  assert.equal(at('body:1'), body);
+  // Votar: con el stake de la red. Sin stake no se vota.
+  assert.match(blog(reader, 'vote', { id: 1, yes: true }).error, /Solo vota quien tiene stake/);
+  r = blog(small, 'vote', { id: 1, yes: true });
+  assert.equal(r.result.status, 'open');
+  r = blog(founder, 'vote', { id: 1, yes: true });
+  assert.deepEqual([r.result.status, r.result.post], ['passed', 1], 'con más del 50 % a favor, se publica');
+  assert.deepEqual([at('post:00000001').title, at('post:00000001').by, at('post:00000001').body], ['Ya tenemos blog', big.address, 1]);
+  assert.match(blog(founder, 'vote', { id: 1, yes: false }).error, /ya está cerrada/);
+  ok('proponen entradas quienes pueden proponer en el gobierno; se publican al votar a favor el 50 % del stake de la red');
+
+  // Comentar: cualquiera, pagando lo configurado; el pago va a quien escribió la entrada.
+  assert.match(blog(reader, 'comment', { post: 1, text: 'Enhorabuena' }).error, /Comentar cuesta 0.005 tokens/);
+  const authorBefore = k.balance(big.address), readerBefore = k.balance(reader.address);
+  r = blog(reader, 'comment', { post: 1, text: 'Enhorabuena' }, { value: 5000 });
+  assert.equal(r.ok, true, r.error);
+  const got = k.balance(big.address) - authorBefore; // el autor además recibe en ese bloque unas unidades de rendimiento de su stake
+  assert.ok(got >= 5000 && got < 5100, 'el pago del comentario llega al autor de la entrada');
+  assert.equal(readerBefore - k.balance(reader.address), 5000 + r.fee, 'quien comenta paga la comisión de la red más el pago');
+  assert.equal(k.balance(service), 0, 'el blog no se queda nada');
+  assert.deepEqual([at('comment:00000001:00000001').text, at('post:00000001').comments], ['Enhorabuena', 1]);
+  const beforeBad = k.balance(reader.address);
+  const bad = blog(reader, 'comment', { post: 9, text: 'x' }, { value: 5000 });
+  assert.match(bad.error, /no existe/);
+  assert.equal(beforeBad - k.balance(reader.address), bad.fee, 'un comentario rechazado no cobra el pago, solo la comisión');
+  ok('comentar cuesta la comisión de la red más un pago, que recibe quien escribió la entrada');
+
+  // Retirar un comentario: lo pide cualquiera con stake; se aprueba con el 34 %.
+  blog(reader, 'comment', { post: 1, text: 'Compra mi token milagroso' }, { value: 5000 });
+  assert.match(blog(reader, 'propose', { kind: 'remove', post: 1, comment: 2, reason: 'Es publicidad engañosa.' }).error, /tener stake/);
+  r = blog(small, 'propose', { kind: 'remove', post: 1, comment: 2, reason: 'Es publicidad engañosa.' });
+  assert.equal(r.result.status, 'open', 'con poco stake se puede pedir, pero no basta para aprobar');
+  const removal = r.result.id;
+  assert.equal(blog(big, 'vote', { id: removal, yes: true }).result.status, 'open', '2520 de 7520 es el 33,5 %: aún no llega al 34 %');
+  assert.equal(blog(founder, 'vote', { id: removal, yes: true }).result.status, 'passed');
+  assert.equal(at('comment:00000001:00000002'), undefined);
+  assert.ok(at('comment:00000001:00000001'), 'los demás comentarios siguen');
+  // Quien escribió un comentario puede borrarlo; otra persona no.
+  assert.match(blog(small, 'erase', { post: 1, comment: 1 }).error, /quien lo escribió/);
+  assert.equal(blog(reader, 'erase', { post: 1, comment: 1 }).ok, true);
+  ok('retirar un comentario lo pide cualquiera con stake y lo aprueba el porcentaje configurado; su autor puede borrarlo');
+
+  // La configuración solo cambia por votación, aquí mismo.
+  assert.match(blog(small, 'propose', { kind: 'config', changes: { commentFee: 0 } }).error, /mismo stake/);
+  assert.match(blog(big, 'propose', { kind: 'config', changes: { approvePct: 0 } }).error, /entre 1 y 100/);
+  assert.match(blog(big, 'propose', { kind: 'config', changes: { inventado: 1 } }).error, /No existe el ajuste/);
+  r = blog(big, 'propose', { kind: 'config', changes: { commentFee: 20000, approvePct: 30 } });
+  assert.equal(r.result.status, 'open');
+  assert.equal(at('config'), undefined, 'proponer no cambia nada');
+  r = blog(founder, 'vote', { id: r.result.id, yes: true });
+  assert.equal(r.result.status, 'passed');
+  assert.deepEqual(at('config'), { approvePct: 50, removePct: 34, configPct: 67, voteDays: 7, commentFee: 20000, commentMax: 500, approvePct: 30 });
+  assert.match(blog(reader, 'comment', { post: 1, text: 'Otra vez' }, { value: 5000 }).error, /Comentar cuesta 0.02 tokens/);
+  // Con el nuevo 30 %, big (33 %) publica solo.
+  r = blog(big, 'propose', { kind: 'post', title: 'Segunda entrada', body });
+  assert.deepEqual([r.result.status, r.result.post], ['passed', 2]);
+  ok('la configuración del blog (porcentajes, pago por comentar) solo cambia por votación dentro del propio blog');
+
+  // Rechazo, caducidad y retirada de una entrada.
+  r = blog(small, 'propose', { kind: 'remove', post: 2, reason: 'No me gusta esta entrada.' });
+  const rid = r.result.id;
+  assert.equal(blog(founder, 'vote', { id: rid, yes: false }).result.status, 'rejected', 'con el 66 % en contra ya no puede alcanzar el 34 %');
+  r = blog(small, 'propose', { kind: 'remove', post: 2, reason: 'Insisto: no me gusta.' });
+  assert.match(blog(small, 'close', { id: r.result.id }).error, /aún no ha terminado/);
+  assert.equal(blog(reader, 'close', { id: r.result.id }, { after: 8 * 86_400_000 }).result.status, 'expired');
+  r = blog(founder, 'propose', { kind: 'remove', post: 2, reason: 'Contenía un error grave.' });
+  assert.equal(r.result.status, 'passed');
+  assert.deepEqual([at('post:00000002').removed, at('post:00000002').title, at('body:' + 5)], [true, undefined, undefined]);
+  assert.match(blog(reader, 'comment', { post: 2, text: 'hola' }, { value: 20000 }).error, /no existe/);
+  // El peso es el del stake actual: si quien votó retira su stake, deja de contar en el siguiente recuento.
+  r = blog(big, 'propose', { kind: 'config', changes: { voteDays: 3 } });
+  call(big, 'unstake', { node: node.address, amount: 2500 * U });
+  r = blog(small, 'vote', { id: r.result.id, yes: true });
+  assert.equal(r.result.yes, 20 * U, 'el voto de quien ya no tiene stake no pesa');
+  // Ni el blog ni ninguna otra app puede escribir en el almacén de la red.
+  assert.equal(get('staked_total'), 5020 * U);
+  ok('una propuesta puede rechazarse o caducar; el peso de cada voto es el stake que se tiene en cada recuento');
 }
 
 console.log('\n▸ Pagos en apps');

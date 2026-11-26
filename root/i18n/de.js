@@ -1495,4 +1495,5 @@ Alles außer dem Starten von Knoten geht auch über die Website des Knotens.`,
   'param.proposeShare': 'Mindest-Stake zum Vorschlagen',
   'param.proposeShare.help': 'Prozentsatz dessen, was ein typischer Staker hält (gesamter Stake geteilt durch die effektive Zahl der Staker). Bei 0 genügt irgendein Stake.',
   'err.not_enough_stake': 'zum Vorschlagen sind mindestens {need} im Stake nötig, und diese Wallet hat {have}',
+  'foot.news': 'Neuigkeiten',
 };

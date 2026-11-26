@@ -159,6 +159,7 @@ document.addEventListener('input', (ev) => {
 });
 
 // ── Pintado y rutas ─────────────────────────────────────────────────────────
+let news; // ¿hay un blog de novedades publicado en esta red?
 const READING = new Set(['dev', 'legal', 'help', 'tech', 'about']);
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
 const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title' };
@@ -174,8 +175,10 @@ function paintChrome(view = paintChrome.view) {
   $('#lang').title = t('chrome.lang');
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
   $('#theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
+  // El blog de novedades es una app aparte: si existe con el nombre "blog", se enlaza desde aquí.
+  if (news === undefined) { news = false; node.api('resolve/blog').then((r) => { news = !!r.service && !r.hidden; if (news) paintChrome(); }).catch(() => {}); }
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    <a href="#/about">${t('about.title')}</a><a href="#/legal">${t('legal.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
+    ${news ? html`<a href="/blog/"><b>${t('foot.news')}</b></a>` : ''}<a href="#/about">${t('about.title')}</a><a href="#/legal">${t('legal.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
     <a href="/_/api/status" target="_blank" rel="noopener">API</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');

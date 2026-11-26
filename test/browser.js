@@ -381,6 +381,41 @@ try {
   if ((await fetch(BASE + '/' + club + '/')).status !== 200) throw new Error('la app no volvió a servirse');
   log('revertida por el mismo procedimiento: la app vuelve a responder 200');
 
+  // 10c · El blog de novedades: una app aparte, enlazada desde el root, donde se propone, se vota y se comenta
+  const blogDir = fileURLToPath(new URL('../examples/blog', import.meta.url));
+  const blogId = /s[0-9a-f]{24}/.exec(cli('a', 'deploy', blogDir))[0];
+  cli('a', 'name', 'rent', 'blog', '--days', '30'); cli('a', 'name', 'point', 'blog', blogId);
+  // Firma en la ventana de la wallet con la cuenta indicada.
+  const signAs = async (address) => {
+    const w = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
+    await w.until(`document.querySelector('#sign')`, 'ventana de firma del blog');
+    await w.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(address)}; if (f.password) f.password.value = ${JSON.stringify(PW)}; f.requestSubmit(f.querySelector('.primary')); })()`);
+  };
+  await p.go(BASE + '/?blog=1'); await p.until(`[...document.querySelectorAll('#foot a')].some((a) => a.getAttribute('href') === '/blog/')`, 'enlace al blog en el pie del root');
+  log('el root enlaza el blog: ' + (await p.ev(`[...document.querySelectorAll('#foot a')].find((a) => a.getAttribute('href') === '/blog/').innerText`)));
+  await p.go(BASE + '/blog/'); await p.until(`document.querySelector('#login') && document.querySelector('#nav a.on')`, 'blog abierto'); await p.shot('R01-blog-vacio');
+  log('blog recién publicado: ' + (await p.text('#title')) + ' · ' + (await p.text('#view')).replace(/\s+/g, ' ').slice(0, 90));
+  await p.click('#login'); await signAs(founder);
+  await p.until(`document.querySelector('#me').innerText.includes('puedes proponer')`, 'identificada como fundadora');
+  log('en el blog: ' + (await p.text('#me')));
+  await p.ev(`location.hash = '#/props'`); await p.until(`document.querySelector('#view textarea')`, 'formulario de propuesta');
+  await p.ev(`(() => { document.querySelector('#view input').value = 'La red ya tiene blog'; document.querySelector('#view textarea').value = 'Primera entrada.\\n\\n# Para qué sirve\\n\\nPara contar las novedades de la red, <b>sin</b> depender de nadie.'; document.querySelector('#view .card button').click(); })()`);
+  await signAs(founder);
+  await p.until(`document.querySelector('.prop .tag.ok')`, 'entrada aprobada'); await p.shot('R02-blog-propuestas');
+  log('propuesta de entrada: ' + (await p.ev(`document.querySelector('.prop').innerText.replace(/\\s+/g, ' ').slice(0, 170)`)));
+  await p.ev(`location.hash = '#/'`); await p.until(`document.querySelector('#view h2 a')`, 'entrada publicada');
+  await p.click('#view h2 a'); await p.until(`document.querySelector('article .body') && document.querySelector('#view textarea')`, 'entrada abierta'); await p.shot('R03-blog-entrada');
+  log('entrada publicada: ' + (await p.text('article h2')) + ' · subtítulo: ' + (await p.text('article h4')) + ' · HTML ejecutado: ' + (await p.ev(`!!document.querySelector('article .body b')`)) + ' · ' + (await p.ev(`document.querySelector('#view .card:nth-of-type(2) button').innerText`)));
+  if (await p.ev(`!!document.querySelector('article .body b')`)) throw new Error('el blog ejecuta HTML escrito por terceros');
+  const authorBefore = (await api('account/' + founder)).balance;
+  await p.ev(`(() => { document.querySelector('#view textarea').value = 'Enhorabuena por el blog.'; [...document.querySelectorAll('#view button')].find((b) => b.innerText.startsWith('Comentar')).click(); })()`);
+  await signAs(principal.address);
+  await p.until(`document.querySelectorAll('.comment').length === 1`, 'comentario publicado'); await p.shot('R04-blog-comentario');
+  log('comentario: ' + (await p.text('.comment')).replace(/\s+/g, ' ') + ' · quien escribió la entrada recibió ' + (((await api('account/' + founder)).balance - authorBefore) / 1e6).toFixed(6));
+  await p.ev(`location.hash = '#/config'`); await p.until(`document.querySelectorAll('#view table input').length === 6`, 'configuración del blog'); await p.shot('R05-blog-config');
+  log('configuración del blog: ' + (await p.ev(`[...document.querySelectorAll('#view table tr')].map((r) => r.firstChild.innerText + ' = ' + r.querySelector('input').value).join(' ‖ ')`)));
+  if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('el blog desborda');
+
   // 11 · Idioma y tema
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');
   await p.click('#lang'); await p.until(`document.querySelectorAll('#langmenu [data-lang]').length >= 2`, 'lista de idiomas'); await p.shot('L11a-idiomas');

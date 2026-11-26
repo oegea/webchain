@@ -1496,4 +1496,5 @@ export default {
   'param.proposeShare': '提议所需的最低质押',
   'param.proposeShare.help': '典型质押者质押量的百分比（典型质押量即总质押除以有效质押者人数）。设为 0 时，只要有质押即可。',
   'err.not_enough_stake': '提议需要至少 {need} 的质押，而这个钱包有 {have}',
+  'foot.news': '动态',
 };

@@ -1495,4 +1495,5 @@ Tudo, exceto arrancar nós, também pode ser feito a partir do site do nó.`,
   'param.proposeShare': 'Stake mínimo para propor',
   'param.proposeShare.help': 'Percentagem do que tem um staker típico (o stake total dividido pelo número efetivo de stakers). Com 0, basta ter algum stake.',
   'err.not_enough_stake': 'para propor é preciso ter pelo menos {need} em stake, e esta carteira tem {have}',
+  'foot.news': 'Novidades',
 };

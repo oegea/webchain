@@ -1495,4 +1495,5 @@ Tutto, tranne avviare i nodi, si può fare anche dal sito del nodo.`,
   'param.proposeShare': 'Stake minimo per proporre',
   'param.proposeShare.help': 'Percentuale di ciò che ha uno staker tipico (lo stake totale diviso per il numero effettivo di staker). Con 0, basta avere un po’ di stake.',
   'err.not_enough_stake': 'per proporre servono almeno {need} in stake, e questo wallet ne ha {have}',
+  'foot.news': 'Novità',
 };

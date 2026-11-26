@@ -69,17 +69,19 @@ export function runLogic({ code, method, args, ctx, stores, read, gasLimit, syst
   rt.setInterruptHandler(() => { gas += K.GAS_TICK; return gas > gasLimit; }); // corte no capturable
   const vm = rt.newContext();
   try {
-    const keyOf = (s, k) => {
+    // Una app escribe solo en sus almacenes. Leer, puede leer además el almacén del root, que es el estado público
+    // de la red (quién tiene stake, los ajustes, los nombres): así una app puede, por ejemplo, dejar votar según el stake.
+    const keyOf = (s, k, write = true) => {
       const store = vm.getString(s);
       const key = vm.getString(k);
-      if (!stores.includes(store)) throw new Error('foreign_store');
+      if (!stores.includes(store) && (write || store !== K.ROOT)) throw new Error('foreign_store');
       if (key.length === 0 || key.length > K.MAX_KEY) throw new Error('bad_key');
       return `${store}/${key}`;
     };
     const define = (name, fn) => vm.newFunction(name, fn).consume((f) => vm.setProp(vm.global, name, f));
     define('__get', (s, k) => {
       spend(K.GAS_CALL);
-      const full = keyOf(s, k);
+      const full = keyOf(s, k, false);
       const v = writes.has(full) ? writes.get(full) : read(full);
       return v == null ? vm.undefined : vm.newString(v);
     });

@@ -1495,4 +1495,5 @@ export default {
   'param.proposeShare': '提案に必要な最小ステーク',
   'param.proposeShare.help': '典型的なステーカーが持つ量に対する割合です(典型的な量とは、ステーク総量を実効ステーカー数で割ったもの)。0 の場合は、少しでもステークがあれば足ります。',
   'err.not_enough_stake': '提案するには少なくとも {need} のステークが必要ですが、このウォレットのステークは {have} です',
+  'foot.news': 'お知らせ',
 };

@@ -1495,4 +1495,5 @@ Tot, tret d’engegar nodes, també es pot fer des de la web del node.`,
   'param.proposeShare': 'Stake mínim per proposar',
   'param.proposeShare.help': 'Percentatge del que té un staker típic (l’stake total dividit pel nombre efectiu de stakers). Amb 0, n’hi ha prou de tenir una mica d’stake.',
   'err.not_enough_stake': 'per proposar cal tenir almenys {need} en stake, i aquesta wallet en té {have}',
+  'foot.news': 'Novetats',
 };

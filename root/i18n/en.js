@@ -1496,4 +1496,5 @@ Everything except starting nodes can also be done from the node's web page.`,
   'param.proposeShare': 'Minimum stake to propose',
   'param.proposeShare.help': 'Percentage of what a typical staker holds (total stake divided by the effective number of stakers). With 0, any stake is enough.',
   'err.not_enough_stake': 'proposing takes at least {need} in stake, and this wallet has {have}',
+  'foot.news': 'News',
 };

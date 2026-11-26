@@ -1495,4 +1495,5 @@ Dena, nodoak abiaraztea izan ezik, nodoaren webetik ere egin daiteke.`,
   'param.proposeShare': 'Proposatzeko gutxieneko stake-a',
   'param.proposeShare.help': 'Staker tipiko batek duenaren ehunekoa (stake osoa zati stakerren kopuru eragingarria). 0 bada, nahikoa da stake pixka bat izatea.',
   'err.not_enough_stake': 'proposatzeko gutxienez {need} behar dira stake-an, eta zorro honek {have} ditu',
+  'foot.news': 'Berriak',
 };

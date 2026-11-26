@@ -1495,4 +1495,5 @@ Tot, exceptat alugar nòdes, se pòt hèr tanben des dera web deth nòde.`,
   'param.proposeShare': 'Stake minim entà prepausar',
   'param.proposeShare.help': 'Percentatge de çò qu’a un staker tipic (er stake totau dividit peth nombre efectiu de stakers). Damb 0, n’i a pro d’auer un shinhau de stake.',
   'err.not_enough_stake': 'entà prepausar cau auer aumens {need} en stake, e aguesta wallet a {have}',
+  'foot.news': 'Naues',
 };

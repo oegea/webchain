@@ -39,6 +39,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0029](0029-capacidad-estilo-y-pulido.md) | Cuánto aguanta la red, cómo se escriben las páginas técnicas y un ritmo visual único | Vigente |
 | [0030](0030-https-dominio-verificado-y-aislamiento.md) | HTTPS automático en los nodos, dominio verificado antes de alquilarlo y aislamiento de apps comprobado | Vigente |
 | [0031](0031-umbral-para-proponer-y-listas-de-votacion.md) | Stake mínimo para proponer según la concentración, y listas de votación navegables | Vigente |
+| [0032](0032-blog-de-novedades.md) | El blog de novedades: una app independiente gobernada por el stake, y lectura del estado de la red desde las apps | Vigente |
 
 ## Cómo añadir uno
 

@@ -11,6 +11,17 @@ const ctx = { sender: null, time: 1_700_000_000_000, height: 1, proposer: null, 
 const run = (code, gasLimit = 100_000) => runLogic({ code, method: 'f', args: {}, ctx, stores: ['s'], read: () => undefined, gasLimit });
 
 console.log('\n▸ Intérprete de lógica');
+{
+  // Una app puede LEER el almacén del root (el estado público de la red), pero no escribir en él ni tocar el de otra app.
+  const world = { 'root/staked_total': '123', 'd2/secreto': '"x"' };
+  const go = (body) => runLogic({ code: `export function f() { ${body} }`, method: 'f', args: {}, ctx, stores: ['s'], read: (key) => world[key], gasLimit: 5000 });
+  assert.equal(go(`return db.get('staked_total', 'root');`).result, 123);
+  assert.equal(go(`db.set('staked_total', 1, 'root');`).error, 'foreign_store');
+  assert.equal(go(`db.del('staked_total', 'root');`).error, 'foreign_store');
+  assert.equal(go(`return db.get('secreto', 'd2');`).error, 'foreign_store');
+  assert.equal(go(`db.set('a', 1); return db.get('a');`).result, 1);
+  ok('una app lee el estado público de la red, pero solo escribe en su propio almacén');
+}
 const iso = run(`export function f() { return [typeof require, typeof process, typeof fetch, typeof XMLHttpRequest, typeof setTimeout, typeof WebAssembly, typeof os, typeof std].join(); }`);
 assert.equal(iso.result, Array(8).fill('undefined').join());
 ok('sin acceso a ficheros, red, procesos ni temporizadores');
