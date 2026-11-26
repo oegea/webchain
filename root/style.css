@@ -638,3 +638,11 @@ details.prop.waiting { border-color: color-mix(in srgb, var(--accent) 50%, var(-
 .prop .changes { margin: 4px 18px 14px; }
 .prop .bar { margin-top: 6px; }
 .prop .reason { margin-bottom: 12px; }
+
+/* La última noticia del blog de la red, en la portada */
+a.newsline { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: var(--fg); flex-wrap: wrap; }
+a.newsline:hover { text-decoration: none; border-color: var(--accent); }
+a.newsline b { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+a.newsline small { color: var(--muted); }
+a.newsline > .i { color: var(--muted); }
+section.go + a.newsline, a.newsline + section.welcome { margin-top: 16px; }

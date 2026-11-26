@@ -56,9 +56,20 @@ export const views = {
       ? html`<div class="apps" id="apps">${named.slice(0, 12).map(appCard)}</div><p class="hint" id="noapps" hidden>${t('home.none_match')} <a href="#/names">${t('home.want_name')}</a></p>`
       : html`<div class="card empty">${t('home.no_apps')} <a href="#/apps">${t('home.publish_first')}</a></div>`;
 
+    // La última noticia del blog de la red, si lo hay (es una app aparte, con el nombre "blog").
+    let news = '';
+    try {
+      const blog = await node.api('resolve/blog');
+      if (blog.service && !blog.hidden) {
+        const last = (await node.list('post:', blog.store, 1000)).reverse().find((x) => !x.hidden && !x.value.removed);
+        if (last) news = html`<a class="card newsline" href="/blog/#/post/${Number(last.key.slice(5))}"><span class="tag">${t('foot.news')}</span><b>${last.value.title}</b><small>${day(last.value.time)}</small>${icon('arrow')}</a>`;
+      }
+    } catch { /* sin blog */ }
+
     // Primera vez: bienvenida y guía.
     if (!V.wallets().length) {
       return html`
+        ${news}
         <section class="welcome">
           <span class="eyebrow">${t('welcome.eyebrow')}</span>
           <h1>${t('welcome.title')}</h1>
@@ -85,6 +96,7 @@ export const views = {
     const pending = me && acc.staked > 0 ? (await node.list('prop:', 'root', 200)).filter((p) => p.value.status === 'open' && !(me.address in p.value.votes)) : [];
     return html`
       <section class="go"><h1>${t('home.where')}</h1>${search}</section>
+      ${news}
       ${pending.length ? html`<div class="card tip">${icon('users')}<span>${t('home.pending_votes', { n: pending.length })}</span><a class="btn" href="#/network/gov">${t('home.review')}</a></div>` : ''}
       ${me && acc.balance === 0 && !acc.staked ? html`<div class="card tip">${icon('receive')}<span><b>${t('home.empty.title')}</b> ${t('home.empty.text', { token: sym() })}</span><button class="btn" data-act="receive">${t('home.empty.cta')}</button></div>` : ''}
       <div class="split">

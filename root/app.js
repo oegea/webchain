@@ -165,7 +165,7 @@ const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'led
 const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
-  for (const a of $$('#nav a')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
+  for (const a of $$('#nav a[data-nav]')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
   document.title = `${t(TITLE[view] ?? TITLE[NAV[view]] ?? 'nav.home')} · webchain`;
   $('#pulse').innerHTML = out(html`<i></i>${t('chrome.block', { n: num(st.S.height) })}`);
   $('#pulse').title = t('chrome.pulse');
@@ -175,10 +175,12 @@ function paintChrome(view = paintChrome.view) {
   $('#lang').title = t('chrome.lang');
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
   $('#theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
-  // El blog de novedades es una app aparte: si existe con el nombre "blog", se enlaza desde aquí.
+  // El blog de novedades es una app aparte: si existe con el nombre "blog", va en el menú principal, como una sección más.
+  $('#navnews')?.remove();
+  if (news) $('#nav').insertAdjacentHTML('beforeend', out(html`<a href="/blog/" id="navnews">${t('foot.news')}</a>`));
   if (news === undefined) { news = false; node.api('resolve/blog').then((r) => { news = !!r.service && !r.hidden; if (news) paintChrome(); }).catch(() => {}); }
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    ${news ? html`<a href="/blog/"><b>${t('foot.news')}</b></a>` : ''}<a href="#/about">${t('about.title')}</a><a href="#/legal">${t('legal.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
+    <a href="#/about">${t('about.title')}</a><a href="#/legal">${t('legal.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
     <a href="/_/api/status" target="_blank" rel="noopener">API</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');

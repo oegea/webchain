@@ -59,6 +59,20 @@ de un comentario, cada uno con sus límites.
 El pago es un freno contra el ruido, no una fuente de ingresos: por defecto son 0,005 tokens. Si la lógica
 rechaza el comentario, no se cobra.
 
+### Cómo se presenta
+
+- **Mismo diseño que la web de la red.** La página del blog usa la hoja de estilos del root (`/style.css`), que
+  sirve cualquier nodo, y repite su cabecera con las mismas secciones. Para quien visita, «Novedades» es una
+  sección más, no otra web. Solo añade unas pocas reglas propias para la lectura de una entrada.
+- **Se llega desde el menú principal** del root, junto a Inicio, Apps, Nombres, Libro y Red, y la portada muestra
+  la última noticia publicada. (En una primera versión el enlace estaba en el pie, donde no se veía.)
+- **No explica su mecánica a quien solo lee.** La portada dice lo que es —«El canal oficial de noticias de la
+  red»— y lista las noticias. Lo relativo a proponer, votar e identificarse aparece solo en las pestañas de
+  propuestas y configuración. (La primera versión abría con un párrafo sobre apps independientes y stake.)
+
+Coste de reutilizar la hoja de estilos: el blog depende de los nombres de clase del root. Si el root cambia su
+diseño, el blog cambia con él, que es lo que se quiere; si renombra clases, hay que revisar el blog.
+
 ### Cómo está hecho
 
 - El texto de una entrada se guarda una sola vez, al proponerla (`body:<nº>`); la entrada publicada lo
