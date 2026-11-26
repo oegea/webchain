@@ -80,6 +80,29 @@ valores reales de la red, un botón **Probar** que la ejecuta contra el propio n
 tiempo, tamaño y el JSON), y el comando `curl` equivalente. La única que no se puede probar es el envío de una
 operación, que requiere firma: se muestra la forma de su cuerpo.
 
+### El nodo no guarda direcciones IP
+
+El autor pidió que, por defecto, el nodo no guardase direcciones IP, para poder decirlo en su declaración.
+
+Ya era así en disco: el nodo no escribe registros de acceso, y la batería lo comprueba (tras cientos de
+peticiones, ningún fichero de ningún nodo contiene la dirección de quien le habló). Lo único que hacía con una
+IP era contarla en memoria durante diez segundos para limitar abusos ([0026](0026-endurecimiento.md)). Ahora ni
+eso: cuenta un resumen de la dirección mezclado con una clave aleatoria que se renueva y se olvida en cada
+ventana.
+
+Lo que se puede afirmar, y lo que no:
+
+- **Se puede decir que el nodo no almacena direcciones IP ni registros de visitas, y que no pide datos.**
+- **No se puede decir que no trata ningún dato personal.** Recibir una IP para responder ya es tratarla, aunque
+  sea un instante. Y, sobre todo, las direcciones de wallet y lo que la gente escribe en la red pueden ser datos
+  personales: la normativa europea considera personal cualquier dato que se refiera a una persona identificable,
+  también cuando está bajo un seudónimo que puede llegar a atribuírsele, y una dirección de wallet lo es en
+  cuanto alguien la relaciona con su dueño. Además, lo escrito no se puede borrar, solo dejar de servir.
+- Quien ponga un proxy delante (por ejemplo, para HTTPS) debe mirar qué registra ese proxy: eso ya no depende
+  del nodo.
+
+La declaración por defecto lo dice así, sin prometer de más.
+
 ## Alternativas descartadas
 
 - **La declaración en `config.json` del nodo.** Más simple, pero no queda fechada ni firmada, y solo se ve

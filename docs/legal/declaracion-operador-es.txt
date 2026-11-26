@@ -4,7 +4,7 @@ DECLARACIÓN DEL OPERADOR DE ESTE NODO
 
 2. Sin ánimo de lucro. No presto este servicio a cambio de un precio ni obtengo ingresos de él. Los tokens que el protocolo asigna automáticamente a quienes validan no se venden ni se ofrecen a nadie, y no tienen valor de mercado.
 
-3. Qué hace este nodo y qué no puedo hacer. Este nodo guarda y sirve una copia de la red. Por su diseño, no reviso ni apruebo previamente lo que terceros publican, y no asumo una obligación general de supervisarlo. No puedo borrar contenido de la red ni alterar sus reglas: eso solo lo decide, por votación, quien reúne más de dos tercios del stake. Lo que sí está en mi mano, y a lo que me comprometo, es a que este nodo deje de servir un contenido.
+3. Qué hace este nodo y hasta dónde llega mi capacidad de actuar. Este nodo guarda una copia de la red y la sirve a quien la visita. Por el diseño de la red, no reviso ni apruebo previamente lo que terceros publican, y no asumo una obligación general de supervisarlo. Tampoco puedo borrar un contenido de la red ni modificar sus reglas: esas decisiones corresponden, por votación, a quienes reúnen más de dos tercios del stake. Mi capacidad de actuación se limita a este nodo: puedo decidir que deje de servir un contenido determinado, de modo que nadie acceda a él a través de este nodo, y me comprometo a ejercerla en los términos del punto siguiente.
 
 4. Compromiso de retirada. Cuando reciba una notificación suficientemente precisa y fundamentada sobre un contenido ilícito, o una orden de una autoridad competente, impediré el acceso a ese contenido desde este nodo con la mayor celeridad posible. Lo haré con independencia de lo que decida la red: aunque su retirada esté todavía en votación, o aunque la votación la haya rechazado. También podré dejar de servir, por decisión propia, contenido que considere manifiestamente lesivo.
 
@@ -14,7 +14,7 @@ DECLARACIÓN DEL OPERADOR DE ESTE NODO
 
 7. Cómo avisar de un contenido. Por cualquiera de estas vías: (a) por correo, a imoriol@duck.com; (b) con un aviso en https://github.com/oegea/webchain/issues; (c) con el procedimiento de retirada de la propia red, desde su buscador. Indica qué contenido es (su dirección o identificador), por qué lo consideras ilícito y cómo responderte. No incluyas datos personales en los canales públicos.
 
-8. Datos. Como cualquier servidor web, este nodo recibe la dirección IP de quien lo visita. No la utilizo para identificar a nadie ni la cedo a terceros, salvo obligación legal.
+8. Datos personales. Este nodo no guarda registros de visitas ni direcciones IP, y no pide nombre, correo ni teléfono. Como cualquier servidor, recibe la dirección IP de cada conexión; solo la emplea en memoria y durante unos segundos, transformada con una clave aleatoria que se descarta, para limitar abusos. Las direcciones de wallet y lo que cada persona publica son datos públicos de la red, que no puedo modificar ni borrar; si permiten identificar a una persona, puedo dejar de servirlos desde este nodo por las vías del punto 7.
 
 9. Marco legal. Esta declaración se hace teniendo presentes el artículo 16 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico, y los artículos 6, 8 y 16 del Reglamento (UE) 2022/2065, de Servicios Digitales. No limita los derechos que la ley reconozca a terceros.
 

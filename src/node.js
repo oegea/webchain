@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -612,11 +613,15 @@ export async function startNode({ dir, log = console.log }) {
   };
   let secure = null; // servidor HTTPS con certificados automáticos, si el operador lo ha activado
   const hits = new Map();
-  setInterval(() => hits.clear(), 10_000).unref();
+  // El nodo no guarda direcciones IP: ni en disco ni en sus registros. Para limitar abusos necesita distinguir un
+  // origen de otro durante unos segundos; lo hace con un resumen de la dirección mezclado con una clave aleatoria
+  // que se renueva (y se olvida) en cada ventana, de modo que ni siquiera en memoria queda la dirección.
+  let salt = crypto.randomBytes(16);
+  setInterval(() => { hits.clear(); salt = crypto.randomBytes(16); }, 10_000).unref();
   function limited(req) {
     const path = req.url ?? '';
     const kind = path.startsWith('/_/p2p/') ? 'p2p' : path === '/_/api/tx' && req.method === 'POST' ? 'tx' : 'web';
-    const key = `${clientOf(req)}|${kind}`;
+    const key = crypto.createHash('sha256').update(salt).update(clientOf(req)).digest('base64').slice(0, 16) + kind;
     const n = (hits.get(key) ?? 0) + 1;
     hits.set(key, n);
     return n > (config.rate?.[kind] ?? K.RATE[kind]); // el operador puede ajustar sus límites en config.json ("rate")

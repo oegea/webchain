@@ -392,6 +392,10 @@ async function main() {
   s = await converged([...all, E], 'reinicio de A');
   root('transfer', bob.address, '1');
   s = await converged([...all, E], 'operación tras el reinicio');
+  // Privacidad: tras atender cientos de peticiones, ningún nodo ha dejado en disco la dirección IP de quien le habló.
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  for (const n of [...all, E]) for (const f of walk(n.dir)) assert.doesNotMatch(fs.readFileSync(f, 'latin1'), /127\.0\.0\.1|::ffff:|::1\b/, `${f} contiene una dirección IP`);
+  ok('ningún nodo guarda en disco direcciones IP de quienes lo visitan');
   ok(`5 nodos en altura ${s.height} con el mismo estado ${s.results.slice(0, 16)}…`);
   console.log(`\nExisten ${s.supply.total / U} ${s.token.symbol} · destruidos ${s.supply.burned / U}\n\nTODO CORRECTO`);
 }
