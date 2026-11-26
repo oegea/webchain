@@ -144,7 +144,15 @@ export async function startNode({ dir, log = console.log }) {
   // que guarda este nodo: de las actas de los bloques anteriores, de las operaciones que lo escribieron y, si es
   // una app, de sus zips. De cada cosa borrada queda su huella, con la que el bloque sigue pudiendo comprobarse.
   // Solo alcanza a contenido de apps (protectedKey): la contabilidad no se toca nunca.
-  const saveLines = () => { const tmp = blocksFile + '.tmp'; fs.writeFileSync(tmp, lines.join('\n') + '\n'); fs.renameSync(tmp, blocksFile); };
+  // Se escribe línea a línea: unido en una sola cadena, un libro de más de 512 MB no cabría.
+  const saveLines = () => {
+    const tmp = blocksFile + '.tmp';
+    const fd = fs.openSync(tmp, 'w');
+    try { for (const line of lines) fs.writeSync(fd, line + '\n'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, blocksFile);
+  };
+  let loading = false; // mientras se carga el libro, `lines` está incompleto: no se reescribe el fichero
+  let dirtyOnLoad = false;
   function scrub(targets, persist) {
     const keys = new Set(), stores = [], services = new Set();
     for (const t of targets) {
@@ -181,7 +189,8 @@ export async function startNode({ dir, log = console.log }) {
     // Un zip solo sale de la memoria si ninguna otra app viva usa exactamente el mismo.
     for (const { value } of kernel.list(K.ROOT, 'svc:', 1e9)) if (!value.erased) gone.delete(value.codeHash);
     for (const h of gone) kernel.blobs.delete(h);
-    if (changed) { saveLines(); if (persist) log(`borrado: ${targets.length} contenido(s) eliminados de este nodo por orden de los stakers`); }
+    if (changed && loading) dirtyOnLoad = true;
+    else if (changed) { saveLines(); if (persist) log(`borrado: ${targets.length} contenido(s) eliminados de este nodo por orden de los stakers`); }
   }
   const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => e.targets) : []));
 
@@ -216,11 +225,32 @@ export async function startNode({ dir, log = console.log }) {
   }
 
   if (fs.existsSync(blocksFile)) {
-    for (const line of fs.readFileSync(blocksFile, 'utf8').split('\n')) {
-      if (!line.trim()) continue;
+    // Se lee por partes y línea a línea: el fichero entero no cabe en una cadena cuando el libro crece.
+    loading = true;
+    const fd = fs.openSync(blocksFile, 'r');
+    const chunk = Buffer.alloc(4 * 1024 * 1024);
+    let pending = [];
+    const take = (buf) => {
+      const line = buf.toString('utf8');
+      if (!line.trim()) return;
       const { block, commit: cm, fx } = JSON.parse(line);
       commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
-    }
+    };
+    try {
+      for (let n; (n = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0;) {
+        let from = 0;
+        for (let i = chunk.indexOf(10, 0); i !== -1 && i < n; i = chunk.indexOf(10, from)) {
+          pending.push(Buffer.from(chunk.subarray(from, i)));
+          take(pending.length === 1 ? pending[0] : Buffer.concat(pending));
+          pending = [];
+          from = i + 1;
+        }
+        if (from < n) pending.push(Buffer.from(chunk.subarray(from, n)));
+      }
+      if (pending.length) take(Buffer.concat(pending));
+    } finally { fs.closeSync(fd); }
+    loading = false;
+    if (dirtyOnLoad) saveLines(); // un borrado que quedó a medias al apagarse: se termina ahora, con el libro entero
     const why = unjustified();
     if (why) throw new Error('la copia del libro de este nodo no es válida: ' + why);
   }
@@ -240,7 +270,7 @@ export async function startNode({ dir, log = console.log }) {
     if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
-    if (kernel.balance(tx.from) < kernel.maxFee() * (pending + 1) + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee() + (tx.value ?? 0) });
+    if (kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service) + kernel.maxFee() * pending + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service) + (tx.value ?? 0) });
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
     pool.set(hash, tx);
     return { hash, isNew: true };

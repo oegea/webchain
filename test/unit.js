@@ -7,6 +7,17 @@ import { newWallet, sign, signTx } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
 import { DEFAULT_PARAMS } from '../src/params.js';
 
+// Un zip pequeño que se abre a un tamaño desproporcionado (se paga por el zip, ocupa memoria lo abierto) se rechaza.
+{
+  const { zipSync } = await import('fflate');
+  const { parseBlob } = await import('../src/blobs.js');
+  const bomb = Buffer.from(zipSync({ 'index.html': new Uint8Array(40 * 1024 * 1024) }, { level: 9 }));
+  assert.ok(bomb.length < 200 * 1024);
+  assert.throws(() => parseBlob(bomb), /zip_too_big/);
+  const fine = Buffer.from(zipSync({ 'index.html': new Uint8Array(900 * 1024) }, { level: 9 }));
+  assert.ok(parseBlob(fine).files.has('index.html'), 'hasta 1 MB abierto, cualquier zip vale');
+  console.log('  ✓ un zip que se abre a mucho más de 20 veces su tamaño se rechaza');
+}
 const ok = (s) => console.log(`  ✓ ${s}`);
 const ctx = { sender: null, time: 1_700_000_000_000, height: 1, proposer: null, tx: 'ab'.repeat(32), seed: 'cd'.repeat(32), store: 's', stores: ['s'] };
 const run = (code, gasLimit = 100_000) => runLogic({ code, method: 'f', args: {}, ctx, stores: ['s'], read: () => undefined, gasLimit });

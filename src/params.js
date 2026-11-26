@@ -11,6 +11,7 @@ export const K = {
   MAX_MEMPOOL: 2000,
   MAX_PENDING_PER_WALLET: 16, // operaciones en cola de una misma wallet
   RATE: { web: 1200, tx: 120, p2p: 30_000 }, // peticiones por origen cada 10 s
+  MAX_RATIO: 20, // un zip no puede abrirse a más de 20 veces su tamaño (más 1 MB): lo que se paga es el zip, lo que ocupa memoria es lo abierto
   MAX_UNZIPPED: 64 * 1024 * 1024, // una app de 10 MB comprimida puede ocupar varias veces más al abrirla
   MAX_FILES: 500,
 
@@ -22,6 +23,10 @@ export const K = {
   // validadores un tercio de segundo por media milésima de token; con 250, unos 12 ms.
   GAS_TICK: 250,
   GAS_CALL: 5, // por cada acceso al almacén
+  // Límite de cómputo de una operación dirigida al root. Su lógica la fija la red por votación, no quien firma, y
+  // algunas operaciones leen listas largas (los validadores, quienes respaldan un nodo): con el límite general,
+  // aportar stake fallaba al llegar a unas decenas de validadores.
+  ROOT_GAS: 25_000,
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,

@@ -399,6 +399,21 @@ console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
   }
   assert.ok(PARAMS_META.gasLimit.max <= 50_000, 'ni una votación puede subir el límite hasta permitir segundos de CPU por operación');
   ok('un bucle o una expresión regular abusivos se cortan en pocos milisegundos; el uso normal no cambia');
+  // Aportar stake tiene que seguir funcionando con la red llena: 50 validadores y 100 personas respaldando un nodo.
+  {
+    const { founder: f, node: n, call: c, get: g } = net();
+    for (let i = 0; i < 49; i++) { const r = c(f, 'stake', { node: newWallet().address, amount: 1 * U }); assert.equal(r.ok, true, `nodo ${i + 2}: ${r.error}`); } // con poco stake: constan, pero no firman (la prueba firma con un solo nodo)
+    assert.equal(Object.keys(g('validators')).length, 50);
+    for (let i = 0; i < 99; i++) {
+      const w = newWallet();
+      assert.equal(c(f, 'transfer', { to: w.address, amount: 5 * U }).ok, true);
+      const r = c(w, 'stake', { node: n.address, amount: 2 * U });
+      assert.equal(r.ok, true, `staker ${i + 2} del nodo: ${r.error}`);
+    }
+    assert.equal(Object.keys(g('stakers:' + n.address)).length, 100);
+    assert.equal(c(f, 'unstake', { node: n.address, amount: 1 * U }).ok, true, 'y retirar también');
+  }
+  ok('con 50 validadores y 100 personas en un nodo, aportar y retirar stake siguen funcionando');
 }
 
 console.log('\n▸ Parada de emergencia');

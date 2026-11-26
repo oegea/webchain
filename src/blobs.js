@@ -15,7 +15,7 @@ export function parseBlob(buf) {
       if (f.name.endsWith('/')) return false;
       count += 1;
       total += f.originalSize;
-      if (count > K.MAX_FILES || total > K.MAX_UNZIPPED) throw new Error('zip_too_big');
+      if (count > K.MAX_FILES || total > K.MAX_UNZIPPED || total > buf.length * K.MAX_RATIO + 1024 * 1024) throw new Error('zip_too_big');
       return true;
     },
   });
