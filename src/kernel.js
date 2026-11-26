@@ -77,6 +77,7 @@ export class Kernel {
       args: {
         // Los ajustes iniciales son parte del génesis: una red ya creada no cambia aunque el código añada ajustes.
         founder: genesis.founder, alloc: genesis.alloc, validators: genesis.validators, params: genesis.params ?? DEFAULT_PARAMS, meta: genesis.meta ?? PARAMS_META,
+        ...(genesis.protocol > 1 ? { protocol: genesis.protocol } : {}), // las redes anteriores no llevan este dato: nacieron en la 1
         token: { ...DEFAULT_TOKEN, ...genesis.token, decimals: K.DECIMALS },
       },
       ctx: { sender: null, time: genesis.time, height: 0, proposer: null, tx: this.lastHash, seed: this.lastHash },
@@ -134,7 +135,8 @@ export class Kernel {
   #validators() {
     const stakes = this.get(ROOT, 'validators') ?? {};
     const min = this.params().minStake;
-    const active = Object.entries(stakes).filter(([a, s]) => RE.wallet.test(a) && Number.isSafeInteger(s) && s >= min).sort(([a], [b]) => (a < b ? -1 : 1));
+    // Valida quien reúne el mínimo y no está apartado por inactividad (jailed:<nodo>, que anota el root).
+    const active = Object.entries(stakes).filter(([a, s]) => RE.wallet.test(a) && Number.isSafeInteger(s) && s >= min && !this.kv.has(`${ROOT}/jailed:${a}`)).sort(([a], [b]) => (a < b ? -1 : 1));
     return active.length ? new Map(active) : this.validators; // la red nunca se queda sin validadores
   }
 
@@ -249,7 +251,10 @@ export class Kernel {
     //    No depende del número de bloques, así que fabricar bloques no da nada.
     const rewards = [];
     if (block.lastCommit && p.rewardBps > 0) {
-      const dt = BigInt(Math.min(block.time - this.time, K.DAY_MS));
+      // Lo que se emite corresponde al tiempo pasado desde el bloque anterior, con un tope: en una red con poca
+      // actividad pueden pasar días entre dos bloques. Desde la versión 2 el tope es un ajuste (rewardMaxDays).
+      const cap = protocol >= 2 ? (p.rewardMaxDays ?? 1) * K.DAY_MS : K.DAY_MS;
+      const dt = BigInt(Math.min(block.time - this.time, cap));
       let minted = 0;
       for (const { from } of block.lastCommit.sigs) {
         const amount = (BigInt(this.prevValidators.get(from)) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS));
@@ -265,7 +270,10 @@ export class Kernel {
     }
 
     // 2) Mantenimiento del root (renovaciones). Si falla, no bloquea la red.
-    const tick = this.#call(read, { service: ROOT, method: '_tick', args: {}, system: true, gasLimit: K.SYSTEM_GAS, ctx: { ...ctx, sender: null, tx: block.prev, seed: block.prev } });
+    // Desde la versión 2, el mantenimiento sabe quién firmó el bloque anterior y quién debía: con eso aparta a los
+    // nodos que llevan muchos bloques sin firmar.
+    const tickArgs = protocol >= 2 && block.lastCommit ? { signers: block.lastCommit.sigs.map((x) => x.from), validators: [...this.prevValidators.keys()] } : {};
+    const tick = this.#call(read, { service: ROOT, method: '_tick', args: tickArgs, system: true, gasLimit: K.SYSTEM_GAS, ctx: { ...ctx, sender: null, tx: block.prev, seed: block.prev } });
     if (tick.ok) merge(tick);
 
     // 3) Operaciones

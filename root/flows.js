@@ -542,6 +542,20 @@ export const acts = {
     const r = await tx('root', 'stake', { node: target ?? v.node.trim(), amount });
     note('ok', t(r.validates ? 'stake.added.validates' : 'stake.added', { amount: money(amount) }));
   },
+  // El nodo vuelve a validar tras ser apartado por inactividad (lo firma la wallet del propio nodo).
+  async rejoin() { await ensureActive(); await tx('root', 'rejoin', {}); },
+  // Llevar a otro nodo el stake que se tiene en un nodo apartado, sin esperar el plazo de retirada.
+  async restake({ node: from, mine }) {
+    await ensureActive();
+    const vals = await node.get('validators', 'root');
+    const jailed = new Set((await node.list('jailed:', 'root', 200)).map((x) => x.key.slice(7)));
+    const options = Object.entries(vals).filter(([n]) => n !== from && !jailed.has(n)).sort((a, b) => b[1] - a[1]).map(([n, s]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(s)}`]);
+    if (!options.length) throw new Error(t('validators.restake.none'));
+    const v = await ask({ title: t('validators.restake'), text: t('validators.restake.text', { amount: money(Number(mine)) }), ok: t('validators.restake.ok'),
+      fields: [{ name: 'to', label: t('validators.restake.to'), type: 'select', value: options[0][0], options }] });
+    if (!v) throw cancel();
+    await tx('root', 'restake', { from, to: v.to });
+  },
   async stakeOut({ node: target, mine }) {
     await ensureActive();
     const p = st.S.params;

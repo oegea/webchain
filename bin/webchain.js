@@ -107,6 +107,7 @@ if (!cmd || flags.help) {
     // decide mientras no reparta más de la mitad de su stake.
     alloc: { [founder.address]: units(SUPPLY) - units(STAKE) }, validators: { [node.address]: units(STAKE) },
     params: DEFAULT_PARAMS, meta: PARAMS_META, // los ajustes con los que nace la red
+    protocol: K.PROTOCOL, // y la versión de las reglas del núcleo: la de este software
     rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64'),
   });
   say('cli.created', { dir });
@@ -219,6 +220,15 @@ http:// {
   const r = await send('root', cmd, { node: toAddress(need(sub, 'node')), amount: units(rest[0]) });
   console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
   if (cmd === 'unstake' && r.receipt.result.available > Date.now()) say('cli.unbonding', { date: new Date(r.receipt.result.available).toLocaleString(locale()) });
+} else if (cmd === 'rejoin') {
+  // El nodo vuelve a validar tras haber sido apartado por inactividad. Lo firma la wallet del nodo.
+  flags.from = flags.from ?? 'node';
+  await send('root', 'rejoin', {});
+  say('cli.rejoined');
+} else if (cmd === 'restake') {
+  // Mueve tu stake de un nodo apartado a otro, sin espera.
+  const r = await send('root', 'restake', { from: toAddress(need(sub, 'node')), to: toAddress(need(rest[0], 'node')), ...(rest[1] ? { amount: units(rest[1]) } : {}) });
+  say('cli.restaked', { amount: cred(r.receipt.result.amount) });
 } else if (cmd === 'withdraw') {
   const r = await send('root', 'withdraw', {});
   say('validators.withdrawn', { amount: cred(r.receipt.result.withdrawn) });
@@ -258,7 +268,7 @@ http:// {
   if (sub === 'params') out = await send('root', 'propose', { kind: 'params', data: JSON.parse(need(rest[0], 'json')) });
   else if (sub === 'token') out = await send('root', 'propose', { kind: 'token', data: { name: need(rest[0], 'tokenName'), symbol: need(rest[1], 'symbol').toUpperCase() } });
   else if (sub === 'upgrade') { const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
-  else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height') } }); // nueva versión de las reglas del núcleo, desde un bloque
+  else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: rest[0] === 'cancel' ? { cancel: true } : { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height') } }); // nueva versión de las reglas del núcleo, desde un bloque
   else if (['halt', 'halt_extend', 'erase'].includes(sub)) out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // parada de emergencia y borrado
   else if (sub === 'hide' || sub === 'unhide') out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // retirar o volver a mostrar contenido
   else die(t('cli.need', { what: 'params | token | upgrade | protocol | hide | unhide | halt | halt_extend | erase' }));

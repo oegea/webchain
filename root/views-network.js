@@ -15,7 +15,7 @@ const targetItem = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}<
 const caseTitle = (p) => (p.kind === 'params' ? t('gov.title.params', { n: Object.keys(p.data).length })
   : p.kind === 'token' ? t('gov.title.token', { name: p.data.name, symbol: p.data.symbol })
     : p.kind === 'upgrade' ? t('gov.title.upgrade')
-    : p.kind === 'protocol' ? t('gov.title.protocol', { version: p.data.version })
+    : p.kind === 'protocol' ? t(p.data.cancel ? 'gov.title.protocol_cancel' : 'gov.title.protocol', { version: p.data.version })
       : t('gov.title.' + p.kind, { n: p.data.targets?.length }));
 
 // Una propuesta o una petición de retirada: qué se pide, cómo va la votación y qué puedes hacer tú.
@@ -33,6 +33,7 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
   const change = p.kind === 'params'
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
+      : p.kind === 'protocol' && p.data.cancel ? html`<p class="hint">${t('gov.protocol.cancel.help', { version: p.data.version })}</p>`
       : p.kind === 'protocol' ? html`<ul class="changes"><li>${t('gov.protocol.change', { version: p.data.version, height: num(p.data.height) })}</li></ul><p class="hint">${t('gov.protocol.help')}</p>`
       : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`
         : p.kind === 'halt' || p.kind === 'halt_extend' ? html`<p class="reason">${p.data.category ? html`<span class="tag">${t('mod.cat.' + p.data.category)}</span> ` : ''}«${p.data.reason}»</p><p class="hint">${t(p.kind === 'halt' ? 'halt.card.halt' : 'halt.card.extend', { hours: st.S.params.haltHours ?? 2, extend: st.S.params.haltExtendHours ?? 24 })}</p>`
@@ -191,6 +192,7 @@ export const views = {
     const leaving = queue ?? [];
     const ready = leaving.some((e) => e.at <= Date.now());
     // stakers:<nodo> → { staker: importe }: quién puso el stake de cada nodo
+    const jailed = new Map((await node.list('jailed:', 'root', 200)).map((x) => [x.key.slice(7), x.value])); // nodos apartados por inactividad
     const backers = {};
     for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
     const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
@@ -207,12 +209,13 @@ export const views = {
       </div>` : ''}
       <h2>${t('validators.nodes')}</h2>
       <p class="hint">${t('stake.nodes.help')}</p>
-      <div class="nodes">${Object.entries(all).sort((a, b) => b[1] - a[1]).map(([n, s]) => { const own = (backers[n] ?? []).find(([staker]) => staker === me)?.[1] ?? 0; const active = s >= p.minStake; return html`<div class="card vnode">
-        <div class="row">${who(n)}${n === S.node ? html`<span class="tag">${t('validators.this')}</span>` : ''}<span class="grow"></span>${active ? html`<span class="tag ok">${t('validators.active')}</span>` : html`<span class="tag">${t('validators.short')}</span>`}</div>
+      <div class="nodes">${Object.entries(all).sort((a, b) => b[1] - a[1]).map(([n, s]) => { const own = (backers[n] ?? []).find(([staker]) => staker === me)?.[1] ?? 0; const out = jailed.get(n); const active = s >= p.minStake && !out; return html`<div class="card vnode">
+        <div class="row">${who(n)}${n === S.node ? html`<span class="tag">${t('validators.this')}</span>` : ''}<span class="grow"></span>${active ? html`<span class="tag ok">${t('validators.active')}</span>` : out ? html`<span class="tag burn">${t('validators.jailed')}</span>` : html`<span class="tag">${t('validators.short')}</span>`}</div>
         <div class="facts3 fixed"><div><small>${t('col.stake')}</small><b>${cred(s)} <small>${sym()}</small></b></div><div><small>${t('validators.weight')}</small><b>${active ? pct(s, S.totalStake) : '—'}</b></div><div><small>${t('stake.yours_here')}</small><b>${own ? html`${cred(own)} <small>${sym()}</small>` : '—'}</b></div></div>
-        ${active ? '' : html`<div class="meter" title="${t('validators.min')}"><i style="width:${Math.min(100, (s / p.minStake) * 100)}%"></i></div><small class="hint">${t('stake.missing', { amount: money(p.minStake - s) })}</small>`}
+        ${out ? html`<small class="hint">${t('validators.jailed.help', { n: num(out.missed), date: day(out.time) })}</small>` : ''}
+        ${active || out ? '' : html`<div class="meter" title="${t('validators.min')}"><i style="width:${Math.min(100, (s / p.minStake) * 100)}%"></i></div><small class="hint">${t('stake.missing', { amount: money(p.minStake - s) })}</small>`}
         <details><summary>${t('stake.backers', { n: (backers[n] ?? []).length })}</summary><div class="people">${(backers[n] ?? []).map(([staker, v]) => html`<span>${who(staker)} <small>${cred(v)}</small></span>`)}</div></details>
-        <div class="cta"><button class="primary small" data-act="stakeAdd" data-node="${n}">${icon('plus')} ${t('stake.add.ok')}</button>${own ? html`<button class="ghost small" data-act="stakeOut" data-node="${n}" data-mine="${own}">${t('validators.unstake')}</button>` : ''}</div>
+        <div class="cta"><button class="primary small" data-act="stakeAdd" data-node="${n}">${icon('plus')} ${t('stake.add.ok')}</button>${own ? html`<button class="ghost small" data-act="stakeOut" data-node="${n}" data-mine="${own}">${t('validators.unstake')}</button>` : ''}${out && own ? html`<button class="ghost small" data-act="restake" data-node="${n}" data-mine="${own}">${t('validators.restake')}</button>` : ''}${out && me === n ? html`<button class="primary small" data-act="rejoin">${t('validators.rejoin')}</button>` : ''}</div>
       </div>`; })}</div>
       <p class="hint">${t('validators.backers.help')} <a href="#/ledger/moves">${t('ledger.tab.moves')}</a> · <a href="#/network" data-act="stakeAdd">${t('stake.other_node')}</a></p>
       <p class="hint">${t('validators.form.help', { days: p.unstakeDays ?? 3, pct: p.slashPct ?? 5 })}</p>

@@ -153,6 +153,8 @@ function checkHalt(d, withCategory) {
 const protocolNow = () => (db.get('protocol') ?? { version: 1 }).version;
 const PROTOCOL_MARGIN = 20; // bloques de margen, como mínimo, entre la propuesta y la entrada en vigor
 function checkProtocol(d) {
+  // Anular la versión aprobada que aún no ha entrado en vigor (por si se aprobó por error, o los nodos no llegan).
+  if (d && d.cancel === true) { if (db.get('protocol_next') === undefined) fail('bad_protocol'); return { cancel: true, version: db.get('protocol_next').version }; }
   if (!d || !Number.isSafeInteger(d.version) || !Number.isSafeInteger(d.height)) fail('bad_protocol');
   if (d.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol'); // de una en una
   if (d.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
@@ -160,7 +162,10 @@ function checkProtocol(d) {
 }
 
 function apply(p) {
-  if (p.kind === 'protocol') {
+  if (p.kind === 'protocol' && p.data.cancel) {
+    const next = db.get('protocol_next');
+    if (next && next.version === p.data.version && next.height > ctx.height) db.del('protocol_next'); // si ya rige, no hay nada que anular
+  } else if (p.kind === 'protocol') {
     if (p.data.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol');
     // Si la votación acaba después del bloque previsto, entra en vigor en el siguiente margen: nunca hacia atrás.
     db.set('protocol_next', { version: p.data.version, height: Math.max(p.data.height, ctx.height + 2), case: p.id });

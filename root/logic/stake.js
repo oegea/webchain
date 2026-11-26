@@ -145,3 +145,44 @@ export function report({ a }) {
   db.set(key, ctx.height);
   return { node, slashed: cut, reward: Math.floor(cut / 10) };
 }
+
+// ── Nodos apartados por inactividad ─────────────────────────────────────────
+// (Quién se aparta y por qué: ver trackInactive en system.js.)
+
+// El nodo vuelve a validar. Lo firma la wallet del propio nodo: es la prueba de que su operador lo ha levantado.
+export function rejoin() {
+  if (db.get('jailed:' + ctx.sender) === undefined) fail('not_jailed');
+  db.del('jailed:' + ctx.sender);
+  const misses = db.get('misses') ?? {};
+  if (misses[ctx.sender]) { delete misses[ctx.sender]; db.set('misses', misses); }
+  emit('rejoin', { node: ctx.sender });
+  return { node: ctx.sender };
+}
+
+// Quien aportó stake a un nodo apartado puede llevarlo a otro sin esperar el plazo de retirada: no sale del stake
+// en ningún momento, así que su peso al votar no cambia.
+export function restake({ from, to, amount }) {
+  if (!WALLET.test(from ?? '') || !WALLET.test(to ?? '') || from === to) fail('bad_node');
+  if (db.get('jailed:' + from) === undefined) fail('not_jailed');
+  if (db.get('jailed:' + to) !== undefined) fail('bad_node');
+  const src = db.get('stakers:' + from) ?? {};
+  const mine = src[ctx.sender] ?? 0;
+  amount = amount ?? mine;
+  int(amount, 1, 'bad_amount');
+  if (amount > mine) fail('not_your_stake', { have: mine });
+  if (mine - amount !== 0 && mine - amount < MIN_STAKE) fail('stake_too_small');
+  const vals = db.get('validators');
+  if (!(to in vals) && Object.keys(vals).length >= params().maxValidators) fail('max_validators');
+  const dst = db.get('stakers:' + to) ?? {};
+  if (!(ctx.sender in dst) && Object.keys(dst).length >= MAX_STAKERS) fail('too_many_stakers');
+  if (mine === amount) delete src[ctx.sender]; else src[ctx.sender] = mine - amount;
+  if (Object.keys(src).length) db.set('stakers:' + from, src); else db.del('stakers:' + from);
+  dst[ctx.sender] = (dst[ctx.sender] ?? 0) + amount;
+  db.set('stakers:' + to, dst);
+  vals[from] -= amount;
+  if (vals[from] === 0) delete vals[from];
+  vals[to] = (vals[to] ?? 0) + amount;
+  db.set('validators', vals);
+  move('stake:' + from, 'stake:' + to, amount, 'restake');
+  return { from, to, amount, stake: vals[to] };
+}

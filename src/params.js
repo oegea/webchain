@@ -26,7 +26,8 @@ export const K = {
   // cómputo, qué firma cada bloque, cómo se reparte el rendimiento) no puede cambiar sin más: una red en marcha
   // dejaría de poder recalcular su libro. Cada cambio de ese tipo se numera aquí y solo entra en vigor a partir del
   // bloque que la red vote (ver «Versión de protocolo» en src/kernel.js y root/logic/governance.js).
-  PROTOCOL: 1,
+  //   2 · nodos inactivos apartados del quórum; tope ajustable al rendimiento acumulado entre bloques.
+  PROTOCOL: 2,
   GAS_CALL: 5, // por cada acceso al almacén
   // Límite de cómputo de una operación dirigida al root. Su lógica la fija la red por votación, no quien firma, y
   // algunas operaciones leen listas largas (los validadores, quienes respaldan un nodo): con el límite general,
@@ -66,6 +67,10 @@ const META = {
   reportDeposit: [T, 0, 1000 * T, 'gov', 'token'],
   proposeShare: [10, 0, 100, 'gov', 'pct'],
   domainCheckFee: [100_000, 0, 1_000_000_000, 'names', 'token'],
+  rewardMaxDays: [30, 1, 365, 'rewards', 'int'],
+  inactiveBlocks: [50, 10, 100_000, 'validators', 'int'],
+  inactiveHours: [6, 0, 720, 'validators', 'int'],
+  inactiveMaxPct: [20, 0, 33, 'validators', 'pct'],
   haltHours: [2, 1, 12, 'gov', 'int'],
   haltExtendHours: [24, 1, 72, 'gov', 'int'],
   haltCooldownFactor: [3, 1, 10, 'gov', 'int'],
