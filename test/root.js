@@ -340,6 +340,26 @@ console.log('\n▸ Quién puede proponer: depende de lo concentrado que esté el
   ok('con el stake repartido entre 20 iguales, basta el 0,5 % del total: cualquiera de ellos propone');
 }
 
+console.log('\n▸ Declaración legal del operador de un nodo');
+{
+  const { founder, node, call, get } = net();
+  const text = 'Este nodo opera bajo la jurisdicción de un país de ejemplo y se compromete a dejar de servir el contenido ilícito que se le notifique.';
+  call(founder, 'transfer', { to: node.address, amount: 5 * U });
+  assert.equal(call(founder, 'statement', { text }).error, 'not_node', 'tener stake no basta: hay que ser la wallet del nodo');
+  assert.equal(call(node, 'statement', { text: 'corta' }).error, 'bad_statement');
+  assert.equal(call(node, 'statement', { text: 'x'.repeat(3501) }).error, 'bad_statement');
+  assert.equal(call(node, 'statement', { text }).ok, true);
+  assert.equal(get('stmt:' + node.address).text, text);
+  assert.equal(call(node, 'statement', { text: text + ' Actualizada.' }).ok, true);
+  assert.match(get('stmt:' + node.address).text, /Actualizada\.$/);
+  const es = fileURLToPath(new URL('../docs/legal/declaracion-operador-es.txt', import.meta.url));
+  const real = (await import('node:fs')).readFileSync(es, 'utf8');
+  assert.equal(call(node, 'statement', { text: real }).ok, true, 'la declaración por defecto para España cabe en una operación');
+  assert.equal(call(node, 'statement', { text: null }).result.removed, true);
+  assert.equal(get('stmt:' + node.address), undefined);
+  ok('solo la wallet de un nodo publica su declaración; puede cambiarla y retirarla');
+}
+
 console.log('\n▸ Retirada de contenido');
 {
   const { k, founder, call, get, moves } = net();

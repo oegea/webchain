@@ -523,6 +523,37 @@ export const acts = {
     if (!c) throw cancel();
     await tx('root', 'domain_rent', { domain, days: Number(c.days), auto: !!c.auto, ...(c.target ? { target: c.target } : {}) });
   },
+  // Probar una petición de la API desde su explorador: se hace de verdad y se muestra la respuesta.
+  async tryApi({ i }) {
+    const box = $$('#endpoints .ep')[Number(i)];
+    let path = box.dataset.path;
+    const query = new URLSearchParams();
+    for (const input of $$('input', box)) {
+      const v = input.value.trim();
+      if (input.dataset.in === 'path') path = path.replace(`{${input.name}}`, encodeURIComponent(v));
+      else if (v) query.set(input.name, v);
+    }
+    const url = `/_/api/${path}${query.size ? '?' + query : ''}`;
+    const out = $('.epout', box);
+    const started = performance.now();
+    const res = await fetch(url);
+    const text = await res.text();
+    let pretty = text;
+    try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* no es JSON */ }
+    $('.epurl', box).textContent = `curl ${location.origin}${url}`;
+    out.hidden = false;
+    out.textContent = `HTTP ${res.status} · ${Math.round(performance.now() - started)} ms · ${text.length} bytes\n\n${pretty.length > 6000 ? pretty.slice(0, 6000) + '\n…' : pretty}`;
+    throw keep();
+  },
+  // La declaración legal del operador de un nodo: la publica la wallet del propio nodo.
+  async statement({ node: address }) {
+    const cur = await node.get('stmt:' + address, 'root');
+    const v = await ask({ title: t('legal.op.edit'), text: t('legal.op.edit.text'), ok: t('legal.op.publish'),
+      fields: [{ name: 'text', label: t('legal.op.field'), type: 'textarea', rows: 14, value: cur?.text ?? '', optional: true, hint: t('legal.op.cli') }],
+      validate: (x) => (x.text.trim() && (x.text.trim().length < 40 || x.text.length > 3500) ? t('err.bad_statement') : null) });
+    if (!v) throw cancel();
+    await tx('root', 'statement', { text: v.text.trim() || null });
+  },
   closeCase: async ({ id }) => { govNote(await tx('root', 'close', { id: Number(id) })); },
   withdraw: async () => { const r = await tx('root', 'withdraw', {}); note('ok', t('validators.withdrawn', { amount: money(r.withdrawn) })); },
   // Poner nombre a una dirección ajena, para reconocerla y enviarle sin copiar y pegar.

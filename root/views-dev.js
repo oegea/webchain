@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { html, icon } from './ui.js';
 import { st, money, num, th, crumbs, tabs, feeHint } from './state.js';
 import { LOGIC, CODE } from './dev-examples.js';
+import { docTabs } from './views-help.js';
 
 // Un bloque de código, con el nombre del fichero y un botón para copiarlo.
 const code = (src, file = '') => html`<div class="codebox"><div class="cbhead"><span>${file}</span><button type="button" class="ghost small" data-act="copy" data-value="${src}">${icon('copy')} ${t('common.copy')}</button></div><pre class="code"><code>${src}</code></pre></div>`;
@@ -120,7 +121,7 @@ export const views = {
     };
     const body = pages[page]();
     return html`
-      ${crumbs([[t('nav.apps'), '#/apps'], [t('dev.title')]])}
+      ${docTabs('dev')}
       <h1>${t('dev.title')}</h1><p class="lead">${t('dev.lead')}</p>
       ${tabs('dev', page, PAGES.map((id) => [id, t('dev.tab.' + (id || 'start'))]))}
       ${toc.length > 2 ? html`<div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/dev/${page}" data-scroll="dev-${id}">${i + 1}. ${t(`dev.${id}.title`)}</a>`)}</div>` : ''}

@@ -28,7 +28,7 @@ const keep = (f, make) => (fs.existsSync(f) ? readJson(f) : make()); // reutiliz
 const hasNode = () => fs.existsSync(file('genesis.json'));
 const nodeUrl = () => (typeof flags.node === 'string' ? flags.node : hasNode() ? readJson(file('config.json')).url : 'http://localhost:8080').replace(/\/$/, '');
 const need = (v, what) => v ?? die(t('cli.need', { what: t('cli.what.' + what) }));
-const loadWallet = (alias) => (fs.existsSync(file('wallets', alias + '.json')) ? readJson(file('wallets', alias + '.json')) : die(t('cli.no_wallet', { alias })));
+const loadWallet = (alias) => (alias === 'node' && fs.existsSync(file('node.json')) ? readJson(file('node.json')) : fs.existsSync(file('wallets', alias + '.json')) ? readJson(file('wallets', alias + '.json')) : die(t('cli.no_wallet', { alias })));
 const toAddress = (s) => (RE.wallet.test(s) ? s : s === 'node' ? readJson(file('node.json')).address : loadWallet(s).address);
 const int = (s, what) => { const n = Number(s); if (!Number.isSafeInteger(n) || n <= 0) die(t('cli.bad_value', { what: t('cli.what.' + what), value: s })); return n; };
 // Los importes se escriben en tokens (hasta 6 decimales) y viajan en unidades mínimas.
@@ -124,6 +124,13 @@ if (!cmd || flags.help) {
   if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
   const { startNode } = await import('../src/node.js');
   await startNode({ dir });
+} else if (cmd === 'statement') {
+  // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.
+  if (!hasNode()) die(t('cli.https.no_node'));
+  flags.from ??= 'node';
+  const text = flags.remove ? null : fs.readFileSync(need(sub, 'path'), 'utf8');
+  const { receipt } = await send('root', 'statement', { text });
+  say(flags.remove ? 'cli.statement.removed' : 'cli.statement', { fee: cred(receipt.fee) });
 } else if (cmd === 'https') {
   // Activa HTTPS en este nodo. Por defecto lo hace el propio nodo: pide los certificados a Let's Encrypt y los
   // renueva solo. Con --proxy, en cambio, deja preparada la configuración de un proxy (Caddy) que se pone delante.

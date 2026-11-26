@@ -49,6 +49,7 @@
     <nav id="nav"></nav>
     <a class="pulse" id="pulse"></a>
     <a class="tool" id="find"></a>
+    <a class="tool" id="helpbtn"></a>
     <button class="tool" id="lang" type="button" aria-haspopup="true" aria-controls="langmenu"></button>
     <div id="langmenu" class="menu" hidden></div>
     <button class="tool" id="theme" type="button"></button>
@@ -213,11 +214,12 @@
     $('nav').replaceChildren(...[['#/', 'nav.home'], ['#/apps', 'nav.apps'], ['#/names', 'nav.names'], ['#/ledger', 'nav.ledger'], ['#/network', 'nav.network']].map(([h, k]) => el('a', { href: rootHref(h), text: t(k) })), el('a', { href: '#/', class: 'on', text: t('foot.news') }));
     $('pulse').replaceChildren(el('i'), t('chrome.block', { n: S.height.toLocaleString(getLocale()) })); $('pulse').href = rootHref('#/ledger'); $('pulse').title = t('chrome.pulse');
     $('find').replaceChildren(glyph('search')); $('find').href = rootHref('#/find'); $('find').title = t('find.title');
+    $('helpbtn').replaceChildren(glyph('help')); $('helpbtn').href = rootHref('#/help'); $('helpbtn').title = t('help.title');
     $('lang').textContent = getLang().toUpperCase(); $('lang').title = t('chrome.lang');
     $('theme').replaceChildren(glyph(isDark() ? 'sun' : 'moon')); $('theme').title = t(isDark() ? 'chrome.light' : 'chrome.dark');
     $('who').replaceChildren(...(me ? [face(me), el('span', {}, el('b', { text: short(me) }), el('small', { text: money(mine.stake) + ' · stake' }))] : [glyph('wallet'), el('span', {}, el('b', { text: t('blog.signin') }))]));
     $('who').onclick = () => (me ? (location.href = rootHref('#/wallets')) : who());
-    $('foot').replaceChildren(el('span', { text: t('foot.served', { chain: S.chain }) }), el('a', { href: rootHref('#/about'), text: t('about.title') }), el('a', { href: rootHref('#/legal'), text: t('legal.title') }), el('a', { href: rootHref('#/help'), text: t('help.title') }));
+    $('foot').replaceChildren(el('span', { text: t('foot.served', { chain: S.chain }) }), el('a', { href: rootHref('#/legal'), text: t('legal.title') }), el('a', { href: rootHref('#/about'), text: t('about.title') }), el('a', { href: rootHref('#/api'), text: t('api.title') }));
   }
   $('lang').onclick = () => {
     const menu = $('langmenu');

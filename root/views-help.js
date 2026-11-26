@@ -2,7 +2,7 @@
 // saber cómo funciona por dentro, con la referencia de la API.
 import { t, getLang } from './i18n.js';
 import { html, icon } from './ui.js';
-import { node, st, money, num, pct, th, crumbs, help, feeHint } from './state.js';
+import { node, st, money, num, pct, day, th, who, crumbs, help, feeHint } from './state.js';
 
 const REPO = 'https://github.com/oegea/webchain';
 const GLOSS = [['wallet', '#/wallets'], ['phrase', '#/wallets'], ['token', '#/ledger/supply'], ['fee', '#/network/costs'], ['app', '#/apps'], ['name', '#/names'],
@@ -13,6 +13,8 @@ const API = [
   ['GET', 'resolve/<nombre>', 'resolve'], ['GET', 'domain/<dominio>', 'domain'], ['GET', 'blocks?limit=&before=', 'blocks'], ['GET', 'block/<n>', 'block'],
   ['GET', 'tx/<huella>', 'tx'], ['GET', 'activity?address=|service=', 'activity'], ['GET', 'ledger?account=&before=', 'ledger'], ['POST', 'tx', 'send'],
 ];
+// Las páginas de consulta comparten una barra: ayuda, cómo funciona por dentro, crear una app y la API.
+export const docTabs = (cur) => html`<div class="tabs">${[['help', 'help.title'], ['tech', 'tech.title'], ['dev', 'dev.title'], ['api', 'api.title']].map(([id, key]) => html`<a href="#/${id}" class="${id === cur ? 'on' : ''}">${t(key)}</a>`)}</div>`;
 const sec = (n, title, body) => html`<section class="doc"><h2><span class="n">${n}</span>${title}</h2>${body}</section>`;
 const li = (prefix, n, vars) => html`<ul class="list">${Array.from({ length: n }, (_, i) => html`<li>${th(`${prefix}.${i + 1}`, vars)}</li>`)}</ul>`;
 
@@ -20,6 +22,7 @@ export const views = {
   async help() {
     const S = st.S;
     return html`
+      ${docTabs('help')}
       <h1>${t('help.title')}</h1><p class="lead">${t('help.lead')}</p>
       ${sec(1, t('help.basics'), html`<div class="steps3">${[1, 2, 3].map((n) => html`<div class="card"><span class="n">${n}</span><b>${t(`welcome.step.${n}.title`)}</b><p>${t(`welcome.step.${n}.text`, { n: num(S.validators.length) })}</p></div>`)}</div>`)}
       ${sec(2, t('help.words'), html`<p class="hint">${t('help.words.hint')}</p>
@@ -64,10 +67,19 @@ export const views = {
     const cite = (key) => html`<p class="cite">${t(key)}</p>`;
     const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
     const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
+    const [stmt, nodes] = await Promise.all([node.get('stmt:' + S.node, 'root'), node.get('validators', 'root')]);
+    const mine = st.active && st.active.address in (nodes ?? {}) ? st.active.address : null; // la wallet activa es la de un nodo
+    const myStmt = mine && mine !== S.node ? await node.get('stmt:' + mine, 'root') : stmt;
+    const statement = html`${stmt ? html`<section class="card opstmt" id="legal-op">
+        <div class="row"><b>${t('legal.op.title')}</b><span class="grow"></span>${who(S.node)}<small>${day(stmt.time)}</small></div>
+        <div class="stmt">${stmt.text.split(/\n\s*\n/).map((par) => html`<p>${par.trim()}</p>`)}</div>
+        <small class="hint">${t('legal.op.note')}</small></section>` : ''}
+      ${mine ? html`<div class="card tip">${icon('edit')}<span>${t(myStmt ? 'legal.op.yours' : 'legal.op.none')}</span><button type="button" class="ghost small" data-act="statement" data-node="${mine}">${t('legal.op.edit')}</button></div>` : ''}`;
     return html`<div class="legal">
       <h1>${t('legal.title')}</h1><p class="lead">${t('legal.lead')}</p>
       ${getLang() === 'es' ? '' : html`<p class="cite">${t('legal.lang_note')}</p>`}
       <div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/legal" data-scroll="legal-${id}">${i + 1}. ${t(`legal.${id}.title`)}</a>`)}</div>
+      ${statement}
 
       <section class="doc" id="legal-what"><h2><span class="n">1</span>${t('legal.what.title')}</h2>${ps('legal.what', 4)}</section>
 
@@ -106,7 +118,7 @@ export const views = {
     const S = st.S;
     const adr = (n, label) => html`<a href="${REPO}/blob/main/docs/adr/${n}.md" target="_blank" rel="noopener">${label}</a>`;
     return html`
-      ${crumbs([[t('help.title'), '#/help'], [t('tech.title')]])}
+      ${docTabs('tech')}
       <h1>${t('tech.title')}</h1><p class="lead">${t('tech.lead')}</p>
       ${sec(1, t('tech.parts'), html`<p>${t('tech.parts.1')}</p>
         <div class="card flush"><table class="ref"><tr><td><b>${t('tech.kernel')}</b></td><td class="wrap">${t('tech.kernel.d')}</td></tr>

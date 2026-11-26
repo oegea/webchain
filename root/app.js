@@ -12,8 +12,9 @@ import { views as network } from './views-network.js';
 import { views as dev } from './views-dev.js';
 import { views as helpViews } from './views-help.js';
 import { views as findViews } from './views-find.js';
+import { views as apiViews } from './views-api.js';
 
-const views = { ...home, ...ledger, ...network, ...dev, ...helpViews, ...findViews };
+const views = { ...home, ...ledger, ...network, ...dev, ...helpViews, ...findViews, ...apiViews };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
@@ -171,7 +172,7 @@ const blogHref = (hash = '') => `/blog/?lang=${getLang()}${prefs.get('wc.theme')
 window.blogHref = blogHref;
 const READING = new Set(['dev', 'legal', 'help', 'tech', 'about']);
 const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', about: 'about.title', legal: 'legal.title', find: 'find.title', api: 'api.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a[data-nav]')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
@@ -180,6 +181,9 @@ function paintChrome(view = paintChrome.view) {
   $('#pulse').title = t('chrome.pulse');
   $('#find').innerHTML = out(icon('search'));
   $('#find').title = t('find.title');
+  $('#helpbtn').innerHTML = out(icon('help'));
+  $('#helpbtn').title = t('help.title');
+  $('#helpbtn').classList.toggle('on', ['help', 'tech', 'api', 'dev'].includes(view));
   $('#lang').textContent = getLang().toUpperCase();
   $('#lang').title = t('chrome.lang');
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
@@ -189,8 +193,7 @@ function paintChrome(view = paintChrome.view) {
   if (news) $('#nav').insertAdjacentHTML('beforeend', out(html`<a href="${blogHref()}" id="navnews">${t('foot.news')}</a>`));
   if (news === undefined) { news = false; node.api('resolve/blog').then((r) => { news = !!r.service && !r.hidden; if (news) paintChrome(); }).catch(() => {}); }
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    <a href="#/about">${t('about.title')}</a><a href="#/legal">${t('legal.title')}</a><a href="#/help">${t('help.title')}</a><a href="#/tech">${t('tech.title')}</a><a href="#/ledger">${t('nav.ledger')}</a><a href="#/dev">${t('dev.title')}</a><a href="#/network/gov">${t('network.tab.gov')}</a>
-    <a href="/_/api/status" target="_blank" rel="noopener">API</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
+    <a href="#/legal">${t('legal.title')}</a><a href="#/about">${t('about.title')}</a><a href="#/api">${t('api.title')}</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');
   const me = st.active;

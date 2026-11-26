@@ -456,6 +456,23 @@ try {
   await p.go(BASE + '/#/');
   log('portada del root, última noticia: ' + (await p.text('a.newsline')).replace(/\s+/g, ' ') + ' → ' + (await p.ev(`document.querySelector('a.newsline').getAttribute('href')`)));
 
+  // 10d · Pie reducido, ayuda en la cabecera, explorador de la API y declaración del operador en la página legal
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#foot a') && document.querySelector('#helpbtn svg')`, 'pie y ayuda');
+  log('pie: ' + (await p.ev(`[...document.querySelectorAll('#foot a')].map((a) => a.innerText).join(' · ')`)) + ' · ayuda en la cabecera: ' + (await p.ev(`document.querySelector('#helpbtn').getAttribute('href')`)));
+  if ((await p.ev(`document.querySelectorAll('#foot a').length`)) !== 4 || (await p.ev(`document.querySelector('#foot a').getAttribute('href')`)) !== '#/legal') throw new Error('el pie no empieza por Legal o tiene enlaces de más');
+  await p.click('#helpbtn'); await p.until(`location.hash === '#/help' && document.querySelector('.tabs a.on')`, 'ayuda con pestañas');
+  log('pestañas de consulta: ' + (await p.ev(`[...document.querySelectorAll('.tabs a')].map((a) => a.innerText).join(', ')`)));
+  await p.go(BASE + '/#/api'); await p.until(`document.querySelectorAll('#endpoints .ep').length >= 16`, 'explorador de la API'); await p.shot('S01-api');
+  await p.ev(`(() => { const ep = [...document.querySelectorAll('#endpoints .ep')].find((e) => e.dataset.path === 'account/{wallet}'); ep.open = true; ep.querySelector('[data-act=tryApi]').click(); })()`);
+  await p.until(`[...document.querySelectorAll('.epout')].some((o) => !o.hidden && o.textContent.includes('"balance"'))`, 'respuesta de la API'); await p.shot('S02-api-respuesta');
+  log('API: ' + (await p.ev(`document.querySelectorAll('#endpoints .ep').length`)) + ' peticiones · al probar account: ' + (await p.ev(`[...document.querySelectorAll('.epout')].find((o) => !o.hidden).textContent.split('\\n')[0]`)) + ' · ' + (await p.ev(`[...document.querySelectorAll('.epurl')].find((o) => o.textContent).textContent.replace(/w[0-9a-f]{60,}/, 'w…')`)));
+  // El operador del nodo publica su declaración (con la wallet del nodo, desde la terminal) y aparece lo primero en Legal.
+  cli('a', 'transfer', JSON.parse(fs.readFileSync(`${dirOf('a')}/node.json`)).address, '1');
+  cli('a', 'statement', `${REPO}/docs/legal/declaracion-operador-es.txt`);
+  await p.go(BASE + '/#/legal'); await p.until(`document.querySelector('#legal-op .stmt p')`, 'declaración del operador en Legal'); await p.shot('S03-legal-operador');
+  log('declaración del operador: ' + (await p.ev(`document.querySelector('#legal-op .row').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`document.querySelectorAll('#legal-op .stmt p').length`)) + ' párrafos · empieza: ' + (await p.ev(`document.querySelector('#legal-op .stmt p:nth-child(2)').innerText.slice(0, 90)`)) + ' · va antes del apartado 1: ' + (await p.ev(`!!(document.querySelector('#legal-op').compareDocumentPosition(document.querySelector('#legal-what')) & 4)`)));
+  if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('la página legal desborda con la declaración');
+
   // 11 · Idioma y tema
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');
   await p.click('#lang'); await p.until(`document.querySelectorAll('#langmenu [data-lang]').length >= 2`, 'lista de idiomas'); await p.shot('L11a-idiomas');
