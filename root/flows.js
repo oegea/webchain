@@ -65,7 +65,7 @@ export async function tx(service, method, args, blob) {
   const w = await ensureActive();
   // Durante una parada de emergencia la red solo admite operaciones de gobierno: no se envía nada más, para no
   // pagar la comisión de una operación que se rechazaría.
-  if (st.S.halt?.until > Date.now() && !(service === 'root' && ['propose', 'vote', 'close'].includes(method))) throw new Error(t('err.halted'));
+  if (st.S.halt?.until > Date.now() && !(service === 'root' && ['propose', 'vote', 'close', 'report'].includes(method))) throw new Error(t('err.halted'));
   closeDialog();
   note('busy', t('tx.confirming'));
   let res;
