@@ -28,7 +28,7 @@ const dirOf = (n) => `${S}/ui/${n}`;
 const cli = (n, ...args) => execFileSync('node', [BIN, '--dir', dirOf(n), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const startNode = (n) => procs.push(spawn('node', [BIN, 'start', '--dir', dirOf(n)], { stdio: 'ignore' }));
 const up = async (port) => { for (let i = 0; i < 100; i++) { if (await fetch(`http://localhost:${port}/_/api/status`).then((r) => r.ok, () => false)) return; await sleep(200); } throw new Error('el nodo no arranca en el puerto ' + port); };
-cli('a', 'init', '--port', String(PORT)); startNode('a'); await up(PORT);
+cli('a', 'init', '--port', String(PORT), '--supply', '1001000000', '--stake', '1000000'); startNode('a'); await up(PORT);
 for (const [n, port] of [['b', PORT + 1], ['c', PORT + 2]]) { cli(n, 'join', BASE, '--port', String(port)); startNode(n); await up(port); }
 for (const n of ['b', 'c']) cli('a', 'stake', JSON.parse(fs.readFileSync(`${dirOf(n)}/node.json`)).address, '1000000');
 

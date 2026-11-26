@@ -46,7 +46,7 @@ async function load(label, txs) {
 
 try {
   const [A, ...rest] = nodes;
-  cli(A, 'init', '--port', String(A.port));
+  cli(A, 'init', '--port', String(A.port), '--supply', '1001000000', '--stake', '1000000');
   await start(A);
   for (const n of rest) { cli(n, 'join', A.url, '--port', String(n.port)); await start(n); }
   await until(async () => (await Promise.all(nodes.map(status))).every((s) => s.peers.length === 3), 'pares');

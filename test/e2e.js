@@ -75,7 +75,7 @@ async function main() {
   const root = (...args) => cli(A, ...args); // la wallet fundadora vive en el directorio de A
 
   step('Red nueva con un nodo, y tres nodos más que se unen');
-  cli(A, 'init', '--port', String(A.port));
+  cli(A, 'init', '--port', String(A.port), '--supply', '1001000000', '--stake', '1000000'); // la prueba fija su reparto: no depende del de fábrica
   // Para probar dominios propios sin DNS real: el nodo A tiene fijado el registro TXT de un dominio de prueba.
   const founderAddress = JSON.parse(fs.readFileSync(path.join(A.dir, 'wallets', 'founder.json'), 'utf8')).address;
   const confA = path.join(A.dir, 'config.json');

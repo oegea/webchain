@@ -5,6 +5,7 @@ import { Kernel, voteBody } from '../src/kernel.js';
 import { runLogic } from '../src/vm.js';
 import { newWallet, sign, signTx } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
+import { DEFAULT_PARAMS } from '../src/params.js';
 
 const ok = (s) => console.log(`  ✓ ${s}`);
 const ctx = { sender: null, time: 1_700_000_000_000, height: 1, proposer: null, tx: 'ab'.repeat(32), seed: 'cd'.repeat(32), store: 's', stores: ['s'] };
@@ -53,7 +54,7 @@ console.log('\n▸ Renovación automática de nombres');
 const DAY = 86_400_000;
 const owner = newWallet(), node = newWallet(), other = newWallet();
 const T0 = 1_800_000_000_000;
-const k = new Kernel({ chain: 'test', time: T0, founder: owner.address, alloc: { [owner.address]: 1e12, [other.address]: 1e12 }, validators: { [node.address]: 1e12 }, rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64') });
+const k = new Kernel({ chain: 'test', time: T0, founder: owner.address, params: { ...DEFAULT_PARAMS, minStake: 1000 * 1_000_000, rewardBps: 500, unstakeDays: 3 }, alloc: { [owner.address]: 1e12, [other.address]: 1e12 }, validators: { [node.address]: 1e12 }, rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64') });
 const nonces = new Map();
 const call = (w, method, args) => { const n = (nonces.get(w.address) ?? 0) + 1; nonces.set(w.address, n); return signTx('test', { service: 'root', method, args, nonce: n }, w); };
 let lastExec;

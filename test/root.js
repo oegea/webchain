@@ -10,6 +10,8 @@ import { LOGIC } from '../root/dev-examples.js';
 
 const ok = (s) => console.log(`  ✓ ${s}`);
 const U = 1_000_000;
+// Estas pruebas fijan los ajustes con que trabajan, para no depender de los valores de fábrica de una red nueva.
+const PARAMS = { ...DEFAULT_PARAMS, minStake: 1000 * U, rewardBps: 500, unstakeDays: 3 };
 const ROOT_ZIP = zipDir(fileURLToPath(new URL('../root', import.meta.url)));
 const CLUB = zipDir(fileURLToPath(new URL('../examples/club', import.meta.url)));
 const GUESTBOOK = zipDir(fileURLToPath(new URL('../examples/guestbook', import.meta.url)));
@@ -20,7 +22,7 @@ function net({ token, without } = {}) {
   const founder = newWallet(), node = newWallet();
   // "without": simula una red nacida antes de que existiera ese ajuste.
   const drop = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== without));
-  const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, token, ...(without ? { params: drop(DEFAULT_PARAMS), meta: drop(PARAMS_META) } : {}), alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
+  const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, token, ...(without ? { params: drop(PARAMS), meta: drop(PARAMS_META) } : { params: PARAMS }), alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
   const nonces = new Map();
   let now = k.time;
   let last = null;
@@ -751,7 +753,7 @@ console.log('\n▸ Gobierno por stake');
 {
   // Tres stakers: 50 % / 30 % / 20 %.
   const founder = newWallet(), ana = newWallet(), bob = newWallet(), n1 = newWallet(), nobody = newWallet();
-  const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, alloc: { [founder.address]: 100 * U, [ana.address]: 3100 * U, [bob.address]: 2100 * U, [nobody.address]: 10 * U }, validators: { [n1.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
+  const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, params: PARAMS, alloc: { [founder.address]: 100 * U, [ana.address]: 3100 * U, [bob.address]: 2100 * U, [nobody.address]: 10 * U }, validators: { [n1.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
   const nonces = new Map();
   let now = k.time;
   const call = (w, method, args = {}, { blob, after = 1000 } = {}) => {

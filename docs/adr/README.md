@@ -41,6 +41,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0031](0031-umbral-para-proponer-y-listas-de-votacion.md) | Stake mínimo para proponer según la concentración, y listas de votación navegables | Vigente |
 | [0032](0032-blog-de-novedades.md) | El blog de novedades: una app independiente gobernada por el stake, y lectura del estado de la red desde las apps | Vigente |
 | [0033](0033-declaracion-del-operador-pie-y-api.md) | Declaración legal de cada operador, pie reducido y explorador de la API | Vigente |
+| [0034](0034-valores-de-fabrica.md) | Valores de fábrica de una red nueva: cuántos tokens, cuánto stake y por qué | Vigente |
 
 ## Cómo añadir uno
 
