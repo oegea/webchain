@@ -547,7 +547,7 @@ try {
   await p.noteHas('aprobada');
   await p.until(`!document.querySelector('#haltbar').hidden && !!document.querySelector('#halt.on')`, 'la web avisa de la parada'); await p.shot('S03-parada-en-curso');
   log('parada de emergencia: «' + (await p.text('#haltbar')).replace(/\s+/g, ' ').trim() + '» · ' + (await p.ev(`document.querySelector('#halt b').innerText`)) + ' · se puede prorrogar: ' + (await p.ev(`!!document.querySelector('[data-act=proposeHaltExtend]')`)));
-  // Borrado, durante la parada: un dato guardado por una app desaparece de la red.
+  // Borrado (no depende de la parada; aquí se vota mientras dura): un dato guardado por una app desaparece de la red.
   const doomed = (await api('store/' + storeId)).items[0].key;
   await p.click('[data-act=proposeErase]'); await p.dlgTitle('Proponer el borrado de un contenido'); await p.shot('S03b-borrado');
   await p.dlg({ kind: 'record', id: storeId, key: doomed, reason: 'El dato contiene información personal de un tercero publicada sin su consentimiento, y debe eliminarse de todos los nodos.' });

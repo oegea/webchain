@@ -75,7 +75,9 @@ mayoría del 80 % es eliminar contenido de apps; con ese porcentaje ya podría c
 
 Propuesta `erase { targets, category, reason }`:
 
-- solo se propone y se vota durante una parada; fuera de ella caduca;
+- se propone en cualquier momento y se vota durante el mismo plazo que una retirada (`flagDays`). En la primera
+  versión exigía una parada de emergencia en curso; se desvinculó para poder actuar deprisa sin detener la red
+  ([0035](0035-parada-de-emergencia.md), «Revisión»);
 - se aprueba con el 80 % del stake;
 - motivo de 80 a 1.200 caracteres, público y permanente;
 - objetivos: `service` (el código de una app, con su nombre e icono, que van en el zip), `record` (un dato) o

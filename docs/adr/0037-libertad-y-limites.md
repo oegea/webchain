@@ -23,8 +23,14 @@ ante su jurisdicción. Una red que no pudiera moderarse sería, en sus palabras,
 1. **Inamovible:** la contabilidad. No se crean tokens falsos, no se reescribe el libro, no se borran
    transferencias, votos ni decisiones. Lo impone el núcleo.
 2. **Nivel de nodo:** cada operador puede dejar de servir un contenido para cumplir la ley de su país.
-3. **Nivel de red:** más de dos tercios del stake retiran lo que va contra las normas de la red.
-4. **Emergencia:** parada y borrado irreversible, con el 80 %, para lo más grave.
+3. **Nivel de red:** más de dos tercios del stake retiran un contenido de todos los nodos. No solo lo que va
+   contra las normas de la red: también para atender a una autoridad o retirar un material claramente ilícito o
+   lesivo. Una petición puede fundarse en la ley de un solo país; nadie está obligado a votar a favor, pero el
+   criterio de origen es atender las solicitudes lícitas, pertinentes y fundadas, y lo aprobado obliga a todos
+   los nodos, estén donde estén.
+4. **Borrado:** irreversible, con el 80 %, para lo más grave. No requiere parar la red.
+
+Aparte, la **parada de emergencia** protege a la propia red ante incidencias técnicas o de seguridad.
 
 ### Leyes que no coinciden
 

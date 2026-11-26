@@ -451,11 +451,11 @@ export const acts = {
   },
   async proposeHalt() {
     await ensureActive();
-    const p = st.S.params, vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
+    const p = st.S.params, vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, factor: p.haltCooldownFactor ?? 3 };
     const v = await ask({
       title: t('halt.ask.title'), text: t('halt.ask.text', vars), ok: t('halt.ask.ok'),
       fields: [
-        { name: 'category', label: t('mod.category'), type: 'select', value: 'illegal', options: ['illegal', 'fraud', 'personal', 'other'].map((c) => [c, t('mod.cat.' + c)]) },
+        { name: 'category', label: t('mod.category'), type: 'select', value: 'other', options: ['other', 'illegal', 'fraud', 'personal'].map((c) => [c, t('mod.cat.' + c)]) },
         { name: 'reason', label: t('halt.reason'), type: 'textarea', rows: 6, placeholder: t('halt.reason.placeholder'), hint: t('halt.reason.hint') },
       ],
       validate: (x) => (x.reason.trim().length < 80 || x.reason.length > 1200 ? t('err.bad_halt_reason') : null),
@@ -484,7 +484,7 @@ export const acts = {
   },
   async proposeHaltExtend() {
     await ensureActive();
-    const p = st.S.params, vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
+    const p = st.S.params, vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, factor: p.haltCooldownFactor ?? 3 };
     const v = await ask({
       title: t('halt.extend.title', vars), text: t('halt.extend.text', vars), ok: t('halt.extend.ok'),
       fields: [{ name: 'reason', label: t('halt.reason'), type: 'textarea', rows: 6, placeholder: t('halt.extend.placeholder'), hint: t('halt.reason.hint') }],

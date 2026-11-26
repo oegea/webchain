@@ -96,16 +96,15 @@ export const views = {
         <h2>${t('halt.title')}</h2>
         ${(() => {
           // La parada de emergencia: en curso, en espera obligada tras la última, o disponible.
-          const h = S.halt, now = Date.now(), free = h ? h.until + (p.haltCooldownHours ?? 24) * 3600000 : 0;
-          const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
+          const h = S.halt, now = Date.now(), free = h ? h.until + (h.until - h.since) * (p.haltCooldownFactor ?? 3) : 0;
+          const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, factor: p.haltCooldownFactor ?? 3 };
           const state = h && h.until > now ? 'on' : h && free > now ? 'wait' : 'off';
           return html`<div class="card halt ${state}" id="halt">
             <div class="row">${icon('shield')}<span class="grow"><b>${t('halt.state.' + state)}</b><br><small class="hint">${state === 'on' ? th('halt.state.on.text', { date: when(h.until), id: html`<a href="#/network/gov/${h.case}">#${h.case}</a>` }) : state === 'wait' ? t('halt.state.wait.text', { date: when(free) }) : t('halt.state.off.text')}</small></span>
               ${state === 'off' ? html`<button class="ghost danger" data-act="proposeHalt" ${can ? '' : raw('disabled')}>${t('halt.propose')}</button>` : ''}
               ${state === 'on' && !h.extended ? html`<button class="ghost" data-act="proposeHaltExtend" ${can ? '' : raw('disabled')}>${t('halt.extend', vars)}</button>` : ''}
-              ${state === 'on' && h.extended ? html`<span class="tag">${t('halt.extended')}</span>` : ''}
-              ${state === 'on' ? html`<button class="ghost danger" data-act="proposeErase" ${can ? '' : raw('disabled')}>${t('erase.propose')}</button>` : ''}</div>
-            <ul class="list rules">${[1, 2, 3, 4].map((i) => html`<li>${t(`halt.rule${i}`, vars)}</li>`)}<li>${t('erase.rule')}</li></ul>
+              ${state === 'on' && h.extended ? html`<span class="tag">${t('halt.extended')}</span>` : ''}</div>
+            <ul class="list rules">${[1, 2, 3, 4].map((i) => html`<li>${t(`halt.rule${i}`, vars)}</li>`)}</ul>
           </div>`;
         })()}
         <h2>${t('gov.new')}</h2>
@@ -113,6 +112,7 @@ export const views = {
         <div class="options ${can ? '' : 'off'}">
           <a class="option" href="#/network/costs">${icon('gear')}<b>${t('gov.new.params')}</b><small>${t('gov.new.params.help')}</small></a>
           <button class="option" data-act="proposeToken" ${can ? '' : raw('disabled')}>${icon('tag')}<b>${t('gov.new.token')}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></button>
+          <button class="option" data-act="proposeErase" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('erase.propose')}</b><small>${t('erase.rule')}</small></button>
           <button class="option" data-act="proposeUpgrade" ${can ? '' : raw('disabled')}>${icon('up')}<b>${t('gov.new.upgrade')}</b><small>${t('gov.new.upgrade.help', { n: S.root.version })}</small></button>
         </div>
         ${help('help.threshold')}

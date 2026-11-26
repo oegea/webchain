@@ -400,7 +400,7 @@ async function main() {
   for (const n of [...all, E]) for (const f of walk(n.dir)) assert.doesNotMatch(fs.readFileSync(f, 'latin1'), /127\.0\.0\.1|::ffff:|::1\b/, `${f} contiene una dirección IP`);
   ok('ningún nodo guarda en disco direcciones IP de quienes lo visitan');
 
-  step('Borrado: durante una parada, el 80 % del stake ordena eliminar un contenido de todos los nodos');
+  step('Parada de emergencia, y borrado: el 80 % del stake ordena eliminar un contenido de todos los nodos');
   const todos = [...all, E];
   const SECRET = 'CONTENIDO-QUE-HAY-QUE-BORRAR-7c1f';
   const lesivo = await viaC.call(bob, svc, 'sign', { name: 'Bob', msg: SECRET });
@@ -417,7 +417,6 @@ async function main() {
   const ownerBefore = (await api(A, 'account/' + s.founder)).balance;
   const motivo = 'Se ha publicado en el libro de visitas un contenido gravemente lesivo, y una app que lo difunde: se pide detener la red y eliminarlos.';
   const orden = JSON.stringify({ targets: [{ kind: 'record', id: store, key: victim.key }, { kind: 'service', id: club }], category: 'illegal', reason: motivo });
-  assert.throws(() => root('propose', 'erase', orden), /parada/, 'solo se puede borrar durante una parada');
   root('propose', 'halt', JSON.stringify({ category: 'illegal', reason: motivo }));
   await converged(todos, 'parada');
   assert.equal((await viaC.call(alice, 'root', 'transfer', { to: bob.address, amount: 1 }).catch((e) => ({ receipt: { error: e.code ?? e.message } }))).receipt.error, 'halted');

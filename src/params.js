@@ -54,7 +54,7 @@ const META = {
   proposeShare: [10, 0, 100, 'gov', 'pct'],
   haltHours: [2, 1, 12, 'gov', 'int'],
   haltExtendHours: [24, 1, 72, 'gov', 'int'],
-  haltCooldownHours: [24, 1, 720, 'gov', 'int'],
+  haltCooldownFactor: [3, 1, 10, 'gov', 'int'],
   flagDays: [3, 1, 30, 'gov', 'int'],
   maxZipKb: [10_240, 16, 16_384, 'apps', 'int'],
   storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],

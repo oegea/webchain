@@ -1,6 +1,6 @@
 # 0035 · Parada de emergencia y niveles de actuación
 
-**Estado:** vigente. Amplía [0024](0024-retirada-de-contenido.md).
+**Estado:** vigente, con dos cambios posteriores (ver «Revisión» al final). Amplía [0024](0024-retirada-de-contenido.md).
 
 ## Contexto
 
@@ -83,3 +83,25 @@ advirtiendo de que puede no bastar.
 - **Aplicarla en el servicio root.** El root no ve las operaciones dirigidas a las apps; solo el núcleo puede
   rechazarlas todas.
 - **Parar también las lecturas.** Convertiría la parada en una retirada general de todo lo publicado.
+
+## Revisión: para qué es la parada y cuánto hay que esperar
+
+El autor revisó dos cosas después de usarla.
+
+**La parada deja de ser el paso previo al borrado.** Atar el borrado a una parada obligaba a detener toda la red
+para actuar contra un contenido, y retrasaba justo lo que debía ser rápido. Ahora la parada queda reservada a
+incidencias técnicas o de seguridad (un fallo que se está explotando, un ataque en curso), y el borrado se propone
+en cualquier momento ([0036](0036-borrado-de-contenido.md)).
+
+**La espera es proporcional a lo que duró.** Con una espera fija de 24 h, la mitad del stake podía parar la red
+dos horas cada día, indefinidamente. Ahora, tras cada parada, prorrogada o no, no puede proponerse otra hasta que
+pase `haltCooldownFactor` veces su duración total (3 por defecto, votable entre 1 y 10):
+
+| Parada | Espera | La red puede estar parada, como máximo |
+| --- | --- | --- |
+| 2 h | 6 h | 2 de cada 8 horas |
+| 2 h + 24 h de prórroga | 78 h | 26 de cada 104 horas |
+
+En cualquier caso, una cuarta parte del tiempo como máximo, y solo si la mitad del stake (o más de dos tercios,
+para prorrogar) lo aprueba cada vez. El ajuste `haltCooldownHours` desaparece; las redes que lo tenían lo pierden
+al actualizar el root.

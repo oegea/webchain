@@ -11,20 +11,22 @@
 //              "halt"        { category, reason }  — parada de emergencia de toda la red
 //              "halt_extend" { reason }            — prorrogar, una sola vez, la parada en curso
 //
-// Parada de emergencia. Ante un uso de especial gravedad, el stake puede detener la actividad de la red: mientras
-// dura, el núcleo rechaza toda operación que no sea de gobierno. Está pensada para no poder convertirse en un
-// bloqueo:
+// Parada de emergencia. Ante una incidencia técnica o de seguridad (un fallo que se está explotando, un ataque en
+// curso), el stake puede detener la actividad de la red: mientras dura, el núcleo rechaza toda operación que no
+// sea de gobierno. No es el camino para actuar contra un contenido: para eso están la retirada y el borrado, que
+// no necesitan parar nada. Está pensada para no poder convertirse en un bloqueo:
 //   · se aprueba con la mitad del stake (no hace falta llegar a 2/3: tiene que poder activarse rápido);
 //   · dura haltHours (2 h) y se levanta sola;
 //   · puede prorrogarse una única vez, haltExtendHours (24 h), y para eso sí hacen falta más de 2/3;
-//   · nunca es indefinida, y al terminar deben pasar haltCooldownHours (24 h) antes de poder activar otra.
+//   · nunca es indefinida, y al terminar no puede activarse otra hasta que pase haltCooldownFactor (3) veces lo
+//     que duró: 6 h tras una de 2 h, más de tres días tras una prorrogada.
 //
 //   halt   { until, since, case, extended }   la parada en curso o la última que hubo
 //
 // Borrado. Retirar un contenido impide que se sirva, pero sigue en el disco de los nodos. Para lo más grave
 // existe el borrado: los nodos eliminan el contenido de su copia y solo conservan su huella.
 //              "erase"  { targets, category, reason }
-//   · solo se puede proponer y votar durante una parada de emergencia;
+//   · se propone y se vota como una retirada, en cualquier momento, para poder actuar deprisa;
 //   · necesita el 80 % del stake a favor;
 //   · solo alcanza a contenido de apps: el código de una app ("service"), un dato ("record") o todos los datos
 //     de un almacén ("store"). Nunca a saldos, stake, votaciones ni a nada de lo que guarda el root;
@@ -116,7 +118,6 @@ function settle(p) {
 }
 
 const HOUR = 3600000;
-const halted = () => { const cur = db.get('halt'); return !!cur && ctx.time < cur.until; };
 const ERASABLE = { service: TARGETS.service, record: TARGETS.record, store: (t) => /^d[0-9a-f]{24}$/.test(t.id) };
 const erasedKey = (t) => `erased:${t.kind}:${t.id}${t.kind === 'record' ? ':' + t.key : ''}`;
 function checkErase(d) {
@@ -132,7 +133,7 @@ function haltAllowed() {
   const cur = db.get('halt');
   if (!cur) return;
   if (ctx.time < cur.until) fail('already_halted', { until: cur.until });
-  const free = cur.until + (params().haltCooldownHours ?? 24) * HOUR;
+  const free = cur.until + (cur.until - cur.since) * (params().haltCooldownFactor ?? 3);
   if (ctx.time < free) fail('halt_cooldown', { until: free });
 }
 function checkHalt(d, withCategory) {
@@ -143,7 +144,6 @@ function checkHalt(d, withCategory) {
 
 function apply(p) {
   if (p.kind === 'erase') {
-    if (!halted()) fail('not_halted');
     for (const t of p.data.targets) {
       db.set(erasedKey(t), { case: p.id, time: ctx.time });
       if (t.kind !== 'store') db.set(hiddenKey(t), { case: p.id, time: ctx.time }); // además, deja de servirse
@@ -188,7 +188,7 @@ function apply(p) {
 
 // Anota el voto, recuenta con el stake actual de cada votante y, si se alcanza el umbral, aplica el cambio.
 function cast(p, yes) {
-  if (ctx.time > p.expires || (p.kind === 'erase' && !halted())) { // un borrado solo se vota durante la parada
+  if (ctx.time > p.expires) {
     p.status = 'expired';
   } else {
     p.votes[ctx.sender] = yes;
@@ -220,7 +220,7 @@ export function propose({ kind, data }) {
   else if (kind === 'token') { data = checkToken(data); before = { name: db.get('token').name, symbol: db.get('token').symbol }; }
   else if (kind === 'upgrade') data = { codeHash: data.codeHash, size: data.size }; // el núcleo ya validó el zip
   else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
-  else if (kind === 'erase') { if (!halted()) fail('not_halted'); data = checkErase(data); }
+  else if (kind === 'erase') data = checkErase(data);
   else if (kind === 'halt_extend') {
     const cur = db.get('halt');
     if (!cur || ctx.time >= cur.until) fail('not_halted');
@@ -234,7 +234,7 @@ export function propose({ kind, data }) {
   } else fail('bad_proposal');
   const id = db.get('gov:next') ?? 1;
   db.set('gov:next', id + 1);
-  const days = kind === 'halt' || kind === 'erase' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
+  const days = kind === 'erase' ? (params().flagDays ?? 3) : kind === 'halt' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
   const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
   if (power(ctx.sender) > 0) return cast(p, true); // quien propone con stake, vota a favor
   db.set('prop:' + id, p);

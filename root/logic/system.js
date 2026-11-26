@@ -26,14 +26,17 @@ const ADDED_PARAMS = {
   proposeShare: { def: 10, min: 0, max: 100, group: 'gov', kind: 'pct' },
   haltHours: { def: 2, min: 1, max: 12, group: 'gov', kind: 'int' },
   haltExtendHours: { def: 24, min: 1, max: 72, group: 'gov', kind: 'int' },
-  haltCooldownHours: { def: 24, min: 1, max: 720, group: 'gov', kind: 'int' },
+  haltCooldownFactor: { def: 3, min: 1, max: 10, group: 'gov', kind: 'int' },
 };
+const REMOVED_PARAMS = ['haltCooldownHours']; // sustituido por haltCooldownFactor
 function migrate() {
   const meta = db.get('params_meta');
   const missing = Object.keys(ADDED_PARAMS).filter((k) => !meta[k]);
-  if (!missing.length) return;
+  const gone = REMOVED_PARAMS.filter((k) => meta[k]);
+  if (!missing.length && !gone.length) return;
   const p = { ...params() };
   for (const k of missing) { meta[k] = ADDED_PARAMS[k]; p[k] = ADDED_PARAMS[k].def; }
+  for (const k of gone) { delete meta[k]; delete p[k]; }
   db.set('params_meta', meta);
   db.set('params', p);
 }

@@ -101,7 +101,7 @@ export const views = {
         <ol class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.takedown.li${i}`, { deposit: money(S.params.reportDeposit ?? 1000000), days: S.params.flagDays ?? 3 })}</li>`)}</ol>
         ${ps('legal.takedown.more', 3)}
         <h3 id="legal-levels">${t('legal.act.title')}</h3><p>${t('legal.act.0')}</p><p>${th('legal.act.why', { link: html`<a href="#/principles">${t('prin.title')}</a>` })}</p>
-        ${[1, 2, 3, 4].map((i) => html`<h4>${i}. ${t(`legal.act.${i}.title`)}</h4><p>${t(`legal.act.${i}.text`, { hours: S.params.haltHours ?? 2, extend: S.params.haltExtendHours ?? 24, wait: S.params.haltCooldownHours ?? 24, days: S.params.flagDays ?? 3 })}</p>`)}
+        ${[1, 2, 4, 3].map((i, n) => html`<h4>${n + 1}. ${t(`legal.act.${i}.title`)}</h4><p>${t(`legal.act.${i}.text`, { hours: S.params.haltHours ?? 2, extend: S.params.haltExtendHours ?? 24, factor: S.params.haltCooldownFactor ?? 3, days: S.params.flagDays ?? 3 })}</p>`)}
         <p>${t('legal.act.limits')}</p>
         ${cite('legal.takedown.cite')}
         <div class="cta"><a class="btn primary" href="#/network/mod">${t('legal.takedown.cta')}</a><a class="btn" href="${REPO}/issues" target="_blank" rel="noopener">${t('legal.takedown.contact')}</a></div></section>
@@ -123,14 +123,14 @@ export const views = {
   // La posición del proyecto sobre la libertad de expresión y sobre sus límites.
   async principles() {
     const S = st.S, p = S.params;
-    const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
+    const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, factor: p.haltCooldownFactor ?? 3 };
     return html`
       ${docTabs('principles')}
       <h1>${t('prin.title')}</h1><p class="lead">${t('prin.lead')}</p>
       ${sec(1, t('prin.side'), ps('prin.side', 3))}
       ${sec(2, t('prin.why'), html`<p>${t('prin.why.0')}</p><ol class="list">${[1, 2, 3].map((i) => html`<li>${t(`prin.why.li${i}`)}</li>`)}</ol><p>${t('prin.why.end')}</p>`)}
       ${sec(3, t('prin.never'), ps('prin.never', 2))}
-      ${sec(4, t('prin.levels'), html`<p>${t('prin.levels.0')}</p><ol class="list">${[1, 2, 3, 4].map((i) => html`<li><b>${t(`legal.act.${i}.title`)}.</b> ${t(`prin.levels.li${i}`, vars)}</li>`)}</ol>
+      ${sec(4, t('prin.levels'), html`<p>${t('prin.levels.0')}</p><ol class="list">${[1, 2, 4, 3].map((i) => html`<li><b>${t(`legal.act.${i}.title`)}.</b> ${t(`prin.levels.li${i}`, vars)}</li>`)}</ol>
         <div class="cta"><a class="btn" href="#/legal">${t('prin.levels.more')}</a><a class="btn" href="#/network/mod">${t('legal.takedown.cta')}</a></div>`)}
       ${sec(5, t('prin.laws'), ps('prin.laws', 3))}
       ${sec(6, t('prin.lines'), ps('prin.lines', 2))}

@@ -419,10 +419,31 @@ console.log('\n▸ Parada de emergencia');
   assert.equal(call(user, 'transfer', { to: founder.address, amount: 1 }, { after: 25 * H }).error, 'halted');
   assert.equal(call(user, 'transfer', { to: founder.address, amount: 1 }, { after: 2 * H }).ok, true, 'pasado el plazo, la red vuelve a funcionar sin que nadie haga nada');
   // Y no se puede volver a parar hasta que pase el lapso.
+  // Y no se puede volver a parar hasta que pase el triple de lo que duró: fueron 26 h, así que 78 h.
   r = call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } });
   assert.equal(r.error, 'halt_cooldown');
-  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } }, { after: 24 * H }).ok, true);
-  ok('la mitad del stake para la red 2 h; solo sigue el gobierno; se prorroga una vez con 2/3; se levanta sola y exige un lapso antes de otra');
+  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } }, { after: 70 * H }).error, 'halt_cooldown', 'a las 72 h de terminar, todavía no');
+  r = call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason } }, { after: 7 * H });
+  assert.equal(r.ok, true, 'pasadas 78 h, sí');
+  // Una parada sin prorrogar (2 h) obliga a esperar solo 6 h.
+  assert.equal(call(small, 'vote', { id: r.result.id, yes: true }).result.status, 'passed');
+  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason } }, { after: 7 * H }).error, 'halt_cooldown', '2 h de parada + 5 h: aún no');
+  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason } }, { after: 2 * H }).ok, true, '2 h de parada + 6 h de espera: ya se puede');
+  // El borrado no depende de la parada: se propone en cualquier momento y exige el 80 %.
+  {
+    const { founder: f2, node: n2, call: c2, get: g2 } = net();
+    const other = newWallet();
+    c2(f2, 'transfer', { to: other.address, amount: 3000 * U });
+    c2(other, 'stake', { node: n2.address, amount: 2100 * U }); // fundador 10.000 · other 2.100 → 82,6 % y 17,4 %
+    const store = 'd' + 'ab'.repeat(12);
+    let e = c2(other, 'propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: store, key: 'x' }], category: 'illegal', reason } });
+    assert.deepEqual([e.ok, e.result.status], [true, 'open'], 'se puede proponer sin parar la red; con el 17 % no basta');
+    assert.equal(c2(f2, 'vote', { id: e.result.id, yes: true }).result.status, 'passed', 'con más del 80 %, se aprueba');
+    assert.ok(g2(`erased:record:${store}:x`));
+    assert.equal(c2(f2, 'propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'root', key: 'bal:x' }], category: 'illegal', reason } }).error, 'bad_erase', 'lo del root no se puede borrar');
+    assert.equal(c2(f2, 'propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: store, key: 'x' }], category: 'illegal', reason: 'corto' } }).error, 'bad_halt_reason');
+  }
+  ok('la mitad del stake para la red 2 h; se prorroga una vez con 2/3; se levanta sola; la espera es el triple de lo que duró. El borrado va aparte, con el 80 %');
 }
 
 console.log('\n▸ Retirada de contenido');
