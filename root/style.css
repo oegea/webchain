@@ -682,3 +682,13 @@ pre.epout { max-height: 420px; overflow: auto; margin-top: 12px; font-size: 12.5
 .welcome .biglogo { display: block; width: 76px; height: 76px; margin: 0 auto 22px; background: url('/logo.svg') center / contain no-repeat; filter: drop-shadow(0 14px 30px color-mix(in srgb, var(--accent) 40%, transparent)); animation: rise .6s var(--ease) both; }
 
 main :is(.steps3, .nodes, .apps, .tiles, .howto, #posts, #props, #endpoints) > .card + .card { margin-top: 0; }
+
+/* ── Parada de emergencia ── */
+#haltbar { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 16px; background: color-mix(in srgb, var(--danger, #d9304f) 14%, var(--bg)); border-bottom: 1px solid color-mix(in srgb, var(--danger, #d9304f) 40%, transparent); font-size: 14px; }
+#haltbar[hidden] { display: none; }
+#haltbar svg { flex: none; color: var(--danger, #d9304f); }
+.card.halt .row { align-items: center; gap: 12px; }
+.card.halt .row > svg { flex: none; color: var(--muted); }
+.card.halt.on { border-color: color-mix(in srgb, var(--danger, #d9304f) 55%, transparent); }
+.card.halt.on .row > svg { color: var(--danger, #d9304f); }
+.card.halt ul.rules { margin: 14px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.65; }

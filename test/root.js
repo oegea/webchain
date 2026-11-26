@@ -378,6 +378,53 @@ console.log('\n▸ Declaración legal del operador de un nodo');
   ok('solo la wallet de un nodo publica su declaración, en una o varias partes; puede cambiarla y retirarla');
 }
 
+console.log('\n▸ Parada de emergencia');
+{
+  const { k, founder, node, call, get } = net();
+  const half = newWallet(), small = newWallet(), user = newWallet();
+  call(founder, 'transfer', { to: half.address, amount: 6000 * U });
+  call(founder, 'transfer', { to: small.address, amount: 100 * U });
+  call(founder, 'transfer', { to: user.address, amount: 10 * U });
+  call(half, 'stake', { node: node.address, amount: 5000 * U }); // fundador 5000 · half 5000
+  call(small, 'stake', { node: node.address, amount: 20 * U });
+  const reason = 'Se está difundiendo a través de una app material gravemente lesivo y hay que detener la actividad mientras se retira.';
+  const H = 3_600_000;
+  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason: 'porque sí' } }).error, 'bad_halt_reason', 'una parada exige un motivo desarrollado');
+  assert.equal(call(small, 'propose', { kind: 'halt', data: { category: 'illegal', reason } }).error, 'not_enough_stake', 'no la propone cualquiera');
+  assert.equal(call(user, 'propose', { kind: 'halt_extend', data: { reason } }).error, 'not_staker');
+  assert.equal(call(founder, 'propose', { kind: 'halt_extend', data: { reason } }).error, 'not_halted');
+  let r = call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } });
+  assert.equal(r.result.status, 'open', 'con el 49,9 % no basta');
+  assert.equal(call(user, 'transfer', { to: founder.address, amount: 1 }).ok, true, 'proponer la parada no para nada');
+  r = call(small, 'vote', { id: r.result.id, yes: true });
+  assert.equal(r.result.status, 'passed', 'con la mitad del stake, se activa');
+  const until = get('halt').until;
+  // Mientras dura: nada salvo gobierno, en el root y en cualquier app.
+  r = call(user, 'transfer', { to: founder.address, amount: 1 });
+  assert.deepEqual([r.ok, r.error, r.detail.until], [false, 'halted', until]);
+  assert.equal(call(founder, 'stake', { node: node.address, amount: 10 * U }).error, 'halted');
+  assert.equal(call(user, 'name_rent', { name: 'durante-la-parada', days: 1 }).error, 'halted');
+  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } }).error, 'already_halted');
+  // El gobierno sigue: se puede pedir y aprobar una retirada de contenido en plena parada.
+  r = call(founder, 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'algo' }], category: 'illegal', reason: 'Contenido lesivo que motiva la parada.' } });
+  assert.equal(r.ok, true);
+  assert.equal(call(half, 'vote', { id: r.result.id, yes: true }).result.status, 'passed');
+  // Prórroga: una sola vez, y con más de 2/3.
+  r = call(founder, 'propose', { kind: 'halt_extend', data: { reason } });
+  assert.equal(r.result.status, 'open', 'la mitad no basta para prorrogar');
+  assert.equal(call(half, 'vote', { id: r.result.id, yes: true }).result.status, 'passed');
+  assert.deepEqual([get('halt').until - until, get('halt').extended], [24 * H, true]);
+  assert.equal(call(founder, 'propose', { kind: 'halt_extend', data: { reason } }).error, 'already_extended', 'nunca es indefinida');
+  // Se levanta sola.
+  assert.equal(call(user, 'transfer', { to: founder.address, amount: 1 }, { after: 25 * H }).error, 'halted');
+  assert.equal(call(user, 'transfer', { to: founder.address, amount: 1 }, { after: 2 * H }).ok, true, 'pasado el plazo, la red vuelve a funcionar sin que nadie haga nada');
+  // Y no se puede volver a parar hasta que pase el lapso.
+  r = call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } });
+  assert.equal(r.error, 'halt_cooldown');
+  assert.equal(call(founder, 'propose', { kind: 'halt', data: { category: 'illegal', reason } }, { after: 24 * H }).ok, true);
+  ok('la mitad del stake para la red 2 h; solo sigue el gobierno; se prorroga una vez con 2/3; se levanta sola y exige un lapso antes de otra');
+}
+
 console.log('\n▸ Retirada de contenido');
 {
   const { k, founder, call, get, moves } = net();

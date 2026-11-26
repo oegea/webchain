@@ -15,7 +15,7 @@ const targetItem = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}<
 const caseTitle = (p) => (p.kind === 'params' ? t('gov.title.params', { n: Object.keys(p.data).length })
   : p.kind === 'token' ? t('gov.title.token', { name: p.data.name, symbol: p.data.symbol })
     : p.kind === 'upgrade' ? t('gov.title.upgrade')
-      : t('gov.title.' + p.kind, { n: p.data.targets.length }));
+      : t('gov.title.' + p.kind, { n: p.data.targets?.length }));
 
 // Una propuesta o una petición de retirada: qué se pide, cómo va la votación y qué puedes hacer tú.
 // "open": si se muestra desplegada (en la lista, solo las que siguen en votación).
@@ -24,7 +24,8 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
   const total = p.status === 'open' ? st.S.supply.staked : p.total;
   const yes = total ? (p.yes / total) * 100 : 0;
   const no = total ? (p.no / total) * 100 : 0;
-  const left = Math.max(0, 200 / 3 - yes);
+  const needs = p.kind === 'halt' ? 50 : 200 / 3; // la parada de emergencia se activa con la mitad del stake
+  const left = Math.max(0, needs - yes);
   const late = p.status === 'open' && Date.now() > p.expires;
   const mine = me ? p.votes[me] : undefined;
   const voters = Object.entries(p.votes);
@@ -32,13 +33,14 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
       : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`
+        : p.kind === 'halt' || p.kind === 'halt_extend' ? html`<p class="reason">${p.data.category ? html`<span class="tag">${t('mod.cat.' + p.data.category)}</span> ` : ''}«${p.data.reason}»</p><p class="hint">${t(p.kind === 'halt' ? 'halt.card.halt' : 'halt.card.extend', { hours: st.S.params.haltHours ?? 2, extend: st.S.params.haltExtendHours ?? 24 })}</p>`
         : html`<ul class="changes">${p.data.targets.map(targetItem)}</ul><p class="reason"><span class="tag">${t('mod.cat.' + p.data.category)}</span> «${p.data.reason}»</p>`;
   const waiting = p.status === 'open' && !late && myPower > 0 && mine === undefined;
   return html`<details class="card prop ${p.status} ${waiting ? 'waiting' : ''}" data-state="${p.status === 'open' ? 'open' : p.status === 'passed' ? 'passed' : 'closed'}" ${expanded ? raw('open') : ''}>
     <summary><span class="pid">#${p.id}</span><span class="ptitle"><b>${caseTitle(p)}</b><small>${th('gov.by', { who: who(p.by), date: day(p.created) })}</small></span>
       ${waiting ? html`<span class="tag warn">${t('gov.waiting.tag')}</span>` : ''}<span class="tag ${p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'}">${t('gov.status.' + p.status)}</span></summary>
     ${change}
-    <div class="bar" title="${t('gov.needs')}"><i class="yes" style="width:${yes}%"></i><i class="no" style="width:${no}%"></i><u></u></div>
+    <div class="bar" title="${t(p.kind === 'halt' ? 'halt.needs' : 'gov.needs')}"><i class="yes" style="width:${yes}%"></i><i class="no" style="width:${no}%"></i><u style="left:${needs}%"></u></div>
     <div class="tally"><span><b>${yes.toFixed(1)} %</b> ${t('gov.for')}</span><span><b>${no.toFixed(1)} %</b> ${t('gov.against')}</span>
       ${p.status === 'open' ? html`<span class="grow"></span><span>${left > 0 ? t('gov.left', { pct: left.toFixed(1) }) : ''}</span><span>${late ? t('gov.late') : t('gov.until', { date: day(p.expires) })}</span>` : ''}</div>
     ${late ? html`<div class="cta"><button class="ghost small" data-act="closeCase" data-id="${p.id}">${t('mod.close')}</button><small>${t('mod.close.help')}</small></div>`
@@ -91,6 +93,20 @@ export const views = {
         <div class="card tip">${icon('users')}<span>${power > 0 ? th('gov.power', { amount: amt(power), pct: pct(power, S.supply.staked) }) : t(me ? 'gov.no_power' : 'gov.no_wallet')}</span></div>
         <h2>${t('gov.list')}</h2>
         ${proposalList(list, meta, me, power, t('gov.none'))}
+        <h2>${t('halt.title')}</h2>
+        ${(() => {
+          // La parada de emergencia: en curso, en espera obligada tras la última, o disponible.
+          const h = S.halt, now = Date.now(), free = h ? h.until + (p.haltCooldownHours ?? 24) * 3600000 : 0;
+          const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
+          const state = h && h.until > now ? 'on' : h && free > now ? 'wait' : 'off';
+          return html`<div class="card halt ${state}" id="halt">
+            <div class="row">${icon('shield')}<span class="grow"><b>${t('halt.state.' + state)}</b><br><small class="hint">${state === 'on' ? th('halt.state.on.text', { date: when(h.until), id: html`<a href="#/network/gov/${h.case}">#${h.case}</a>` }) : state === 'wait' ? t('halt.state.wait.text', { date: when(free) }) : t('halt.state.off.text')}</small></span>
+              ${state === 'off' ? html`<button class="ghost danger" data-act="proposeHalt" ${can ? '' : raw('disabled')}>${t('halt.propose')}</button>` : ''}
+              ${state === 'on' && !h.extended ? html`<button class="ghost" data-act="proposeHaltExtend" ${can ? '' : raw('disabled')}>${t('halt.extend', vars)}</button>` : ''}
+              ${state === 'on' && h.extended ? html`<span class="tag">${t('halt.extended')}</span>` : ''}</div>
+            <ul class="list rules">${[1, 2, 3, 4].map((i) => html`<li>${t(`halt.rule${i}`, vars)}</li>`)}</ul>
+          </div>`;
+        })()}
         <h2>${t('gov.new')}</h2>
         <p class="hint">${need > 0 ? t(can ? 'gov.threshold.ok' : 'gov.threshold.no', { need: money(need), have: money(power), share: p.proposeShare ?? 10 }) : ''}</p>
         <div class="options ${can ? '' : 'off'}">

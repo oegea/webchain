@@ -4,7 +4,7 @@
 import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
-import { node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon } from './state.js';
+import { when, node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon } from './state.js';
 import { forms, acts, publishFiles, filesFromDrop, filesFromInput } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
@@ -179,6 +179,10 @@ function paintChrome(view = paintChrome.view) {
   document.title = `${t(TITLE[view] ?? TITLE[NAV[view]] ?? 'nav.home')} · webchain`;
   $('#pulse').innerHTML = out(html`<i></i>${t('chrome.block', { n: num(st.S.height) })}`);
   $('#pulse').title = t('chrome.pulse');
+  // Parada de emergencia en curso: se avisa en todas las páginas.
+  const halt = st.S.halt && st.S.halt.until > Date.now() ? st.S.halt : null;
+  $('#haltbar').hidden = !halt;
+  if (halt) $('#haltbar').innerHTML = out(html`${icon('shield')}<span><b>${t('halt.bar.title')}</b> ${t('halt.bar.text', { date: when(halt.until) })} <a href="#/network/gov/${halt.case}">${t('halt.bar.why')}</a></span>`);
   $('#find').innerHTML = out(icon('search'));
   $('#find').title = t('find.title');
   $('#helpbtn').innerHTML = out(icon('help'));

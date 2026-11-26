@@ -227,6 +227,10 @@ export class Kernel {
         const isReport = tx.service === ROOT && tx.method === 'report';
         const evidence = isReport && this.#checkEvidence(tx.args);
         if (isReport && !evidence) pre = 'bad_evidence';
+        // Parada de emergencia (la decide el stake, ver root/logic/governance.js): mientras dura, la red solo admite
+        // proponer, votar y cerrar propuestas. Todo lo demás se rechaza, en cualquier servicio.
+        const halt = JSON.parse(read(`${ROOT}/halt`) ?? 'null');
+        if (!pre && halt && halt.until > block.time && !(tx.service === ROOT && ['propose', 'vote', 'close'].includes(tx.method))) pre = { error: 'halted', detail: { until: halt.until } };
         const value = tx.value ?? 0;
         const paid = new Map();
         if (!pre && value) {

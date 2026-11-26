@@ -8,6 +8,18 @@
 //              "upgrade" { codeHash, size }  — versión nueva del root; el zip viaja con la propuesta
 //              "hide"    { targets, category, reason }  — retirar contenido de la vista pública
 //              "unhide"  { targets, category, reason }  — volver a mostrarlo
+//              "halt"        { category, reason }  — parada de emergencia de toda la red
+//              "halt_extend" { reason }            — prorrogar, una sola vez, la parada en curso
+//
+// Parada de emergencia. Ante un uso de especial gravedad, el stake puede detener la actividad de la red: mientras
+// dura, el núcleo rechaza toda operación que no sea de gobierno. Está pensada para no poder convertirse en un
+// bloqueo:
+//   · se aprueba con la mitad del stake (no hace falta llegar a 2/3: tiene que poder activarse rápido);
+//   · dura haltHours (2 h) y se levanta sola;
+//   · puede prorrogarse una única vez, haltExtendHours (24 h), y para eso sí hacen falta más de 2/3;
+//   · nunca es indefinida, y al terminar deben pasar haltCooldownHours (24 h) antes de poder activar otra.
+//
+//   halt   { until, since, case, extended }   la parada en curso o la última que hubo
 //
 // Retirada de contenido. Nada se borra de la cadena (no se puede), pero los stakers pueden decidir que algo
 // deje de mostrarse: una app entera, una entrada de sus datos, un nombre, un dominio o una operación. Lo que
@@ -92,7 +104,33 @@ function settle(p) {
   p.deposit = 0;
 }
 
+const HOUR = 3600000;
+// ¿Se puede activar una parada ahora? Falla si hay una en curso o si no ha pasado el lapso desde la última.
+function haltAllowed() {
+  const cur = db.get('halt');
+  if (!cur) return;
+  if (ctx.time < cur.until) fail('already_halted', { until: cur.until });
+  const free = cur.until + (params().haltCooldownHours ?? 24) * HOUR;
+  if (ctx.time < free) fail('halt_cooldown', { until: free });
+}
+function checkHalt(d, withCategory) {
+  if (!d || typeof d.reason !== 'string' || d.reason.trim().length < 80 || d.reason.length > 1200) fail('bad_halt_reason');
+  if (withCategory && !CATEGORIES.includes(d.category)) fail('bad_report');
+  return withCategory ? { category: d.category, reason: d.reason.trim() } : { reason: d.reason.trim() };
+}
+
 function apply(p) {
+  if (p.kind === 'halt') {
+    haltAllowed();
+    db.set('halt', { since: ctx.time, until: ctx.time + (params().haltHours ?? 2) * HOUR, case: p.id, extended: false });
+    emit('halt', { until: ctx.time + (params().haltHours ?? 2) * HOUR, case: p.id });
+  }
+  if (p.kind === 'halt_extend') {
+    const cur = db.get('halt');
+    if (!cur || ctx.time >= cur.until) fail('not_halted');
+    if (cur.extended) fail('already_extended');
+    db.set('halt', { ...cur, until: cur.until + (params().haltExtendHours ?? 24) * HOUR, extended: true, extendedBy: p.id });
+  }
   if (p.kind === 'hide') {
     for (const t of p.data.targets) {
       db.set(hiddenKey(t), { case: p.id, time: ctx.time });
@@ -120,8 +158,11 @@ function cast(p, yes) {
     p.yes = 0;
     p.no = 0;
     for (const [voter, v] of Object.entries(p.votes)) { if (v) p.yes += power(voter); else p.no += power(voter); }
-    if (p.yes * 3 > p.total * 2) { apply(p); p.status = 'passed'; p.closed = ctx.time; }
-    else if (p.no * 3 >= p.total) { p.status = 'rejected'; p.closed = ctx.time; } // ya no puede llegar a 2/3
+    // La parada de emergencia se activa con la mitad del stake; todo lo demás necesita más de 2/3.
+    const passes = p.kind === 'halt' ? p.yes * 2 >= p.total && p.yes > 0 : p.yes * 3 > p.total * 2;
+    const lost = p.kind === 'halt' ? p.no * 2 > p.total : p.no * 3 >= p.total;
+    if (passes) { apply(p); p.status = 'passed'; p.closed = ctx.time; }
+    else if (lost) { p.status = 'rejected'; p.closed = ctx.time; } // ya no puede alcanzar lo que necesita
   }
   if (p.status !== 'open') settle(p);
   db.set('prop:' + p.id, p);
@@ -139,6 +180,13 @@ export function propose({ kind, data }) {
   if (kind === 'params') { checkParams(data); before = Object.fromEntries(Object.keys(data).map((k) => [k, params()[k]])); }
   else if (kind === 'token') { data = checkToken(data); before = { name: db.get('token').name, symbol: db.get('token').symbol }; }
   else if (kind === 'upgrade') data = { codeHash: data.codeHash, size: data.size }; // el núcleo ya validó el zip
+  else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
+  else if (kind === 'halt_extend') {
+    const cur = db.get('halt');
+    if (!cur || ctx.time >= cur.until) fail('not_halted');
+    if (cur.extended) fail('already_extended');
+    data = checkHalt(data, false);
+  }
   else if (moderation) {
     data = checkCase(data);
     deposit = params().reportDeposit ?? 1000000;
@@ -146,7 +194,7 @@ export function propose({ kind, data }) {
   } else fail('bad_proposal');
   const id = db.get('gov:next') ?? 1;
   db.set('gov:next', id + 1);
-  const days = moderation ? (params().flagDays ?? 3) : params().voteDays;
+  const days = kind === 'halt' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
   const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
   if (power(ctx.sender) > 0) return cast(p, true); // quien propone con stake, vota a favor
   db.set('prop:' + id, p);

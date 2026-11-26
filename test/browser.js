@@ -519,6 +519,27 @@ try {
   log('tarjetas de wallet con algo fuera de su recuadro, por ancho de ventana → ' + cards.join(' · '));
   log('números que se salen de su caja (escritorio): ' + (overflow.length ? overflow.join(' ‖ ') : 'ninguno'));
 
+  // Parada de emergencia, desde la web. Va casi al final: a partir de aquí la red no admite operaciones.
+  if (!(await p.ev(`document.querySelector('#who').innerText.includes('Fundadora')`))) {
+    await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('[data-act=use]')`, 'wallets');
+    const f = await p.ev(`JSON.parse(localStorage['wc.wallets']).find((w) => w.label === 'Fundadora').address`);
+    await p.click(`[data-wallet="${f}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+    await p.until(`document.querySelector('#who').innerText.includes('Fundadora')`, 'fundadora activa');
+  }
+  await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('#halt.off [data-act=proposeHalt]:not([disabled])')`, 'parada disponible'); await p.shot('S01-parada-disponible');
+  await p.click('[data-act=proposeHalt]'); await p.dlgTitle('Proponer una parada de emergencia');
+  await p.dlg({ reason: 'demasiado corto' }); await p.until(`document.querySelector('#dialog').innerText.includes('entre 80 y 1.200')`, 'una parada exige un motivo desarrollado');
+  await p.shot('S02-parada-motivo');
+  await p.dlg({ reason: 'Una app publicada en la red está difundiendo material gravemente lesivo. Se propone detener la actividad mientras se vota su retirada.' });
+  await p.noteHas('aprobada');
+  await p.until(`!document.querySelector('#haltbar').hidden && !!document.querySelector('#halt.on')`, 'la web avisa de la parada'); await p.shot('S03-parada-en-curso');
+  log('parada de emergencia: «' + (await p.text('#haltbar')).replace(/\s+/g, ' ').trim() + '» · ' + (await p.ev(`document.querySelector('#halt b').innerText`)) + ' · se puede prorrogar: ' + (await p.ev(`!!document.querySelector('[data-act=proposeHaltExtend]')`)));
+  const halted = await api('status');
+  if (!(halted.halt?.until > Date.now())) throw new Error('el otro nodo no ve la parada');
+  await p.go(BASE + '/#/legal'); await p.until(`!!document.querySelector('#legal-levels')`, 'niveles de actuación en la página legal');
+  await p.ev(`document.querySelector('#legal-levels').scrollIntoView()`); await p.shot('S04-legal-niveles');
+  log('legal · niveles de actuación: ' + (await p.ev(`[...document.querySelectorAll('#legal-takedown h4')].map((h) => h.innerText).join(' ‖ ')`)));
+
   // 10 · Móvil
   await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   const small = [];
