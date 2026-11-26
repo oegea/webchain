@@ -36,6 +36,10 @@ function showKey(key) {
   return m ? html`<code>${m[1]}</code>${who(m[2])}${m[3] ? html`<code>${m[3]}</code>` : ''}` : html`<code>${key}</code>`;
 }
 
+// Nodos a los que se puede apuntar un dominio, con el nombre que hay que poner en el registro CNAME.
+export const nodeList = (nodes) => html`<div class="nodelist">${nodes.map((n) => html`<div class="row"><code>${n.host}</code><button type="button" class="ghost small icon" data-act="copy" data-value="${n.host}">${icon('copy')}</button>
+  <span class="tag ${n.https ? 'ok' : ''}">${t(n.https ? 'domains.nodes.https' : 'domains.nodes.nohttps')}</span>${n.self ? html`<span class="tag">${t('validators.this')}</span>` : ''}</div>`)}</div>`;
+
 export const views = {
   async ''() {
     const S = st.S;
@@ -150,6 +154,7 @@ export const views = {
     const p = st.S.params;
     // Dominios propios de esta wallet, con lo que dice su DNS ahora mismo.
     const myDomains = me ? (await node.list('dom:', 'root', 1000)).filter((d) => d.key.endsWith(':' + me)).map((d) => ({ domain: d.key.slice(4, -(me.length + 1)), ...d.value })).filter((d) => d.expires > Date.now() || d.auto) : [];
+    const nodes = myDomains.length ? (await node.api('nodes').catch(() => ({ nodes: [] }))).nodes : [];
     const dnsOf = Object.fromEntries(await Promise.all(myDomains.map(async (d) => [d.domain, await node.api('domain/' + d.domain).catch(() => null)])));
     const targetSelect = (current) => html`<select name="target" aria-label="${t('names.points_to')}"><option value="">${t('names.no_target')}</option>${myApps.map((a) => html`<option value="${a.id}" ${current === a.id ? raw('selected') : ''}>${a.label}</option>`)}
       ${current && !myApps.some((a) => a.id === current) ? html`<option value="${current}" selected>${short(current)}</option>` : ''}</select>`;
@@ -182,10 +187,11 @@ export const views = {
       ${myDomains.map((d) => { const info = dnsOf[d.domain]; const ok = info?.claims.some((c) => c.owner === me && c.verified); const live = ok && d.target; return html`<div class="card domain ${live ? '' : 'todo'}">
         <div class="row"><div class="what"><a href="http://${d.domain}/" target="_blank" rel="noopener"><b>${d.domain}</b></a><small>${t('names.until', { date: day(d.expires) })} · ${t(d.auto ? 'names.renews' : 'names.no_renew')}</small></div>
           <span class="tag ${live ? 'ok' : 'burn'}">${t(live ? 'domains.live' : ok ? 'domains.no_target' : 'domains.pending')}</span></div>
-        ${ok ? '' : html`<div class="dns"><b>${t('domains.todo')}</b>
-          <dl class="kv"><dt>TXT</dt><dd><code>_webchain.${d.domain}</code> → <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></dd>
-          <dt>CNAME / A</dt><dd><code>${d.domain}</code> → <code>${location.hostname}</code><small>${t('domains.todo.help')}</small></dd></dl></div>`}
-        <p class="hint">${icon('lock')} ${t(st.S.https ? 'domains.https.yes' : 'domains.https.no', { node: location.hostname })} · CNAME <code>${d.domain}</code> → <code>${location.hostname}</code></p>
+        ${(() => { const served = nodes.find((n) => n.url === info?.pointsTo); return html`<ul class="checks">
+          <li class="${ok ? 'ok' : 'todo'}">${icon(ok ? 'check' : 'spark')}<span><b>${t(ok ? 'domains.check.txt.ok' : 'domains.check.txt.todo')}</b>${ok ? '' : html`<small><code>_webchain.${d.domain}</code> TXT <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></small>`}</span></li>
+          <li class="${served ? 'ok' : 'todo'}">${icon(served ? 'check' : 'spark')}<span><b>${served ? t('domains.check.point.ok', { node: served.host }) : t('domains.check.point.todo')}</b>${served ? '' : html`<small>${t('domains.nodes.help', { domain: d.domain })}</small>${nodeList(nodes)}`}</span></li>
+          <li class="${served?.https ? 'ok' : 'todo'}">${icon(served?.https ? 'lock' : 'spark')}<span><b>${t(served?.https ? 'domains.check.https.ok' : served ? 'domains.check.https.no' : 'domains.check.https.wait', { node: served?.host ?? '' })}</b></span></li>
+        </ul>`; })()}
         <form class="row" data-form="dpoint"><input type="hidden" name="domain" value="${d.domain}">${targetSelect(d.target)}<button class="${d.target ? 'ghost' : 'primary'} small">${t('names.point')}</button></form>
         <div class="row"><button class="ghost small" data-act="dauto" data-domain="${d.domain}" data-auto="${d.auto ? '' : '1'}">${t(d.auto ? 'names.stop_auto' : 'names.start_auto')}</button><button class="ghost small" data-act="drenew" data-domain="${d.domain}">${t('names.add_days')}</button></div>
       </div>`; })}

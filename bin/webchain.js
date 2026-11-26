@@ -125,14 +125,16 @@ if (!cmd || flags.help) {
   const { startNode } = await import('../src/node.js');
   await startNode({ dir });
 } else if (cmd === 'https') {
-  // Prepara HTTPS automático para este nodo: escribe la configuración de un proxy (Caddy) que pide y renueva solo
-  // los certificados de Let's Encrypt, para el nombre del nodo y para cada dominio verificado que apunte a una app.
+  // Activa HTTPS en este nodo. Por defecto lo hace el propio nodo: pide los certificados a Let's Encrypt y los
+  // renueva solo. Con --proxy, en cambio, deja preparada la configuración de un proxy (Caddy) que se pone delante.
   if (!hasNode()) die(t('cli.https.no_node'));
   const host = need(sub, 'domain').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   const conf = readJson(file('config.json'));
-  const caddyfile = `# Generado por "webchain https ${host}". Ejecuta:  caddy run --config ${file('Caddyfile')}
+  const email = typeof flags.email === 'string' ? flags.email : conf.email;
+  if (flags.proxy) {
+    const caddyfile = `# Generado por "webchain https ${host} --proxy". Ejecuta:  caddy run --config ${file('Caddyfile')}
 {
-${typeof flags.email === 'string' ? `\temail ${flags.email}\n` : ''}\ton_demand_tls {
+${email ? `\temail ${email}\n` : ''}\ton_demand_tls {
 \t\task http://127.0.0.1:${conf.port}/_/api/tls
 \t}
 }
@@ -149,9 +151,16 @@ http:// {
 \tredir https://{host}{uri} permanent
 }
 `;
-  fs.writeFileSync(file('Caddyfile'), caddyfile);
-  saveJson(file('config.json'), { ...conf, url: 'https://' + host, https: true, proxy: true });
-  say('cli.https', { host, file: file('Caddyfile') });
+    fs.writeFileSync(file('Caddyfile'), caddyfile);
+    saveJson(file('config.json'), { ...conf, url: 'https://' + host, https: true, proxy: true, ...(email ? { email } : {}) });
+    say('cli.https', { host, file: file('Caddyfile') });
+  } else {
+    // La autoridad de certificación comprueba el nombre por el puerto 80: el nodo debe escuchar ahí.
+    const port = flags.port ? Number(flags.port) : 80;
+    const { proxy: _dropped, ...rest } = conf;
+    saveJson(file('config.json'), { ...rest, url: 'https://' + host, https: true, port, httpsPort: flags['https-port'] ? Number(flags['https-port']) : 443, ...(email ? { email } : {}) });
+    say('cli.https.auto', { host, port });
+  }
 } else if (cmd === 'status') {
   const s = await status();
   say('cli.status1', { chain: s.chain, height: s.height, validators: s.validators.length, peers: s.peers.length, token: `${s.token.name} (${s.token.symbol})` });

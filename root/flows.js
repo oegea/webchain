@@ -5,6 +5,7 @@ import * as hd from './hd.js';
 import * as V from './vault.js';
 import * as zip from './zip.js';
 import { t } from './i18n.js';
+import { nodeList } from './views-home.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
 import { node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
@@ -512,7 +513,7 @@ export const acts = {
     const apps = (await directory()).filter((x) => x.owner === me);
     const c = await ask({ title: t('domains.rent.title'), step: [3, 3], ok: t('domains.rent'),
       text: t('domains.rent.text', { domain, price: money(p.domainDay ?? 50000) }),
-      body: html`<div class="card tip">${icon('lock')}<span>${t(st.S.https ? 'domains.https.yes' : 'domains.https.no', { node: location.hostname })}</span></div>`,
+      body: html`<p class="hint">${t('domains.nodes.help', { domain })}</p>${nodeList((await node.api('nodes').catch(() => ({ nodes: [] }))).nodes)}<p class="hint">${t('domains.nodes.https_help')}</p>`,
       fields: [
         { name: 'days', label: t('names.days'), type: 'number', value: '30' },
         { name: 'target', label: t('names.points_to'), type: 'select', value: apps[0]?.id ?? '', options: [['', t('names.no_target')], ...apps.map((x) => [x.id, x.title ?? x.label])] },

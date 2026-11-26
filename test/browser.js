@@ -260,10 +260,10 @@ try {
   fs.writeFileSync(confFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(confFile, 'utf8')), dns: { 'miweb.test': ['webchain=' + principal.address] } }));
   await sleep(5200);
   await p.dlg({}); await p.dlgTitle('Dominio verificado'); await p.shot('N01b-verificado');
-  log('con el registro: ' + (await p.text('#dialog h3')) + ' · ' + (await p.text('#dialog .tip')).replace(/\s+/g, ' '));
+  log('con el registro: ' + (await p.text('#dialog h3')) + ' · nodos a los que apuntar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .nodelist .row')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' ‖ ')`)));
   await p.dlg({ days: '30' });
   await p.until(`document.querySelector('.domain .tag.ok')`, 'dominio en marcha'); await p.shot('N01-dominio');
-  log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · estado: ' + (await p.text('.domain .tag')) + ' · ' + (await p.ev(`document.querySelector('.domain .hint').innerText.replace(/\\s+/g, ' ')`)));
+  log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · comprobaciones: ' + (await p.ev(`[...document.querySelectorAll('.domain .checks > li')].map((li) => (li.classList.contains('ok') ? '✓ ' : '· ') + li.querySelector('b').innerText).join(' ‖ ')`)));
   await p.go(BASE + '/#/help'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
   log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));
   await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página técnica'); await p.shot('N03-tecnico');

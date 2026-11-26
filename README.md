@@ -157,12 +157,15 @@ técnica con la referencia de la API (Cómo funciona por dentro) y una guía par
 ### HTTPS
 
 ```sh
-webchain https nodo.ejemplo.com --email yo@ejemplo.com   # escribe .webchain/Caddyfile y marca el nodo
-caddy run --config .webchain/Caddyfile                    # pide y renueva solo los certificados
+webchain https nodo.ejemplo.com     # una vez; el nodo usará los puertos 80 y 443
+npm install acme-client             # el paquete que habla con Let's Encrypt
+webchain start
 ```
 
-El proxy da HTTPS al nodo y a cada dominio verificado que apunte a una app; antes de pedir un certificado pregunta
-al nodo si ese dominio le corresponde ([docs/adr/0030](docs/adr/0030-https-dominio-verificado-y-aislamiento.md)).
+El nodo pide y renueva solo los certificados: el suyo y el de cada dominio verificado que apunte a una app. Quien
+añade un dominio no gestiona nada: lo apunta al nodo con un CNAME. Con `--proxy` se genera en su lugar la
+configuración de un proxy (Caddy) para ponerlo delante
+([docs/adr/0030](docs/adr/0030-https-dominio-verificado-y-aislamiento.md)).
 
 ### Añadir nodos
 

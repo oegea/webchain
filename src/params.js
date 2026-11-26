@@ -11,7 +11,7 @@ export const K = {
   MAX_MEMPOOL: 2000,
   MAX_PENDING_PER_WALLET: 16, // operaciones en cola de una misma wallet
   RATE: { web: 1200, tx: 120, p2p: 30_000 }, // peticiones por origen cada 10 s
-  MAX_UNZIPPED: 8 * 1024 * 1024,
+  MAX_UNZIPPED: 64 * 1024 * 1024, // una app de 10 MB comprimida puede ocupar varias veces más al abrirla
   MAX_FILES: 500,
 
   // Intérprete de lógica
@@ -52,7 +52,7 @@ const META = {
   voteDays: [7, 1, 60, 'gov', 'int'],
   reportDeposit: [T, 0, 1000 * T, 'gov', 'token'],
   flagDays: [3, 1, 30, 'gov', 'int'],
-  maxZipKb: [1024, 16, 16_384, 'apps', 'int'],
+  maxZipKb: [10_240, 16, 16_384, 'apps', 'int'],
   storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],
   storeCreate: [50_000, 0, 1000 * T, 'apps', 'token'],
   nameShort: [T, 0, 100_000 * T, 'names', 'token'],

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
 import { Kernel, blockHash } from './kernel.js';
 import { Consensus, VoteLog } from './consensus.js';
+import { startHttps } from './https.js';
 import { txHash, verifyTx, signTx } from './crypto.js';
 
 const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
@@ -315,6 +316,40 @@ export async function startNode({ dir, log = console.log }) {
     dnsCache.set(host, { at: Date.now(), wallets });
     return wallets;
   }
+  // Lo que cada nodo conocido dice de sí mismo (se recuerda un minuto).
+  let nodesCache = { at: 0, list: [] };
+  async function knownNodes() {
+    if (Date.now() - nodesCache.at < 60_000) return nodesCache.list;
+    const me = { url: myUrl, host: base.hostname, address: wallet.address, https: !!config.https, validator: kernel.validators.has(wallet.address), self: true };
+    const others = await Promise.all([...peers].slice(0, 64).map(async (u) => {
+      try { const s = await fetchJson(`${u}/_/api/status`, null, 2500); return { url: u, host: new URL(u).hostname, address: s.node, https: !!s.https, validator: kernel.validators.has(s.node) }; } catch { return null; }
+    }));
+    nodesCache = { at: Date.now(), list: [me, ...others.filter(Boolean)] };
+    return nodesCache.list;
+  }
+  // A qué nodo conocido apunta un dominio, según su DNS: por nombre (CNAME) o por dirección (A/AAAA).
+  const pointCache = new Map();
+  async function pointsTo(host, fresh = false) {
+    const hit = pointCache.get(host);
+    if (hit && Date.now() - hit.at < (fresh ? 5000 : 300_000)) return hit.url;
+    const lookup = async (h) => { try { return (await dns.lookup(h, { all: true })).map((x) => x.address); } catch { return []; } };
+    let url = null;
+    const fixed = config.points?.[host]; // fijado a mano en config.json, para pruebas en local
+    if (fixed) url = fixed;
+    else {
+      let names = [];
+      try { names = (await dns.resolveCname(host)).map((n) => n.toLowerCase().replace(/\.$/, '')); } catch { /* sin CNAME */ }
+      const nodes = await knownNodes();
+      url = nodes.find((n) => names.includes(n.host))?.url ?? null;
+      if (!url) {
+        const mine = await lookup(host);
+        if (mine.length) for (const n of nodes) { if (!net.isIP(n.host) && n.host !== 'localhost' && (await lookup(n.host)).some((ip) => mine.includes(ip))) { url = n.url; break; } }
+      }
+    }
+    if (pointCache.size > 5000) pointCache.clear();
+    pointCache.set(host, { at: Date.now(), url });
+    return url;
+  }
   const liveClaim = (rec) => rec && (rec.expires > Date.now() || rec.auto);
   /** Servicio al que lleva un dominio, o null si no está alquilado, no apunta a nada o el DNS no lo confirma. */
   async function domainService(host) {
@@ -471,9 +506,11 @@ export async function startNode({ dir, log = console.log }) {
     if (a === 'domain' && HOST.test(b ?? '')) {
       const wallets = await domainWallets(b, url.searchParams.has('fresh'));
       const claims = kernel.list(K.ROOT, `dom:${b}:`, 50).map(({ key, value }) => { const owner = key.slice(key.lastIndexOf(':') + 1); return { owner, ...value, live: !!liveClaim(value), verified: wallets.includes(owner) }; });
-      return json(res, 200, { domain: b, txt: wallets, record: `_webchain.${b}`, claims, service: await domainService(b), node: base.host, https: !!config.https, withdrawn: isHidden('domain', b) });
+      return json(res, 200, { domain: b, txt: wallets, record: `_webchain.${b}`, claims, service: await domainService(b), node: base.host, https: !!config.https, withdrawn: isHidden('domain', b), pointsTo: await pointsTo(b, url.searchParams.has('fresh')) });
     }
     // Para que un proxy con certificados automáticos sepa si debe pedir uno para ese dominio.
+    // Los nodos que este conoce, con lo que cada uno dice de sí mismo. Sirve para elegir a cuál apuntar un dominio.
+    if (a === 'nodes') return json(res, 200, { nodes: await knownNodes() });
     if (a === 'tls') {
       const asked = String(url.searchParams.get('domain') ?? '').toLowerCase();
       return asked === base.hostname || (await domainService(asked)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
@@ -483,7 +520,7 @@ export async function startNode({ dir, log = console.log }) {
       return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null, ...(service && isHidden('service', service) ? { hidden: true } : {}) });
     }
     if (a === 'tx' && req.method === 'POST') {
-      const { tx } = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString());
+      const { tx } = JSON.parse((await readBody(req, 24 * 1024 * 1024)).toString()); // cabe una app de 16 MB, que es el máximo que admite el ajuste
       const { hash, isNew } = admit(tx);
       if (isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
       if (!index.txs.has(hash)) {
@@ -532,6 +569,20 @@ export async function startNode({ dir, log = console.log }) {
   //   todo lo demás        el servicio root
   async function handle(req, res) {
     const url = new URL(req.url, 'http://node');
+    // La autoridad de certificación comprueba por HTTP que este nodo controla el nombre para el que pide certificado.
+    if (url.pathname.startsWith('/.well-known/acme-challenge/')) {
+      const answer = secure?.challenge(url.pathname.slice(28));
+      res.writeHead(answer ? 200 : 404, { 'content-type': 'text/plain' });
+      return res.end(answer ?? '');
+    }
+    // Con HTTPS activo, lo que llega por HTTP a un nombre público se envía a la versión segura. Las peticiones
+    // locales (el CLI, las pruebas) siguen por HTTP.
+    const plainHost = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
+    if (secure && !req.socket.encrypted && plainHost && plainHost !== 'localhost' && !net.isIP(plainHost) && !/^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress ?? '')) {
+      const port = config.httpsPort && config.httpsPort !== 443 ? ':' + config.httpsPort : '';
+      res.writeHead(308, { location: `https://${plainHost}${port}${req.url}` });
+      return res.end();
+    }
     // Un dominio propio verificado lleva directamente a su app, que ocupa todo el dominio.
     const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (isCustomHost(host)) {
@@ -557,6 +608,7 @@ export async function startNode({ dir, log = console.log }) {
     if (!config.proxy || !/^(::1|::ffff:127\.|127\.)/.test(direct)) return direct;
     return String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() || direct;
   };
+  let secure = null; // servidor HTTPS con certificados automáticos, si el operador lo ha activado
   const hits = new Map();
   setInterval(() => hits.clear(), 10_000).unref();
   function limited(req) {
@@ -568,18 +620,26 @@ export async function startNode({ dir, log = console.log }) {
     return n > (config.rate?.[kind] ?? K.RATE[kind]); // el operador puede ajustar sus límites en config.json ("rate")
   }
 
-  const server = http.createServer((req, res) => {
+  const onRequest = (req, res) => {
     if (limited(req)) { res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '10', 'access-control-allow-origin': '*' }); return res.end('{"error":"slow_down"}'); }
     handle(req, res).catch((e) => {
       if (res.headersSent) return res.end();
       json(res, e.status ?? (e instanceof SyntaxError || e instanceof URIError ? 400 : 500), { error: e.code ?? (e instanceof SyntaxError || e instanceof URIError ? 'bad_json' : 'internal'), ...(e.detail ? { detail: e.detail } : {}), ...(e.code ? {} : { message: e.message }) });
     });
-  });
+  };
+  const server = http.createServer(onRequest);
   await new Promise((resolve, reject) => server.once('error', reject).listen(config.port, resolve));
+  // HTTPS automático: el nodo pide y renueva sus certificados. Solo para su propio nombre y para los dominios
+  // verificados que apuntan a una app (la misma regla que /_/api/tls).
+  if (config.https && !config.proxy) {
+    secure = startHttps({ dir, config, log, handler: onRequest, allowed: async (h) => h === base.hostname || !!(await domainService(h)) });
+    await secure.listen(config.httpsPort ?? 443);
+    log(`HTTPS: puerto ${config.httpsPort ?? 443}, certificados automáticos`);
+  }
   log(`webchain · red ${kernel.chain} · nodo ${wallet.address.slice(0, 12)}… · altura ${kernel.height}`);
   log(`Web:   ${myUrl}/`);
   log(`Apps:  ${myUrl}/<nombre>/`);
   heartbeat();
   setInterval(heartbeat, 3000).unref();
-  return { kernel, server, wallet };
+  return { kernel, server, wallet, secure };
 }
