@@ -7,6 +7,48 @@ import { newWallet, sign, signTx } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
 import { DEFAULT_PARAMS } from '../src/params.js';
 
+// Los zips en disco: solo se guardan y se sirven si sus bytes tienen exactamente la huella que dicen.
+{
+  const require2 = (await import('node:module')).createRequire(import.meta.url);
+  const fsx = await import('node:fs'); const osx = await import('node:os'); const px = await import('node:path');
+  const { zipSync, strToU8 } = await import('fflate');
+  const { BlobStore, LazyFiles, Book } = await import('../src/book.js');
+  const { parseBlob } = await import('../src/blobs.js');
+  const sha256 = (b) => (require2('node:crypto')).createHash('sha256').update(b).digest('hex');
+  const dir = fsx.mkdtempSync(px.join(osx.tmpdir(), 'wc-blobs-'));
+  const good = Buffer.from(zipSync({ 'index.html': strToU8('<h1>la app de verdad</h1>') }));
+  const evil = Buffer.from(zipSync({ 'index.html': strToU8('<h1>suplantada</h1>') }));
+  const H = sha256(good);
+  const store = new BlobStore(px.join(dir, 'blobs'));
+  let blob = parseBlob(good);
+  assert.equal(store.offload(blob, H, () => evil), false, 'un zip con otra huella no se guarda');
+  assert.ok(blob.files instanceof Map && !fsx.existsSync(store.path(H)), 'ni se escribe en disco ni sustituye a los ficheros en memoria');
+  assert.equal(store.offload(blob, H, () => good), true);
+  assert.equal(Buffer.from(blob.files.get('index.html')).toString(), '<h1>la app de verdad</h1>');
+  // Si alguien cambia el fichero en disco, deja de servirse: no se entrega lo que no tiene esa huella.
+  fsx.writeFileSync(store.path(H), evil);
+  const again = new LazyFiles(store.path(H), H, ['index.html']);
+  store.drop('0'.repeat(64));
+  const fresh = new BlobStore(px.join(dir, 'blobs2'));
+  fsx.mkdirSync(px.join(dir, 'blobs2')); fsx.writeFileSync(fresh.path(H), evil);
+  assert.equal(new LazyFiles(fresh.path(H), H, ['index.html']).get('index.html'), undefined, 'un zip manipulado en disco no se sirve');
+  blob = parseBlob(good);
+  assert.equal(fresh.offload(blob, H, () => good), true);
+  assert.equal(sha256(fsx.readFileSync(fresh.path(H))), H, 'y al volver a guardarlo se repone el bueno');
+  // El libro en disco: una última línea a medio escribir se descarta; lo demás se lee tal cual.
+  const file = px.join(dir, 'blocks.jsonl');
+  fsx.writeFileSync(file, '{"a":"ñ€"}\n\n{"b":2}\n{"c":');
+  const book = new Book(file); const got = [];
+  book.load((t) => got.push(t));
+  assert.deepEqual([got, book.length, book.get(0), book.get(1)], [['{"a":"ñ€"}', '{"b":2}'], 2, '{"a":"ñ€"}', '{"b":2}']);
+  book.append('{"d":"日本"}');
+  book.rewrite((i) => (i === 0 ? '{"a":1}' : undefined));
+  book.append('{"e":5}');
+  assert.deepEqual([...book], ['{"a":1}', '{"b":2}', '{"d":"日本"}', '{"e":5}']);
+  assert.equal(fsx.readFileSync(file, 'utf8'), '{"a":1}\n{"b":2}\n{"d":"日本"}\n{"e":5}\n');
+  fsx.rmSync(dir, { recursive: true, force: true });
+  console.log('  ✓ un zip solo se guarda y se sirve con su huella exacta; el libro en disco resiste líneas rotas y reescrituras');
+}
 // Un nodo solo comprueba «pares» que estén en internet: no se le puede usar para sondear una red interna.
 {
   const { privateAddress, isPublicUrl } = await import('../src/node.js');

@@ -90,8 +90,10 @@ export function domain_check({ domain, wallet }) {
   const key = checkKey(domain, who);
   const cur = db.get(key);
   if (cur && cur.open) {
-    if (ctx.time - cur.time < HOUR_MS) fail('check_pending');
-    settleCheck(cur); // la anterior no llegó a resolverse en una hora: se liquida y se empieza otra
+    // Una comprobación en curso no se pisa durante una hora, salvo que la pida quien tiene la reclamación: así nadie
+    // puede dejarle sin comprobar pidiendo comprobaciones que no llegan a resolverse.
+    if (ctx.time - cur.time < HOUR_MS && ctx.sender !== who) fail('check_pending');
+    settleCheck(cur); // la anterior se liquida (se reparte entre quienes respondieron, o se devuelve) y empieza otra
   }
   const fee = params().domainCheckFee ?? CHECK_FEE;
   if (fee > 0) move(ctx.sender, 'domaincheck', fee, 'domaincheck');

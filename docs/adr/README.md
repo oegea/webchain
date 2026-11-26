@@ -46,6 +46,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0036](0036-borrado-de-contenido.md) | Borrado de contenido sin romper el libro | Vigente |
 | [0037](0037-libertad-y-limites.md) | Libertad y límites: la posición del proyecto sobre moderación | Vigente |
 | [0038](0038-revisiones-independientes.md) | Revisiones independientes de seguridad, velocidad, eficiencia e interfaz | Vigente |
+| [0039](0039-dominios-en-el-libro-y-eficiencia.md) | Dominios comprobados en el libro, nodos que no sirven de trampolín y menos memoria | Vigente |
 
 ## Cómo añadir uno
 

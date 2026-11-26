@@ -5,7 +5,10 @@
 // (al servir bloques a otro nodo, al limpiar un borrado, al comprobar la copia).
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { parseBlob } from './blobs.js';
+
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 export class Book {
   constructor(file) {
@@ -49,7 +52,13 @@ export class Book {
         if (from < n) { pending.push(Buffer.from(chunk.subarray(from, n))); pendingBytes += n - from; }
       }
       // Una última línea sin salto final (escritura interrumpida) se completa, para que lo siguiente no se le pegue.
-      if (pendingBytes) { take(Buffer.concat(pending)); fs.appendFileSync(this.file, '\n'); }
+      if (pendingBytes) {
+        const last = Buffer.concat(pending);
+        let whole = true;
+        try { JSON.parse(last.toString('utf8')); } catch { whole = false; }
+        if (whole) { take(last); fs.appendFileSync(this.file, '\n'); }
+        else fs.truncateSync(this.file, pos); // el nodo se apagó mientras escribía ese bloque: no llegó a guardarse
+      }
     } finally { fs.closeSync(fd); }
   }
 
@@ -111,10 +120,14 @@ const CACHE_BYTES = 96 * 1024 * 1024;
 const open = new Map(); // ruta del zip → { files, bytes } (el orden de inserción es el de uso)
 let openBytes = 0;
 
-function filesOf(zipPath) {
+function filesOf(zipPath, codeHash) {
   const hit = open.get(zipPath);
   if (hit) { open.delete(zipPath); open.set(zipPath, hit); return hit.files; }
-  const { files } = parseBlob(fs.readFileSync(zipPath));
+  // Lo que hay en disco se comprueba cada vez que se abre: si no tiene la huella de la app, no se sirve.
+  let buf = null;
+  try { buf = fs.readFileSync(zipPath); } catch { /* no está */ }
+  if (!buf || sha256(buf) !== codeHash) { if (buf) fs.rmSync(zipPath, { force: true }); return new Map(); }
+  const { files } = parseBlob(buf);
   let bytes = 0;
   for (const data of files.values()) bytes += data.length;
   open.set(zipPath, { files, bytes });
@@ -129,10 +142,10 @@ function filesOf(zipPath) {
 
 /** Lo mismo que el Map de ficheros de una app (has, get, keys), pero leyendo del zip en disco cuando hace falta. */
 export class LazyFiles {
-  constructor(zipPath, names) { this.zipPath = zipPath; this.names = new Set(names); }
+  constructor(zipPath, codeHash, names) { this.zipPath = zipPath; this.codeHash = codeHash; this.names = new Set(names); }
   has(name) { return this.names.has(name); }
   keys() { return this.names.values(); }
-  get(name) { return this.names.has(name) ? filesOf(this.zipPath).get(name) : undefined; }
+  get(name) { return this.names.has(name) ? filesOf(this.zipPath, this.codeHash).get(name) : undefined; }
 }
 
 export class BlobStore {
@@ -140,15 +153,22 @@ export class BlobStore {
   path(codeHash) { return path.join(this.dir, codeHash + '.zip'); }
   /** Pasa a disco los ficheros de una app ya abierta en el núcleo. zip(): devuelve los bytes del zip. */
   offload(blob, codeHash, zip) {
-    if (!blob || !(blob.files instanceof Map)) return;
+    if (!blob || !(blob.files instanceof Map)) return false;
+    // Los bytes tienen que ser exactamente los de esa huella. Si no lo son (una operación que adjunta otro zip y
+    // dice una huella ajena), no se guarda nada y los ficheros siguen en memoria tal como los abrió el núcleo.
+    const buf = zip();
+    if (!Buffer.isBuffer(buf) || sha256(buf) !== codeHash) return false;
     const file = this.path(codeHash);
-    if (!fs.existsSync(file)) {
+    let have = null;
+    try { have = fs.readFileSync(file); } catch { /* aún no está */ }
+    if (!have || sha256(have) !== codeHash) {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       const tmp = file + '.tmp';
-      fs.writeFileSync(tmp, zip());
+      fs.writeFileSync(tmp, buf);
       fs.renameSync(tmp, file);
     }
-    blob.files = new LazyFiles(file, blob.files.keys());
+    blob.files = new LazyFiles(file, codeHash, blob.files.keys());
+    return true;
   }
   /** Elimina del disco y de la memoria el zip de una app borrada. */
   drop(codeHash) {

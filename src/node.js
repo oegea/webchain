@@ -1,6 +1,7 @@
 // Nodo: servidor HTTP (web del root, apps, API), cola de operaciones y red entre nodos.
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -63,6 +64,34 @@ export async function isPublicUrl(url) {
   } catch { return false; }
 }
 
+/**
+ * GET de un JSON a una dirección de internet, resolviendo el nombre UNA vez y conectando a esa misma dirección.
+ * Así el nombre no puede apuntar a una máquina pública al comprobarlo y a una interna al conectar.
+ */
+async function fetchPublicJson(url, timeout = 3000, maxBytes = 256 * 1024) {
+  const u = new URL(url);
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw new Error('dirección no válida');
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  const addrs = net.isIP(host) ? [{ address: host, family: net.isIP(host) }] : await dns.lookup(host, { all: true });
+  if (!addrs.length || addrs.some((a) => privateAddress(a.address))) throw new Error('la dirección no es de internet');
+  const pin = addrs[0];
+  return new Promise((resolve, reject) => {
+    const req = (u.protocol === 'https:' ? https : http).get(u, {
+      timeout, headers: { accept: 'application/json' },
+      lookup: (h, opts, cb) => (opts?.all ? cb(null, [{ address: pin.address, family: pin.family }]) : cb(null, pin.address, pin.family)),
+    }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); } // tampoco sigue redirecciones
+      const parts = [];
+      let size = 0;
+      res.on('data', (c) => { size += c.length; if (size > maxBytes) req.destroy(new Error('respuesta demasiado grande')); else parts.push(c); });
+      res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); } });
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('tiempo agotado')));
+    req.on('error', reject);
+  });
+}
+
 async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024) {
   const res = await fetch(url, {
     redirect: 'error', // un nodo no sigue redirecciones: no se le puede llevar a otro destino
@@ -86,6 +115,16 @@ export async function startNode({ dir, log = console.log }) {
 
   // ── Historial e índices ───────────────────────────────────────────────────
   // No forman parte del consenso: se reconstruyen a partir de los bloques y sirven para leer el libro.
+  // Dominios comprobados: dominio → wallets. Se construye una vez al arrancar y se mantiene bloque a bloque, para
+  // que servir un dominio propio no obligue a recorrer todo el estado en cada visita.
+  const DOMOK = `${K.ROOT}/domok:`;
+  const domokIndex = new Map();
+  function noteDomok(rest, present) {
+    const i = rest.lastIndexOf(':');
+    const host = rest.slice(0, i), who = rest.slice(i + 1);
+    if (present) { if (!domokIndex.has(host)) domokIndex.set(host, new Set()); domokIndex.get(host).add(who); }
+    else { domokIndex.get(host)?.delete(who); if (domokIndex.get(host)?.size === 0) domokIndex.delete(host); }
+  }
   const lines = new Book(blocksFile); // bloque + firmas + acta, una línea por altura: en disco, no en memoria
   const blobStore = new BlobStore(path.join(dir, 'blobs')); // los zips de las apps, por su huella
   const index = {
@@ -249,10 +288,15 @@ export async function startNode({ dir, log = console.log }) {
     if (persist) lines.append(JSON.stringify({ block, commit: cm, fx: exec.fx })); // al cargar, la línea ya está en el fichero
     indexBlock(block, exec, cm);
     // Los zips de las apps publicadas en este bloque pasan a disco: en memoria queda solo su lógica.
+    // Solo los de una publicación o una propuesta de versión (las únicas operaciones cuyo zip valida el núcleo), y
+    // solo si los bytes adjuntos tienen exactamente esa huella: offload lo comprueba antes de escribir nada.
     for (const tx of block.txs) {
-      const codeHash = typeof tx.blob === 'string' && tx.service === K.ROOT ? tx.args?.codeHash ?? tx.args?.data?.codeHash : null;
-      if (codeHash) blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64'));
+      if (typeof tx.blob !== 'string' || tx.erased || tx.service !== K.ROOT) continue;
+      const codeHash = tx.method === 'deploy' ? tx.args?.codeHash : tx.method === 'propose' && tx.args?.kind === 'upgrade' ? tx.args?.data?.codeHash : null;
+      if (typeof codeHash === 'string' && RE.hash.test(codeHash)) blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64'));
     }
+    // Índice de dominios comprobados: se actualiza con lo que este bloque escribe.
+    if (!loading) for (const [k, v] of exec.W) if (k.startsWith(DOMOK)) noteDomok(k.slice(DOMOK.length), v !== null && !(typeof v === 'string' && v.startsWith('\u0000')));
     // Comprobaciones de dominio pedidas en este bloque (solo en vivo: no al cargar ni al ponerse al día).
     if (persist && Date.now() - block.time < 600_000) {
       exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
@@ -275,6 +319,7 @@ export async function startNode({ dir, log = console.log }) {
     });
     loading = false;
     if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
+    for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
     if (why) throw new Error('la copia del libro de este nodo no es válida: ' + why);
   }
@@ -402,8 +447,8 @@ export async function startNode({ dir, log = console.log }) {
     tried.set(clean, now);
     checking.add(clean);
     try {
-      if (!localNet && !(await isPublicUrl(clean))) return;
-      if ((await fetchJson(`${clean}/_/api/status`, null, 3000, 256 * 1024)).chain === kernel.chain) addPeer(clean);
+      const st = localNet ? await fetchJson(`${clean}/_/api/status`, null, 3000, 256 * 1024) : await fetchPublicJson(`${clean}/_/api/status`);
+      if (st.chain === kernel.chain) addPeer(clean);
     } catch { /* no responde o no es de esta red */ } finally { checking.delete(clean); }
   }
 
@@ -488,8 +533,8 @@ export async function startNode({ dir, log = console.log }) {
     return found.map((l) => String(l).trim()).filter(Boolean).slice(0, 8);
   }
   const txtWallets = (found) => found.map((l) => /^webchain=(w[0-9a-f]{64})$/.exec(l)?.[1]).filter(Boolean);
-  /** Wallets cuya reclamación de un dominio consta como comprobada en el libro. */
-  const verifiedWallets = (host) => kernel.list(K.ROOT, `domok:${host}:`, 50).map(({ key }) => key.slice(key.lastIndexOf(':') + 1));
+  /** Wallets cuya reclamación de un dominio consta como comprobada en el libro (del índice: sin recorrer el estado). */
+  const verifiedWallets = (host) => [...(domokIndex.get(host) ?? [])].sort();
   // Lo que cada nodo conocido dice de sí mismo (se recuerda un minuto).
   let nodesCache = { at: 0, list: [] };
   async function knownNodes() {
