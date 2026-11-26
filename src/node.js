@@ -253,6 +253,10 @@ export async function startNode({ dir, log = console.log }) {
       const codeHash = typeof tx.blob === 'string' && tx.service === K.ROOT ? tx.args?.codeHash ?? tx.args?.data?.codeHash : null;
       if (codeHash) blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64'));
     }
+    // Comprobaciones de dominio pedidas en este bloque (solo en vivo: no al cargar ni al ponerse al día).
+    if (persist && Date.now() - block.time < 600_000) {
+      exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
+    }
     for (const targets of eraseOrders(block, exec)) {
       if (loading) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
     }
@@ -474,18 +478,18 @@ export async function startNode({ dir, log = console.log }) {
   const dnsCache = new Map(); // dominio → { at, wallets }
   const isCustomHost = (host) => host !== base.hostname && host !== 'localhost' && !net.isIP(host) && HOST.test(host);
 
-  async function domainWallets(host, fresh = false) {
-    const hit = dnsCache.get(host);
-    // fresh: quien está añadiendo el dominio acaba de crear el registro y quiere verlo ya (como mucho, una consulta cada 5 s).
-    if (hit && Date.now() - hit.at < (fresh ? 5000 : hit.wallets.length ? 300_000 : 60_000)) return hit.wallets;
-    if (fresh) { try { config.dns = readJson(path.join(dir, 'config.json')).dns; } catch { /* se queda como estaba */ } }
-    let lines = config.dns?.[host]; // registros fijados a mano en config.json, para pruebas en local
-    if (!lines) { try { lines = (await dns.resolveTxt('_webchain.' + host)).map((r) => r.join('')); } catch { lines = []; } }
-    const wallets = lines.map((l) => /^webchain=(w[0-9a-f]{64})$/.exec(String(l).trim())?.[1]).filter(Boolean);
-    if (dnsCache.size > 5000) dnsCache.clear();
-    dnsCache.set(host, { at: Date.now(), wallets });
-    return wallets;
+  // Lo que publica el DNS de un dominio sobre quién lo reclama: los registros TXT de _webchain.<dominio>.
+  // Solo se consulta cuando la red lo pide con una comprobación pagada (ver más abajo): nunca a petición de un
+  // visitante, para que el nodo no pueda usarse para generar consultas contra terceros.
+  async function lookupTxt(host) {
+    try { config.dns = readJson(path.join(dir, 'config.json')).dns; } catch { /* se queda como estaba */ }
+    let found = config.dns?.[host]; // registros fijados a mano en config.json, para pruebas en local
+    if (!found) { try { found = (await dns.resolveTxt('_webchain.' + host)).map((r) => r.join('')); } catch { found = []; } }
+    return found.map((l) => String(l).trim()).filter(Boolean).slice(0, 8);
   }
+  const txtWallets = (found) => found.map((l) => /^webchain=(w[0-9a-f]{64})$/.exec(l)?.[1]).filter(Boolean);
+  /** Wallets cuya reclamación de un dominio consta como comprobada en el libro. */
+  const verifiedWallets = (host) => kernel.list(K.ROOT, `domok:${host}:`, 50).map(({ key }) => key.slice(key.lastIndexOf(':') + 1));
   // Lo que cada nodo conocido dice de sí mismo (se recuerda un minuto).
   let nodesCache = { at: 0, list: [] };
   async function knownNodes() {
@@ -523,13 +527,51 @@ export async function startNode({ dir, log = console.log }) {
     return url;
   }
   const liveClaim = (rec) => rec && (rec.expires > Date.now() || rec.auto);
-  /** Servicio al que lleva un dominio, o null si no está alquilado, no apunta a nada o el DNS no lo confirma. */
-  async function domainService(host) {
-    for (const w of await domainWallets(host)) {
+  /** Servicio al que lleva un dominio, o null si no está alquilado, no apunta a nada o no está comprobado. */
+  function domainService(host) {
+    if (isHidden('domain', host)) return null;
+    for (const w of verifiedWallets(host)) {
       const rec = kernel.get(K.ROOT, `dom:${host}:${w}`);
-      if (liveClaim(rec) && rec.target && kernel.get(K.ROOT, 'svc:' + rec.target) && !isHidden('domain', host)) return rec.target;
+      if (liveClaim(rec) && rec.target && kernel.get(K.ROOT, 'svc:' + rec.target)) return rec.target;
     }
     return null;
+  }
+
+  // Comprobaciones de dominio pedidas en el libro. Si este nodo valida, consulta el DNS y anota lo que ve con una
+  // operación firmada por él. Varias a la vez se atienden en fila, y cada dominio como mucho una vez cada 10 s.
+  const lastLookup = new Map();
+  const attestQueue = [];
+  let attesting = false;
+  function onDomainCheck(domain, who) {
+    if (!kernel.validators.has(wallet.address) || attestQueue.length >= 200) return;
+    attestQueue.push([domain, who]);
+    if (!attesting) runAttests();
+  }
+  async function runAttests() {
+    attesting = true;
+    try {
+      while (attestQueue.length) {
+        const [domain, who] = attestQueue.shift();
+        await new Promise((r) => { setTimeout(r, 200 + Math.floor(Math.random() * 800)); });
+        const req = kernel.get(K.ROOT, `domchk:${domain}:${who}`);
+        if (!req?.open || [...req.yes, ...req.no].some((a) => a.node === wallet.address)) continue;
+        const gap = 10_000 - (Date.now() - (lastLookup.get(domain) ?? 0)); // como mucho una consulta por dominio cada 10 s
+        if (gap > 0) await new Promise((r) => { setTimeout(r, gap); });
+        if (lastLookup.size > 5000) lastLookup.clear();
+        lastLookup.set(domain, Date.now());
+        const seen = await lookupTxt(domain);
+        const again = kernel.get(K.ROOT, `domchk:${domain}:${who}`);
+        if (!again?.open) continue; // otros nodos ya lo han decidido
+        let pending = 0;
+        for (const x of pool.values()) if (x.from === wallet.address) pending += 1;
+        try {
+          const tx = signTx(kernel.chain, { service: K.ROOT, method: 'domain_attest', args: { domain, wallet: who, ok: txtWallets(seen).includes(who), seen }, nonce: kernel.nonce(wallet.address) + pending + 1 }, wallet);
+          if (admit(tx).isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
+        } catch (e) {
+          log(`comprobación de ${domain}: no se pudo anotar el resultado (${e.code ?? e.message}). La wallet del nodo necesita algo de saldo para firmar.`);
+        }
+      }
+    } finally { attesting = false; }
   }
 
   function serveFile(res, id, pathname, csp, isApp = false) {
@@ -704,9 +746,14 @@ export async function startNode({ dir, log = console.log }) {
     }
     // Estado de un dominio: qué wallets publica su DNS y quién lo ha alquilado en la red.
     if (a === 'domain' && HOST.test(b ?? '')) {
-      const wallets = await domainWallets(b, url.searchParams.has('fresh'));
-      const claims = kernel.list(K.ROOT, `dom:${b}:`, 50).map(({ key, value }) => { const owner = key.slice(key.lastIndexOf(':') + 1); return { owner, ...value, live: !!liveClaim(value), verified: wallets.includes(owner) }; });
-      return json(res, 200, { domain: b, txt: wallets, record: `_webchain.${b}`, claims, service: await domainService(b), node: base.host, https: !!config.https, withdrawn: isHidden('domain', b), pointsTo: await pointsTo(b, url.searchParams.has('fresh')) });
+      // Todo sale del libro: quién reclama el dominio, si su reclamación está comprobada (y por qué nodos) y cómo
+      // va la comprobación en curso. Aquí no se consulta el DNS del TXT.
+      const claims = kernel.list(K.ROOT, `dom:${b}:`, 50).map(({ key, value }) => {
+        const owner = key.slice(key.lastIndexOf(':') + 1);
+        const okRec = kernel.get(K.ROOT, `domok:${b}:${owner}`);
+        return { owner, ...value, live: !!liveClaim(value), verified: !!okRec, ...(okRec ? { verifiedAt: okRec.time, verifiedBy: okRec.nodes } : {}), check: kernel.get(K.ROOT, `domchk:${b}:${owner}`) ?? null };
+      });
+      return json(res, 200, { domain: b, record: `_webchain.${b}`, claims, service: domainService(b), node: base.host, https: !!config.https, withdrawn: isHidden('domain', b), fee: kernel.params().domainCheckFee, pointsTo: claims.some((c) => c.live) ? await pointsTo(b) : null });
     }
     // Para que un proxy con certificados automáticos sepa si debe pedir uno para ese dominio.
     // Los nodos que este conoce, con lo que cada uno dice de sí mismo. Sirve para elegir a cuál apuntar un dominio.

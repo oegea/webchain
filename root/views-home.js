@@ -206,7 +206,17 @@ export const views = {
         <div class="row"><div class="what"><a href="http://${d.domain}/" target="_blank" rel="noopener"><b>${d.domain}</b></a><small>${t('names.until', { date: day(d.expires) })} · ${t(d.auto ? 'names.renews' : 'names.no_renew')}</small></div>
           <span class="tag ${live ? 'ok' : 'burn'}">${t(live ? 'domains.live' : ok ? 'domains.no_target' : 'domains.pending')}</span></div>
         ${(() => { const served = nodes.find((n) => n.url === info?.pointsTo); return html`<ul class="checks">
-          <li class="${ok ? 'ok' : 'todo'}">${icon(ok ? 'check' : 'spark')}<span><b>${t(ok ? 'domains.check.txt.ok' : 'domains.check.txt.todo')}</b>${ok ? '' : html`<small><code>_webchain.${d.domain}</code> TXT <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></small>`}</span></li>
+          ${(() => {
+            // La titularidad consta en el libro: dos nodos consultaron el DNS y anotaron lo que vieron.
+            const mineClaim = info?.claims.find((c) => c.owner === me);
+            const chk = mineClaim?.check;
+            const seen = chk ? [...new Set([...chk.yes, ...chk.no].flatMap((a) => a.seen))] : [];
+            const state = ok ? 'ok' : chk?.open ? 'wait' : chk && chk.ok === false ? 'failed' : 'todo';
+            return html`<li class="${ok ? 'ok' : 'todo'}">${icon(ok ? 'check' : 'spark')}<span><b>${t('domains.check.txt.' + state, { yes: chk?.yes.length ?? 0, need: chk?.need ?? 2 })}</b>
+              ${ok ? html`<small>${th('domains.check.by', { nodes: (mineClaim.verifiedBy ?? []).map((n) => who(n)), date: day(mineClaim.verifiedAt) })}</small>` : html`<small><code>_webchain.${d.domain}</code> TXT <code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></small>
+                ${state === 'failed' ? html`<small>${t('domains.check.seen', { txt: seen.join(' · ') || '—' })}</small>` : ''}
+                ${state === 'wait' ? '' : html`<small><button type="button" class="primary small" data-act="domainCheck" data-domain="${d.domain}">${t('domains.check.ask', { fee: money(info?.fee ?? p.domainCheckFee ?? 100000) })}</button></small>`}`}</span></li>`;
+          })()}
           <li class="${served ? 'ok' : 'todo'}">${icon(served ? 'check' : 'spark')}<span><b>${served ? t('domains.check.point.ok', { node: served.host }) : t('domains.check.point.todo')}</b>${served ? '' : html`<small>${t('domains.nodes.help', { domain: d.domain })}</small>${nodeList(nodes, d.domain)}`}</span></li>
           <li class="${served?.https ? 'ok' : 'todo'}">${icon(served?.https ? 'lock' : 'spark')}<span><b>${t(served?.https ? 'domains.check.https.ok' : served ? 'domains.check.https.no' : 'domains.check.https.wait', { node: served?.host ?? '' })}</b></span></li>
         </ul>`; })()}
@@ -261,8 +271,10 @@ views.domain = async (host) => {
       <dt>${t('names.goes_to')}</dt><dd>${c.target ? appLink(c.target) : t('names.unpointed')}</dd>
       <dt>${t('domain.until')}</dt><dd>${day(c.expires)} · ${t(c.auto ? 'names.renews' : 'names.no_renew')}</dd>
       <dt>${t('domain.verified')}</dt><dd><span class="tag ${c.verified ? 'ok' : 'burn'}">${t(c.verified ? 'domain.verified.yes' : 'domain.verified.no')}</span></dd>
+      ${c.check ? html`<dt>${t('domain.checks')}</dt><dd>${[...c.check.yes.map((a) => [a, true]), ...c.check.no.map((a) => [a, false])].map(([a, yes]) => html`<div>${who(a.node)} · ${when(a.time)} · <span class="tag ${yes ? 'ok' : 'burn'}">${t(yes ? 'domain.saw.yes' : 'domain.saw.no')}</span> <code class="tiny">${a.seen.join(' · ') || '—'}</code></div>`)}${c.check.open ? html`<div class="hint">${t('domains.check.txt.wait', { yes: c.check.yes.length, need: c.check.need })}</div>` : ''}</dd>` : ''}
       <dt>${t('domain.served')}</dt><dd>${info.pointsTo ? html`<span class="tag ok">${t('domain.served.yes')}</span> <code>${info.pointsTo}</code>` : html`<span class="tag">${t('domain.served.no')}</span>`}</dd></dl>
       ${c.verified && c.target && info.pointsTo ? html`<div class="cta"><a class="btn primary" href="//${host}/" target="_blank" rel="noopener">${t('domain.open', { host })}</a></div>` : ''}</div>`)}
-    ${info.withdrawn ? '' : html`<p class="hint"><a href="#/network/mod" data-act="report" data-kind="domain" data-id="${host}">${icon('shield')} ${t('mod.report.domain')}</a></p>`}`;
+    ${info.withdrawn ? '' : html`<p class="hint">${t('domain.recheck.help', { fee: money(info.fee ?? 100000) })} ${claims.map((c) => html`<button type="button" class="ghost small" data-act="domainCheck" data-domain="${host}" data-wallet="${c.owner}">${t('domain.recheck')}</button>`)}</p>
+      <p class="hint"><a href="#/network/mod" data-act="report" data-kind="domain" data-id="${host}">${icon('shield')} ${t('mod.report.domain')}</a></p>`}`;
 };
 views.service = views.app;

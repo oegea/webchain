@@ -253,18 +253,22 @@ try {
   await p.click('[data-act=addDomain]'); await p.dlgTitle('Añadir un dominio'); await p.dlg({ domain: 'https://MiWeb.test/' });
   await p.dlgTitle('Demuestra que es tuyo'); await p.shot('N01a-registro-txt');
   log('añadir dominio, paso 2: ' + (await p.ev(`[...document.querySelectorAll('#dialog .dnsrec dd')].map((d) => d.innerText.trim().slice(0, 40)).join(' | ')`)));
-  await p.dlg({});
-  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('Todavía no veo')`, 'sin registro TXT no se pasa');
-  log('sin el registro en el DNS: ' + (await p.text('#dialog .err')).trim());
-  if ((await api('store/root?prefix=dom:')).items.length) throw new Error('se alquiló un dominio sin verificar');
-  // El "DNS" de la prueba: el registro TXT se fija en la configuración del nodo, que lo relee al comprobar.
-  const confFile = path.join(dirOf('a'), 'config.json');
-  fs.writeFileSync(confFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(confFile, 'utf8')), dns: { 'miweb.test': ['webchain=' + principal.address] } }));
-  await sleep(5200);
-  await p.dlg({}); await p.dlgTitle('Dominio verificado'); await p.shot('N01b-verificado');
-  log('con el registro: ' + (await p.text('#dialog h3')) + ' · nodos a los que apuntar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .nodelist .row')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' ‖ ')`)));
+  await p.dlg({}); await p.dlgTitle('Alquílalo y elige a dónde lleva'); await p.shot('N01b-alquilar');
+  log('paso 3 · nodos a los que apuntar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .nodelist .row')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' ‖ ')`)));
+  for (const n of ['a', 'b', 'c']) cli('a', 'transfer', JSON.parse(fs.readFileSync(path.join(dirOf(n), 'node.json'), 'utf8')).address, '2'); // los nodos necesitan saldo para anotar su respuesta
   await p.dlg({ days: '30' });
-  await p.until(`document.querySelector('.domain .tag.ok')`, 'dominio en marcha'); await p.shot('N01-dominio');
+  // El registro TXT aún no existe: el nodo lo consulta, anota que no lo ve y el dominio queda sin comprobar.
+  await p.until(`[...document.querySelectorAll('.domain .checks > li b')].some((b) => b.innerText.includes('no encontraron tu wallet'))`, 'comprobación fallida a la vista', 200);
+  log('sin el registro en el DNS: ' + (await p.ev(`document.querySelector('.domain .checks > li').innerText.replace(/\\s+/g, ' ').slice(0, 220)`)));
+  if ((await api('domain/miweb.test')).service) throw new Error('un dominio sin comprobar se está sirviendo');
+  await p.shot('N01c-sin-comprobar');
+  // El "DNS" de la prueba: el registro TXT se fija en la configuración del nodo, que lo relee al comprobar.
+  for (const n of ['a', 'b', 'c']) {
+    const confFile = path.join(dirOf(n), 'config.json');
+    fs.writeFileSync(confFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(confFile, 'utf8')), dns: { 'miweb.test': ['webchain=' + principal.address] } }));
+  }
+  await p.click('.domain [data-act=domainCheck]');
+  await p.until(`!!document.querySelector('.domain .tag.ok')`, 'dominio en marcha', 300); await p.shot('N01-dominio');
   log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · comprobaciones: ' + (await p.ev(`[...document.querySelectorAll('.domain .checks > li')].map((li) => (li.classList.contains('ok') ? '✓ ' : '· ') + li.querySelector('b').innerText).join(' ‖ ')`)));
   await p.go(BASE + '/#/help'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
   log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));

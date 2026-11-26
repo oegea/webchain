@@ -255,7 +255,7 @@ console.log('\n▸ Apps y nombres');
 
 console.log('\n▸ Dominios propios');
 {
-  const { k, founder, call, get } = net();
+  const { k, founder, node, call, get } = net();
   const eve = newWallet();
   call(founder, 'transfer', { to: eve.address, amount: 50 * U });
   const dep = call(founder, 'deploy', { codeHash: sha256(GUESTBOOK), size: GUESTBOOK.length }, { blob: GUESTBOOK.toString('base64') });
@@ -269,7 +269,7 @@ console.log('\n▸ Dominios propios');
   assert.equal(get(`dom:miweb.com:${founder.address}`).target, service);
   ok('alquilar un dominio: formato, precio por día y destino');
 
-  // Otra wallet puede reclamar el mismo dominio: en la cadena conviven; lo que decide es el DNS, que mira cada nodo.
+  // Otra wallet puede reclamar el mismo dominio: en la cadena conviven; lo que decide es la comprobación del DNS.
   assert.equal(call(eve, 'domain_rent', { domain: 'miweb.com', days: 1 }).ok, true);
   assert.equal(get(`dom:miweb.com:${eve.address}`).target, null);
   assert.equal(get(`dom:miweb.com:${founder.address}`).target, service);
@@ -277,6 +277,41 @@ console.log('\n▸ Dominios propios');
   assert.equal(call(founder, 'domain_point', { domain: 'miweb.com', target: null }).ok, true);
   assert.equal(get(`dom:miweb.com:${founder.address}`).target, null);
   ok('dos wallets pueden reclamar un mismo dominio sin pisarse; cada una gestiona solo lo suyo');
+
+  // Comprobación de titularidad: la pide quien quiera pagando; la anotan los nodos; con dos de acuerdo, se decide.
+  {
+    const outsider = newWallet();
+    for (const w of [outsider]) assert.equal(call(founder, 'transfer', { to: w.address, amount: 50 * U }).ok, true, 'saldo para la prueba');
+    assert.equal(call(founder, 'domain_rent', { domain: 'prueba.com', days: 5, target: service }).ok, true);
+    assert.equal(call(founder, 'domain_check', { domain: 'sin-alquilar.com' }).error, 'not_domain_owner');
+    const fee = k.params().domainCheckFee;
+    const before = k.balance(founder.address);
+    let c = call(founder, 'domain_check', { domain: 'prueba.com' });
+    assert.deepEqual([c.ok, c.result.need, c.result.fee], [true, 1, fee], 'con un solo nodo validando, basta con él');
+    assert.equal(call(founder, 'domain_check', { domain: 'prueba.com' }).error, 'check_pending');
+    assert.equal(call(outsider, 'domain_attest', { domain: 'prueba.com', wallet: founder.address, ok: true, seen: [] }).error, 'not_node', 'solo anota un nodo que valida');
+    const nodeBefore = k.balance(node.address);
+    c = call(node, 'domain_attest', { domain: 'prueba.com', wallet: founder.address, ok: true, seen: ['webchain=' + founder.address, 'x'.repeat(500)] });
+    assert.deepEqual([c.ok, c.result.ok], [true, true]);
+    assert.deepEqual(get(`domok:prueba.com:${founder.address}`).nodes, [node.address]);
+    const rec = get(`domchk:prueba.com:${founder.address}`);
+    assert.deepEqual([rec.open, rec.yes[0].node, rec.yes[0].seen[0], rec.yes[0].seen[1].length], [false, node.address, 'webchain=' + founder.address, 120], 'queda anotado quién lo vio, cuándo y qué vio');
+    assert.ok(k.balance(node.address) > nodeBefore, 'la comisión de la comprobación va al nodo que la hizo');
+    assert.equal(call(node, 'domain_attest', { domain: 'prueba.com', wallet: founder.address, ok: false, seen: [] }).result.late, true, 'una respuesta tardía no cambia nada');
+    assert.ok(get(`domok:prueba.com:${founder.address}`));
+    // Impugnación: cualquiera paga otra comprobación; si el DNS ya no señala la wallet, deja de estar comprobado.
+    c = call(outsider, 'domain_check', { domain: 'prueba.com', wallet: founder.address });
+    assert.equal(c.ok, true);
+    assert.equal(call(node, 'domain_attest', { domain: 'prueba.com', wallet: founder.address, ok: false, seen: ['webchain=otra'] }).result.ok, false);
+    assert.equal(get(`domok:prueba.com:${founder.address}`), undefined);
+    assert.equal(call(node, 'domain_attest', { domain: 'prueba.com', wallet: founder.address, ok: true, seen: [] }).result.late, true);
+    // Una comprobación a la que nadie responde se puede repetir pasada una hora, y la comisión anterior se devuelve.
+    const b0 = k.balance(outsider.address);
+    assert.equal(call(outsider, 'domain_check', { domain: 'prueba.com', wallet: founder.address }).ok, true);
+    assert.equal(call(outsider, 'domain_check', { domain: 'prueba.com', wallet: founder.address }, { after: 3_700_000 }).ok, true);
+    assert.ok(b0 - k.balance(outsider.address) < fee + 2 * k.maxFee(undefined, 'root'), 'solo queda retenida una comisión de comprobación');
+  }
+  ok('comprobar un dominio: se paga, lo anota un nodo que valida con lo que vio, la comisión es para él, y se puede impugnar');
 
   r = call(founder, 'domain_rent', { domain: 'auto.com', days: 1, auto: true });
   const first = r.result.expires;

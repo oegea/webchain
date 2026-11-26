@@ -84,7 +84,14 @@ async function main() {
   const confA = path.join(A.dir, 'config.json');
   fs.writeFileSync(confA, JSON.stringify({ ...JSON.parse(fs.readFileSync(confA, 'utf8')), dns: { 'miweb.test': [`webchain=${founderAddress}`] }, points: { 'miweb.test': A.url }, https: true, acme: 'selfsigned', httpsPort: PORT + 50 }));
   await start(A);
-  for (const n of [B, C, D]) { cli(n, 'join', A.url, '--port', String(n.port)); await start(n); }
+  // B y C ven el mismo registro TXT. D «miente»: su DNS dice que el dominio es de otra wallet.
+  const liarWallet = 'w' + 'ab'.repeat(32);
+  for (const n of [B, C, D]) {
+    cli(n, 'join', A.url, '--port', String(n.port));
+    const conf = path.join(n.dir, 'config.json');
+    fs.writeFileSync(conf, JSON.stringify({ ...JSON.parse(fs.readFileSync(conf, 'utf8')), dns: { 'miweb.test': [`webchain=${n === D ? liarWallet : founderAddress}`] } }));
+    await start(n);
+  }
   await until(async () => (await Promise.all(all.map(status))).every((s) => s.peers.length === 3), 'descubrimiento de pares');
   ok('4 nodos conectados entre sí');
 
@@ -214,6 +221,18 @@ async function main() {
   step('Dominio propio verificado por DNS');
   root('domain', 'rent', 'miweb.test', '--days', '5', '--target', svc);
   await converged(all, 'alquiler del dominio');
+  // Alquilado pero sin comprobar: ningún nodo lo sirve todavía, y ninguno consulta el DNS por su cuenta.
+  assert.doesNotMatch((await visit(A, 'miweb.test')).text, /Libro de visitas/);
+  assert.equal((await api(A, 'domain/miweb.test?fresh=1')).claims[0].verified, false);
+  // Los nodos necesitan algo de saldo para anotar su respuesta.
+  for (const n of all) root('transfer', (await status(n)).node, '2');
+  await converged(all, 'saldo de los nodos');
+  root('domain', 'check', 'miweb.test');
+  const checked = await until(async () => { const c = (await api(B, 'domain/miweb.test')).claims[0]; return c.verified && !c.check.open ? c : null; }, 'dos nodos comprueban el dominio');
+  assert.equal(checked.check.need, 2);
+  assert.ok(checked.check.yes.length >= 2 && checked.check.yes.every((a) => a.seen.includes('webchain=' + founderAddress)), 'cada nodo anota lo que vio en el DNS');
+  assert.ok(checked.check.no.every((a) => a.seen.includes('webchain=' + liarWallet)), 'el nodo que ve otra cosa queda en minoría, con su respuesta a la vista');
+  await converged(all, 'comprobación');
   let site = await visit(A, 'miweb.test');
   assert.match(site.text, /Libro de visitas/);
   assert.match(site.headers['content-security-policy'], /sandbox allow-scripts/);
@@ -223,16 +242,20 @@ async function main() {
   const dom = await api(A, 'domain/miweb.test');
   assert.equal(dom.service, svc);
   assert.deepEqual(dom.claims.map((c) => [c.owner === founderAddress, c.verified]), [[true, true]]);
-  // Otra wallet reclama el mismo dominio apuntando a otra app: el DNS no la señala, así que no cuenta.
+  // Otra wallet reclama el mismo dominio apuntando a otra app y pide que se compruebe: los nodos no la ven en el DNS.
   const squat = await viaC.call(alice, 'root', 'domain_rent', { domain: 'miweb.test', days: 1, target: club });
   assert.equal(squat.receipt.ok, true);
   await converged(all, 'reclamación ajena');
+  assert.equal((await viaC.call(alice, 'root', 'domain_check', { domain: 'miweb.test' })).receipt.ok, true);
+  const refused = await until(async () => { const c = (await api(A, 'domain/miweb.test')).claims.find((x) => x.owner === alice.address); return c.check && !c.check.open ? c : null; }, 'la reclamación ajena se rechaza');
+  assert.deepEqual([refused.verified, refused.check.ok], [false, false]);
+  await converged(all, 'comprobación rechazada');
   site = await visit(A, 'miweb.test');
   assert.match(site.text, /Libro de visitas/);
   assert.equal((await api(A, 'domain/miweb.test')).claims.filter((c) => c.verified).length, 1);
-  // Un nodo cuyo DNS no confirma el dominio no lo sirve como app.
-  assert.doesNotMatch((await visit(B, 'miweb.test')).text, /Libro de visitas/);
-  assert.equal((await api(B, 'domain/miweb.test')).service, null);
+  // La comprobación consta en el libro, así que todos los nodos sirven el dominio, también el que veía otra cosa.
+  for (const n of [B, D]) assert.match((await visit(n, 'miweb.test')).text, /Libro de visitas/);
+  assert.equal((await api(D, 'domain/miweb.test')).service, svc);
   assert.equal((await fetch(`${A.url}/_/api/tls?domain=miweb.test`)).status, 200);
   assert.equal((await fetch(`${A.url}/_/api/tls?domain=otro.test`)).status, 404);
   // HTTPS automático. El nodo A lo ofrece: pide un certificado la primera vez que alguien llega por un nombre que
@@ -267,7 +290,7 @@ async function main() {
   assert.equal((await api(B, 'domain/miweb.test')).pointsTo, null);
   // Quien prefiera un proxy propio puede usarlo: el nodo le dice para qué dominios pedir certificado.
   assert.equal((await fetch(`${A.url}/_/api/tls?domain=localhost`)).status, 200);
-  assert.equal((await fetch(`${B.url}/_/api/tls?domain=miweb.test`)).status, 404, 'B no ve el registro TXT');
+  assert.equal((await fetch(`${B.url}/_/api/tls?domain=miweb.test`)).status, 200, 'el dominio está comprobado en el libro: vale para todos los nodos');
   const tmpNode = path.join(TMP, 'https-demo');
   execFileSync('node', [BIN, '--dir', tmpNode, 'init', '--port', '9399'], { stdio: 'ignore' });
   execFileSync('node', [BIN, '--dir', tmpNode, 'https', 'Nodo.Example.com', '--email', 'ops@example.com'], { stdio: 'ignore' });
@@ -278,7 +301,7 @@ async function main() {
   assert.equal(tmpConf.proxy, true);
   assert.match(fs.readFileSync(path.join(tmpNode, 'Caddyfile'), 'utf8'), /ask http:\/\/127\.0\.0\.1:\d+\/_\/api\/tls[\s\S]*on_demand[\s\S]*reverse_proxy/);
   ok('HTTPS automático: certificado para el nodo y para el dominio verificado, y para nadie más');
-  ok('el dominio abre la app solo donde el DNS confirma a la wallet que lo alquiló; una reclamación ajena no lo secuestra');
+  ok('el dominio abre la app cuando dos nodos confirman en el libro lo que dice su DNS; uno solo no puede falsearlo, y una reclamación ajena no lo secuestra');
 
   step('Gobierno: los cambios los aprueban los stakers');
   const denied = await viaC.call(alice, 'root', 'propose', { kind: 'params', data: { baseFee: 0 } });

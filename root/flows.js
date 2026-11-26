@@ -367,6 +367,11 @@ async function proposeUpgrade() {
   await propose('upgrade', z.args, z.blob);
 }
 
+// Los nodos responden a una comprobación de dominio en unos segundos: la página se vuelve a pintar para mostrarlo.
+function watchCheck() {
+  for (const ms of [3000, 7000, 14000, 25000]) setTimeout(() => { if (/^#\/(names|domain)/.test(location.hash) && !document.querySelector('#dialog')?.open) window.dispatchEvent(new HashChangeEvent('hashchange')); }, ms);
+}
+
 const cleanHost = (s) => String(s).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '');
 
 // ── Formularios de las páginas ──────────────────────────────────────────────
@@ -561,21 +566,17 @@ export const acts = {
       validate: (x) => (/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(cleanHost(x.domain)) ? null : t('err.bad_domain')) });
     if (!a) throw cancel();
     const domain = cleanHost(a.domain);
-    // 2 · Demostrar que es tuyo: el nodo consulta el DNS en el momento. Sin el registro no se pasa de aquí.
-    const b = await ask({ title: t('domains.prove.title'), step: [2, 3], text: t('domains.prove.text', { domain }), ok: t('domains.prove.check'),
+    // 2 · Demostrar que es tuyo: se crea el registro TXT. Lo comprobarán dos nodos de la red, una vez alquilado.
+    const b = await ask({ title: t('domains.prove.title'), step: [2, 3], text: t('domains.prove.text', { domain }), ok: t('common.continue'),
       body: html`<dl class="kv dnsrec"><dt>${t('domains.rec.type')}</dt><dd><code>TXT</code></dd><dt>${t('domains.rec.name')}</dt><dd><code>_webchain.${domain}</code></dd>
         <dt>${t('domains.rec.value')}</dt><dd><code>webchain=${me}</code> <button type="button" class="ghost small icon" data-act="copy" data-value="webchain=${me}">${icon('copy')}</button></dd></dl>
         <p class="hint">${t('domains.prove.why')}</p>`,
-      validate: async () => {
-        const info = await node.api(`domain/${domain}?fresh=1`);
-        if (info.withdrawn) return t('err.withdrawn');
-        return info.txt.includes(me) ? null : t(info.txt.length ? 'domains.prove.other' : 'domains.prove.missing', { record: '_webchain.' + domain });
-      } });
+      validate: async () => ((await node.api(`domain/${domain}`)).withdrawn ? t('err.withdrawn') : null) });
     if (!b) throw cancel();
     // 3 · Alquilarlo y decidir a dónde lleva
     const apps = (await directory()).filter((x) => x.owner === me);
     const c = await ask({ title: t('domains.rent.title'), step: [3, 3], ok: t('domains.rent'),
-      text: t('domains.rent.text', { domain, price: money(p.domainDay ?? 50000) }),
+      text: t('domains.rent.text', { domain, price: money(p.domainDay ?? 50000), fee: money(p.domainCheckFee ?? 100000) }),
       body: html`<p class="hint">${t('domains.nodes.help', { domain })}</p>${nodeList((await node.api('nodes').catch(() => ({ nodes: [] }))).nodes, domain)}<p class="hint">${t('domains.nodes.https_help')}</p>`,
       fields: [
         { name: 'days', label: t('names.days'), type: 'number', value: '30' },
@@ -585,6 +586,15 @@ export const acts = {
       validate: (x) => (Number.isInteger(Number(x.days)) && Number(x.days) >= 1 && Number(x.days) <= 365 ? null : t('err.bad_days')) });
     if (!c) throw cancel();
     await tx('root', 'domain_rent', { domain, days: Number(c.days), auto: !!c.auto, ...(c.target ? { target: c.target } : {}) });
+    // Y se pide a la red que compruebe el registro: lo consultan dos nodos y lo anotan en el libro.
+    await tx('root', 'domain_check', { domain });
+    watchCheck();
+  },
+  // Pedir (otra vez) que la red compruebe el registro TXT de un dominio. De cualquiera: sirve también para impugnar.
+  async domainCheck({ domain, wallet }) {
+    await ensureActive();
+    await tx('root', 'domain_check', { domain, ...(wallet ? { wallet } : {}) });
+    watchCheck();
   },
   // Probar una petición de la API desde su explorador: se hace de verdad y se muestra la respuesta.
   async tryApi({ i }) {

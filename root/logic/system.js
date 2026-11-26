@@ -24,6 +24,7 @@ const ADDED_PARAMS = {
   reportDeposit: { def: 1000000, min: 0, max: 1000000000, group: 'gov', kind: 'token' },
   flagDays: { def: 3, min: 1, max: 30, group: 'gov', kind: 'int' },
   proposeShare: { def: 10, min: 0, max: 100, group: 'gov', kind: 'pct' },
+  domainCheckFee: { def: 100000, min: 0, max: 1000000000, group: 'names', kind: 'token' },
   haltHours: { def: 2, min: 1, max: 12, group: 'gov', kind: 'int' },
   haltExtendHours: { def: 24, min: 1, max: 72, group: 'gov', kind: 'int' },
   haltCooldownFactor: { def: 3, min: 1, max: 10, group: 'gov', kind: 'int' },

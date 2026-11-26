@@ -236,6 +236,10 @@ http:// {
 } else if (cmd === 'name' && sub === 'point') {
   await send('root', 'name_point', { name: need(rest[0], 'name'), target: need(rest[1], 'service') });
   say('cli.pointed', { name: rest[0], target: rest[1], url: `${nodeUrl()}/${rest[0]}/` });
+} else if (cmd === 'domain' && sub === 'check') {
+  // Pide a la red que compruebe en el DNS que el dominio es de quien lo reclama. Lo hacen dos nodos.
+  const { receipt } = await send('root', 'domain_check', { domain: need(rest[0], 'domain'), ...(typeof flags.wallet === 'string' ? { wallet: toAddress(flags.wallet) } : {}) });
+  say('cli.domain_check', { domain: rest[0], need: receipt.result.need, fee: cred(receipt.result.fee) });
 } else if (cmd === 'domain' && sub === 'rent') {
   const founderOrFrom = loadWallet(flags.from ?? 'founder');
   const { receipt } = await send('root', 'domain_rent', { domain: need(rest[0], 'domain').toLowerCase(), days: flags.days ? int(flags.days, 'days') : 30, auto: !!flags.auto, ...(typeof flags.target === 'string' ? { target: flags.target } : {}) });
@@ -244,9 +248,10 @@ http:// {
 } else if (cmd === 'domain' && sub === 'point') {
   await send('root', 'domain_point', { domain: need(rest[0], 'domain').toLowerCase(), target: need(rest[1], 'service') });
   console.log(`${rest[0]} → ${rest[1]}`);
-} else if (cmd === 'domain' && sub === 'check') {
+} else if (cmd === 'domain' && sub === 'status') {
   const d = await api('domain/' + need(rest[0], 'domain').toLowerCase());
-  say(d.service ? 'cli.domain_ok' : 'cli.domain_pending', { domain: d.domain, service: d.service ?? '', record: d.record, txt: d.txt.join(', ') || '—' });
+  const seen = d.claims.flatMap((c) => (c.check ? [...c.check.yes, ...c.check.no].flatMap((a) => a.seen) : []));
+  say(d.service ? 'cli.domain_ok' : 'cli.domain_pending', { domain: d.domain, service: d.service ?? '', record: d.record, txt: [...new Set(seen)].join(', ') || '—' });
 } else if (cmd === 'propose') {
   // Los cambios en la red los proponen y aprueban los stakers.
   let out;

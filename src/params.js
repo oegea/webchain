@@ -60,6 +60,7 @@ const META = {
   voteDays: [7, 1, 60, 'gov', 'int'],
   reportDeposit: [T, 0, 1000 * T, 'gov', 'token'],
   proposeShare: [10, 0, 100, 'gov', 'pct'],
+  domainCheckFee: [100_000, 0, 1_000_000_000, 'names', 'token'],
   haltHours: [2, 1, 12, 'gov', 'int'],
   haltExtendHours: [24, 1, 72, 'gov', 'int'],
   haltCooldownFactor: [3, 1, 10, 'gov', 'int'],
