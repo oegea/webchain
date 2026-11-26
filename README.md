@@ -158,12 +158,8 @@ npm test
 | `root/i18n/` | Textos por idioma |
 | `bin/webchain.js` | CLI |
 
-## Pendiente
+## Decisiones de arquitectura
 
-- Penalización de stake (doble firma) y periodo de espera al retirarlo.
-- Vuelta atrás de emergencia si una versión aprobada del root sale defectuosa.
-- Descubrimiento de pares autenticado y límites de tráfico por nodo.
-- Alquiler periódico del almacenamiento; hoy se paga una vez al publicar o escribir.
-- Llamadas entre servicios.
-- Instantáneas de estado: un nodo nuevo re-ejecuta toda la cadena, y el historial se mantiene en memoria.
-- Verificación en el cliente de lo que sirve un nodo (pruebas de estado).
+Cada decisión importante, con su contexto, las alternativas descartadas y lo que cuesta, está en
+[`docs/adr/`](docs/adr/README.md). Lo que falta y los riesgos conocidos, ordenados por gravedad, en
+[`docs/adr/0018-riesgos-y-deuda.md`](docs/adr/0018-riesgos-y-deuda.md).

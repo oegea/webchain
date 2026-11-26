@@ -1,0 +1,109 @@
+# 0018 · Riesgos conocidos y lo que falta
+
+**Estado:** vivo. Se actualiza cuando algo se resuelve o aparece algo nuevo.
+
+Este documento no recoge una decisión, sino lo que **no** se ha decidido o no se ha hecho todavía, ordenado por
+gravedad. Sirve para no engañarse sobre el estado del proyecto: funciona como red de pruebas entre gente de
+confianza; no está lista para custodiar valor ni para operar con desconocidos.
+
+## Graves: afectan a la seguridad de la red
+
+### 1. No hay penalización de stake
+
+Un validador que firma dos bloques distintos a la misma altura, o que valida mal, no pierde nada, y el stake se
+retira al instante. El proof of stake se sostiene en que atacar cueste dinero; hoy no cuesta.
+
+*Qué haría falta:* detectar la doble firma (los dos votos son la prueba), una operación para presentarla,
+destruir parte del stake del nodo infractor, y un periodo de espera al retirar stake para que no pueda huir
+antes.
+
+### 2. Una versión defectuosa del root no tiene vuelta atrás
+
+Si se aprueba una versión del servicio root con un fallo en el gobierno, no se podría aprobar la corrección.
+Hoy la única salida es que los operadores actualicen el software del nodo de forma coordinada.
+
+*Qué haría falta:* conservar la versión anterior y que un umbral bajo de stake (por ejemplo 1/3) pueda volver a
+ella; y un plazo entre aprobar y aplicar una versión.
+
+### 3. La red entre nodos está abierta
+
+Cualquiera puede anunciarse como par, no hay límites de tráfico y los mensajes entre nodos no van autenticados
+más allá de las firmas de su contenido. Un atacante puede saturar un nodo.
+
+### 4. El navegador confía en el nodo
+
+Quien opera un nodo puede servir una web del root modificada (y robar la contraseña maestra de quien entre por
+él) o datos falsos. La huella del código de cada servicio está en la cadena, pero el navegador no la comprueba.
+
+*Qué haría falta:* pruebas de estado verificables en el cliente, o una extensión/monedero que no dependa de la
+web servida. Mientras tanto: para importes serios, nodo propio.
+
+## Importantes: afectan a usuarios
+
+### 5. Suplantación de la wallet desde una app
+
+Las apps se sirven en el mismo dominio que la wallet ([0009](0009-apps-por-ruta-aisladas.md)). No pueden
+tocarla, pero sí dibujar una pantalla falsa que pida la contraseña maestra; la barra de direcciones mostrará el
+dominio del nodo. No tiene solución técnica completa con rutas.
+
+### 6. Nombres caducados
+
+Sin registro en dos pasos ni periodo de gracia, alguien puede quedarse con un nombre recién caducado y apuntarlo
+a una app que suplante a la original ([0013](0013-nombres-de-servicio.md)).
+
+### 7. Lo publicado ocupa para siempre
+
+Se paga una vez por publicar o escribir, y queda en todos los nodos indefinidamente
+([0008](0008-economia.md), [0016](0016-publicacion-de-apps.md)).
+
+### 8. Recuento de cómputo de grano grueso
+
+Depende de la versión exacta del intérprete, y una llamada nativa muy cara podría no contarse
+([0003](0003-interprete-quickjs-wasm.md)).
+
+## De escala y mantenimiento
+
+### 9. Sin versiones del protocolo
+
+Un cambio en el núcleo que altere el resultado de ejecutar bloques antiguos rompe la cadena existente. Durante el
+desarrollo se ha resuelto recreando la red local; con una red real no se puede.
+
+### 10. Todo en memoria y re-ejecución completa
+
+El estado, la cadena y los índices viven en memoria; un nodo nuevo re-ejecuta todo
+([0015](0015-red-entre-nodos-y-persistencia.md)).
+
+### 11. Un solo intérprete, una operación cada vez
+
+Suficiente para decenas o cientos de operaciones por segundo.
+
+## Funcionalidad pendiente
+
+- Llamadas entre servicios.
+- Operaciones patrocinadas por la app (que pague ella la comisión de sus usuarios).
+- Llamadas al exterior verificadas por comparación entre validadores.
+- Listas de bloqueo locales por nodo.
+- Comisión del operador sobre el rendimiento del stake.
+- Lecturas por rangos y con paginación en almacenes grandes.
+- Aceptar lógica en WebAssembly además de JavaScript.
+
+## Legal
+
+El proyecto no ha recibido asesoramiento jurídico. Repartir tokens gratis para pruebas es una cosa; venderlos,
+listarlos o promocionarlos como inversión es otra, sujeta a regulación (MiCA en la UE). Quien opera un nodo sirve
+contenido de terceros.
+
+## Lo que ya se resolvió y por qué figura aquí
+
+Para que no vuelva a aparecer:
+
+| Problema | Cómo se resolvió |
+| --- | --- |
+| Ejecución no verificable (contenedor por petición) | Lógica determinista ([0002](0002-web-estatica-y-logica-determinista.md)) |
+| Peticiones inventadas y vaciado de saldo | Lecturas gratis, escrituras firmadas ([0004](0004-lecturas-gratis-escrituras-firmadas.md)) |
+| Apps que comparten origen con la wallet | Aislamiento por el navegador ([0009](0009-apps-por-ruta-aisladas.md)) |
+| Recompensa fija por bloque, explotable fabricando bloques | Rendimiento por tiempo ([0008](0008-economia.md)) |
+| Rendimiento del stake para el operador en vez de para quien lo pone | Reparto entre quienes pusieron el stake ([0008](0008-economia.md)) |
+| Wallet con poder para cambiar las reglas | Gobierno por stake ([0007](0007-gobierno-por-stake.md)) |
+| Una app podía falsear movimientos en el libro | Eventos reservados ([0011](0011-libro-de-movimientos.md)) |
+| No se veía de dónde salían los tokens | Libro de movimientos ([0011](0011-libro-de-movimientos.md)) |

@@ -1,0 +1,33 @@
+# Decisiones de arquitectura (ADR)
+
+Cada documento recoge una decisión: en qué contexto se tomó, qué se decidió, qué alternativas se descartaron y
+por qué, y qué consecuencias tiene (incluidas las malas). Están en el orden en que fueron apareciendo los problemas.
+
+Un ADR no se reescribe cuando la decisión cambia: se marca como **sustituido** y se enlaza al que lo reemplaza. Así
+queda constancia de por qué se probó algo y por qué se abandonó.
+
+| Nº | Decisión | Estado |
+| --- | --- | --- |
+| [0001](0001-red-http-first.md) | Cada nodo sirve toda la red por HTTP | Vigente |
+| [0002](0002-web-estatica-y-logica-determinista.md) | Web estática en el navegador + lógica determinista en los validadores (en lugar de contenedores por petición) | Vigente; sustituye al diseño inicial |
+| [0003](0003-interprete-quickjs-wasm.md) | La lógica se ejecuta en QuickJS compilado a WebAssembly, con cómputo medido | Vigente |
+| [0004](0004-lecturas-gratis-escrituras-firmadas.md) | Leer es gratis y sin consenso; escribir es una operación firmada | Vigente |
+| [0005](0005-consenso-proof-of-stake.md) | Proof of stake con finalidad inmediata (Tendermint) | Vigente |
+| [0006](0006-root-como-servicio.md) | Las reglas de la red son un servicio más (root); el núcleo es mínimo | Vigente |
+| [0007](0007-gobierno-por-stake.md) | La red se gobierna por votación de stake, sin wallet con poderes | Vigente; sustituye a la wallet root |
+| [0008](0008-economia.md) | Token con 6 decimales, comisiones por cómputo, quema y rendimiento por tiempo para quien pone el stake | Vigente |
+| [0009](0009-apps-por-ruta-aisladas.md) | Las apps se sirven por ruta y el navegador las aísla | Vigente; sustituye a los subdominios |
+| [0010](0010-wallets.md) | Wallets derivadas de 24 palabras, bóveda cifrada en el navegador y copia exportable | Vigente |
+| [0011](0011-libro-de-movimientos.md) | Todo movimiento de tokens queda en un libro público que cuadra con el estado | Vigente |
+| [0012](0012-pagos-en-apps.md) | Una operación puede llevar un pago adjunto que la lógica de la app ve y reenvía | Vigente |
+| [0013](0013-nombres-de-servicio.md) | Nombres alquilados por días con renovación automática | Vigente |
+| [0014](0014-errores-e-idiomas.md) | La red devuelve códigos; cada interfaz pone los textos en su idioma | Vigente |
+| [0015](0015-red-entre-nodos-y-persistencia.md) | Red entre nodos por HTTP, sincronización por re-ejecución y cadena en un fichero | Vigente, con deuda conocida |
+| [0016](0016-publicacion-de-apps.md) | Las apps se publican como .zip dentro de la cadena; se empaquetan en el navegador | Vigente |
+| [0017](0017-estrategia-de-pruebas.md) | Cuatro niveles de pruebas, incluida una red real de varios nodos | Vigente |
+| [0018](0018-riesgos-y-deuda.md) | Riesgos conocidos y lo que falta, ordenado por gravedad | Vivo: se actualiza |
+
+## Cómo añadir uno
+
+Copia la estructura de cualquiera: **Estado · Contexto · Decisión · Alternativas descartadas · Consecuencias**.
+Escribe el contexto como lo contarías a alguien que llega nuevo: qué problema había y qué se sabía en ese momento.
