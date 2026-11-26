@@ -128,9 +128,25 @@ if (!cmd || flags.help) {
   // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.
   if (!hasNode()) die(t('cli.https.no_node'));
   flags.from ??= 'node';
-  const text = flags.remove ? null : fs.readFileSync(need(sub, 'path'), 'utf8');
-  const { receipt } = await send('root', 'statement', { text });
-  say(flags.remove ? 'cli.statement.removed' : 'cli.statement', { fee: cred(receipt.fee) });
+  let fee = 0;
+  if (flags.remove) fee = (await send('root', 'statement', { text: null })).receipt.fee;
+  else {
+    // Un texto largo se publica en varias operaciones, partido por párrafos.
+    const split = (text) => {
+  const out = [''];
+  for (const par of text.replace(/\r/g, '').trim().split(/\n\s*\n/)) {
+    if (par.length > 3400) throw new Error('long_paragraph');
+    if (out.at(-1) && out.at(-1).length + par.length + 2 > 3400) out.push('');
+    out[out.length - 1] += (out.at(-1) ? '\n\n' : '') + par;
+  }
+  return out;
+};
+    let parts;
+    try { parts = split(fs.readFileSync(need(sub, 'path'), 'utf8')); } catch { die(t('err.bad_statement')); }
+    if (parts.length > 8) die(t('err.bad_statement'));
+    for (let i = 0; i < parts.length; i++) fee += (await send('root', 'statement', { text: parts[i], part: i + 1, parts: parts.length })).receipt.fee;
+  }
+  say(flags.remove ? 'cli.statement.removed' : 'cli.statement', { fee: cred(fee) });
 } else if (cmd === 'https') {
   // Activa HTTPS en este nodo. Por defecto lo hace el propio nodo: pide los certificados a Let's Encrypt y los
   // renueva solo. Con --proxy, en cambio, deja preparada la configuración de un proxy (Caddy) que se pone delante.

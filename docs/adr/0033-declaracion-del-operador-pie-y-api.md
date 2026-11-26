@@ -65,6 +65,23 @@ Sobre su encaje legal, lo que se tuvo en cuenta al redactarlo:
 - **Operar no es gobernar.** El texto separa las dos cosas: el operador responde de su nodo; las reglas las
   decide el stake, que puede haberlo aportado cualquiera.
 
+### La declaración, reescrita y por partes
+
+El autor señaló que la primera redacción era demasiado sintética para un texto legal («hablas del stake sin
+introducirlo») y que el razonamiento sobre el RGPD lo quería, sobre todo, en su declaración como operador
+español.
+
+- **El texto por defecto pasa de nueve puntos a diez apartados explicados** (unos 10.400 caracteres). Empieza
+  por decir qué es el documento, presenta la red, los nodos y el stake antes de usarlos, y explica el porqué de
+  cada límite: por qué el operador no puede borrar, por qué su obligación no depende de la votación, qué consigue
+  una retirada y qué no. El apartado 9 recoge, en primera persona y referida a ese nodo, la posición sobre
+  protección de datos con las mismas fuentes que el texto legal de la red ([0025](0025-marco-legal.md)).
+- **Una declaración así no cabe en una operación**, así que se publica en hasta ocho partes de 3.500 caracteres
+  (`stmt:<nodo>:<n>`), y `stmt:<nodo>` guarda cuántas son. El comando y el formulario de la web trocean el texto
+  por párrafos sin partir ninguno. Un párrafo escrito en mayúsculas se muestra como encabezado.
+- Mientras se publican las partes de una declaración nueva puede verse, durante unos segundos, una mezcla con la
+  anterior.
+
 ### Pie reducido y consulta en la cabecera
 
 El pie pasa de nueve enlaces a cuatro, con **Legal el primero**: Legal · Acerca de · API · versión del root.

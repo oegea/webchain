@@ -140,6 +140,24 @@ export const crumbs = (list) => html`<nav class="crumbs">${list.map(([label, hre
 export const help = (key) => html`<details class="help"><summary>${icon('spark')} ${t(key + '.q')}</summary><p>${t(key + '.a')}</p></details>`;
 export const notFound = () => html`<div class="card hero"><h1>${t('nf.title')}</h1><p class="lead">${t('nf.text')}</p><a class="btn" href="#/">${t('nf.home')}</a></div>`;
 
+/** La declaración legal publicada por un nodo: { text, time }, o null. Une sus partes. */
+export async function statementOf(address) {
+  const meta = await node.get('stmt:' + address, 'root');
+  if (!meta) return null;
+  if (typeof meta.text === 'string') return meta; // formato de las primeras declaraciones
+  const parts = await Promise.all(Array.from({ length: meta.parts }, (_, i) => node.get(`stmt:${address}:${i + 1}`, 'root')));
+  return { text: parts.filter(Boolean).join('\n\n'), time: meta.time };
+}
+export const splitStatement = (text) => {
+  const out = [''];
+  for (const par of text.replace(/\r/g, '').trim().split(/\n\s*\n/)) {
+    if (par.length > 3400) throw new Error('long_paragraph');
+    if (out.at(-1) && out.at(-1).length + par.length + 2 > 3400) out.push('');
+    out[out.length - 1] += (out.at(-1) ? '\n\n' : '') + par;
+  }
+  return out;
+};
+
 /** Apps publicadas y nombres vigentes, cruzados. */
 export async function directory(all = false) { // all: incluye también las apps retiradas (marcadas con hidden)
   const [svcs, names, cards] = await Promise.all([node.list('svc:', 'root', 1000), node.list('name:', 'root', 1000), node.api('apps').catch(() => ({ apps: [] }))]);

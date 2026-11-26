@@ -1,21 +1,73 @@
 DECLARACIÓN DEL OPERADOR DE ESTE NODO
 
-1. Quién opera este nodo. Este nodo de la red lo mantiene Oriol Egea, a título personal, desde España. Opera bajo la jurisdicción del Reino de España y de la Unión Europea.
+Este documento lo publica la persona que mantiene el nodo a través del cual estás accediendo a la red. Explica quién es, bajo qué leyes actúa, qué puede y qué no puede hacer respecto de lo que la red aloja, a qué se compromete y cómo dirigirse a ella. Compromete únicamente a quien lo firma y se refiere únicamente a este nodo.
 
-2. Sin ánimo de lucro. No presto este servicio a cambio de un precio ni obtengo ingresos de él. Los tokens que el protocolo asigna automáticamente a quienes validan no se venden ni se ofrecen a nadie, y no tienen valor de mercado.
+1. QUÉ ES ESTA RED Y QUÉ ES UN NODO
 
-3. Qué hace este nodo y hasta dónde llega mi capacidad de actuar. Este nodo guarda una copia de la red y la sirve a quien la visita. Por el diseño de la red, no reviso ni apruebo previamente lo que terceros publican, y no asumo una obligación general de supervisarlo. Tampoco puedo borrar un contenido de la red ni modificar sus reglas: esas decisiones corresponden, por votación, a quienes reúnen más de dos tercios del stake. Mi capacidad de actuación se limita a este nodo: puedo decidir que deje de servir un contenido determinado, de modo que nadie acceda a él a través de este nodo, y me comprometo a ejercerla en los términos del punto siguiente.
+Esta red es un sistema para alojar sitios web y aplicaciones sin depender de una única empresa. En lugar de un servidor central hay varios ordenadores, llamados nodos, que mantienen personas distintas. Cada nodo guarda una copia completa de todo lo publicado y la sirve a quien lo visita. Lo que ves ahora mismo te lo está sirviendo uno de esos nodos: este.
 
-4. Compromiso de retirada. Cuando reciba una notificación suficientemente precisa y fundamentada sobre un contenido ilícito, o una orden de una autoridad competente, impediré el acceso a ese contenido desde este nodo con la mayor celeridad posible. Lo haré con independencia de lo que decida la red: aunque su retirada esté todavía en votación, o aunque la votación la haya rechazado. También podré dejar de servir, por decisión propia, contenido que considere manifiestamente lesivo.
+Para que un cambio en la red se dé por válido, los nodos deben ponerse de acuerdo. El peso de cada nodo en ese acuerdo depende del respaldo que recibe, que en la red se llama «stake»: una cantidad de la unidad interna de la red (el token) que una o varias personas inmovilizan a nombre de ese nodo. El stake cumple dos funciones. Determina qué nodos validan las operaciones, y determina con qué peso vota cada persona que lo ha aportado cuando se deciden las reglas de la red. Esas reglas solo cambian si vota a favor más de dos tercios de todo el stake.
 
-5. Alcance. Mi decisión afecta únicamente a este nodo. Otros nodos, operados por otras personas y posiblemente en otros países, pueden seguir sirviendo ese contenido. Para retirarlo de toda la red existe el procedimiento público de retirada, que decide el conjunto de quienes aportan stake.
+2. QUIÉN OPERA ESTE NODO Y BAJO QUÉ LEY
 
-6. Gobierno de la red. Operar este nodo no equivale a gobernar la red. El stake que respalda a este nodo puede haberlo aportado cualquier wallet, no solo la mía, y cada wallet vota por sí misma. No puedo comprometer las decisiones de la red; solo las de este nodo.
+Este nodo lo mantiene Oriol Egea, persona física, a título personal y desde España. Su actividad queda sujeta al Derecho español y al de la Unión Europea, y a la jurisdicción de sus autoridades y tribunales.
 
-7. Cómo avisar de un contenido. Por cualquiera de estas vías: (a) por correo, a imoriol@duck.com; (b) con un aviso en https://github.com/oegea/webchain/issues; (c) con el procedimiento de retirada de la propia red, desde su buscador. Indica qué contenido es (su dirección o identificador), por qué lo consideras ilícito y cómo responderte. No incluyas datos personales en los canales públicos.
+3. SIN ÁNIMO DE LUCRO
 
-8. Datos personales. Este nodo no guarda registros de visitas ni direcciones IP, y no pide nombre, correo ni teléfono. Como cualquier servidor, recibe la dirección IP de cada conexión; solo la emplea en memoria y durante unos segundos, transformada con una clave aleatoria que se descarta, para limitar abusos. Las direcciones de wallet y lo que cada persona publica son datos públicos de la red, que no puedo modificar ni borrar; si permiten identificar a una persona, puedo dejar de servirlos desde este nodo por las vías del punto 7.
+Mantengo este nodo como parte de un proyecto de experimentación técnica. No cobro por alojar ni por servir contenido, y no obtengo ingresos de esta actividad. Las reglas de la red asignan automáticamente tokens a quienes respaldan la validación; esos tokens no se venden ni se ofrecen a nadie, no existe un mercado en el que se negocien y no los convierto en dinero.
 
-9. Marco legal. Esta declaración se hace teniendo presentes el artículo 16 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico, y los artículos 6, 8 y 16 del Reglamento (UE) 2022/2065, de Servicios Digitales. No limita los derechos que la ley reconozca a terceros.
+4. QUÉ HACE ESTE NODO Y QUÉ ESTÁ FUERA DE MI ALCANCE
+
+Este nodo conserva una copia de la red y la entrega a quien la solicita. No elijo lo que se publica. Por el propio diseño de la red, lo que cualquier persona publica queda incorporado a la copia de todos los nodos sin que ninguno de sus operadores lo revise ni lo apruebe antes, y no asumo una obligación general de supervisarlo.
+
+Tampoco puedo eliminar un contenido de la red ni cambiar sus reglas. Lo publicado forma parte de un registro que cada nodo necesita íntegro para comprobar que el estado de la red es correcto; suprimir una parte lo invalidaría. Y las reglas, como se ha explicado, solo las cambia una mayoría de más de dos tercios del stake.
+
+Lo que sí depende de mí es lo que este nodo sirve. Puedo hacer que deje de entregar un contenido determinado, de manera que nadie pueda acceder a él a través de este nodo. Esa es mi capacidad real de actuación, y sobre ella versan los compromisos que siguen.
+
+5. COMPROMISO DE RETIRADA
+
+Me comprometo a impedir el acceso, desde este nodo, a un contenido ilícito tan pronto como tenga conocimiento de él por cualquiera de estas dos vías: una notificación suficientemente precisa y fundamentada, que me permita localizar el contenido y entender por qué es ilícito, o un requerimiento de una autoridad competente.
+
+Actuaré con la mayor celeridad posible y con independencia de lo que decida la red. La red tiene su propio procedimiento para retirar un contenido de todos los nodos, por votación de quienes aportan stake; pero mi obligación como operador no depende de ese procedimiento. Dejaré de servir el contenido aunque su retirada esté todavía en votación, y también si la votación la hubiera rechazado.
+
+Podré, además, dejar de servir por decisión propia un contenido que considere manifiestamente lesivo, sin esperar a que nadie me lo pida. Todo lo que este nodo deja de servir por mi decisión figura en una lista pública que el propio nodo ofrece.
+
+6. ALCANCE Y LÍMITES DE ESE COMPROMISO
+
+Conviene ser claro sobre lo que una retirada consigue y lo que no. Cuando dejo de servir un contenido, deja de estar disponible a través de este nodo. No desaparece de la red: los demás nodos, que mantienen otras personas y que pueden estar en otros países y sujetos a otras leyes, conservan su copia y pueden seguir sirviéndola. Tampoco se deshacen los efectos que ese contenido haya producido: una operación ya confirmada no se puede revertir.
+
+Para que un contenido deje de servirse en toda la red existe el procedimiento público de retirada. Puedo iniciarlo y votarlo con el stake que yo haya aportado, pero no puedo garantizar su resultado.
+
+7. OPERAR UN NODO NO ES GOBERNAR LA RED
+
+Que yo mantenga este nodo no significa que decida por la red. El stake que respalda a un nodo puede aportarlo cualquier persona, no solo quien lo opera, y quien lo aporta conserva su propiedad y su voto. Puede ocurrir, por tanto, que el stake de este nodo sea en parte o en su mayoría de terceros, y que yo no reúna, ni solo ni con este nodo, la mayoría necesaria para cambiar una regla o para retirar un contenido de toda la red. Por eso mis compromisos se limitan a lo único que depende exclusivamente de mí: lo que este nodo sirve.
+
+8. CÓMO DIRIGIRSE A MÍ
+
+Para avisar de un contenido, ejercer un derecho o hacerme llegar un requerimiento, puedes usar cualquiera de estas vías:
+
+a) Por correo electrónico, a imoriol@duck.com.
+b) Abriendo un aviso en https://github.com/oegea/webchain/issues. Es un canal público: no incluyas en él datos personales.
+c) Mediante el procedimiento de retirada de la propia red, al que se llega desde su buscador y que permite a cualquier persona pedir que un contenido deje de servirse.
+
+Indica de qué contenido se trata (su dirección o su identificador), por qué lo consideras ilícito o qué derecho ejerces, y cómo puedo responderte.
+
+9. PROTECCIÓN DE DATOS PERSONALES
+
+9.1. Qué datos trata este nodo. Este nodo no pide nombre, correo, teléfono ni documento alguno, no usa cookies de seguimiento ni herramientas de analítica, y no guarda registros de visitas ni direcciones IP. Como cualquier servidor, recibe la dirección IP de cada conexión para poder responderla; para limitar abusos la emplea únicamente en memoria y durante unos segundos, transformada con una clave aleatoria que se descarta. Así aplico los principios de minimización y de protección de datos desde el diseño y por defecto (artículos 5.1.c y 25 del Reglamento (UE) 2016/679, RGPD).
+
+9.2. Las direcciones de wallet. En esta red cada persona se identifica con una wallet: un par de claves que genera en su propio navegador. Su dirección es una secuencia de caracteres que no contiene nombre ni dato alguno de su titular; es un seudónimo. El RGPD considera dato personal la información sobre una persona identificable, atendiendo a los medios que razonablemente pueda usar quien tiene el dato (artículo 4.1 y considerando 26), y el Tribunal de Justicia de la Unión Europea ha interpretado ese concepto de forma relativa a quien lo tiene: en la sentencia Breyer (C-582/14), respecto de las direcciones IP, y en la sentencia EDPS contra SRB (C-413/23 P), al declarar que un dato seudonimizado no es un dato personal en todos los casos ni para cualquier persona. El Comité Europeo de Protección de Datos aplica el mismo criterio a las claves públicas en sus Directrices 02/2025. Yo recibo esas direcciones sin ningún otro dato y sin medios para saber a quién pertenecen. Aun así, las trato como datos que pueden llegar a ser personales, y no les asocio ninguna otra información.
+
+9.3. Lo que las personas publican. El contenido que alguien escribe en la red es público y permanente, y lo decide quien lo escribe. Si incluye datos personales de otra persona, responde de ello quien lo publicó: el Tribunal de Justicia declaró en la sentencia Lindqvist (C-101/01) que publicar en internet datos de terceros es un tratamiento de datos, y no una actividad meramente personal. Mi intervención se limita a conservar y servir una copia, y mi responsabilidad, a las operaciones que realmente dependen de mí, conforme al criterio de la sentencia Fashion ID (C-40/17).
+
+9.4. Con qué base. El tratamiento mínimo que este nodo hace para responder a quien lo visita y protegerse de abusos se apoya en el interés legítimo (artículo 6.1.f del RGPD), que el Tribunal de Justicia admitió en la sentencia Breyer para garantizar el funcionamiento de un sitio web.
+
+9.5. Tus derechos, y en particular el de supresión. Puedes dirigirte a mí por las vías del punto 8 para ejercer los derechos que te reconoce el RGPD. Debo ser franco sobre el derecho de supresión (artículo 17): lo escrito en la red no puede borrarse, y sé que el Comité Europeo de Protección de Datos entiende que la imposibilidad técnica no excusa del cumplimiento. Lo que puedo hacer, y haré, es impedir que este nodo sirva el dato, de modo que deje de ser accesible a través de él, y promover su retirada en toda la red. El Tribunal de Justicia ya admitió en la sentencia Google Spain (C-131/12) que la protección de una persona puede consistir en impedir el acceso a una información aunque esta no se elimine de su origen.
+
+9.6. En comparación con otras redes. Las redes públicas ya establecidas, muchas con nodos dentro de la Unión Europea, exponen de forma permanente todas las direcciones y operaciones y, por lo general, no ofrecen un medio para pedir que un contenido deje de servirse. Esta red comparte ese carácter público, pero en ella las solicitudes de retirada se atienden: cada operador puede cumplir, en su jurisdicción, con los requerimientos de las autoridades y con los derechos de las personas. Es lo que asumo aquí respecto de este nodo.
+
+10. MARCO LEGAL Y RESERVAS
+
+Esta declaración se formula teniendo presentes el artículo 16 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico; los artículos 6, 8 y 16 del Reglamento (UE) 2022/2065, de Servicios Digitales; y el Reglamento (UE) 2016/679, General de Protección de Datos. No limita ni sustituye los derechos que la ley reconozca a terceros, y no supone el reconocimiento de obligaciones que la ley no imponga. Ninguna sentencia se ha pronunciado sobre esta red: lo expuesto es mi posición, razonada sobre los criterios citados.
 
 Oriol Egea

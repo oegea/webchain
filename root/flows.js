@@ -7,7 +7,7 @@ import * as zip from './zip.js';
 import { t } from './i18n.js';
 import { nodeList } from './views-home.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download } from './ui.js';
-import { node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -547,12 +547,15 @@ export const acts = {
   },
   // La declaración legal del operador de un nodo: la publica la wallet del propio nodo.
   async statement({ node: address }) {
-    const cur = await node.get('stmt:' + address, 'root');
+    const cur = await statementOf(address);
     const v = await ask({ title: t('legal.op.edit'), text: t('legal.op.edit.text'), ok: t('legal.op.publish'),
       fields: [{ name: 'text', label: t('legal.op.field'), type: 'textarea', rows: 14, value: cur?.text ?? '', optional: true, hint: t('legal.op.cli') }],
-      validate: (x) => (x.text.trim() && (x.text.trim().length < 40 || x.text.length > 3500) ? t('err.bad_statement') : null) });
+      validate: (x) => { if (!x.text.trim()) return null; if (x.text.trim().length < 40) return t('err.bad_statement'); try { return splitStatement(x.text).length > 8 ? t('legal.op.too_long') : null; } catch { return t('legal.op.too_long'); } } });
     if (!v) throw cancel();
-    await tx('root', 'statement', { text: v.text.trim() || null });
+    if (!v.text.trim()) { await tx('root', 'statement', { text: null }); return; }
+    // Un texto largo se publica por partes: una firma por cada una.
+    const parts = splitStatement(v.text);
+    for (let i = 0; i < parts.length; i++) await tx('root', 'statement', { text: parts[i], part: i + 1, parts: parts.length });
   },
   closeCase: async ({ id }) => { govNote(await tx('root', 'close', { id: Number(id) })); },
   withdraw: async () => { const r = await tx('root', 'withdraw', {}); note('ok', t('validators.withdrawn', { amount: money(r.withdrawn) })); },

@@ -668,3 +668,6 @@ pre.epout { max-height: 420px; overflow: auto; margin-top: 12px; font-size: 12.5
 .opstmt { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .opstmt .stmt p { margin: 10px 0; line-height: 1.65; overflow-wrap: anywhere; }
 .opstmt .row { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 6px; }
+
+.opstmt .stmt h3 { font-size: 14px; margin: 22px 0 6px; letter-spacing: .02em; }
+.opstmt .stmt { max-height: 520px; overflow-y: auto; padding-right: 8px; }

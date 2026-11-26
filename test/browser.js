@@ -472,6 +472,9 @@ try {
   await p.go(BASE + '/#/legal'); await p.until(`document.querySelector('#legal-op .stmt p')`, 'declaración del operador en Legal'); await p.shot('S03-legal-operador');
   log('declaración del operador: ' + (await p.ev(`document.querySelector('#legal-op .row').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`document.querySelectorAll('#legal-op .stmt p').length`)) + ' párrafos · empieza: ' + (await p.ev(`document.querySelector('#legal-op .stmt p:nth-child(2)').innerText.slice(0, 90)`)) + ' · va antes del apartado 1: ' + (await p.ev(`!!(document.querySelector('#legal-op').compareDocumentPosition(document.querySelector('#legal-what')) & 4)`)));
   if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('la página legal desborda con la declaración');
+  log('apartado sobre el RGPD: ' + (await p.ev(`[...document.querySelectorAll('#legal-data h3')].map((h) => h.innerText).join(' · ')`)) + ' · ' + (await p.ev(`document.querySelectorAll('#legal-data p').length`)) + ' párrafos · cita: ' + (await p.ev(`document.querySelector('#legal-data .cite').innerText.match(/C-\\d+\\/\\d+( P)?/g).join(', ')`)));
+  if ((await p.ev(`document.querySelectorAll('#legal-data h3').length`)) !== 7) throw new Error('al apartado sobre el RGPD le faltan partes');
+  if (/legal\.gdpr\./.test(await p.text('#legal-data'))) throw new Error('el apartado sobre el RGPD muestra claves sin texto');
 
   // 11 · Idioma y tema
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');

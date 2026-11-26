@@ -77,6 +77,51 @@ fundadora y dice expresamente si la declaración es ya aplicable o todavía no. 
 - No se publica ningún dato de contacto personal. El canal para avisos es el repositorio público.
 - El texto forma parte del servicio root: solo cambia por votación, y queda constancia de cada versión.
 
+### Apartado 8, ampliado: datos personales y RGPD
+
+A petición del autor («una argumentación bien hecha, citando jurisprudencia real, que defienda mi punto de vista
+frente a otras redes distribuidas establecidas que operan dentro de la Unión»), el apartado 8 pasa de cuatro
+párrafos a una exposición en siete partes: qué datos trata la red y cuáles no; si una dirección de wallet es un
+dato personal; quién decide cada tratamiento; con qué base jurídica; el derecho de supresión; la comparación con
+otras redes; y lo que el texto no afirma.
+
+**Fuentes, comprobadas una a una antes de citarlas.** Solo se citan resoluciones cuya existencia, fecha y
+sentido se verificaron:
+
+| Fuente | Para qué se cita |
+| --- | --- |
+| TJUE, *Lindqvist*, C-101/01 (6.11.2003) | Publicar en internet datos de terceros es un tratamiento, y no una actividad doméstica: responde quien publica. |
+| TJUE, *Google Spain*, C-131/12 (13.5.2014) | La tutela puede consistir en impedir el acceso a una información sin eliminarla de su origen. |
+| TJUE, *Breyer*, C-582/14 (19.10.2016) | El concepto de dato personal es relativo a los medios de quien lo tiene; y garantizar el funcionamiento de un sitio es un interés legítimo. |
+| TJUE, *Fashion ID*, C-40/17 (29.7.2019) | La responsabilidad se limita a las operaciones cuyos fines y medios se determinan realmente. |
+| TJUE, *Scania*, C-319/22 (9.11.2023) | Mismo criterio relativo, aplicado a un identificador técnico. |
+| TJUE, *EDPS contra SRB*, C-413/23 P (4.9.2025) | Un dato seudonimizado no es personal en todos los casos ni para cualquier persona. |
+| CEPD, Directrices 02/2025, v. 2.0 (7.7.2026) | Leídas en su texto: ap. 26 (clave pública), 35 (datos en claro), 42 a 45 (papel de los nodos; la tecnología no es por sí un tratamiento), 50 (la imposibilidad técnica no excusa) y 103 (supresión). |
+
+**Cómo está argumentado**, y por qué así:
+
+- **No se afirma que la jurisprudencia declare lícita una red como esta.** No existe tal sentencia, y el texto lo
+  dice. Las sentencias se citan por lo que resuelven, como piezas de un razonamiento propio.
+- **Se cita también lo que no favorece.** Las directrices del CEPD desaconsejan guardar datos personales en una
+  cadena, recomiendan redes con permiso y advierten de que los nodos pueden ser responsables cuando ejercen una
+  influencia decisiva. Omitirlo habría sido la forma más rápida de que el apartado no resistiera una lectura
+  informada.
+- **La supresión se presenta como lo que es:** el punto donde la tecnología encaja peor. Se explica qué se
+  ofrece (no pedir datos; dejar de servir) y se dice expresamente que no se sostiene que dejar de servir
+  equivalga siempre a suprimir.
+- **La comparación con otras redes** subraya lo que el autor quería destacar: aquí las solicitudes de retirada
+  se atienden, cada operador puede cumplir en su jurisdicción con las autoridades y con los derechos de las
+  personas, y eso forma parte de las reglas y del software, no de la voluntad de una empresa. Se evita afirmar
+  qué hace o no cada red concreta: se habla «por lo general».
+- **Se apoya en hechos del propio software**, que la batería de pruebas comprueba: el nodo no guarda direcciones
+  IP ([0033](0033-declaracion-del-operador-pie-y-api.md)) y las apps no pueden conectar con servidores ajenos
+  ([0030](0030-https-dominio-verificado-y-aislamiento.md)).
+
+Límites: la sentencia *EDPS contra SRB* se verificó por su referencia oficial y por comentarios de varios
+despachos, no leyendo su texto íntegro; y *Scania*, *Fashion ID*, *Google Spain* y *Lindqvist* se citan por su
+doctrina conocida. Antes de usar este apartado frente a terceros conviene que un profesional contraste cada
+cita con el texto de la sentencia.
+
 ## Alternativas descartadas
 
 - **Mantener la reserva de 0021 y no razonar nada.** Deja al visitante sin respuestas y al operador sin marco.

@@ -2,7 +2,7 @@
 // saber cómo funciona por dentro, con la referencia de la API.
 import { t, getLang } from './i18n.js';
 import { html, icon } from './ui.js';
-import { node, st, money, num, pct, day, th, who, crumbs, help, feeHint } from './state.js';
+import { node, st, money, num, pct, day, th, who, crumbs, help, feeHint, statementOf } from './state.js';
 
 const REPO = 'https://github.com/oegea/webchain';
 const GLOSS = [['wallet', '#/wallets'], ['phrase', '#/wallets'], ['token', '#/ledger/supply'], ['fee', '#/network/costs'], ['app', '#/apps'], ['name', '#/names'],
@@ -67,12 +67,12 @@ export const views = {
     const cite = (key) => html`<p class="cite">${t(key)}</p>`;
     const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
     const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
-    const [stmt, nodes] = await Promise.all([node.get('stmt:' + S.node, 'root'), node.get('validators', 'root')]);
+    const [stmt, nodes] = await Promise.all([statementOf(S.node), node.get('validators', 'root')]);
     const mine = st.active && st.active.address in (nodes ?? {}) ? st.active.address : null; // la wallet activa es la de un nodo
-    const myStmt = mine && mine !== S.node ? await node.get('stmt:' + mine, 'root') : stmt;
+    const myStmt = mine && mine !== S.node ? await statementOf(mine) : stmt;
     const statement = html`${stmt ? html`<section class="card opstmt" id="legal-op">
         <div class="row"><b>${t('legal.op.title')}</b><span class="grow"></span>${who(S.node)}<small>${day(stmt.time)}</small></div>
-        <div class="stmt">${stmt.text.split(/\n\s*\n/).map((par) => html`<p>${par.trim()}</p>`)}</div>
+        <div class="stmt">${stmt.text.split(/\n\s*\n/).map((par) => (par === par.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(par) ? html`<h3>${par.trim()}</h3>` : html`<p>${par.trim()}</p>`))}</div>
         <small class="hint">${t('legal.op.note')}</small></section>` : ''}
       ${mine ? html`<div class="card tip">${icon('edit')}<span>${t(myStmt ? 'legal.op.yours' : 'legal.op.none')}</span><button type="button" class="ghost small" data-act="statement" data-node="${mine}">${t('legal.op.edit')}</button></div>` : ''}`;
     return html`<div class="legal">
@@ -108,7 +108,9 @@ export const views = {
         <div class="card tip">${icon('users')}<span><b>${t('legal.resp.now')}</b> ${t(share * 3 > 2 ? 'legal.resp.now.yes' : 'legal.resp.now.no', { pct: pct(byFounder, S.supply.staked) })}</span><a class="btn" href="#/network">${t('network.tab.validators')}</a></div>
         <h3>${t('legal.resp.c.title')}</h3>${ps('legal.resp.c', 2)}</section>
 
-      <section class="doc" id="legal-data"><h2><span class="n">8</span>${t('legal.data.title')}</h2>${ps('legal.data', 4)}</section>
+      <section class="doc" id="legal-data"><h2><span class="n">8</span>${t('legal.data.title')}</h2><p>${t('legal.gdpr.0')}</p>
+        ${[['a', 3], ['b', 3], ['c', 3], ['d', 1], ['e', 3], ['f', 2], ['g', 1]].map(([k, n]) => html`<h3>${t(`legal.gdpr.${k}.title`)}</h3>${ps('legal.gdpr.' + k, n)}`)}
+        ${cite('legal.gdpr.cite')}</section>
       <section class="doc" id="legal-warranty"><h2><span class="n">9</span>${t('legal.warranty.title')}</h2>${ps('legal.warranty', 3)}</section>
       <section class="doc" id="legal-changes"><h2><span class="n">10</span>${t('legal.changes.title')}</h2><p>${th('legal.changes.1', { v: S.root.version, gov: html`<a href="#/network/gov">${t('network.tab.gov')}</a>` })}</p></section>
     </div>`;

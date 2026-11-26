@@ -349,15 +349,31 @@ console.log('\n▸ Declaración legal del operador de un nodo');
   assert.equal(call(node, 'statement', { text: 'corta' }).error, 'bad_statement');
   assert.equal(call(node, 'statement', { text: 'x'.repeat(3501) }).error, 'bad_statement');
   assert.equal(call(node, 'statement', { text }).ok, true);
-  assert.equal(get('stmt:' + node.address).text, text);
+  assert.equal(get(`stmt:${node.address}:1`), text);
+  assert.equal(get('stmt:' + node.address).parts, 1);
   assert.equal(call(node, 'statement', { text: text + ' Actualizada.' }).ok, true);
-  assert.match(get('stmt:' + node.address).text, /Actualizada\.$/);
+  assert.match(get(`stmt:${node.address}:1`), /Actualizada\.$/);
+  // Un texto legal bien explicado no cabe en una operación: se publica por partes, y solo al llegar la última
+  // sustituye a la declaración anterior.
+  assert.equal(call(node, 'statement', { text, part: 2, parts: 1 }).error, 'bad_statement');
+  assert.equal(call(node, 'statement', { text, part: 1, parts: 9 }).error, 'bad_statement');
+  call(founder, 'transfer', { to: node.address, amount: 5 * U });
   const es = fileURLToPath(new URL('../docs/legal/declaracion-operador-es.txt', import.meta.url));
   const real = (await import('node:fs')).readFileSync(es, 'utf8');
-  assert.equal(call(node, 'statement', { text: real }).ok, true, 'la declaración por defecto para España cabe en una operación');
+  const chunks = (() => { const out = ['']; for (const par of real.trim().split(/\n\s*\n/)) { if (out.at(-1) && out.at(-1).length + par.length + 2 > 3400) out.push(''); out[out.length - 1] += (out.at(-1) ? '\n\n' : '') + par; } return out; })();
+  assert.ok(chunks.length >= 3 && chunks.length <= 8, `la declaración por defecto ocupa ${chunks.length} partes`);
+  assert.ok(chunks.every((c) => c.length <= 3500 && c.trim().length >= 40));
+  for (let n = 0; n < chunks.length - 1; n++) assert.equal(call(node, 'statement', { text: chunks[n], part: n + 1, parts: chunks.length }).ok, true);
+  assert.equal(get('stmt:' + node.address).parts, 1, 'hasta la última parte sigue vigente la anterior');
+  assert.equal(call(node, 'statement', { text: chunks.at(-1), part: chunks.length, parts: chunks.length }).ok, true);
+  assert.equal(get('stmt:' + node.address).parts, chunks.length);
+  assert.equal(Array.from({ length: chunks.length }, (_, n) => get(`stmt:${node.address}:${n + 1}`)).join('\n\n'), real.trim());
+  // Una declaración posterior más corta no deja restos de la anterior.
+  assert.equal(call(node, 'statement', { text }).ok, true);
+  assert.deepEqual([get('stmt:' + node.address).parts, get(`stmt:${node.address}:2`)], [1, undefined]);
   assert.equal(call(node, 'statement', { text: null }).result.removed, true);
-  assert.equal(get('stmt:' + node.address), undefined);
-  ok('solo la wallet de un nodo publica su declaración; puede cambiarla y retirarla');
+  assert.deepEqual([get('stmt:' + node.address), get(`stmt:${node.address}:1`)], [undefined, undefined]);
+  ok('solo la wallet de un nodo publica su declaración, en una o varias partes; puede cambiarla y retirarla');
 }
 
 console.log('\n▸ Retirada de contenido');
