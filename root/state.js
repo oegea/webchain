@@ -94,8 +94,8 @@ export function describe(e) {
     case 'domain_auto': return th(a.auto ? 'op.name_auto_on' : 'op.name_auto_off', { name: html`<b>${a.domain}</b>` });
     case 'report': return th('op.report', { node: who(a.a?.from), amount: r.slashed ? amt(r.slashed) : '' });
     case 'store_create': return t('op.store_create');
-    case 'propose': return th('op.propose', { what: t('gov.kind.' + a.kind), id: r.id ? html`<a href="#/network/gov">#${r.id}</a>` : '' });
-    case 'vote': return th(a.yes ? 'op.vote_yes' : 'op.vote_no', { id: html`<a href="#/network/gov">#${a.id}</a>` });
+    case 'propose': return th('op.propose', { what: t('gov.kind.' + a.kind), id: r.id ? html`<a href="#/network/gov/${r.id}">#${r.id}</a>` : '' });
+    case 'vote': return th(a.yes ? 'op.vote_yes' : 'op.vote_no', { id: html`<a href="#/network/gov/${a.id}">#${a.id}</a>` });
     default: return th('op.other', { method: html`<code>${method}</code>` });
   }
 }

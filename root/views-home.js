@@ -227,7 +227,8 @@ export const views = {
         <div class="search slim">${icon('search')}<input id="store-filter" placeholder="${t('store.filter')}" autocomplete="off" spellcheck="false"></div>
         <div class="records" id="records">${items.slice(0, 300).map((i) => html`<div class="card record" data-text="${`${i.key} ${JSON.stringify(i.value)}`.toLowerCase()}">
           <div class="rkey">${showKey(i.key)}</div><div class="rval">${i.hidden ? html`<span class="tag burn">${t('mod.gone.record')}</span>` : showValue(i.value)}</div>
-          ${i.hidden ? '' : html`<details><summary>JSON</summary><pre>${JSON.stringify(i.value, null, 2)}</pre><a class="hint" href="#/network/mod" data-act="report" data-kind="record" data-id="${id}" data-key="${i.key}">${icon('shield')} ${t('mod.report.record')}</a></details>`}</div>`)}</div>
+          ${i.hidden ? '' : html`<div class="ractions"><details><summary>JSON</summary><pre>${JSON.stringify(i.value, null, 2)}</pre></details>
+            <button type="button" class="ghost small" data-act="report" data-kind="record" data-id="${id}" data-key="${i.key}" title="${t('mod.report.record')}">${icon('shield')} ${t('find.report')}</button></div>`}</div>`)}</div>
         <p class="hint" id="no-records" hidden>${t('store.no_match')}</p>
         ${items.length > 300 ? html`<p class="hint">${t('store.first', { n: 300, total: num(items.length) })}</p>` : ''}`
     : html`<div class="card empty">${t('store.empty')}</div>`}

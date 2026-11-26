@@ -2,59 +2,109 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help } from './state.js';
+import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
   ${tabs('network', cur, [['', t('network.tab.validators')], ['gov', t('network.tab.gov')], ['mod', t('network.tab.mod')], ['costs', t('network.tab.costs')]])}`;
 const showParam = (m, v) => (m.kind === 'token' ? money(v) : m.kind === 'bps' ? `${v / 100} %` : m.kind === 'pct' ? `${v} %` : num(v));
 
-function proposalCard(p, meta, me, myPower) {
+// A qué se refiere una petición de retirada, con enlace a su ficha.
+const targetItem = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}</span> ${x.kind === 'service' ? html`<a class="mono" href="#/app/${x.id}">${x.id}</a>` : x.kind === 'tx' ? html`<a class="mono" href="#/tx/${x.id}">${x.id.slice(0, 16)}…</a>` : x.kind === 'record' ? html`<a class="mono" href="#/store/${x.id}">${x.key}</a>` : html`<a href="#/find/${x.id}"><b>${x.id}</b></a>`}</li>`;
+
+// Qué se propone, en una frase.
+const caseTitle = (p) => (p.kind === 'params' ? t('gov.title.params', { n: Object.keys(p.data).length })
+  : p.kind === 'token' ? t('gov.title.token', { name: p.data.name, symbol: p.data.symbol })
+    : p.kind === 'upgrade' ? t('gov.title.upgrade')
+      : t('gov.title.' + p.kind, { n: p.data.targets.length }));
+
+// Una propuesta o una petición de retirada: qué se pide, cómo va la votación y qué puedes hacer tú.
+// "open": si se muestra desplegada (en la lista, solo las que siguen en votación).
+function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', single = false } = {}) {
+  const moderation = p.kind === 'hide' || p.kind === 'unhide';
   const total = p.status === 'open' ? st.S.supply.staked : p.total;
   const yes = total ? (p.yes / total) * 100 : 0;
   const no = total ? (p.no / total) * 100 : 0;
+  const left = Math.max(0, 200 / 3 - yes);
+  const late = p.status === 'open' && Date.now() > p.expires;
+  const mine = me ? p.votes[me] : undefined;
+  const voters = Object.entries(p.votes);
   const change = p.kind === 'params'
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
-      : html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`;
-  const mine = me ? p.votes[me] : undefined;
-  return html`<div class="card prop ${p.status}">
-    <div class="row"><b>#${p.id} · ${t('gov.kind.' + p.kind)}</b><span class="tag ${p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'}">${t('gov.status.' + p.status)}</span><span class="grow"></span><small>${th('gov.by', { who: who(p.by), date: day(p.created) })}</small></div>
+      : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`
+        : html`<ul class="changes">${p.data.targets.map(targetItem)}</ul><p class="reason"><span class="tag">${t('mod.cat.' + p.data.category)}</span> «${p.data.reason}»</p>`;
+  const waiting = p.status === 'open' && !late && myPower > 0 && mine === undefined;
+  return html`<details class="card prop ${p.status} ${waiting ? 'waiting' : ''}" data-state="${p.status === 'open' ? 'open' : p.status === 'passed' ? 'passed' : 'closed'}" ${expanded ? raw('open') : ''}>
+    <summary><span class="pid">#${p.id}</span><span class="ptitle"><b>${caseTitle(p)}</b><small>${th('gov.by', { who: who(p.by), date: day(p.created) })}</small></span>
+      ${waiting ? html`<span class="tag warn">${t('gov.waiting.tag')}</span>` : ''}<span class="tag ${p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'}">${t('gov.status.' + p.status)}</span></summary>
     ${change}
     <div class="bar" title="${t('gov.needs')}"><i class="yes" style="width:${yes}%"></i><i class="no" style="width:${no}%"></i><u></u></div>
-    <small>${t('gov.tally', { yes: yes.toFixed(1), no: no.toFixed(1) })}${p.status === 'open' ? ` · ${t('gov.until', { date: day(p.expires) })}` : ''}</small>
-    <div class="voters">${Object.entries(p.votes).map(([a, v]) => html`<span>${who(a)} <span class="tag ${v ? 'ok' : 'burn'}">${t(v ? 'gov.voted_yes' : 'gov.voted_no')}</span></span>`)}</div>
-    ${p.status === 'open' && myPower > 0 ? html`<div class="cta">
-      <button class="${mine === true ? 'ghost' : 'primary'} small" data-act="vote" data-id="${p.id}" data-yes="1">${icon('check')} ${t('gov.vote_yes')}</button>
-      <button class="ghost small" data-act="vote" data-id="${p.id}" data-yes="0">${t('gov.vote_no')}</button>
-      <small>${mine === undefined ? t('gov.your_weight', { pct: pct(myPower, total) }) : t('gov.you_voted', { vote: t(mine ? 'gov.voted_yes' : 'gov.voted_no') })}</small></div>` : ''}
-  </div>`;
+    <div class="tally"><span><b>${yes.toFixed(1)} %</b> ${t('gov.for')}</span><span><b>${no.toFixed(1)} %</b> ${t('gov.against')}</span>
+      ${p.status === 'open' ? html`<span class="grow"></span><span>${left > 0 ? t('gov.left', { pct: left.toFixed(1) }) : ''}</span><span>${late ? t('gov.late') : t('gov.until', { date: day(p.expires) })}</span>` : ''}</div>
+    ${late ? html`<div class="cta"><button class="ghost small" data-act="closeCase" data-id="${p.id}">${t('mod.close')}</button><small>${t('mod.close.help')}</small></div>`
+    : p.status !== 'open' ? ''
+      : myPower > 0 ? html`<div class="cta votes">
+          <button class="${mine === true ? 'ghost' : 'primary'}" data-act="vote" data-id="${p.id}" data-yes="1">${icon('check')} ${t(moderation ? (p.kind === 'hide' ? 'mod.vote_hide' : 'mod.vote_show') : 'gov.vote_yes')}</button>
+          <button class="ghost" data-act="vote" data-id="${p.id}" data-yes="0">${t(moderation ? 'mod.vote_no' : 'gov.vote_no')}</button>
+          <small>${mine === undefined ? t('gov.your_weight', { pct: pct(myPower, total) }) : t('gov.you_voted', { vote: t(mine ? 'gov.voted_yes' : 'gov.voted_no') })}</small></div>`
+        : html`<p class="hint">${t('gov.only_stakers')}</p>`}
+    ${voters.length ? html`<details class="who-voted"><summary>${t('gov.voters', { n: voters.length })}</summary><div class="voters">${voters.map(([a, v]) => html`<span>${who(a)} <span class="tag ${v ? 'ok' : 'burn'}">${t(v ? 'gov.voted_yes' : 'gov.voted_no')}</span></span>`)}</div></details>` : ''}
+    ${single ? '' : html`<a class="hint plink" href="#/network/gov/${p.id}">${t('gov.permalink')}</a>`}
+  </details>`;
+}
+
+// La lista de propuestas: primero las que esperan tu voto; filtro por estado.
+function proposalList(list, meta, me, power, empty) {
+  if (!list.length) return html`<div class="card empty">${empty}</div>`;
+  const count = { open: list.filter((x) => x.status === 'open').length, passed: list.filter((x) => x.status === 'passed').length };
+  count.closed = list.length - count.open - count.passed;
+  const start = count.open ? 'open' : '';
+  const sorted = [...list].sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.id - a.id);
+  return html`<div class="chips filter" id="states">${[['open', 'gov.filter.open', count.open], ['passed', 'gov.filter.passed', count.passed], ['closed', 'gov.filter.closed', count.closed], ['', 'gov.filter.all', list.length]].map(([k, label, n]) => html`<a class="chip ${k === start ? 'on' : ''}" href="#/network" data-statefilter="${k}">${t(label)} <small>${n}</small></a>`)}</div>
+    <div id="props" data-start="${start}">${sorted.map((x) => proposalCard(x, meta, me, power))}</div>
+    <div class="card empty" id="noprops" hidden>${t('gov.filter.none')}</div>`;
 }
 
 export const views = {
-  async network(tab = '') {
+  async network(tab = '', id) {
     const S = st.S;
     const me = st.active?.address;
     const p = S.params;
 
+    // Una propuesta o petición concreta: #/network/gov/<nº>
+    if (tab === 'gov' && id) {
+      const [one, meta, acc] = await Promise.all([node.get('prop:' + Number(id), 'root'), node.get('params_meta', 'root'), me ? node.account(me) : null]);
+      if (!one) return notFound();
+      const moderation = one.kind === 'hide' || one.kind === 'unhide';
+      return html`${head(moderation ? 'mod' : 'gov')}
+        <p class="hint"><a href="#/network/${moderation ? 'mod' : 'gov'}">← ${t(moderation ? 'mod.cases' : 'gov.list')}</a></p>
+        ${proposalCard(one, meta, me, acc?.staked ?? 0, { expanded: true, single: true })}`;
+    }
     if (tab === 'gov') {
-      const [props, meta, acc] = await Promise.all([node.list('prop:', 'root', 500), node.get('params_meta', 'root'), me ? node.account(me) : null]);
-      const list = props.map((x) => x.value).filter((x) => x.kind !== 'hide' && x.kind !== 'unhide').sort((a, b) => b.id - a.id);
+      const [props, meta, acc, sq] = await Promise.all([node.list('prop:', 'root', 500), node.get('params_meta', 'root'), me ? node.account(me) : null, node.get('staked_sq', 'root')]);
+      const list = props.map((x) => x.value).filter((x) => x.kind !== 'hide' && x.kind !== 'unhide');
       const power = acc?.staked ?? 0;
+      // Stake mínimo para proponer: un porcentaje de lo que tiene un staker "típico" (ver governance.js).
+      const need = S.supply.staked && (p.proposeShare ?? 10) ? Number((BigInt(p.proposeShare ?? 10) * BigInt(sq ?? '0')) / (100n * BigInt(S.supply.staked))) : 0;
+      const can = power > 0 && power >= need;
       return html`${head('gov')}
+        <div class="card tip">${icon('users')}<span>${power > 0 ? th('gov.power', { amount: amt(power), pct: pct(power, S.supply.staked) }) : t(me ? 'gov.no_power' : 'gov.no_wallet')}</span></div>
+        <h2>${t('gov.list')}</h2>
+        ${proposalList(list, meta, me, power, t('gov.none'))}
+        <h2>${t('gov.new')}</h2>
+        <p class="hint">${need > 0 ? t(can ? 'gov.threshold.ok' : 'gov.threshold.no', { need: money(need), have: money(power), share: p.proposeShare ?? 10 }) : ''}</p>
+        <div class="options ${can ? '' : 'off'}">
+          <a class="option" href="#/network/costs">${icon('gear')}<b>${t('gov.new.params')}</b><small>${t('gov.new.params.help')}</small></a>
+          <button class="option" data-act="proposeToken" ${can ? '' : raw('disabled')}>${icon('tag')}<b>${t('gov.new.token')}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></button>
+          <button class="option" data-act="proposeUpgrade" ${can ? '' : raw('disabled')}>${icon('up')}<b>${t('gov.new.upgrade')}</b><small>${t('gov.new.upgrade.help', { n: S.root.version })}</small></button>
+        </div>
+        ${help('help.threshold')}
+        <h2>${t('gov.how')}</h2>
         <div class="steps3">
           <div class="card"><span class="n">1</span><b>${t('gov.step1.title')}</b><p>${t('gov.step1.text')}</p></div>
           <div class="card"><span class="n">2</span><b>${t('gov.step2.title')}</b><p>${t('gov.step2.text')}</p></div>
           <div class="card"><span class="n">3</span><b>${t('gov.step3.title')}</b><p>${t('gov.step3.text', { days: p.voteDays })}</p></div>
         </div>
-        <div class="card tip">${icon('users')}<span>${power > 0 ? th('gov.power', { amount: amt(power), pct: pct(power, S.supply.staked) }) : t(me ? 'gov.no_power' : 'gov.no_wallet')}</span></div>
-        <h2>${t('gov.new')}</h2>
-        <div class="options">
-          <a class="option" href="#/network/costs">${icon('gear')}<b>${t('gov.new.params')}</b><small>${t('gov.new.params.help')}</small></a>
-          <button class="option" data-act="proposeToken">${icon('tag')}<b>${t('gov.new.token')}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></button>
-          <button class="option" data-act="proposeUpgrade">${icon('up')}<b>${t('gov.new.upgrade')}</b><small>${t('gov.new.upgrade.help', { n: S.root.version })}</small></button>
-        </div>
-        <h2>${t('gov.list')}</h2>
-        ${list.length ? list.map((x) => proposalCard(x, meta, me, power)) : html`<div class="card empty">${t('gov.none')}</div>`}
         <h2>${t('gov.root')}</h2>
         <div class="card"><dl class="kv"><dt>${t('block.network')}</dt><dd>${S.chain}</dd><dt>${t('gov.token')}</dt><dd>${S.token.name} (${S.token.symbol})</dd>
           <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
@@ -65,33 +115,21 @@ export const views = {
     if (tab === 'mod') {
       const [props, acc, gone] = await Promise.all([node.list('prop:', 'root', 500), me ? node.account(me) : null, node.api('hidden')]);
       const power = acc?.staked ?? 0;
-      const cases = props.map((x) => x.value).filter((x) => x.kind === 'hide' || x.kind === 'unhide').sort((a, b) => b.id - a.id);
-      const target = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}</span> ${x.kind === 'service' ? html`<a class="mono" href="#/app/${x.id}">${x.id}</a>` : x.kind === 'tx' ? html`<a class="mono" href="#/tx/${x.id}">${x.id.slice(0, 16)}…</a>` : x.kind === 'record' ? html`<a class="mono" href="#/store/${x.id}">${x.key}</a>` : html`<b>${x.id}</b>`}</li>`;
+      const cases = props.map((x) => x.value).filter((x) => x.kind === 'hide' || x.kind === 'unhide');
       const parse = (ref) => { const [kind, id, ...rest] = ref.split(':'); return { kind, id, ...(rest.length ? { key: rest.join(':') } : {}) }; };
       return html`${head('mod')}
+        <div class="card tip">${icon('search')}<span><b>${t('mod.ask')}</b> ${t('mod.ask.help')}</span><a class="btn primary" href="#/find">${t('mod.ask')}</a></div>
+        <h2>${t('mod.cases')}</h2>
+        ${proposalList(cases, {}, me, power, t('mod.none'))}
+        <h2>${t('gov.how')}</h2>
         <div class="steps3">
           <div class="card"><span class="n">1</span><b>${t('mod.step1.title')}</b><p>${t('mod.step1.text', { deposit: money(p.reportDeposit ?? 1000000) })}</p></div>
           <div class="card"><span class="n">2</span><b>${t('mod.step2.title')}</b><p>${t('mod.step2.text', { days: p.flagDays ?? 3 })}</p></div>
           <div class="card"><span class="n">3</span><b>${t('mod.step3.title')}</b><p>${t('mod.step3.text')}</p></div>
         </div>
-        <div class="card tip">${icon('search')}<span><b>${t('mod.ask')}</b> ${t('mod.ask.help')}</span><a class="btn primary" href="#/find">${t('mod.ask')}</a></div>
         <p class="hint">${t('mod.effect.name')}</p>
         ${help('help.mod')}
         <p class="hint">${th('mod.legal', { link: html`<a href="#/legal">${t('legal.title')}</a>` })}</p>
-        <h2>${t('mod.cases')}</h2>
-        ${cases.length ? cases.map((c) => { const total = c.status === 'open' ? S.supply.staked : c.total; const yes = total ? (c.yes / total) * 100 : 0; const no = total ? (c.no / total) * 100 : 0; const mine = me ? c.votes[me] : undefined; const late = c.status === 'open' && Date.now() > c.expires; return html`<div class="card prop ${c.status}">
-          <div class="row"><b>#${c.id} · ${t('mod.case.' + c.kind)}</b><span class="tag ${c.status === 'passed' ? 'ok' : c.status === 'open' ? '' : 'burn'}">${t('gov.status.' + c.status)}</span><span class="tag">${t('mod.cat.' + c.data.category)}</span><span class="grow"></span><small>${th('gov.by', { who: who(c.by), date: day(c.created) })}</small></div>
-          <ul class="changes">${c.data.targets.map(target)}</ul>
-          <p class="reason">«${c.data.reason}»</p>
-          <div class="bar" title="${t('gov.needs')}"><i class="yes" style="width:${yes}%"></i><i class="no" style="width:${no}%"></i><u></u></div>
-          <small>${t('gov.tally', { yes: yes.toFixed(1), no: no.toFixed(1) })}${c.status === 'open' ? ` · ${t('gov.until', { date: day(c.expires) })}` : ''}</small>
-          <div class="voters">${Object.entries(c.votes).map(([a, v]) => html`<span>${who(a)} <span class="tag ${v ? 'ok' : 'burn'}">${t(v ? 'gov.voted_yes' : 'gov.voted_no')}</span></span>`)}</div>
-          ${late ? html`<div class="cta"><button class="ghost small" data-act="closeCase" data-id="${c.id}">${t('mod.close')}</button><small>${t('mod.close.help')}</small></div>`
-    : c.status === 'open' && power > 0 ? html`<div class="cta">
-            <button class="${mine === true ? 'ghost' : 'primary'} small" data-act="vote" data-id="${c.id}" data-yes="1">${icon('check')} ${t(c.kind === 'hide' ? 'mod.vote_hide' : 'mod.vote_show')}</button>
-            <button class="ghost small" data-act="vote" data-id="${c.id}" data-yes="0">${t('mod.vote_no')}</button>
-            <small>${mine === undefined ? t('gov.your_weight', { pct: pct(power, total) }) : t('gov.you_voted', { vote: t(mine ? 'gov.voted_yes' : 'gov.voted_no') })}</small></div>` : ''}
-        </div>`; }) : html`<div class="card empty">${t('mod.none')}</div>`}
         <h2>${t('mod.hidden')}</h2>
         <p class="hint">${t('mod.hidden.help')}</p>
         ${table([t('mod.what'), t('mod.by_case'), ''], gone.voted.map((h) => { const x = parse(h.ref); return [html`<span class="tag">${t('mod.kind.' + x.kind)}</span> <code class="tiny">${x.key ?? x.id}</code>`, html`#${h.case} · ${day(h.time)}`,

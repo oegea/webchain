@@ -295,6 +295,50 @@ console.log('\n▸ Dominios propios');
   ok('una red anterior incorpora el ajuste nuevo y puede cambiarlo por votación');
 }
 
+console.log('\n▸ Quién puede proponer: depende de lo concentrado que esté el stake');
+{
+  const { k, founder, node, call, get } = net();
+  const need = () => Number((BigInt(k.params().proposeShare) * BigInt(get('staked_sq'))) / (100n * BigInt(get('staked_total'))));
+  const tiny = newWallet(), mid = newWallet();
+  call(founder, 'transfer', { to: tiny.address, amount: 100 * U });
+  call(founder, 'transfer', { to: mid.address, amount: 2000 * U });
+  // Un solo staker con todo (5000): Σ cuadrados = total², así que hace falta el 10 % del total.
+  assert.equal(get('staked_sq'), String(BigInt(5000 * U) ** 2n));
+  assert.equal(need(), 500 * U);
+  // Alguien con muy poco: no puede proponer mientras otro concentra casi todo.
+  call(tiny, 'stake', { node: node.address, amount: 20 * U });
+  let r = call(tiny, 'propose', { kind: 'params', data: { baseFee: 200 } });
+  assert.equal(r.error, 'not_enough_stake');
+  assert.ok(r.detail.need > 400 * U && r.detail.have === 20 * U);
+  assert.equal(call(tiny, 'vote', { id: 1, yes: true }).error, 'no_proposal', 'votar sí puede, cuando haya algo que votar');
+  // Pero sí puede pedir una retirada de contenido: eso va por depósito, no por peso.
+  assert.equal(call(tiny, 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'algo' }], category: 'other', reason: 'Motivo suficientemente largo.' } }).ok, true);
+  // Alguien con una parte apreciable sí puede.
+  call(mid, 'stake', { node: node.address, amount: 1500 * U });
+  assert.ok(need() < 1500 * U);
+  assert.equal(call(mid, 'propose', { kind: 'params', data: { baseFee: 200 } }).ok, true);
+  assert.equal(call(founder, 'propose', { kind: 'params', data: { baseFee: 300 } }).ok, true);
+  // La medida se mantiene exacta al retirar, y coincide con recalcularla desde cero.
+  call(mid, 'unstake', { node: node.address, amount: 500 * U });
+  const each = {};
+  for (const [w, v] of Object.entries(get('stakers:' + node.address))) each[w] = v;
+  assert.equal(get('staked_sq'), String(Object.values(each).reduce((s, v) => s + BigInt(v) ** 2n, 0n)));
+  // Con el ajuste a cero, basta con tener algo de stake.
+  assert.equal(call(founder, 'propose', { kind: 'params', data: { proposeShare: 0 } }).result.status, 'passed');
+  assert.equal(call(tiny, 'propose', { kind: 'params', data: { baseFee: 200 } }).ok, true);
+  ok('con el stake concentrado, proponer exige una parte apreciable; con el ajuste a 0, basta tener stake');
+
+  // Muy repartido: 20 stakers iguales. El mínimo es el 10 % de lo que tiene cada uno: todos pueden proponer.
+  const flat = net();
+  const many = Array.from({ length: 19 }, () => newWallet());
+  for (const w of many) { flat.call(flat.founder, 'transfer', { to: w.address, amount: 510 * U }, { after: 10 }); assert.equal(flat.call(w, 'stake', { node: flat.node.address, amount: 500 * U }, { after: 10 }).ok, true); }
+  assert.equal(flat.call(flat.founder, 'unstake', { node: flat.node.address, amount: 4500 * U }).ok, true); // el fundador se queda con 500, como los demás
+  const flatNeed = Number((10n * BigInt(flat.get('staked_sq'))) / (100n * BigInt(flat.get('staked_total'))));
+  assert.equal(flatNeed, 50 * U, '20 iguales de 500: hace falta 50, un 0,5 % del total');
+  assert.equal(flat.call(many[7], 'propose', { kind: 'params', data: { baseFee: 200 } }).ok, true);
+  ok('con el stake repartido entre 20 iguales, basta el 0,5 % del total: cualquiera de ellos propone');
+}
+
 console.log('\n▸ Retirada de contenido');
 {
   const { k, founder, call, get, moves } = net();

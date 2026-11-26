@@ -14,13 +14,22 @@ const MIN_STAKE = 1000000; // 1 token por aportación
 const MAX_STAKERS = 100; // wallets distintas con stake en un mismo nodo
 const MAX_UNBONDING = 16; // retiradas en espera por wallet
 
+// Fija lo que un staker tiene en total y mantiene al día la medida de concentración del stake:
+//   staked_sq   suma de los cuadrados de lo que tiene cada staker (entero exacto, guardado como texto)
+// Con ella se calcula cuánto stake hace falta para proponer cambios (ver governance.js).
+function setStaked(staker, value) {
+  const old = db.get('staked:' + staker) ?? 0;
+  db.set('staked_sq', String(BigInt(db.get('staked_sq') ?? '0') + BigInt(value) ** 2n - BigInt(old) ** 2n));
+  db.set('staked:' + staker, value);
+}
+
 function putStake(staker, node, amount) {
   const who = db.get('stakers:' + node) ?? {};
   if (!(staker in who) && Object.keys(who).length >= MAX_STAKERS) fail('too_many_stakers');
   move(staker, 'stake:' + node, amount, 'stake');
   who[staker] = (who[staker] ?? 0) + amount;
   db.set('stakers:' + node, who);
-  db.set('staked:' + staker, (db.get('staked:' + staker) ?? 0) + amount);
+  setStaked(staker, (db.get('staked:' + staker) ?? 0) + amount);
   db.set('staked_total', (db.get('staked_total') ?? 0) + amount);
   const vals = db.get('validators') ?? {};
   vals[node] = (vals[node] ?? 0) + amount;
@@ -61,7 +70,7 @@ export function unstake({ node, amount }) {
   if (days > 0 && queue.length >= MAX_UNBONDING) fail('too_many_unbonding');
   if (mine === amount) delete who[ctx.sender]; else who[ctx.sender] = mine - amount;
   if (Object.keys(who).length) db.set('stakers:' + node, who); else db.del('stakers:' + node);
-  db.set('staked:' + ctx.sender, db.get('staked:' + ctx.sender) - amount);
+  setStaked(ctx.sender, db.get('staked:' + ctx.sender) - amount);
   db.set('staked_total', db.get('staked_total') - amount);
   db.set('validators', vals);
   if (days === 0) {
@@ -119,7 +128,7 @@ export function report({ a }) {
     const part = Math.floor((who[staker] * rate) / 100);
     if (part <= 0) continue;
     who[staker] -= part;
-    db.set('staked:' + staker, db.get('staked:' + staker) - part);
+    setStaked(staker, db.get('staked:' + staker) - part);
     cut += part;
   }
   if (cut) {

@@ -20,6 +20,22 @@
 
 const power = (a) => db.get('staked:' + a) ?? 0;
 
+// Cuánto stake hace falta para proponer un cambio de reglas. Depende de lo concentrado que esté el stake:
+//
+//   mínimo = proposeShare % × (stake total ÷ número efectivo de stakers)
+//
+// El "número efectivo de stakers" es 1 ÷ Σ(parteᵢ²): vale N si hay N stakers iguales, y tiende a 1 cuando uno
+// solo lo tiene casi todo. Es decir: para proponer hay que tener, al menos, un porcentaje (10 % por defecto) de
+// lo que tiene un staker "típico". Con el stake muy repartido el mínimo es muy pequeño y cualquiera propone; si
+// alguien concentra la mitad, quien tenga un 0,5 % no puede llenar la red de propuestas.
+// Operando: mínimo = proposeShare × Σ(stakeᵢ²) ÷ (100 × stake total). Se calcula con enteros exactos.
+function proposeNeed() {
+  const share = params().proposeShare ?? 10;
+  const total = db.get('staked_total') ?? 0;
+  if (!share || !total) return 0;
+  return Number((BigInt(share) * BigInt(db.get('staked_sq') ?? '0')) / (100n * BigInt(total)));
+}
+
 function checkParams(patch) {
   const meta = db.get('params_meta');
   if (!patch || typeof patch !== 'object' || Array.isArray(patch) || !Object.keys(patch).length) fail('bad_proposal');
@@ -117,6 +133,7 @@ export function propose({ kind, data }) {
   const moderation = kind === 'hide' || kind === 'unhide';
   // Cambiar las reglas solo lo proponen los stakers; pedir una retirada, cualquiera (con depósito).
   if (!moderation && power(ctx.sender) <= 0) fail('not_staker');
+  if (!moderation && power(ctx.sender) < proposeNeed()) fail('not_enough_stake', { need: proposeNeed(), have: power(ctx.sender) });
   let before;
   let deposit = 0;
   if (kind === 'params') { checkParams(data); before = Object.fromEntries(Object.keys(data).map((k) => [k, params()[k]])); }

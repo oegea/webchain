@@ -606,3 +606,35 @@ table.dnsrows { width: 100%; font-size: 13.5px; }
 table.dnsrows th { text-align: start; font-weight: 500; color: var(--muted); font-size: 12px; padding: 2px 8px 2px 0; }
 table.dnsrows td { padding: 3px 8px 3px 0; overflow-wrap: anywhere; vertical-align: middle; }
 .token-row { align-items: center; gap: 12px; } .token-row .what { flex: 1; }
+
+/* ── Propuestas y peticiones: una fila que se despliega ── */
+details.prop { padding: 0; }
+details.prop[hidden] { display: none; }
+details.prop > summary { display: flex; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+details.prop > summary::-webkit-details-marker { display: none; }
+details.prop > summary:hover .ptitle b { color: var(--accent); }
+details.prop > :not(summary) { margin-inline: 18px; }
+details.prop > :last-child { margin-bottom: 16px; }
+details.prop.waiting { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.prop .pid { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; min-width: 30px; }
+.prop .ptitle { display: flex; flex-direction: column; flex: 1 1 240px; min-width: 0; line-height: 1.35; }
+.prop .ptitle small { color: var(--muted); }
+.prop .tally { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); margin-top: 8px; }
+.prop .tally b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.prop .cta.votes button { min-width: 130px; justify-content: center; }
+.prop .who-voted { margin-top: 12px; }
+.prop .who-voted summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+.prop .who-voted .voters { margin-top: 8px; }
+.prop .plink { display: inline-block; margin-top: 10px; }
+#props { display: flex; flex-direction: column; gap: 10px; }
+#props > .card { margin: 0; }
+.tag.warn { background: var(--warn-soft); color: var(--fg); }
+.chip small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.options.off .option:not(a) { opacity: .5; pointer-events: none; }
+/* Datos de una app: acciones de cada entrada */
+.ractions { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.ractions details { flex: 1 1 200px; min-width: 0; }
+.prop .ptitle b { color: var(--fg); font-size: 15.5px; }
+.prop .changes { margin: 4px 18px 14px; }
+.prop .bar { margin-top: 6px; }
+.prop .reason { margin-bottom: 12px; }

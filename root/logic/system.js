@@ -23,6 +23,7 @@ const ADDED_PARAMS = {
   unstakeDays: { def: 3, min: 0, max: 60, group: 'validators', kind: 'int' },
   reportDeposit: { def: 1000000, min: 0, max: 1000000000, group: 'gov', kind: 'token' },
   flagDays: { def: 3, min: 1, max: 30, group: 'gov', kind: 'int' },
+  proposeShare: { def: 10, min: 0, max: 100, group: 'gov', kind: 'pct' },
 };
 function migrate() {
   const meta = db.get('params_meta');
@@ -35,6 +36,14 @@ function migrate() {
 }
 // Formatos antiguos de datos que la lógica actual ya no usa.
 function migrateData() {
+  // Redes anteriores a la medida de concentración: se calcula una vez a partir de quién tiene stake en cada nodo.
+  if (db.get('staked_sq') === undefined) {
+    const each = {};
+    for (const node of Object.keys(db.get('validators') ?? {})) for (const [staker, v] of Object.entries(db.get('stakers:' + node) ?? {})) each[staker] = (each[staker] ?? 0) + v;
+    let sq = 0n;
+    for (const v of Object.values(each)) sq += BigInt(v) ** 2n;
+    db.set('staked_sq', String(sq));
+  }
   const old = db.get('unbonding'); // antes: una sola lista con todas las retiradas en espera
   if (Array.isArray(old)) {
     for (const e of old) db.set('unbond:' + e.staker, [...(db.get('unbond:' + e.staker) ?? []), { node: e.node, amount: e.amount, from: e.at - (params().unstakeDays ?? 3) * DAY, at: e.at }]);

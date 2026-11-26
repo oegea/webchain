@@ -51,6 +51,7 @@ const META = {
   unstakeDays: [3, 0, 60, 'validators', 'int'],
   voteDays: [7, 1, 60, 'gov', 'int'],
   reportDeposit: [T, 0, 1000 * T, 'gov', 'token'],
+  proposeShare: [10, 0, 100, 'gov', 'pct'],
   flagDays: [3, 1, 30, 'gov', 'int'],
   maxZipKb: [10_240, 16, 16_384, 'apps', 'int'],
   storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],

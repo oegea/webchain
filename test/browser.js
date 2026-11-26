@@ -321,6 +321,15 @@ try {
   await p.until(`document.querySelector('.mystake .waiting')`, 'retirada en espera'); await p.shot('Q04-mi-stake');
   log('tras retirar 10: ' + (await p.text('.mystake .waiting')).replace(/\s+/g, ' ') + ' · queda aportado: ' + ((await api('store/root/stakers:' + myNode)).value[principal.address] / 1e6));
   if (await p.ev(`[...document.querySelectorAll('.vnode, .mystake')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('las tarjetas de nodos desbordan');
+  await p.go(BASE + '/#/network/gov'); await p.until(`document.querySelector('.options')`, 'gobierno con poco stake');
+  log('con 15 de stake frente a 3.000.000: ' + (await p.ev(`document.querySelector('.options').previousElementSibling.innerText.replace(/\\s+/g, ' ')`)) + ' · opciones desactivadas: ' + (await p.ev(`document.querySelector('.options').classList.contains('off') && document.querySelector('[data-act=proposeToken]').disabled`)));
+  if (!(await p.ev(`document.querySelector('.options').classList.contains('off')`))) throw new Error('quien no llega al mínimo puede proponer desde la web');
+  await p.go(BASE + '/#/find'); await p.until(`document.querySelector('.res[data-kind=store] .main')`, 'datos en el buscador');
+  await p.ev(`location.hash = [...document.querySelectorAll('.res[data-kind=store] .main')].find((a) => a.innerText.includes('visitas')).getAttribute('href')`);
+  await p.until(`document.querySelector('.record .ractions [data-act=report]')`, 'botón de retirada en cada dato'); await p.shot('Q05-datos');
+  await p.click('.record .ractions [data-act=report]'); await p.dlgTitle('Pedir que se retire');
+  log('pedir la retirada de un dato desde «ver lo que guarda»: ' + (await p.ev(`document.querySelector('#dialog .addr').innerText.replace(/\\s+/g, ' ')`)));
+  await p.click('#dialog [data-cancel]'); await sleep(400);
 
   // 10 · Gobierno: sin stake no se puede proponer; con stake, proponer costes y nombre del token
   await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('form[data-form=params] [name=rewardBps]')`, 'costes');
@@ -339,7 +348,14 @@ try {
   await p.until(`document.querySelector('#who').innerText.includes('LIB')`, 'símbolo nuevo en la cabecera');
   await sleep(500); await p.shot('L09-gobierno');
   log('token renombrado por votación: ' + JSON.stringify((await api('status')).token) + ' · cabecera: ' + (await p.text('#who')).replace(/\n/g, ' '));
-  log('propuestas: ' + (await p.ev(`[...document.querySelectorAll('.prop')].map((c) => c.querySelector('.row').innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  log('propuestas: ' + (await p.ev(`[...document.querySelectorAll('.prop')].map((c) => c.querySelector('summary').innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)) + ' · filtros: ' + (await p.ev(`[...document.querySelectorAll('#states .chip')].map((c) => c.innerText.replace(/\\s+/g, ' ')).join(', ')`)));
+  // Filtro por estado, y cada propuesta con su propia dirección.
+  await p.click('[data-statefilter=closed]');
+  if (!(await p.ev(`[...document.querySelectorAll('#props .prop')].every((c) => c.hidden) && !document.querySelector('#noprops').hidden`))) throw new Error('el filtro de propuestas no funciona');
+  await p.click('[data-statefilter=passed]');
+  if ((await p.ev(`document.querySelectorAll('#props .prop:not([hidden])').length`)) !== 2) throw new Error('el filtro de aprobadas no muestra las dos');
+  await p.go(BASE + '/#/network/gov/1'); await p.until(`document.querySelectorAll('.prop').length === 1 && document.querySelector('.prop').open`, 'propuesta con dirección propia'); await p.shot('L09b-propuesta');
+  log('una propuesta en su propia dirección: ' + (await p.ev(`document.querySelector('.prop summary').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`document.querySelector('.prop .tally').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.text('.prop .who-voted summary')));
   await p.go(BASE + '/' + founder); await p.until(`location.hash.startsWith('#/address/') && document.querySelector('table.moves')`, 'ficha de wallet'); await p.shot('L10-wallet');
   log('wallet fundadora, sus movimientos: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1, 5).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
 
@@ -352,7 +368,7 @@ try {
   await p.dlg({ category: 'fraud', reason: 'Prueba: esta app suplanta a otra para engañar.' });
   await p.noteHas('aprobada');
   await p.until(`location.hash === '#/network/mod' && document.querySelector('.prop') && document.querySelectorAll('table tr').length >= 2`, 'retirada visible'); await p.shot('P03-retiradas');
-  log('retirada: ' + (await p.ev(`document.querySelector('.prop .row').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.text('.prop .reason')) + ' · ya no se sirve: ' + (await p.ev(`[...document.querySelectorAll('table tr')].slice(1).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  log('retirada: ' + (await p.ev(`document.querySelector('.prop summary').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`document.querySelector('.prop .reason').textContent.trim()`)) + ' · ya no se sirve: ' + (await p.ev(`[...document.querySelectorAll('table tr')].slice(1).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
   const gone = await fetch(BASE + '/' + club + '/');
   log('la app retirada responde ' + gone.status + ' en el nodo y ' + (await fetch(`http://localhost:${PORT + 1}/${club}/`)).status + ' en otro');
   if (gone.status !== 451) throw new Error('la app retirada se sigue sirviendo');

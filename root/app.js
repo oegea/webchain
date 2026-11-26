@@ -58,6 +58,8 @@ document.addEventListener('click', (ev) => {
     if (b.closest('dialog')) { if (b.dataset.act === 'copy') copyText(b.dataset.value, b.dataset.what); return; }
     return run(b.tagName === 'BUTTON' ? b : null, () => acts[b.dataset.act]({ ...b.dataset }));
   }
+  const sf = ev.target.closest('[data-statefilter]');
+  if (sf) { ev.preventDefault(); for (const c of $$('#states .chip')) c.classList.toggle('on', c === sf); return filterProps(); }
   const kf = ev.target.closest('[data-kindfilter]');
   if (kf) { ev.preventDefault(); for (const c of $$('#kinds .chip')) c.classList.toggle('on', c === kf); return filterResults(); }
   // Idioma: el botón abre la lista; cada idioma aparece con su propio nombre.
@@ -104,6 +106,15 @@ document.addEventListener('change', (ev) => {
 
 // Filtros al escribir: apps de la portada, disponibilidad de un nombre y datos de una app.
 let typing;
+// Propuestas: muestra las del estado elegido.
+function filterProps() {
+  const box = $('#props');
+  if (!box) return;
+  const state = $('#states .on')?.dataset.statefilter ?? '';
+  let shown = 0;
+  for (const c of $$('.prop', box)) { const hit = !state || c.dataset.state === state; c.hidden = !hit; if (hit) shown += 1; }
+  $('#noprops').hidden = shown > 0;
+}
 // Buscador de la red: filtra las filas por texto y por tipo sin recargar.
 function filterResults() {
   const box = $('#results');
@@ -196,7 +207,8 @@ async function refresh(animate = true) {
     const el = $('#view');
     lastRoute = location.hash;
     el.innerHTML = out(content);
-    el.classList.toggle('reading', READING.has(view)); // páginas de lectura: una sola columna de texto y el índice al lado
+    el.classList.toggle('reading', READING.has(view));
+    filterProps(); // páginas de lectura: una sola columna de texto y el índice al lado
     paintChrome(view);
     if (entering) {
       el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
