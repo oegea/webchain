@@ -71,6 +71,7 @@ export const views = {
       return html`
         ${news}
         <section class="welcome">
+          <span class="biglogo" role="img" aria-label="webchain"></span>
           <span class="eyebrow">${t('welcome.eyebrow')}</span>
           <h1>${t('welcome.title')}</h1>
           <p class="lead">${t('welcome.lead')}</p>

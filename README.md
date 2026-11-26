@@ -1,3 +1,5 @@
+<p align="center"><img src="root/logo.svg" width="96" alt="webchain"></p>
+
 # webchain
 
 Una red colaborativa y descentralizada para servir sitios web y aplicaciones de forma libre. Cada nodo responde

@@ -94,13 +94,16 @@ if (!cmd || flags.help) {
   const founder = keep(file('wallets', 'founder.json'), newWallet);
   const symbolFlag = typeof flags.symbol === 'string' ? flags.symbol.toUpperCase() : undefined;
   if (symbolFlag && !/^[A-Z0-9]{2,8}$/.test(symbolFlag)) die(t('err.bad_token'));
+  if (flags.supply && units(flags.supply) <= units(flags.stake ?? '1000000')) die(t('cli.bad_value', { what: '--supply', value: flags.supply }));
   saveJson(file('node.json'), node);
   saveJson(file('wallets', 'founder.json'), founder);
   saveJson(file('config.json'), { ...config(), peers: [] });
   saveJson(file('genesis.json'), {
     chain: 'webchain-' + crypto.randomBytes(3).toString('hex'), time: Date.now(), founder: founder.address,
     token: { ...(typeof flags.token === 'string' ? { name: flags.token } : {}), ...(symbolFlag ? { symbol: symbolFlag } : {}) },
-    alloc: { [founder.address]: 1_000_000_000 * K.UNIT }, validators: { [node.address]: units(flags.stake ?? '1000000') },
+    // Con --supply se fija el total de tokens con que nace la red, y el stake inicial sale de ese total. Sin él,
+    // se mantiene el reparto original: 1.000 millones libres para la wallet fundadora, más el stake.
+    alloc: { [founder.address]: flags.supply ? units(flags.supply) - units(flags.stake ?? '1000000') : 1_000_000_000 * K.UNIT }, validators: { [node.address]: units(flags.stake ?? '1000000') },
     params: DEFAULT_PARAMS, meta: PARAMS_META, // los ajustes con los que nace la red
     rootBlob: zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64'),
   });

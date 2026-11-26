@@ -671,3 +671,14 @@ pre.epout { max-height: 420px; overflow: auto; margin-top: 12px; font-size: 12.5
 
 .opstmt .stmt h3 { font-size: 14px; margin: 22px 0 6px; letter-spacing: .02em; }
 .opstmt .stmt { max-height: 520px; overflow-y: auto; padding-right: 8px; }
+
+/* ── Marca ──
+   El símbolo es una W trazada como una cadena de nodos enlazados (logo.svg). El nombre se compone en dos pesos:
+   "web", ligero; "chain", firme. */
+.logo { width: 26px; height: 26px; border-radius: 0; background: url('/logo.svg') center / contain no-repeat; box-shadow: none; flex: none; }
+.brand { gap: 10px; font-size: 18px; letter-spacing: -.035em; }
+.wordmark { font-weight: 450; color: var(--fg); }
+.wordmark b { font-weight: 750; }
+.welcome .biglogo { display: block; width: 76px; height: 76px; margin: 0 auto 22px; background: url('/logo.svg') center / contain no-repeat; filter: drop-shadow(0 14px 30px color-mix(in srgb, var(--accent) 40%, transparent)); animation: rise .6s var(--ease) both; }
+
+main :is(.steps3, .nodes, .apps, .tiles, .howto, #posts, #props, #endpoints) > .card + .card { margin-top: 0; }

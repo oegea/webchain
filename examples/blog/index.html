@@ -12,12 +12,13 @@
     /* Una sola columna de lectura, como las páginas de texto de la web. */
     #view > * { max-width: 760px; }
     .column { max-width: 760px; }
-    a.post { display: flex; align-items: center; gap: 14px; padding: 16px 18px; color: var(--fg); transition: transform .28s var(--ease), border-color .2s; }
-    a.post:hover { text-decoration: none; transform: translateY(-2px); border-color: var(--accent); }
-    a.post .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    a.post b { font-size: 17px; letter-spacing: -.01em; line-height: 1.35; overflow-wrap: anywhere; }
-    a.post small, a.post > .i { color: var(--muted); }
-    #posts { display: flex; flex-direction: column; gap: 12px; }
+    article.post { padding: 22px 24px; }
+    article.post h2.post-title { text-transform: none; letter-spacing: -.02em; font-size: 22px; line-height: 1.25; margin: 4px 0 10px; color: var(--fg); }
+    article.post h2.post-title a { color: inherit; }
+    article.post h2.post-title a:hover { color: var(--accent); text-decoration: none; }
+    article.post .excerpt { margin: 0 0 16px; line-height: 1.7; font-size: 15.5px; color: color-mix(in srgb, var(--fg) 82%, transparent); overflow-wrap: anywhere; }
+    .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+    #posts { display: flex; flex-direction: column; gap: 16px; }
     #posts > * { margin: 0; }
     article.card { padding: 26px 28px; }
     article.card h1 { font-size: 28px; margin: 0 0 6px; }
@@ -45,7 +46,7 @@
 <body>
   <div class="aurora" aria-hidden="true"></div>
   <header class="top">
-    <a class="brand" id="brand" href="/"><span class="logo"></span>webchain</a>
+    <a class="brand" id="brand" href="/"><span class="logo"></span><span class="wordmark">web<b>chain</b></span></a>
     <nav id="nav"></nav>
     <a class="pulse" id="pulse"></a>
     <a class="tool" id="find"></a>
@@ -124,11 +125,30 @@
   const bodyOf = (text) => el('div', { class: 'body' }, String(text ?? '').split(/\n\s*\n/).map((b) => (b.startsWith('# ') ? el('h3', { text: b.slice(2).trim() }) : el('p', { text: b.trim() }))));
 
   // ── Vistas ──
-  async function posts() {
-    const list = (await wc.list('post:')).reverse().filter(({ value, hidden }) => !hidden && !value.removed);
-    if (!list.length) return [el('div', { class: 'card empty', text: t('blog.none') })];
-    return [el('div', { id: 'posts' }, list.map(({ key, value: p }) => el('a', { class: 'card post', href: '#/post/' + Number(key.slice(5)) },
-      el('span', { class: 'what' }, el('b', { text: p.title }), el('small', { text: day(p.time) + (p.comments ? ' · ' + t('blog.ncomments', { n: p.comments }) : '') })), glyph('arrow'))))];
+  const PER_PAGE = 5;
+  // El comienzo de una noticia, para la portada: sus primeros párrafos, hasta unos 420 caracteres.
+  function excerpt(text) {
+    const pars = String(text ?? '').split(/\n\s*\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('# '));
+    let out = '';
+    for (const par of pars) { if (out && out.length + par.length > 420) break; out += (out ? ' ' : '') + par; if (out.length > 420) break; }
+    const cut = out.length > 440 ? out.slice(0, 420).replace(/\s+\S*$/, '') + '…' : out;
+    return { text: cut, more: cut !== String(text ?? '').trim() };
+  }
+  async function posts(page = 1) {
+    const all = (await wc.list('post:', undefined, 1000)).reverse().filter(({ value, hidden }) => !hidden && !value.removed);
+    if (!all.length) return [el('div', { class: 'card empty', text: t('blog.none') })];
+    const pages = Math.ceil(all.length / PER_PAGE);
+    page = Math.min(Math.max(1, page || 1), pages);
+    const shown = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+    const bodies = await Promise.all(shown.map(({ value }) => wc.get('body:' + value.body)));
+    return [el('div', { id: 'posts' }, shown.map(({ key, value: p }, i) => {
+      const n = Number(key.slice(5)), ex = excerpt(bodies[i]);
+      return el('article', { class: 'card post' }, el('small', { class: 'hint', text: day(p.time) }),
+        el('h2', { class: 'post-title' }, el('a', { href: '#/post/' + n, text: p.title })),
+        el('p', { class: 'excerpt', text: ex.text }),
+        el('div', { class: 'row' }, el('a', { class: 'btn small', href: '#/post/' + n }, t(ex.more ? 'blog.read_more' : 'blog.open_post'), ' ', glyph('arrow')), el('span', { class: 'grow' }), el('small', { class: 'hint', text: t('blog.ncomments', { n: p.comments }) })));
+    })),
+    pages > 1 ? el('nav', { class: 'pager' }, page > 1 ? el('a', { class: 'btn', href: '#/page/' + (page - 1), text: '← ' + t('blog.newer') }) : el('span'), el('small', { class: 'hint', text: t('blog.page', { n: page, total: pages }) }), page < pages ? el('a', { class: 'btn', href: '#/page/' + (page + 1), text: t('blog.older') + ' →' }) : el('span')) : null];
   }
 
   async function post(n) {
@@ -235,8 +255,8 @@
     sym = S.token.symbol; cfg = { ...DEFAULTS, ...(cfg ?? {}) };
     chrome();
     const head = view === 'post' ? [] : [el('h1', { id: 'title', text: t('foot.news') }), el('p', { class: 'lead', text: t('blog.lead') }),
-      el('div', {}, el('div', { class: 'tabs', id: 'tabs' }, [['', 'blog.posts'], ['props', 'blog.props'], ['config', 'blog.config']].map(([h, k]) => el('a', { href: '#/' + h, class: view === h ? 'on' : '', text: t(k) }))))];
-    const out_ = view === 'post' ? await post(Number(arg)) : view === 'props' ? await props() : view === 'config' ? await settings() : await posts();
+      el('div', {}, el('div', { class: 'tabs', id: 'tabs' }, [['', 'blog.posts'], ['props', 'blog.props'], ['config', 'blog.config']].map(([h, k]) => el('a', { href: '#/' + h, class: (view === 'page' ? '' : view) === h ? 'on' : '', text: t(k) }))))];
+    const out_ = view === 'post' ? await post(Number(arg)) : view === 'props' ? await props() : view === 'config' ? await settings() : await posts(Number(arg));
     $('view').replaceChildren(...[head, out_].flat(4).filter(Boolean));
   }
   addEventListener('hashchange', render);

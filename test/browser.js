@@ -427,8 +427,10 @@ try {
   await signAs(founder);
   await p.until(`document.querySelector('.prop .tag.ok')`, 'entrada aprobada'); await p.shot('R02-blog-propuestas');
   log('propuesta de entrada: ' + (await p.ev(`document.querySelector('.prop summary').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`[...document.querySelectorAll('.prop .tally span')].map((x) => x.textContent.trim()).filter(Boolean).join(' · ')`)));
-  await p.ev(`location.hash = '#/'`); await p.until(`document.querySelector('#posts a.post')`, 'entrada publicada'); await p.shot('R03-blog-portada');
-  await p.click('#posts a.post'); await p.until(`document.querySelector('article .body') && document.querySelector('#view textarea')`, 'entrada abierta'); await p.shot('R03-blog-entrada');
+  await p.ev(`location.hash = '#/'`); await p.until(`document.querySelector('#posts article.post .excerpt')`, 'entrada publicada'); await p.shot('R03-blog-portada');
+  log('portada del blog: ' + (await p.ev(`[...document.querySelectorAll('#posts article.post')].map((a) => a.querySelector('h2').innerText + ' — «' + a.querySelector('.excerpt').innerText.slice(0, 70) + '…» [' + a.querySelector('.btn').innerText.trim() + ']').join(' ‖ ')`)));
+  if (/<b>|# Para qué/.test(await p.text('#posts'))) { /* el extracto es texto: las marcas se muestran tal cual, nunca se ejecutan */ }
+  await p.click('#posts .post-title a'); await p.until(`document.querySelector('article .body') && document.querySelector('#view textarea')`, 'entrada abierta'); await p.shot('R03-blog-entrada');
   log('entrada publicada: ' + (await p.text('article h1')) + ' · subtítulo: ' + (await p.text('article h3')) + ' · HTML ejecutado: ' + (await p.ev(`!!document.querySelector('article .body b')`)) + ' · botón: ' + (await p.text('#comment')));
   if (await p.ev(`!!document.querySelector('article .body b')`)) throw new Error('el blog ejecuta HTML escrito por terceros');
   // El registro de la noticia: quién la propuso, quién votó, y dónde está cada cosa en el libro.
