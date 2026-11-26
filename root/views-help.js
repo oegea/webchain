@@ -67,14 +67,14 @@ export const views = {
     const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
     const cite = (key) => html`<p class="cite">${t(key)}</p>`;
     const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
-    const [stmt, nodes] = await Promise.all([statementOf(S.node), node.get('validators', 'root')]);
-    const mine = st.active && st.active.address in (nodes ?? {}) ? st.active.address : null; // la wallet activa es la de un nodo
+    const [stmt, wasNode] = await Promise.all([statementOf(S.node), st.active ? node.get('wasnode:' + st.active.address, 'root') : null]);
+    const mine = st.active && wasNode ? st.active.address : null; // la wallet activa es la de un nodo: ha propuesto algún bloque
     const myStmt = mine && mine !== S.node ? await statementOf(mine) : stmt;
     const statement = html`${stmt ? html`<section class="card opstmt" id="legal-op">
         <div class="row"><b>${t('legal.op.title')}</b><span class="grow"></span>${who(S.node)}<small>${day(stmt.time)}</small></div>
         <div class="stmt">${stmt.text.split(/\n\s*\n/).map((par) => (par === par.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(par) ? html`<h3>${par.trim()}</h3>` : html`<p>${par.trim()}</p>`))}</div>
         <small class="hint">${t('legal.op.note')}</small></section>` : ''}
-      ${mine ? html`<div class="card tip">${icon('edit')}<span>${t(myStmt ? 'legal.op.yours' : 'legal.op.none')}</span><button type="button" class="ghost small" data-act="statement" data-node="${mine}">${t('legal.op.edit')}</button></div>` : ''}`;
+      ${mine ? html`<div class="card tip">${icon('edit')}<span>${t(myStmt ? 'legal.op.yours' : 'legal.op.none')}</span><button type="button" class="ghost small" data-act="statement" data-node="${mine}">${t('legal.op.edit')}</button></div>` : html`<details class="hint ophow"><summary>${t('legal.op.how.q')}</summary><p>${t('legal.op.how')}</p></details>`}`;
     return html`<div class="legal">
       <h1>${t('legal.title')}</h1><p class="lead">${t('legal.lead')}</p>
       ${getLang() === 'es' ? '' : html`<p class="cite">${t('legal.lang_note')}</p>`}

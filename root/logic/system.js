@@ -59,6 +59,9 @@ function migrateData() {
 
 // Mantenimiento al inicio de cada bloque.
 export function _tick() {
+  // Constancia de quién ha sido nodo: la wallet que propone un bloque queda anotada, una sola vez y para siempre.
+  // Es la prueba de que detrás hay una máquina que ha participado en la red (ver statements.js).
+  if (ctx.proposer && db.get('wasnode:' + ctx.proposer) === undefined) db.set('wasnode:' + ctx.proposer, ctx.time);
   migrate();
   migrateData();
   renewNames();

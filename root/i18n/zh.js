@@ -1581,7 +1581,7 @@ export default {
   'legal.op.field': '声明的文本',
   'legal.op.cli': '空行用来分段；全部大写的段落会作为标题。较长的文本会分成多笔操作发布，每笔操作需要签名一次。也可以在节点的终端中操作：webchain statement <文件>',
   'legal.op.publish': '发布',
-  'err.not_node': '只有有质押的节点的钱包才能发布其声明',
+  'err.not_node': '只有提议过至少一个区块的节点的钱包才能发布声明',
   'err.bad_statement': '声明无效：每个部分的长度必须在 40 到 3500 个字符之间，且最多可以有 8 个部分',
   'cli.statement': '声明已发布。手续费：{fee}',
   'cli.statement.removed': '声明已撤下。手续费：{fee}',
@@ -1760,4 +1760,7 @@ export default {
   'prin.guard.5': '任何一种机制都触及不到代币、质押和投票。凑齐多数的人可以下架一项内容，却拿不走任何东西。',
   'param.haltCooldownFactor': '暂停后的等待时间',
   'param.haltCooldownFactor.help': '在可以提议下一次暂停之前，必须等待的时间是上一次暂停持续时间的多少倍。设为 3 时：暂停两小时后需等待六小时。',
+  'erase.gone.app': '这个应用的代码已按质押者的决定从网络中抹除，不能再次发布。',
+  'legal.op.how.q': '你运营着一个节点，想在这里发布你的声明吗？',
+  'legal.op.how': '提议过至少一个区块的节点的钱包可以发布声明。在“你的钱包”中通过“用私钥添加”添加该钱包：私钥可在节点所在的机器上用“webchain wallet export node”获取。钱包里需要有一些余额，因为文本的每一部分都要支付手续费。将该钱包设为当前钱包后，这里会出现用于撰写、修改或撤下声明的按钮。你也可以在终端中操作：“webchain statement 文件.txt”。',
 };

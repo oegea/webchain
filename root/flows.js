@@ -63,6 +63,9 @@ export async function ensureActive() {
 /** Firma con la wallet activa, envía y espera a que la red lo confirme. Devuelve el resultado de la operación. */
 export async function tx(service, method, args, blob) {
   const w = await ensureActive();
+  // Durante una parada de emergencia la red solo admite operaciones de gobierno: no se envía nada más, para no
+  // pagar la comisión de una operación que se rechazaría.
+  if (st.S.halt?.until > Date.now() && !(service === 'root' && ['propose', 'vote', 'close'].includes(method))) throw new Error(t('err.halted'));
   closeDialog();
   note('busy', t('tx.confirming'));
   let res;
@@ -446,7 +449,7 @@ export const acts = {
         ${option('', html`<span class="what"><b>${t('names.no_target')}</b><small>${t('pick.no_target.help')}</small></span>`)}</div>`,
     });
     if (!v) throw cancel();
-    if ((v.target ?? '') === (current ?? '')) return;
+    if (v.target === undefined || v.target === (current ?? '')) return; // sin elegir nada, o lo mismo: no se envía nada
     await tx('root', what === 'domain' ? 'domain_point' : 'name_point', { [what === 'domain' ? 'domain' : 'name']: id, target: v.target || null });
   },
   async proposeHalt() {
@@ -471,7 +474,7 @@ export const acts = {
       fields: [
         { name: 'kind', label: t('erase.what'), type: 'select', value: 'record', options: ['record', 'store', 'service'].map((k) => [k, t('erase.kind.' + k)]) },
         { name: 'id', label: t('erase.id'), placeholder: 'd… / s…', hint: t('erase.id.hint') },
-        { name: 'key', label: t('erase.key'), hint: t('erase.key.hint') },
+        { name: 'key', label: t('erase.key'), hint: t('erase.key.hint'), optional: true },
         { name: 'category', label: t('mod.category'), type: 'select', value: 'illegal', options: ['illegal', 'fraud', 'personal', 'other'].map((c) => [c, t('mod.cat.' + c)]) },
         { name: 'reason', label: t('erase.reason'), type: 'textarea', rows: 6, placeholder: t('erase.reason.placeholder'), hint: t('halt.reason.hint') },
       ],

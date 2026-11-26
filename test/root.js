@@ -348,6 +348,12 @@ console.log('\n▸ Declaración legal del operador de un nodo');
   const text = 'Este nodo opera bajo la jurisdicción de un país de ejemplo y se compromete a dejar de servir el contenido ilícito que se le notifique.';
   call(founder, 'transfer', { to: node.address, amount: 5 * U });
   assert.equal(call(founder, 'statement', { text }).error, 'not_node', 'tener stake no basta: hay que ser la wallet del nodo');
+  // Tampoco basta con aportar stake a una dirección propia: hace falta haber propuesto algún bloque.
+  const fake = newWallet();
+  call(founder, 'transfer', { to: fake.address, amount: 2000 * U });
+  assert.equal(call(fake, 'stake', { node: fake.address, amount: 1 * U }).ok, true);
+  assert.equal(call(fake, 'statement', { text }).error, 'not_node', 'una dirección con stake que nunca ha propuesto un bloque no es un nodo');
+  assert.ok(get('wasnode:' + node.address), 'queda constancia de quién ha propuesto bloques');
   assert.equal(call(node, 'statement', { text: 'corta' }).error, 'bad_statement');
   assert.equal(call(node, 'statement', { text: 'x'.repeat(3501) }).error, 'bad_statement');
   assert.equal(call(node, 'statement', { text }).ok, true);

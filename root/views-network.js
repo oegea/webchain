@@ -150,13 +150,15 @@ export const views = {
         <h2>${t('mod.hidden')}</h2>
         <p class="hint">${t('mod.hidden.help')}</p>
         ${table([t('mod.what'), t('mod.by_case'), ''], gone.voted.map((h) => { const x = parse(h.ref); return [html`<span class="tag">${t('mod.kind.' + x.kind)}</span> <code class="tiny">${x.key ?? x.id}</code>`, html`#${h.case} · ${day(h.time)}`,
-    power > 0 ? html`<button class="ghost small" data-act="report" data-undo="1" data-kind="${x.kind}" data-id="${x.id}" ${x.key ? raw(`data-key="${x.key.replace(/"/g, '&quot;')}"`) : ''}>${t('mod.undo')}</button>` : '']; }), t('mod.hidden.none'))}
+    true ? html`<button class="ghost small" data-act="report" data-undo="1" data-kind="${x.kind}" data-id="${x.id}" ${x.key ? raw(`data-key="${x.key.replace(/"/g, '&quot;')}"`) : ''}>${t('mod.undo')}</button>` : '']; }), t('mod.hidden.none'))}
         ${gone.local.length ? html`<h2>${t('mod.local')}</h2><p class="hint">${t('mod.local.help')}</p>${table([t('mod.what')], gone.local.map((ref) => [html`<code class="tiny">${ref}</code>`]))}` : ''}`;
     }
 
     if (tab === 'costs') {
-      const [meta, acc] = await Promise.all([node.get('params_meta', 'root'), me ? node.account(me) : null]);
-      const can = (acc?.staked ?? 0) > 0;
+      const [meta, acc, sq] = await Promise.all([node.get('params_meta', 'root'), me ? node.account(me) : null, node.get('staked_sq', 'root')]);
+      // Mismo mínimo que en Gobierno: no basta con tener algo de stake.
+      const need = S.supply.staked && (p.proposeShare ?? 10) ? Number((BigInt(p.proposeShare ?? 10) * BigInt(sq ?? '0')) / (100n * BigInt(S.supply.staked))) : 0;
+      const can = (acc?.staked ?? 0) > 0 && (acc?.staked ?? 0) >= need;
       const groups = {};
       for (const [k, m] of Object.entries(meta)) (groups[m.group] ??= []).push([k, m]);
       const input = (k, m) => {

@@ -9,6 +9,7 @@ export function deploy({ codeHash, size, service }) {
   if (service !== undefined) {
     const svc = db.get('svc:' + service);
     if (!svc || svc.owner !== ctx.sender) fail('not_app_owner');
+    if (svc.erased) fail('erased'); // una app borrada por orden de los stakers no vuelve a publicarse
     charge(ctx.sender, cost, 'publish');
     db.set('svc:' + service, { ...svc, codeHash, size, version: svc.version + 1, updated: ctx.time });
     return { service, version: svc.version + 1, cost };

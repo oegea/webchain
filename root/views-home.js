@@ -148,7 +148,7 @@ export const views = {
       ${crumbs([[t('nav.apps'), '#/apps'], [isRoot ? t('app.root') : card.title ?? names[0] ?? short(id)]])}
       <div class="head"><div class="title">${appIcon(id, 'xl')}<div><h1>${isRoot ? t('app.root') : card.title ?? names[0] ?? t('app.unnamed')}</h1><p class="lead">${card.description ?? html`<span class="mono">${id}</span>`}</p></div></div>
         ${isRoot || gone ? '' : html`<a class="btn primary" href="${path}">${t('common.open')} ${icon('arrow')}</a>`}</div>
-      ${gone ? html`<div class="card tip warn">${icon('shield')}<span>${t('mod.gone.app')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
+      ${gone ? html`<div class="card tip warn">${icon('shield')}<span>${t(v.erased ? 'erase.gone.app' : 'mod.gone.app')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
       ${mine && !card.title && !isRoot ? html`<div class="card tip">${icon('spark')}<span>${th('app.no_card', { file: html`<code>app.json</code>` })}</span><a class="btn" href="#/dev">${t('apps.docs')}</a></div>` : ''}
       ${mine && !names.length ? html`<div class="card tip">${icon('tag')}<span>${th('app.tip', { url: html`<code>${location.host}${path}</code>` })}</span><a class="btn" href="#/names">${t('app.rent_name')}</a></div>` : ''}
       <div class="card"><dl class="kv">
