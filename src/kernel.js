@@ -13,10 +13,42 @@ export const voteBody = (chain, v) => ({ chain, t: v.t, height: v.height, round:
 export function blockHash(b) {
   return sha256(canonical({
     chain: b.chain, height: b.height, prev: b.prev, time: b.time, proposer: b.proposer, results: b.results,
-    txs: b.txs.map((t) => txHash(t) + (t.blob ? ':' + sha256(t.blob) : '')),
+    txs: b.txs.map((t) => txId(t) + (t.blob ? ':' + sha256(t.blob) : t.blobHash ? ':' + t.blobHash : '')),
     lastCommit: b.lastCommit,
   }));
 }
+
+// ── Borrado de contenido ────────────────────────────────────────────────────
+// El libro distingue dos cosas en cada operación. La parte CONTABLE (quién firmó, qué pagó, qué tokens movió y
+// todo lo que guarda el root: saldos, stake, gobierno) se conserva y se comprueba siempre. El CONTENIDO (lo que
+// una app guarda, los argumentos que recibió, lo que respondió, el zip de su código) puede borrarse por orden de
+// los stakers, y de él queda solo su huella.
+//
+// Para que eso sea posible, el resultado que firma cada bloque no encadena los valores, sino sus huellas:
+//   results = sha256(anterior + { writes: [[clave, huella del valor]], receipts: [parte contable + huella del
+//             contenido], rewards, events })
+// Así un nodo puede comprobar un bloque del que falta un contenido: la huella sigue ahí, firmada por 2/3 del stake.
+//
+// Cada nodo guarda junto al bloque su ACTA (fx): las escrituras, los recibos, el rendimiento y los eventos.
+const TOMB = '\u0000'; // en el estado, un valor borrado es "\0" + su huella
+export const isTomb = (v) => typeof v === 'string' && v[0] === TOMB;
+/** Claves que nunca se pueden borrar: todo lo del root (saldos, stake, gobierno, nombres) y lo del núcleo. */
+export const protectedKey = (k) => k.startsWith(ROOT + '/') || k.startsWith('k/');
+export const txId = (t) => (t.erased ? t.hash : txHash(t));
+const isMove = (e) => e?.type === 'move';
+const contentHash = (r) => sha256(canonical({ result: r.result ?? null, events: (r.events ?? []).filter((e) => !isMove(e)), error: r.error ?? null, detail: r.detail ?? null }));
+const accounting = (r) => ({ tx: r.tx, ok: r.ok, gas: r.gas, fee: r.fee, burned: r.burned, tip: r.tip, w: r.w ?? [] });
+/** Lo que el bloque firma de un recibo: su parte contable, sus movimientos de tokens y la huella de lo demás. */
+export const receiptCommit = (r) => ({ ...accounting(r), moves: r.erased ? r.moves : (r.events ?? []).filter(isMove), c: r.erased ? r.c : contentHash(r) });
+/** Un recibo sin su contenido: conserva la contabilidad y los movimientos. */
+export const redactReceipt = (r) => (r.erased ? r : { ...accounting(r), moves: (r.events ?? []).filter(isMove), c: contentHash(r), erased: true });
+/** Una operación sin su contenido: quién la firmó, a qué servicio y su huella. */
+export const redactTx = (t) => (t.erased ? t : { from: t.from, service: t.service, method: t.method, nonce: t.nonce, ...(t.value ? { value: t.value } : {}), hash: txHash(t), erased: true });
+export const resultsOf = (prev, fx) => sha256(prev + canonical({
+  writes: fx.writes.map(([k, v]) => [k, v === null ? null : typeof v === 'string' ? sha256(v) : v.h]),
+  receipts: fx.receipts.map(receiptCommit), rewards: fx.rewards, events: fx.events,
+}));
+const needRecord = () => Object.assign(new Error('falta contenido para volver a ejecutar el bloque'), { needRecord: true });
 
 export class Kernel {
   constructor(genesis) {
@@ -57,13 +89,13 @@ export class Kernel {
 
   get(store, key) {
     const v = this.kv.get(`${store}/${key}`);
-    return v === undefined ? undefined : JSON.parse(v);
+    return v === undefined || isTomb(v) ? undefined : JSON.parse(v);
   }
 
   list(store, prefix = '', limit = 200) {
     const p = `${store}/${prefix}`;
     const keys = [];
-    for (const k of this.kv.keys()) if (k.startsWith(p)) keys.push(k);
+    for (const [k, v] of this.kv) if (k.startsWith(p) && !isTomb(v)) keys.push(k);
     return keys.sort().slice(0, limit).map((k) => ({ key: k.slice(store.length + 1), value: JSON.parse(this.kv.get(k)) }));
   }
 
@@ -75,6 +107,8 @@ export class Kernel {
     return p;
   }
 
+  /** Valores borrados que siguen en el estado. Con el libro completo y al día, tiene que ser cero. */
+  tombs() { let n = 0; for (const v of this.kv.values()) if (isTomb(v)) n += 1; return n; }
   token() { return this.get(ROOT, 'token') ?? { ...DEFAULT_TOKEN, decimals: K.DECIMALS }; }
   nonce(address) { return this.get('k', 'nonce:' + address) ?? 0; }
   balance(address) { return this.get(ROOT, 'bal:' + address) ?? 0; }
@@ -121,7 +155,10 @@ export class Kernel {
     const raw = read(`${ROOT}/svc:${service}`);
     if (raw === undefined) return none('no_service');
     const svc = JSON.parse(raw);
-    const code = this.blobs.get(svc.codeHash)?.logic;
+    if (svc.erased) return none('erased'); // su código se borró por orden de los stakers
+    const blob = this.blobs.get(svc.codeHash);
+    if (!blob) { this.need = true; return none('no_logic'); } // el zip ya no está: este bloque no se puede re-ejecutar
+    const code = blob.logic;
     if (!code) return none('no_logic');
     return runLogic({
       code, method, args, read, gasLimit, system, stores: svc.stores,
@@ -167,7 +204,12 @@ export class Kernel {
    */
   #execute(block, txs, strict) {
     const W = new Map();
-    const read = (k) => (W.has(k) ? W.get(k) ?? undefined : this.kv.get(k));
+    this.need = false; // se activa si la ejecución toca un contenido borrado: entonces no vale re-ejecutar
+    const read = (k) => {
+      const v = W.has(k) ? W.get(k) ?? undefined : this.kv.get(k);
+      if (isTomb(v)) { this.need = true; return undefined; }
+      return v;
+    };
     const getJ = (k) => { const v = read(k); return v === undefined ? undefined : JSON.parse(v); };
     const setJ = (k, v) => W.set(k, JSON.stringify(v));
     const bal = (a) => getJ(`${ROOT}/bal:${a}`) ?? 0;
@@ -248,6 +290,13 @@ export class Kernel {
           for (const [k, v] of paid) W.set(k, v);
           merge(r);
           if (value) r.events = [{ type: 'move', from: tx.from, to: tx.service, amount: value, why: 'app' }, ...r.events];
+          // Orden de borrado aprobada por los stakers (solo la emite el root): los datos señalados salen del estado.
+          // Nunca alcanza a lo del root ni a lo del núcleo.
+          if (tx.service === ROOT) for (const e of r.events) if (e?.type === 'erase' && Array.isArray(e.targets)) for (const t of e.targets) {
+            if (!t || typeof t.id !== 'string' || !['record', 'store'].includes(t.kind) || protectedKey(t.id + '/')) continue;
+            const hit = t.kind === 'record' ? (k) => k === `${t.id}/${t.key}` : (k) => k.startsWith(t.id + '/');
+            for (const k of [...this.kv.keys(), ...W.keys()]) if (hit(k) && (W.has(k) ? W.get(k) !== null : true)) W.set(k, null);
+          }
         }
 
         // Comisión: una parte se destruye y el resto va a quien propone el bloque.
@@ -261,6 +310,7 @@ export class Kernel {
           tx: hash, ok: r.ok,
           ...(r.ok ? { result: r.result, events: r.events } : { error: r.error, ...(r.detail ? { detail: r.detail } : {}) }),
           gas: r.gas, fee, burned, tip: fee - burned,
+          w: r.ok ? [...r.writes.keys()].filter((k) => !protectedKey(k)).sort() : [], // qué datos de apps escribió
         });
         included.push(tx);
       } catch (e) {
@@ -269,8 +319,44 @@ export class Kernel {
       }
     }
     const events = tick.ok ? tick.events : [];
-    const results = sha256(this.results + canonical({ writes: [...W].sort(([a], [b]) => (a < b ? -1 : 1)), receipts, rewards, events }));
-    return { W, receipts, included, rejected, results, rewards, events };
+    if (this.need) throw needRecord();
+    const fx = { writes: [...W].sort(([a], [b]) => (a < b ? -1 : 1)), receipts, rewards, events };
+    return { W, receipts, included, rejected, results: resultsOf(this.results, fx), rewards, events, fx };
+  }
+
+  /**
+   * Aplica un bloque a partir de su acta, sin volver a ejecutarlo. Se usa cuando falta un contenido borrado.
+   * No se fía del acta: la contrasta con el resultado que firmó el bloque, huella a huella, y exige que todo lo
+   * contable esté presente. Lo único que puede faltar es contenido de apps.
+   */
+  #replay(block, fx) {
+    const bad = (why) => new Error(`bloque ${block.height}: ${why}`);
+    if (!fx || !Array.isArray(fx.writes) || !Array.isArray(fx.receipts) || !Array.isArray(fx.rewards) || !Array.isArray(fx.events)) throw bad('falta contenido y no hay acta con la que comprobarlo');
+    if (fx.receipts.length !== block.txs.length) throw bad('el acta no corresponde a sus operaciones');
+    const W = new Map();
+    for (const w of fx.writes) {
+      const [k, v] = Array.isArray(w) ? w : [];
+      if (typeof k !== 'string') throw bad('acta mal formada');
+      if (v === null || typeof v === 'string') W.set(k, v);
+      else if (v && RE.hash.test(v.h) && !protectedKey(k)) W.set(k, TOMB + v.h);
+      else throw bad('falta un valor que no se puede borrar: ' + k);
+    }
+    block.txs.forEach((tx, i) => {
+      const r = fx.receipts[i];
+      if (!r || r.tx !== txId(tx)) throw bad('el acta no corresponde a sus operaciones');
+      if ((tx.erased || r.erased) && tx.service === ROOT) throw bad('falta una operación que no se puede borrar');
+      if (tx.erased && !r.erased) throw bad('acta incoherente');
+    });
+    if (resultsOf(this.results, fx) !== block.results) throw bad('el acta no coincide con el resultado firmado');
+    // Los zips que sí siguen en el bloque se cargan igual que al ejecutarlo.
+    for (const tx of block.txs) {
+      const spec = typeof tx.blob === 'string' && !tx.erased ? this.#blobSpec(tx) : null;
+      if (!spec || this.blobs.has(spec.codeHash)) continue;
+      const buf = Buffer.from(tx.blob, 'base64');
+      if (sha256(buf) === spec.codeHash) try { this.blobs.set(spec.codeHash, parseBlob(buf)); } catch { /* zip inválido: la operación ya falló en su día */ }
+    }
+    const receipts = fx.receipts.map((r) => (r.erased ? { ...r, events: r.moves } : r));
+    return { W, receipts, included: block.txs, rejected: [], results: block.results, rewards: fx.rewards, events: fx.events, fx, replayed: true };
   }
 
   /** Construye un bloque con las operaciones válidas de la cola. */
@@ -292,7 +378,7 @@ export class Kernel {
   }
 
   /** Valida un bloque re-ejecutándolo. Lanza si no es exactamente lo que este nodo habría calculado. */
-  validate(block, { checkTime = true } = {}) {
+  validate(block, { checkTime = true, fx } = {}) {
     if (!block || block.chain !== this.chain) throw new Error('bloque de otra red');
     if (block.height !== this.height + 1 || block.prev !== this.lastHash) throw new Error('el bloque no encadena');
     if (!Number.isSafeInteger(block.time) || block.time <= this.time) throw new Error('hora de bloque inválida');
@@ -303,9 +389,16 @@ export class Kernel {
       throw new Error('firmas del bloque anterior inválidas');
     }
     if (blockHash(block) !== block.hash) throw new Error('hash de bloque inválido');
-    const exec = this.#execute(block, block.txs, true);
-    if (exec.results !== block.results) throw new Error('el resultado de ejecutar el bloque no coincide');
-    return exec;
+    // Mientras se pueda, el bloque se vuelve a ejecutar entero: es la comprobación más fuerte. Solo si le falta un
+    // contenido borrado, o lee uno, se recurre a su acta.
+    if (block.txs.every((t) => !t.erased && !t.blobHash)) {
+      try {
+        const exec = this.#execute(block, block.txs, true);
+        if (exec.results !== block.results) throw new Error('el resultado de ejecutar el bloque no coincide');
+        return exec;
+      } catch (e) { if (!e.needRecord) throw e; }
+    }
+    return this.#replay(block, fx);
   }
 
   /** Aplica un bloque ya validado y firmado por más de 2/3 del stake. */

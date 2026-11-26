@@ -253,8 +253,9 @@ http:// {
   if (sub === 'params') out = await send('root', 'propose', { kind: 'params', data: JSON.parse(need(rest[0], 'json')) });
   else if (sub === 'token') out = await send('root', 'propose', { kind: 'token', data: { name: need(rest[0], 'tokenName'), symbol: need(rest[1], 'symbol').toUpperCase() } });
   else if (sub === 'upgrade') { const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
+  else if (['halt', 'halt_extend', 'erase'].includes(sub)) out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // parada de emergencia y borrado
   else if (sub === 'hide' || sub === 'unhide') out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // retirar o volver a mostrar contenido
-  else die(t('cli.need', { what: 'params | token | upgrade | hide | unhide' }));
+  else die(t('cli.need', { what: 'params | token | upgrade | hide | unhide | halt | halt_extend | erase' }));
   showProposal(out.receipt.result);
 } else if (cmd === 'vote') {
   const { receipt } = await send('root', 'vote', { id: int(need(sub, 'proposal'), 'proposal'), yes: /^(yes|si|sí|y|s)$/i.test(need(rest[0], 'vote')) });

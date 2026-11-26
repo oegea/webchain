@@ -101,7 +101,7 @@ export const views = {
         <ol class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.takedown.li${i}`, { deposit: money(S.params.reportDeposit ?? 1000000), days: S.params.flagDays ?? 3 })}</li>`)}</ol>
         ${ps('legal.takedown.more', 3)}
         <h3 id="legal-levels">${t('legal.act.title')}</h3><p>${t('legal.act.0')}</p>
-        ${[1, 2, 3].map((i) => html`<h4>${i}. ${t(`legal.act.${i}.title`)}</h4><p>${t(`legal.act.${i}.text`, { hours: S.params.haltHours ?? 2, extend: S.params.haltExtendHours ?? 24, wait: S.params.haltCooldownHours ?? 24, days: S.params.flagDays ?? 3 })}</p>`)}
+        ${[1, 2, 3, 4].map((i) => html`<h4>${i}. ${t(`legal.act.${i}.title`)}</h4><p>${t(`legal.act.${i}.text`, { hours: S.params.haltHours ?? 2, extend: S.params.haltExtendHours ?? 24, wait: S.params.haltCooldownHours ?? 24, days: S.params.flagDays ?? 3 })}</p>`)}
         <p>${t('legal.act.limits')}</p>
         ${cite('legal.takedown.cite')}
         <div class="cta"><a class="btn primary" href="#/network/mod">${t('legal.takedown.cta')}</a><a class="btn" href="${REPO}/issues" target="_blank" rel="noopener">${t('legal.takedown.contact')}</a></div></section>

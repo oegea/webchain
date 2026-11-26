@@ -534,6 +534,15 @@ try {
   await p.noteHas('aprobada');
   await p.until(`!document.querySelector('#haltbar').hidden && !!document.querySelector('#halt.on')`, 'la web avisa de la parada'); await p.shot('S03-parada-en-curso');
   log('parada de emergencia: «' + (await p.text('#haltbar')).replace(/\s+/g, ' ').trim() + '» · ' + (await p.ev(`document.querySelector('#halt b').innerText`)) + ' · se puede prorrogar: ' + (await p.ev(`!!document.querySelector('[data-act=proposeHaltExtend]')`)));
+  // Borrado, durante la parada: un dato guardado por una app desaparece de la red.
+  const doomed = (await api('store/' + storeId)).items[0].key;
+  await p.click('[data-act=proposeErase]'); await p.dlgTitle('Proponer el borrado de un contenido'); await p.shot('S03b-borrado');
+  await p.dlg({ kind: 'record', id: storeId, key: doomed, reason: 'El dato contiene información personal de un tercero publicada sin su consentimiento, y debe eliminarse de todos los nodos.' });
+  await p.noteHas('aprobada');
+  const left = (await api('store/' + storeId)).items.map((x) => x.key);
+  if (left.includes(doomed)) throw new Error('el dato sigue en la red tras el borrado');
+  await p.until(`[...document.querySelectorAll('.prop .ptitle b')].some((b) => b.innerText.includes('Borrar contenido'))`, 'la orden de borrado queda en el libro');
+  log(`borrado desde la web: el dato «${doomed}» ya no existe en la red · queda constancia: ` + (await p.ev(`[...document.querySelectorAll('.prop .ptitle b')].find((b) => b.innerText.includes('Borrar contenido')).innerText`)));
   const halted = await api('status');
   if (!(halted.halt?.until > Date.now())) throw new Error('el otro nodo no ve la parada');
   await p.go(BASE + '/#/legal'); await p.until(`!!document.querySelector('#legal-levels')`, 'niveles de actuación en la página legal');

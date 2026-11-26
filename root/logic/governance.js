@@ -21,6 +21,17 @@
 //
 //   halt   { until, since, case, extended }   la parada en curso o la última que hubo
 //
+// Borrado. Retirar un contenido impide que se sirva, pero sigue en el disco de los nodos. Para lo más grave
+// existe el borrado: los nodos eliminan el contenido de su copia y solo conservan su huella.
+//              "erase"  { targets, category, reason }
+//   · solo se puede proponer y votar durante una parada de emergencia;
+//   · necesita el 80 % del stake a favor;
+//   · solo alcanza a contenido de apps: el código de una app ("service"), un dato ("record") o todos los datos
+//     de un almacén ("store"). Nunca a saldos, stake, votaciones ni a nada de lo que guarda el root;
+//   · es irreversible, y deja constancia: erased:<tipo>:<id>[:<clave>] = { case, time }.
+// El root marca lo borrado y emite el evento "erase"; el núcleo saca los datos del estado y cada nodo limpia su
+// disco (ver src/kernel.js y src/node.js).
+//
 // Retirada de contenido. Nada se borra de la cadena (no se puede), pero los stakers pueden decidir que algo
 // deje de mostrarse: una app entera, una entrada de sus datos, un nombre, un dominio o una operación. Lo que
 // se aprueba queda anotado aquí, a la vista de todos, y los nodos dejan de servirlo:
@@ -105,6 +116,17 @@ function settle(p) {
 }
 
 const HOUR = 3600000;
+const halted = () => { const cur = db.get('halt'); return !!cur && ctx.time < cur.until; };
+const ERASABLE = { service: TARGETS.service, record: TARGETS.record, store: (t) => /^d[0-9a-f]{24}$/.test(t.id) };
+const erasedKey = (t) => `erased:${t.kind}:${t.id}${t.kind === 'record' ? ':' + t.key : ''}`;
+function checkErase(d) {
+  if (!d || !Array.isArray(d.targets) || d.targets.length < 1 || d.targets.length > 20) fail('bad_report');
+  const targets = d.targets.map((t) => {
+    if (!t || typeof t.id !== 'string' || !ERASABLE[t.kind] || !ERASABLE[t.kind](t)) fail('bad_erase');
+    return t.kind === 'record' ? { kind: t.kind, id: t.id, key: t.key } : { kind: t.kind, id: t.id };
+  });
+  return { targets, ...checkHalt(d, true) };
+}
 // ¿Se puede activar una parada ahora? Falla si hay una en curso o si no ha pasado el lapso desde la última.
 function haltAllowed() {
   const cur = db.get('halt');
@@ -120,6 +142,22 @@ function checkHalt(d, withCategory) {
 }
 
 function apply(p) {
+  if (p.kind === 'erase') {
+    if (!halted()) fail('not_halted');
+    for (const t of p.data.targets) {
+      db.set(erasedKey(t), { case: p.id, time: ctx.time });
+      if (t.kind !== 'store') db.set(hiddenKey(t), { case: p.id, time: ctx.time }); // además, deja de servirse
+      if (t.kind === 'service') {
+        const svc = db.get('svc:' + t.id);
+        if (svc && !svc.erased) {
+          db.set('svc:' + t.id, { ...svc, erased: true });
+          // Los tokens que tuviera la app no se pierden: vuelven a quien la publicó.
+          if (bal(t.id) > 0) move(t.id, svc.owner, bal(t.id), 'erase');
+        }
+      }
+    }
+    emit('erase', { case: p.id, targets: p.data.targets });
+  }
   if (p.kind === 'halt') {
     haltAllowed();
     db.set('halt', { since: ctx.time, until: ctx.time + (params().haltHours ?? 2) * HOUR, case: p.id, extended: false });
@@ -150,7 +188,7 @@ function apply(p) {
 
 // Anota el voto, recuenta con el stake actual de cada votante y, si se alcanza el umbral, aplica el cambio.
 function cast(p, yes) {
-  if (ctx.time > p.expires) {
+  if (ctx.time > p.expires || (p.kind === 'erase' && !halted())) { // un borrado solo se vota durante la parada
     p.status = 'expired';
   } else {
     p.votes[ctx.sender] = yes;
@@ -159,8 +197,9 @@ function cast(p, yes) {
     p.no = 0;
     for (const [voter, v] of Object.entries(p.votes)) { if (v) p.yes += power(voter); else p.no += power(voter); }
     // La parada de emergencia se activa con la mitad del stake; todo lo demás necesita más de 2/3.
-    const passes = p.kind === 'halt' ? p.yes * 2 >= p.total && p.yes > 0 : p.yes * 3 > p.total * 2;
-    const lost = p.kind === 'halt' ? p.no * 2 > p.total : p.no * 3 >= p.total;
+    // Y el borrado, que es irreversible, el 80 %.
+    const passes = p.kind === 'halt' ? p.yes * 2 >= p.total && p.yes > 0 : p.kind === 'erase' ? p.yes * 5 >= p.total * 4 && p.yes > 0 : p.yes * 3 > p.total * 2;
+    const lost = p.kind === 'halt' ? p.no * 2 > p.total : p.kind === 'erase' ? p.no * 5 > p.total : p.no * 3 >= p.total;
     if (passes) { apply(p); p.status = 'passed'; p.closed = ctx.time; }
     else if (lost) { p.status = 'rejected'; p.closed = ctx.time; } // ya no puede alcanzar lo que necesita
   }
@@ -181,6 +220,7 @@ export function propose({ kind, data }) {
   else if (kind === 'token') { data = checkToken(data); before = { name: db.get('token').name, symbol: db.get('token').symbol }; }
   else if (kind === 'upgrade') data = { codeHash: data.codeHash, size: data.size }; // el núcleo ya validó el zip
   else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
+  else if (kind === 'erase') { if (!halted()) fail('not_halted'); data = checkErase(data); }
   else if (kind === 'halt_extend') {
     const cur = db.get('halt');
     if (!cur || ctx.time >= cur.until) fail('not_halted');
@@ -194,7 +234,7 @@ export function propose({ kind, data }) {
   } else fail('bad_proposal');
   const id = db.get('gov:next') ?? 1;
   db.set('gov:next', id + 1);
-  const days = kind === 'halt' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
+  const days = kind === 'halt' || kind === 'erase' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
   const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
   if (power(ctx.sender) > 0) return cast(p, true); // quien propone con stake, vota a favor
   db.set('prop:' + id, p);

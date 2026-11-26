@@ -7,10 +7,10 @@ import dns from 'node:dns/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
-import { Kernel, blockHash } from './kernel.js';
+import { Kernel, blockHash, protectedKey, redactReceipt, redactTx } from './kernel.js';
 import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
-import { txHash, verifyTx, signTx } from './crypto.js';
+import { sha256, txHash, verifyTx, signTx } from './crypto.js';
 
 const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
 const TYPES = {
@@ -107,7 +107,7 @@ export async function startNode({ dir, log = console.log }) {
       post(block.height, block.time, receipt.tx, { from: tx.from, to: 'burn', amount: receipt.burned, why: 'fee' });
       post(block.height, block.time, receipt.tx, { from: tx.from, to: block.proposer, amount: receipt.tip, why: 'fee' });
       sum.fees += receipt.fee; sum.burned += receipt.burned; sum.tips += receipt.tip;
-      const touched = new Set([tx.from, tx.args.to, tx.args.node]);
+      const touched = new Set([tx.from, tx.args?.to, tx.args?.node]); // una operación borrada ya no tiene argumentos
       const apps = new Set();
       for (const e of (receipt.events ?? []).filter(isMove)) {
         post(block.height, block.time, receipt.tx, e);
@@ -116,7 +116,7 @@ export async function startNode({ dir, log = console.log }) {
         for (const a of [e.from, e.to]) if (/^s[0-9a-f]{24}$/.test(a)) apps.add(a);
       }
       for (const a of touched) if (RE.wallet.test(a)) push(index.byAddr, a, receipt.tx);
-      for (const s of new Set([tx.service, tx.args.service, tx.args.target, receipt.result?.service, ...apps])) if (typeof s === 'string' && RE.service.test(s)) push(index.bySvc, s, receipt.tx);
+      for (const s of new Set([tx.service, tx.args?.service, tx.args?.target, receipt.result?.service, ...apps])) if (typeof s === 'string' && RE.service.test(s)) push(index.bySvc, s, receipt.tx);
     });
     sum.moves = index.ledger.length - before;
     index.blocks.push({
@@ -139,12 +139,77 @@ export async function startNode({ dir, log = console.log }) {
     }
   }
 
+  // ── Borrado: limpiar el disco ─────────────────────────────────────────────
+  // Cuando los stakers ordenan borrar un contenido, el núcleo lo saca del estado. Aquí se elimina de todo lo demás
+  // que guarda este nodo: de las actas de los bloques anteriores, de las operaciones que lo escribieron y, si es
+  // una app, de sus zips. De cada cosa borrada queda su huella, con la que el bloque sigue pudiendo comprobarse.
+  // Solo alcanza a contenido de apps (protectedKey): la contabilidad no se toca nunca.
+  const saveLines = () => { const tmp = blocksFile + '.tmp'; fs.writeFileSync(tmp, lines.join('\n') + '\n'); fs.renameSync(tmp, blocksFile); };
+  function scrub(targets, persist) {
+    const keys = new Set(), stores = [], services = new Set();
+    for (const t of targets) {
+      if (t.kind === 'record') keys.add(`${t.id}/${t.key}`); else if (t.kind === 'store') stores.push(t.id + '/'); else if (t.kind === 'service') services.add(t.id);
+    }
+    const hit = (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x)));
+    const ids = [...new Set(targets.map((t) => t.id))];
+    const gone = new Set();
+    let changed = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (!ids.some((id) => lines[i].includes(id))) continue;
+      const rec = JSON.parse(lines[i]);
+      let dirty = false;
+      rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && hit(k) ? (dirty = true, [k, { h: sha256(v) }]) : [k, v]));
+      rec.block.txs = rec.block.txs.map((tx, j) => {
+        const r = rec.fx.receipts[j];
+        if (!tx.erased && tx.service !== K.ROOT && (r.w ?? []).some(hit)) {
+          dirty = true;
+          rec.fx.receipts[j] = redactReceipt(r);
+          const seen = index.txs.get(r.tx);
+          if (seen) { seen.tx = redactTx(tx); seen.receipt = { ...rec.fx.receipts[j], events: rec.fx.receipts[j].moves }; }
+          return redactTx(tx);
+        }
+        if (tx.blob && tx.service === K.ROOT && tx.method === 'deploy' && services.has(r.result?.service)) {
+          dirty = true;
+          gone.add(tx.args.codeHash);
+          const { blob, ...rest } = tx;
+          return { ...rest, blobHash: sha256(blob) };
+        }
+        return tx;
+      });
+      if (dirty) { lines[i] = JSON.stringify(rec); changed = true; }
+    }
+    // Un zip solo sale de la memoria si ninguna otra app viva usa exactamente el mismo.
+    for (const { value } of kernel.list(K.ROOT, 'svc:', 1e9)) if (!value.erased) gone.delete(value.codeHash);
+    for (const h of gone) kernel.blobs.delete(h);
+    if (changed) { saveLines(); if (persist) log(`borrado: ${targets.length} contenido(s) eliminados de este nodo por orden de los stakers`); }
+  }
+  const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => e.targets) : []));
+
+  // Lo que falta en la copia de este nodo tiene que estar justificado por una orden de borrado. Si no lo está, la
+  // copia está incompleta o manipulada, y el nodo no la da por buena.
+  function unjustified() {
+    if (kernel.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
+    const ordered = (k) => { const i = k.indexOf('/'); const store = k.slice(0, i); return !!(kernel.get(K.ROOT, `erased:record:${store}:${k.slice(i + 1)}`) ?? kernel.get(K.ROOT, `erased:store:${store}`)); };
+    for (const line of lines) {
+      if (!line.includes('"erased":true') && !line.includes('"blobHash"') && !line.includes('{"h":"')) continue;
+      const { block, fx } = JSON.parse(line);
+      for (const [k, v] of fx.writes) if (v && typeof v === 'object' && !ordered(k)) return `bloque ${block.height}: falta el dato ${k} sin orden de borrado`;
+      for (let j = 0; j < block.txs.length; j++) {
+        const tx = block.txs[j], r = fx.receipts[j];
+        if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
+        if (tx.blobHash && !kernel.get(K.ROOT, `erased:service:${r.result?.service}`)) return `bloque ${block.height}: falta el código de una app sin orden de borrado`;
+      }
+    }
+    return null;
+  }
+
   function commit(block, exec, cm, persist = true) {
     kernel.commit(block, exec, cm);
-    const line = JSON.stringify({ block, commit: cm });
+    const line = JSON.stringify({ block, commit: cm, fx: exec.fx });
     lines.push(line);
     if (persist) fs.appendFileSync(blocksFile, line + '\n');
     indexBlock(block, exec, cm);
+    for (const targets of eraseOrders(block, exec)) scrub(targets, persist);
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
     if (persist) log(`bloque #${block.height} · ${block.txs.length} op · ronda ${cm.round} · ${cm.sigs.length}/${kernel.prevValidators.size} firmas`);
@@ -153,9 +218,11 @@ export async function startNode({ dir, log = console.log }) {
   if (fs.existsSync(blocksFile)) {
     for (const line of fs.readFileSync(blocksFile, 'utf8').split('\n')) {
       if (!line.trim()) continue;
-      const { block, commit: cm } = JSON.parse(line);
-      commit(block, kernel.validate(block, { checkTime: false }), cm, false);
+      const { block, commit: cm, fx } = JSON.parse(line);
+      commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
     }
+    const why = unjustified();
+    if (why) throw new Error('la copia del libro de este nodo no es válida: ' + why);
   }
 
   // ── Cola de operaciones ───────────────────────────────────────────────────
@@ -195,15 +262,18 @@ export async function startNode({ dir, log = console.log }) {
       for (;;) {
         const batch = await fetchJson(`${peer}/_/p2p/blocks?from=${kernel.height + 1}`, null, 15_000);
         let progressed = false;
-        for (const { block, commit: cm } of batch) {
+        for (const { block, commit: cm, fx } of batch) {
           if (block.height !== kernel.height + 1) continue;
           if (blockHash(block) !== block.hash || !kernel.verifyCommit(block.hash, block.height, cm, kernel.validators)) throw new Error(`bloque ${block.height} sin firmas válidas`);
-          commit(block, kernel.validate(block, { checkTime: false }), cm);
+          commit(block, kernel.validate(block, { checkTime: false, fx }), cm);
           consensus.reset();
           progressed = true;
         }
         if (!progressed) break;
       }
+      // Al día con ese nodo: si su copia tenía huecos sin orden de borrado, no es de fiar.
+      const why = unjustified();
+      if (why) log(`ATENCIÓN: la copia recibida de ${peer} está incompleta (${why}). Este nodo no debe usarse hasta sincronizar de otro.`);
     } catch (e) {
       log(`sincronización con ${peer} fallida: ${e.message}`);
     } finally {
@@ -404,6 +474,7 @@ export async function startNode({ dir, log = console.log }) {
   // Una operación retirada sigue en el libro (quién, cuándo, cuánto costó), pero sin su contenido.
   const txView = (hash) => {
     const e = index.txs.get(hash);
+    if (e?.tx.erased) return { ...e, erased: true, hidden: true, tx: { ...e.tx, args: {} }, receipt: { ...e.receipt, result: undefined } };
     if (!e || !isHidden('tx', hash)) return e;
     return { ...e, hidden: true, tx: { ...e.tx, args: {} }, receipt: { ...e.receipt, result: undefined, events: (e.receipt.events ?? []).filter(isMove) } };
   };

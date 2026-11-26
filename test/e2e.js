@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Prueba de extremo a extremo: levanta una red local de varios nodos y recorre todo el sistema.
 //   npm test
 import assert from 'node:assert/strict';
@@ -5,9 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { spawnSync } from 'node:child_process';
 import { spawn, execFileSync } from 'node:child_process';
 import https from 'node:https';
 import { fileURLToPath } from 'node:url';
+import { redactTx, redactReceipt } from '../src/kernel.js';
 import * as wc from '../src/client.js'; // el mismo código de firma que usa el navegador
 
 const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
@@ -396,7 +399,86 @@ async function main() {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   for (const n of [...all, E]) for (const f of walk(n.dir)) assert.doesNotMatch(fs.readFileSync(f, 'latin1'), /127\.0\.0\.1|::ffff:|::1\b/, `${f} contiene una dirección IP`);
   ok('ningún nodo guarda en disco direcciones IP de quienes lo visitan');
-  ok(`5 nodos en altura ${s.height} con el mismo estado ${s.results.slice(0, 16)}…`);
+
+  step('Borrado: durante una parada, el 80 % del stake ordena eliminar un contenido de todos los nodos');
+  const todos = [...all, E];
+  const SECRET = 'CONTENIDO-QUE-HAY-QUE-BORRAR-7c1f';
+  const lesivo = await viaC.call(bob, svc, 'sign', { name: 'Bob', msg: SECRET });
+  assert.equal(lesivo.receipt.ok, true, lesivo.receipt.error);
+  await converged(todos, 'contenido lesivo');
+  const entradas = await wc.connect(A.url).list('entry:', store);
+  const victim = entradas.find((x) => JSON.stringify(x.value).includes(SECRET));
+  const kept = entradas.find((x) => !JSON.stringify(x.value).includes(SECRET));
+  assert.ok(victim && kept, 'hay un dato que borrar y otro que debe quedar');
+  const book = (n) => fs.readFileSync(path.join(n.dir, 'blocks.jsonl'), 'utf8');
+  const clubZip = book(A).split('\n').filter(Boolean).map((l) => JSON.parse(l)).flatMap(({ block, fx }) => block.txs.filter((tx, i) => tx.blob && fx.receipts[i].result?.service === club)).map((tx) => tx.blob.slice(0, 300))[0];
+  assert.ok(clubZip && todos.every((n) => book(n).includes(SECRET) && book(n).includes(clubZip)), 'antes del borrado, todos los nodos guardan el contenido');
+  const clubFunds = (await api(A, 'account/' + club)).balance;
+  const ownerBefore = (await api(A, 'account/' + s.founder)).balance;
+  const motivo = 'Se ha publicado en el libro de visitas un contenido gravemente lesivo, y una app que lo difunde: se pide detener la red y eliminarlos.';
+  const orden = JSON.stringify({ targets: [{ kind: 'record', id: store, key: victim.key }, { kind: 'service', id: club }], category: 'illegal', reason: motivo });
+  assert.throws(() => root('propose', 'erase', orden), /parada/, 'solo se puede borrar durante una parada');
+  root('propose', 'halt', JSON.stringify({ category: 'illegal', reason: motivo }));
+  await converged(todos, 'parada');
+  assert.equal((await viaC.call(alice, 'root', 'transfer', { to: bob.address, amount: 1 }).catch((e) => ({ receipt: { error: e.code ?? e.message } }))).receipt.error, 'halted');
+  assert.throws(() => root('propose', 'erase', JSON.stringify({ targets: [{ kind: 'record', id: 'root', key: 'bal:' + bob.address }], category: 'illegal', reason: motivo })), /borrar/, 'lo del root no se puede borrar');
+  root('propose', 'erase', orden);
+  s = await converged(todos, 'borrado');
+  for (const n of todos) {
+    assert.ok(!book(n).includes(SECRET), `${n.name} sigue guardando el dato borrado`);
+    assert.ok(!book(n).includes(clubZip), `${n.name} sigue guardando el código de la app borrada`);
+    assert.deepEqual((await wc.connect(n.url).list('entry:', store)).map((x) => x.key), [kept.key], 'queda el dato que no se pidió borrar');
+    const seen = await api(n, 'tx/' + lesivo.hash);
+    assert.deepEqual([seen.erased, seen.tx.args, seen.receipt.fee], [true, {}, lesivo.receipt.fee], 'de la operación queda quién, cuándo y qué pagó; no su contenido');
+    assert.equal((await fetch(`${n.url}/${club}/`)).status, 451);
+  }
+  assert.equal((await api(A, 'account/' + club)).balance, 0);
+  assert.equal((await api(A, 'account/' + s.founder)).balance - ownerBefore > 0 || clubFunds === 0, true, 'los tokens de la app vuelven a quien la publicó');
+  ok('el dato, la operación que lo escribió y el código de la app desaparecen del disco de los 5 nodos; la contabilidad queda intacta');
+
+  // El libro sigue siendo válido: un nodo que reinicia lo comprueba entero, y uno nuevo lo reconstruye.
+  await stop(A); await start(A);
+  await stop(C); await start(C);
+  s = await converged(todos, 'reinicio tras el borrado');
+  const F = make('f', 6);
+  cli(F, 'join', B.url, '--port', String(F.port));
+  await start(F);
+  s = await converged([...todos, F], 'nodo nuevo tras el borrado');
+  assert.ok(!book(F).includes(SECRET) && !book(F).includes(clubZip));
+  assert.equal((await api(F, 'account/' + bob.address)).balance, (await api(A, 'account/' + bob.address)).balance);
+  assert.equal((await api(F, 'supply')).total, (await api(A, 'supply')).total);
+  ok(`tras borrar, los nodos reinician y un nodo nuevo reconstruye el mismo estado (${s.results.slice(0, 16)}…) sin haber visto nunca el contenido`);
+
+  // Nadie puede aprovechar el mecanismo para quitar del libro algo que no se ordenó borrar.
+  await stop(F);
+  const intacto = book(F);
+  const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
+  const edited = (when, change) => { let done = false; return intacto.split('\n').filter(Boolean).map((l) => { if (done || !when(l)) return l; const rec = JSON.parse(l); done = change(rec); return done ? JSON.stringify(rec) : l; }).join('\n') + '\n'; };
+  const boot = (text) => { fs.writeFileSync(path.join(F.dir, 'blocks.jsonl'), text); const r = spawnSync('node', [BIN, '--dir', F.dir, 'start'], { encoding: 'utf8', timeout: 45_000 }); return (r.stdout + r.stderr).slice(-3000); };
+  // 1) Quitar un dato que nadie ordenó borrar, con la operación que lo escribió.
+  const keptKey = `${store}/${kept.key}`;
+  const hole = edited((l) => l.includes(kept.key), (rec) => {
+    const j = rec.fx.receipts.findIndex((r) => (r.w ?? []).includes(keptKey));
+    if (j < 0) return false;
+    rec.fx.writes = rec.fx.writes.map(([k, v]) => (k === keptKey ? [k, { h: sha(v) }] : [k, v]));
+    rec.fx.receipts[j] = redactReceipt(rec.fx.receipts[j]);
+    rec.block.txs[j] = redactTx(rec.block.txs[j]);
+    return true;
+  });
+  assert.notEqual(hole, intacto);
+  assert.match(boot(hole), /sin una orden/, 'un dato que falta sin orden de borrado invalida la copia');
+  // 2) y 3) En un bloque que ya no puede re-ejecutarse (el del dato borrado): quitar un saldo, o cambiarlo.
+  const isBal = (k) => k.startsWith('root/bal:');
+  const noBal = edited((l) => l.includes('"erased":true'), (rec) => { const w = rec.fx.writes.find(([k, v]) => isBal(k) && typeof v === 'string'); if (!w) return false; w[1] = { h: sha(w[1]) }; return true; });
+  assert.match(boot(noBal), /no se puede borrar/, 'un saldo no puede faltar nunca');
+  const richer = edited((l) => l.includes('"erased":true'), (rec) => { const w = rec.fx.writes.find(([k, v]) => isBal(k) && typeof v === 'string'); if (!w) return false; w[1] = String(Number(w[1]) + 1_000_000); return true; });
+  assert.match(boot(richer), /no coincide con el resultado firmado/, 'un saldo cambiado en el acta no pasa');
+  // 4) Si a un bloque íntegro solo le falta un valor en el acta, el nodo no lo necesita: lo recalcula ejecutando.
+  fs.writeFileSync(path.join(F.dir, 'blocks.jsonl'), intacto);
+  await start(F);
+  s = await converged([...todos, F], 'copia restaurada');
+  ok('una copia a la que le falta un dato sin orden, le falta un saldo o tiene un saldo cambiado, no arranca');
+  ok(`6 nodos en altura ${s.height} con el mismo estado ${s.results.slice(0, 16)}…`);
   console.log(`\nExisten ${s.supply.total / U} ${s.token.symbol} · destruidos ${s.supply.burned / U}\n\nTODO CORRECTO`);
 }
 

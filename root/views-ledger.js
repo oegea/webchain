@@ -110,7 +110,7 @@ export const views = {
       ${crumbs([[t('nav.ledger'), '#/ledger'], [t('feed.block', { n: num(e.height) }), '#/block/' + e.height], [t('tx.crumb')]])}
       <h1>${t(r.ok ? 'tx.title_ok' : 'tx.title_bad')}</h1><p class="lead">${when(e.time)}</p>
       <div class="card sentence"><span class="ic ${r.ok ? '' : 'bad'}">${icon(r.ok ? 'check' : 'spark')}</span><span>${who(e.tx.from)} ${describe(e)}</span></div>
-      ${e.hidden ? html`<div class="card tip warn">${icon('shield')}<span>${t('mod.gone.tx')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
+      ${e.hidden ? html`<div class="card tip warn">${icon('shield')}<span>${t(e.erased ? 'erase.gone.tx' : 'mod.gone.tx')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
       ${r.ok ? '' : html`<div class="card tip warn">${icon('shield')}<span><b>${t('tx.why_rejected')}</b> ${errOf(r)}. ${t('tx.rejected_note')}</span></div>`}
       ${section(1, t('tx.who'))}
       <div class="card"><dl class="kv">

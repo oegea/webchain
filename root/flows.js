@@ -448,6 +448,25 @@ export const acts = {
     if (!v) throw cancel();
     await propose('halt', { category: v.category, reason: v.reason.trim() });
   },
+  // Borrado: eliminar un contenido del disco de todos los nodos. Solo durante una parada, y con el 80 % del stake.
+  async proposeErase() {
+    await ensureActive();
+    const v = await ask({
+      title: t('erase.ask.title'), text: t('erase.ask.text'), ok: t('erase.ask.ok'),
+      fields: [
+        { name: 'kind', label: t('erase.what'), type: 'select', value: 'record', options: ['record', 'store', 'service'].map((k) => [k, t('erase.kind.' + k)]) },
+        { name: 'id', label: t('erase.id'), placeholder: 'd… / s…', hint: t('erase.id.hint') },
+        { name: 'key', label: t('erase.key'), hint: t('erase.key.hint') },
+        { name: 'category', label: t('mod.category'), type: 'select', value: 'illegal', options: ['illegal', 'fraud', 'personal', 'other'].map((c) => [c, t('mod.cat.' + c)]) },
+        { name: 'reason', label: t('erase.reason'), type: 'textarea', rows: 6, placeholder: t('erase.reason.placeholder'), hint: t('halt.reason.hint') },
+      ],
+      validate: (x) => (!(x.kind === 'service' ? /^s[0-9a-f]{24}$/ : /^d[0-9a-f]{24}$/).test(x.id.trim()) || (x.kind === 'record' && !x.key.trim()) ? t('err.bad_erase')
+        : x.reason.trim().length < 80 || x.reason.length > 1200 ? t('err.bad_halt_reason') : null),
+    });
+    if (!v) throw cancel();
+    const target = v.kind === 'record' ? { kind: 'record', id: v.id.trim(), key: v.key.trim() } : { kind: v.kind, id: v.id.trim() };
+    await propose('erase', { targets: [target], category: v.category, reason: v.reason.trim() });
+  },
   async proposeHaltExtend() {
     await ensureActive();
     const p = st.S.params, vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, wait: p.haltCooldownHours ?? 24 };
