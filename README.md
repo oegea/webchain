@@ -45,6 +45,23 @@ propuesta aprobada por más de 2/3 de todo el stake. Cada wallet vota con el pes
 conserva aunque lo ponga en el nodo de otro: quien opera un nodo no vota por quienes le confían su stake.
 La wallet fundadora recibe los tokens iniciales y nada más.
 
+### Retirada de contenido
+
+Nada se borra de la cadena, pero los nodos pueden dejar de servir algo: una app, una entrada de sus datos, un
+nombre, un dominio o el contenido de una operación. Cualquier wallet puede pedirlo dejando un depósito, que se
+reparte entre los stakers que respondan con su voto; se aprueba con más de 2/3 del stake y se puede revertir
+igual. Cada operador puede además bloquear contenido en su propio nodo (`"block"` en `config.json`). Las apps
+deben contar con que una entrada llegue con `hidden: true` y sin valor.
+
+```sh
+webchain propose hide '{"targets":[{"kind":"service","id":"s…"}],"category":"fraud","reason":"Suplanta a otra web."}'
+webchain vote 7 yes
+```
+
+Detalle en [docs/adr/0024](docs/adr/0024-retirada-de-contenido.md); el marco legal, en la página **Legal** de la
+web y en [docs/adr/0025](docs/adr/0025-marco-legal.md); la revisión de seguridad, en
+[docs/adr/0026](docs/adr/0026-endurecimiento.md).
+
 ### Economía
 
 El token (nombre y símbolo configurables al crear la red) tiene 6 decimales. Cada operación paga

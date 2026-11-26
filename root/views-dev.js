@@ -78,7 +78,7 @@ export const views = {
       ${sec(2, 'web', html`${p('dev.web.1')}
         <ul class="list"><li>${th('dev.web.li1', { ex: c('./estilo.css') })}</li><li>${th('dev.web.li2', { ls: c('localStorage') })}</li><li>${t('dev.web.li3')}</li><li>${th('dev.web.li4', { lib: c('/_/client.js') })}</li></ul>`)}
 
-      ${sec(3, 'read', html`${p('dev.read.1')}${code(CODE.read)}${p('dev.read.2')}`)}
+      ${sec(3, 'read', html`${p('dev.read.1')}${code(CODE.read)}${p('dev.read.2')}${p('dev.read.3', { hidden: c('hidden: true'), nul: c('null') })}`)}
 
       ${sec(4, 'write', html`${p('dev.write.1', { logic: c('logic.js') })}${code(CODE.logic)}
         <ul class="list"><li>${th('dev.write.li1', { x: c('export function') })}</li><li>${th('dev.write.li2', { x: c('ctx.sender') })}</li><li>${th('dev.write.li3', { x: c('fail(...)') })}</li><li>${t('dev.write.li4')}</li></ul>

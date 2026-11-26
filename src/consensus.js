@@ -5,9 +5,31 @@ import { K } from './params.js';
 import { sign, verify } from './crypto.js';
 import { blockHash, voteBody } from './kernel.js';
 
+/**
+ * Memoria de lo que este nodo ya ha firmado en la altura en curso. Se guarda en disco antes de firmar, para que
+ * un reinicio a mitad de bloque no le lleve a firmar dos cosas distintas en la misma ronda (lo que la red
+ * penaliza como doble firma, aunque sea un despiste).
+ */
+export class VoteLog {
+  constructor(load = () => null, save = () => {}) {
+    this.save = save;
+    this.state = load() ?? { height: 0, signed: {} };
+  }
+  /** Lo que se puede firmar para esa altura, fase y ronda: lo ya firmado si lo hubo; si no, lo nuevo (y se anota). */
+  guard(height, t, round, block) {
+    if (this.state.height !== height) this.state = { height, signed: {} };
+    const key = `${t}:${round}`;
+    if (key in this.state.signed) return this.state.signed[key];
+    this.state.signed[key] = block;
+    this.save(this.state);
+    return block;
+  }
+  has(height, t, round) { return this.state.height === height && `${t}:${round}` in this.state.signed; }
+}
+
 export class Consensus {
-  constructor({ kernel, wallet, mempool, send, commit, onEvidence = () => {}, log = () => {} }) {
-    Object.assign(this, { kernel, wallet, mempool, send, commit, onEvidence, log });
+  constructor({ kernel, wallet, mempool, send, commit, onEvidence = () => {}, votes = new VoteLog(), log = () => {} }) {
+    Object.assign(this, { kernel, wallet, mempool, send, commit, onEvidence, votes, log });
     this.me = wallet.address;
     this.timers = [];
     this.checking = false;
@@ -24,7 +46,7 @@ export class Consensus {
     this.locked = null; this.lockedRound = -1; // bloque al que estoy comprometido
     this.valid = null; this.validRound = -1; // último bloque que vi con 2/3 de prevotos
     this.proposals = new Map(); // ronda → mensaje de propuesta
-    this.votes = new Map(); // "tipo:ronda" → Map(validador → voto)
+    this.ballots = new Map(); // "tipo:ronda" → Map(validador → voto)
     this.checked = new Map(); // hash → resultado de validar (o false)
     this.mine = [];
     this.seen = false;
@@ -46,6 +68,7 @@ export class Consensus {
   #tryPropose() {
     if (this.step !== 'propose' || this.proposals.has(this.round) || !this.kernel.validators.has(this.me)) return;
     if (this.kernel.proposer(this.round) !== this.me) return;
+    if (this.votes.has(this.h, 'proposal', this.round)) return; // ya propuse en esta ronda antes de un reinicio
     let block = this.valid;
     if (!block) {
       if (!this.#active()) return;
@@ -55,6 +78,7 @@ export class Consensus {
       block = built.block;
       this.checked.set(block.hash, built.exec);
     }
+    this.votes.guard(this.h, 'proposal', this.round, block.hash);
     const msg = { t: 'proposal', height: this.h, round: this.round, block, validRound: this.validRound, from: this.me };
     msg.sig = sign({ chain: this.kernel.chain, t: 'proposal', height: msg.height, round: msg.round, hash: block.hash, validRound: msg.validRound }, this.wallet);
     this.#emit(msg);
@@ -62,7 +86,8 @@ export class Consensus {
 
   #vote(t, block) {
     if (!this.kernel.validators.has(this.me)) return;
-    if (this.votes.get(`${t}:${this.round}`)?.has(this.me)) return;
+    if (this.ballots.get(`${t}:${this.round}`)?.has(this.me)) return;
+    block = this.votes.guard(this.h, t, this.round, block); // nunca dos votos distintos en la misma ronda
     const msg = { t, height: this.h, round: this.round, block, from: this.me };
     msg.sig = sign(voteBody(this.kernel.chain, msg), this.wallet);
     this.#emit(msg);
@@ -110,7 +135,7 @@ export class Consensus {
     } else if (msg.t === 'prevote' || msg.t === 'precommit') {
       if (msg.block !== null && typeof msg.block !== 'string') return false;
       const key = `${msg.t}:${msg.round}`;
-      const m = this.votes.get(key) ?? new Map();
+      const m = this.ballots.get(key) ?? new Map();
       if (m.has(msg.from)) {
         // Un segundo voto distinto del mismo validador, con firma válida, es una doble firma: se denuncia.
         const first = m.get(msg.from);
@@ -119,7 +144,7 @@ export class Consensus {
       }
       if (!verify(voteBody(chain, msg), msg.sig, msg.from)) return false;
       m.set(msg.from, msg);
-      this.votes.set(key, m);
+      this.ballots.set(key, m);
     } else {
       return false;
     }
@@ -132,7 +157,7 @@ export class Consensus {
 
   #power(t, round, hash, any = false) {
     let p = 0;
-    for (const [from, v] of this.votes.get(`${t}:${round}`) ?? []) if (any || v.block === hash) p += this.kernel.validators.get(from) ?? 0;
+    for (const [from, v] of this.ballots.get(`${t}:${round}`) ?? []) if (any || v.block === hash) p += this.kernel.validators.get(from) ?? 0;
     return p;
   }
 
@@ -166,7 +191,7 @@ export class Consensus {
     // Si más de 1/3 del stake ya está en una ronda posterior, salto a ella.
     const ahead = new Map();
     const note = (r, from) => { if (r > this.round) ahead.set(r, (ahead.get(r) ?? new Set()).add(from)); };
-    for (const [key, m] of this.votes) for (const from of m.keys()) note(Number(key.split(':')[1]), from);
+    for (const [key, m] of this.ballots) for (const from of m.keys()) note(Number(key.split(':')[1]), from);
     for (const [r, p] of this.proposals) note(r, p.from);
     for (const [r, set] of [...ahead].sort((a, b) => b[0] - a[0])) {
       let power = 0;
@@ -179,7 +204,7 @@ export class Consensus {
       if (!q(this.#power('precommit', r, p.block.hash))) continue;
       const exec = this.#valid(p);
       if (!exec) continue;
-      const sigs = [...this.votes.get(`precommit:${r}`).values()].filter((v) => v.block === p.block.hash).map(({ from, sig }) => ({ from, sig }));
+      const sigs = [...this.ballots.get(`precommit:${r}`).values()].filter((v) => v.block === p.block.hash).map(({ from, sig }) => ({ from, sig }));
       this.commit(p.block, exec, { round: r, sigs });
       this.reset();
       return;

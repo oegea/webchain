@@ -95,15 +95,17 @@ console.log('\n▸ Stake');
   assert.equal(k.balance(other.address), before - r.fee, 'al retirar, el importe queda en espera');
   assert.equal(k.validators.size, 1, 'pero deja de contar al instante');
   assert.equal(get('staked:' + other.address), 0);
-  assert.deepEqual(get('unbonding').map((e) => [e.staker === other.address, e.amount / U]), [[true, 400]]);
-  call(founder, 'transfer', { to: other.address, amount: 1 }, { after: 2 * 86_400_000 });
-  assert.equal(k.balance(other.address), before - r.fee + 1, 'a los 2 días sigue retenido');
-  call(founder, 'transfer', { to: other.address, amount: 1 }, { after: 1.1 * 86_400_000 });
-  assert.equal(k.balance(other.address), before - r.fee + 2 + 400 * U, 'pasado el plazo vuelve íntegro');
-  assert.deepEqual(get('unbonding'), []);
-  ok('cada uno retira solo lo suyo: deja de contar al instante y lo recupera íntegro tras la espera');
+  assert.deepEqual(get('unbond:' + other.address).map((e) => [e.node === node2.address, e.amount / U]), [[true, 400]]);
+  assert.equal(call(other, 'withdraw').error, 'nothing_to_withdraw');
+  assert.equal(call(other, 'withdraw', {}, { after: 2 * 86_400_000 }).error, 'nothing_to_withdraw', 'a los 2 días sigue retenido');
+  const mid = k.balance(other.address);
+  r = call(other, 'withdraw', {}, { after: 1.1 * 86_400_000 });
+  assert.equal(k.balance(other.address) - mid, 400 * U - r.fee, 'pasado el plazo lo recoge íntegro');
+  assert.equal(get('unbond:' + other.address), undefined);
+  ok('cada uno retira solo lo suyo: deja de contar al instante y lo recoge íntegro tras la espera');
+  assert.equal(call(other, 'stake', { node: node2.address, amount: 5 }).error, 'stake_too_small');
   assert.equal(call(founder, 'unstake', { node: node2.address, amount: 600 * U }).ok, true);
-  assert.ok(get('unbonding').some((e) => e.staker === founder.address));
+  assert.equal(get('unbond:' + founder.address).length, 1);
   assert.equal(call(founder, 'unstake', { node: node.address, amount: 5000 * U }).error, 'last_validator');
   ok('la red no puede quedarse sin validadores');
 }
@@ -131,23 +133,29 @@ console.log('\n▸ Penalización por doble firma');
   const supply = get('supply'), burned = get('burned'), repBefore = k.balance(reporter.address);
   const r = call(reporter, 'report', { a, b });
   assert.equal(r.ok, true, r.error);
-  // 5 % de: 400 del fundador + 200 de Ana en stake + 200 de Ana en espera = 40
-  assert.equal(r.result.slashed, 40 * U);
+  // 5 % del stake activo del nodo: 400 del fundador + 200 de Ana = 30
+  assert.equal(r.result.slashed, 30 * U);
   assert.deepEqual(get('stakers:' + cheat.address), { [founder.address]: 380 * U, [ana.address]: 190 * U });
-  assert.equal(get('unbonding')[0].amount, 190 * U, 'el stake en espera de retirada también se penaliza');
   assert.equal(get('validators')[cheat.address], 570 * U);
-  assert.equal(k.balance(reporter.address) - repBefore, 4 * U - r.fee, 'quien denuncia recibe una décima parte');
-  assert.equal(get('burned') - burned, 36 * U + r.burned);
-  assert.ok(supply - get('supply') >= 36 * U, 'lo penalizado se destruye');
+  assert.equal(k.balance(reporter.address) - repBefore, 3 * U - r.fee, 'quien denuncia recibe una décima parte');
+  assert.equal(get('burned') - burned, 27 * U + r.burned);
+  assert.ok(supply - get('supply') >= 27 * U, 'lo penalizado se destruye');
   assert.equal(call(reporter, 'report', { a, b }).error, 'already_reported');
   assert.equal(call(founder, 'report', { a: b, b: a }).error, 'already_reported');
-  ok('se destruye el 5 % del stake del nodo, también del que estaba en espera; quien denuncia cobra el 10 %; no se penaliza dos veces');
+  ok('se destruye el 5 % del stake del nodo; quien denuncia cobra el 10 %; no se penaliza dos veces');
+
+  // Ana había retirado 200 antes de la denuncia: al recogerlos, también pierden el 5 %.
+  const anaBefore = k.balance(ana.address);
+  const w = call(ana, 'withdraw', {}, { after: 3.1 * 86_400_000 });
+  assert.equal(w.result.withdrawn, 190 * U);
+  assert.equal(k.balance(ana.address) - anaBefore, 190 * U - w.fee);
+  ok('retirar el stake antes de que llegue la denuncia no libra de la penalización');
 
   const sums = new Map();
   for (const m of moves) { sums.set(m.from, (sums.get(m.from) ?? 0) - m.amount); sums.set(m.to, (sums.get(m.to) ?? 0) + m.amount); }
-  for (const w of [founder, ana, reporter]) assert.equal(sums.get(w.address) ?? 0, k.balance(w.address));
+  for (const x of [founder, ana, reporter]) assert.equal(sums.get(x.address) ?? 0, k.balance(x.address));
   assert.equal(sums.get('stake:' + cheat.address), 570 * U);
-  assert.equal(sums.get('unbonding'), 190 * U);
+  assert.equal(sums.get('unbonding') ?? 0, 0);
   assert.equal(-sums.get('mint') - sums.get('burn'), get('supply'));
   ok('la penalización queda en el libro, que sigue cuadrando');
 }
@@ -165,6 +173,18 @@ console.log('\n▸ Penalización por doble firma');
   assert.deepEqual(seen, [['aa'.repeat(32), 'bb'.repeat(32)]]);
   for (const t of c.timers) clearTimeout(t);
   ok('el consenso detecta la doble firma en cuanto la ve');
+
+  // Un nodo honesto que se reinicia a mitad de bloque no debe firmar dos cosas distintas.
+  const { VoteLog } = await import('../src/consensus.js');
+  let disk = null;
+  const log1 = new VoteLog(() => disk, (st) => { disk = JSON.parse(JSON.stringify(st)); });
+  assert.equal(log1.guard(7, 'prevote', 0, 'aa'), 'aa');
+  const afterRestart = new VoteLog(() => disk, (st) => { disk = st; });
+  assert.equal(afterRestart.guard(7, 'prevote', 0, 'bb'), 'aa', 'misma ronda: repite lo ya firmado');
+  assert.equal(afterRestart.guard(7, 'prevote', 1, 'bb'), 'bb', 'otra ronda: puede votar otra cosa');
+  assert.equal(afterRestart.guard(7, 'precommit', 0, null), null);
+  assert.equal(afterRestart.guard(8, 'prevote', 0, 'cc'), 'cc', 'altura nueva: empieza de cero');
+  ok('tras un reinicio, un validador repite su voto en vez de firmar otro distinto');
 }
 
 console.log('\n▸ Rendimiento del stake');
@@ -271,6 +291,82 @@ console.log('\n▸ Dominios propios');
   assert.equal(call(founder, 'propose', { kind: 'params', data: { domainDay: 70_000 } }).result.status, 'passed');
   assert.equal(k.params().domainDay, 70_000);
   ok('una red anterior incorpora el ajuste nuevo y puede cambiarlo por votación');
+}
+
+console.log('\n▸ Retirada de contenido');
+{
+  const { k, founder, call, get, moves } = net();
+  const eve = newWallet();
+  call(founder, 'transfer', { to: eve.address, amount: 20 * U });
+  const dep = call(founder, 'deploy', { codeHash: sha256(GUESTBOOK), size: GUESTBOOK.length }, { blob: GUESTBOOK.toString('base64') });
+  const { service, store } = dep.result;
+  const reason = 'Contenido que suplanta a otra página para robar contraseñas.';
+  const hide = (targets, over = {}) => ({ kind: 'hide', data: { targets, category: 'fraud', reason, ...over } });
+
+  assert.equal(call(eve, 'propose', hide([{ kind: 'service', id: service }], { reason: 'corto' })).error, 'bad_reason');
+  assert.equal(call(eve, 'propose', hide([{ kind: 'service', id: 'no-es-un-id' }])).error, 'bad_report');
+  assert.equal(call(eve, 'propose', hide([{ kind: 'record', id: store }])).error, 'bad_report'); // falta la clave
+  assert.equal(call(eve, 'propose', hide([])).error, 'bad_report');
+  assert.equal(call(eve, 'propose', hide([{ kind: 'service', id: service }], { category: 'porque sí' })).error, 'bad_report');
+
+  // Cualquiera puede pedirlo, sin stake, dejando un depósito.
+  const eveBefore = k.balance(eve.address);
+  let r = call(eve, 'propose', hide([{ kind: 'service', id: service }, { kind: 'record', id: store, key: 'entry:00000001' }]));
+  assert.equal(r.result.status, 'open');
+  assert.equal(eveBefore - k.balance(eve.address), k.params().reportDeposit + r.fee);
+  assert.equal(get('hidden:service:' + service), undefined, 'pedirlo no retira nada');
+  assert.equal(call(eve, 'vote', { id: r.result.id, yes: true }).error, 'not_staker');
+  ok('cualquiera puede pedir una retirada dejando un depósito; pedirla no retira nada');
+
+  const founderBefore = k.balance(founder.address);
+  const v = call(founder, 'vote', { id: r.result.id, yes: true });
+  assert.equal(v.result.status, 'passed');
+  assert.equal(get('hidden:service:' + service).case, r.result.id);
+  assert.equal(get(`hidden:record:${store}:entry:00000001`).case, r.result.id);
+  assert.ok(k.balance(founder.address) - founderBefore >= k.params().reportDeposit - v.fee, 'el depósito va a quien votó');
+  assert.equal(k.get(store, 'count'), undefined); // los datos de la app no se tocan: solo dejan de servirse
+  assert.ok(get('svc:' + service), 'el servicio sigue registrado: nada se borra');
+  ok('con más de 2/3 del stake, queda anotado como retirado; el depósito paga a quien respondió');
+
+  r = call(founder, 'propose', { kind: 'unhide', data: { targets: [{ kind: 'service', id: service }], category: 'other', reason: 'Se revisó y el contenido era legítimo.' } });
+  assert.equal(r.result.status, 'passed');
+  assert.equal(get('hidden:service:' + service), undefined);
+  assert.ok(get(`hidden:record:${store}:entry:00000001`), 'lo demás sigue retirado');
+  ok('una retirada se puede revertir por el mismo procedimiento');
+
+  // Un caso que nadie atiende caduca y su depósito se destruye (no vuelve a quien lo pidió: evita pedir por pedir).
+  r = call(eve, 'propose', hide([{ kind: 'name', id: 'tienda' }]));
+  assert.equal(call(eve, 'close', { id: r.result.id }).error, 'still_open');
+  const burned = get('burned');
+  const c = call(eve, 'close', { id: r.result.id }, { after: 3.1 * 86_400_000 });
+  assert.equal(c.result.status, 'expired');
+  assert.equal(get('burned') - burned, k.params().reportDeposit + c.burned);
+  assert.equal(get('hidden:name:tienda'), undefined);
+  const sums = new Map();
+  for (const m of moves) { sums.set(m.from, (sums.get(m.from) ?? 0) - m.amount); sums.set(m.to, (sums.get(m.to) ?? 0) + m.amount); }
+  assert.equal(sums.get('moderation') ?? 0, 0, 'ningún depósito queda retenido');
+  for (const x of [founder, eve]) assert.equal(sums.get(x.address) ?? 0, k.balance(x.address));
+  ok('un caso sin respuesta caduca; los depósitos nunca quedan retenidos y el libro cuadra');
+}
+
+console.log('\n▸ Límites contra el abuso');
+{
+  const { k, founder, call, get } = net();
+  // 130 nombres que caducan el mismo día, todos con renovación automática.
+  for (let i = 0; i < 130; i++) assert.equal(call(founder, 'name_rent', { name: 'nombre-largo-' + i, days: 1, auto: true }, { after: 10 }).ok, true);
+  const d = Math.floor(get('name:nombre-largo-0').expires / 86_400_000);
+  assert.equal(get(`exp:${d}:0`).length, 100, 'las listas de caducidad van por tramos');
+  assert.equal(get(`exp:${d}:1`).length, 30);
+  const original = Array.from({ length: 130 }, (_, i) => get('name:nombre-largo-' + i).expires);
+  const renewed = () => original.filter((t, i) => get('name:nombre-largo-' + i).expires > t).length;
+  const other = newWallet();
+  call(founder, 'transfer', { to: other.address, amount: 1 }, { after: 86_400_000 });
+  assert.equal(renewed(), 60, 'cada bloque renueva una cantidad acotada');
+  call(founder, 'transfer', { to: other.address, amount: 1 });
+  assert.equal(renewed(), 120);
+  call(founder, 'transfer', { to: other.address, amount: 1 });
+  assert.equal(renewed(), 130);
+  ok('miles de renovaciones el mismo día no atascan ningún bloque: se reparten entre los siguientes');
 }
 
 console.log('\n▸ Pagos en apps');

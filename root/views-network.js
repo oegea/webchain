@@ -5,7 +5,7 @@ import { html, raw, icon, avatar } from './ui.js';
 import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
-  ${tabs('network', cur, [['', t('network.tab.validators')], ['gov', t('network.tab.gov')], ['costs', t('network.tab.costs')]])}`;
+  ${tabs('network', cur, [['', t('network.tab.validators')], ['gov', t('network.tab.gov')], ['mod', t('network.tab.mod')], ['costs', t('network.tab.costs')]])}`;
 const showParam = (m, v) => (m.kind === 'token' ? money(v) : m.kind === 'bps' ? `${v / 100} %` : m.kind === 'pct' ? `${v} %` : num(v));
 
 function proposalCard(p, meta, me, myPower) {
@@ -38,7 +38,7 @@ export const views = {
 
     if (tab === 'gov') {
       const [props, meta, acc] = await Promise.all([node.list('prop:', 'root', 500), node.get('params_meta', 'root'), me ? node.account(me) : null]);
-      const list = props.map((x) => x.value).sort((a, b) => b.id - a.id);
+      const list = props.map((x) => x.value).filter((x) => x.kind !== 'hide' && x.kind !== 'unhide').sort((a, b) => b.id - a.id);
       const power = acc?.staked ?? 0;
       return html`${head('gov')}
         <div class="steps3">
@@ -59,6 +59,42 @@ export const views = {
         <div class="card"><dl class="kv"><dt>${t('block.network')}</dt><dd>${S.chain}</dd><dt>${t('gov.token')}</dt><dd>${S.token.name} (${S.token.symbol})</dd>
           <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
           <p class="hint">${t('gov.root.help')}</p></div>`;
+    }
+
+    // Retirada de contenido: lo que se ha pedido retirar, lo que se ha decidido y lo que ya no se sirve.
+    if (tab === 'mod') {
+      const [props, acc, gone] = await Promise.all([node.list('prop:', 'root', 500), me ? node.account(me) : null, node.api('hidden')]);
+      const power = acc?.staked ?? 0;
+      const cases = props.map((x) => x.value).filter((x) => x.kind === 'hide' || x.kind === 'unhide').sort((a, b) => b.id - a.id);
+      const target = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}</span> ${x.kind === 'service' ? html`<a class="mono" href="#/app/${x.id}">${x.id}</a>` : x.kind === 'tx' ? html`<a class="mono" href="#/tx/${x.id}">${x.id.slice(0, 16)}…</a>` : x.kind === 'record' ? html`<a class="mono" href="#/store/${x.id}">${x.key}</a>` : html`<b>${x.id}</b>`}</li>`;
+      const parse = (ref) => { const [kind, id, ...rest] = ref.split(':'); return { kind, id, ...(rest.length ? { key: rest.join(':') } : {}) }; };
+      return html`${head('mod')}
+        <div class="steps3">
+          <div class="card"><span class="n">1</span><b>${t('mod.step1.title')}</b><p>${t('mod.step1.text', { deposit: money(p.reportDeposit ?? 1000000) })}</p></div>
+          <div class="card"><span class="n">2</span><b>${t('mod.step2.title')}</b><p>${t('mod.step2.text', { days: p.flagDays ?? 3 })}</p></div>
+          <div class="card"><span class="n">3</span><b>${t('mod.step3.title')}</b><p>${t('mod.step3.text')}</p></div>
+        </div>
+        ${help('help.mod')}
+        <p class="hint">${th('mod.legal', { link: html`<a href="#/legal">${t('legal.title')}</a>` })}</p>
+        <h2>${t('mod.cases')}</h2>
+        ${cases.length ? cases.map((c) => { const total = c.status === 'open' ? S.supply.staked : c.total; const yes = total ? (c.yes / total) * 100 : 0; const no = total ? (c.no / total) * 100 : 0; const mine = me ? c.votes[me] : undefined; const late = c.status === 'open' && Date.now() > c.expires; return html`<div class="card prop ${c.status}">
+          <div class="row"><b>#${c.id} · ${t('mod.case.' + c.kind)}</b><span class="tag ${c.status === 'passed' ? 'ok' : c.status === 'open' ? '' : 'burn'}">${t('gov.status.' + c.status)}</span><span class="tag">${t('mod.cat.' + c.data.category)}</span><span class="grow"></span><small>${th('gov.by', { who: who(c.by), date: day(c.created) })}</small></div>
+          <ul class="changes">${c.data.targets.map(target)}</ul>
+          <p class="reason">«${c.data.reason}»</p>
+          <div class="bar" title="${t('gov.needs')}"><i class="yes" style="width:${yes}%"></i><i class="no" style="width:${no}%"></i><u></u></div>
+          <small>${t('gov.tally', { yes: yes.toFixed(1), no: no.toFixed(1) })}${c.status === 'open' ? ` · ${t('gov.until', { date: day(c.expires) })}` : ''}</small>
+          <div class="voters">${Object.entries(c.votes).map(([a, v]) => html`<span>${who(a)} <span class="tag ${v ? 'ok' : 'burn'}">${t(v ? 'gov.voted_yes' : 'gov.voted_no')}</span></span>`)}</div>
+          ${late ? html`<div class="cta"><button class="ghost small" data-act="closeCase" data-id="${c.id}">${t('mod.close')}</button><small>${t('mod.close.help')}</small></div>`
+    : c.status === 'open' && power > 0 ? html`<div class="cta">
+            <button class="${mine === true ? 'ghost' : 'primary'} small" data-act="vote" data-id="${c.id}" data-yes="1">${icon('check')} ${t(c.kind === 'hide' ? 'mod.vote_hide' : 'mod.vote_show')}</button>
+            <button class="ghost small" data-act="vote" data-id="${c.id}" data-yes="0">${t('mod.vote_no')}</button>
+            <small>${mine === undefined ? t('gov.your_weight', { pct: pct(power, total) }) : t('gov.you_voted', { vote: t(mine ? 'gov.voted_yes' : 'gov.voted_no') })}</small></div>` : ''}
+        </div>`; }) : html`<div class="card empty">${t('mod.none')}</div>`}
+        <h2>${t('mod.hidden')}</h2>
+        <p class="hint">${t('mod.hidden.help')}</p>
+        ${table([t('mod.what'), t('mod.by_case'), ''], gone.voted.map((h) => { const x = parse(h.ref); return [html`<span class="tag">${t('mod.kind.' + x.kind)}</span> <code class="tiny">${x.key ?? x.id}</code>`, html`#${h.case} · ${day(h.time)}`,
+    power > 0 ? html`<button class="ghost small" data-act="report" data-undo="1" data-kind="${x.kind}" data-id="${x.id}" ${x.key ? raw(`data-key="${x.key.replace(/"/g, '&quot;')}"`) : ''}>${t('mod.undo')}</button>` : '']; }), t('mod.hidden.none'))}
+        ${gone.local.length ? html`<h2>${t('mod.local')}</h2><p class="hint">${t('mod.local.help')}</p>${table([t('mod.what')], gone.local.map((ref) => [html`<code class="tiny">${ref}</code>`]))}` : ''}`;
     }
 
     if (tab === 'costs') {
@@ -87,8 +123,9 @@ export const views = {
         </form>`;
     }
 
-    const [all, stakes, queue] = await Promise.all([node.get('validators', 'root'), node.list('stakers:', 'root', 1000), node.get('unbonding', 'root')]);
-    const leaving = me ? (queue ?? []).filter((e) => e.staker === me) : [];
+    const [all, stakes, queue] = await Promise.all([node.get('validators', 'root'), node.list('stakers:', 'root', 1000), me ? node.get('unbond:' + me, 'root') : null]);
+    const leaving = queue ?? [];
+    const ready = leaving.some((e) => e.at <= Date.now());
     // stakers:<nodo> → { staker: importe }: quién puso el stake de cada nodo
     const backers = {};
     for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
@@ -111,7 +148,8 @@ export const views = {
         <button class="primary" name="op" value="stake">${t('validators.stake')}</button><button class="ghost" name="op" value="unstake">${t('validators.unstake')}</button>
       </form>
       <p class="hint">${t('validators.form.help', { days: p.unstakeDays ?? 3, pct: p.slashPct ?? 5 })}</p>
-      ${leaving.length ? html`<h2>${t('validators.leaving')}</h2>${table([t('col.node'), t('col.amount'), t('validators.leaving.when')], leaving.map((e) => [who(e.node), amt(e.amount), when(e.at)]))}` : ''}
+      ${leaving.length ? html`<h2>${t('validators.leaving')}</h2>${table([t('col.node'), t('col.amount'), t('validators.leaving.when')], leaving.map((e) => [who(e.node), amt(e.amount), e.at <= Date.now() ? html`<span class="tag ok">${t('validators.ready')}</span>` : when(e.at)]))}
+        ${ready ? html`<div class="cta"><button class="primary" data-act="withdraw">${t('validators.withdraw')}</button></div>` : ''}` : ''}
       ${mine.length ? html`<h2>${t('validators.yours')}</h2>${table([t('col.node'), t('col.amount')], mine.map(([n, v]) => [who(n), amt(v)]))}<p class="hint">${t('validators.yours.help', { rate: p.rewardBps / 100 })}</p>` : ''}
       <h2>${t('validators.add')}</h2>
       <div class="card"><p class="hint">${t('validators.add.1')}</p><pre>webchain join ${location.origin}\nwebchain start</pre><p class="hint">${t('validators.add.2')}</p></div>`;

@@ -52,6 +52,55 @@ export const views = {
       ${sec(6, t('about.notice'), html`<div class="card"><p class="hint" style="margin:0">${t('about.notice.text')}</p></div>`)}`;
   },
 
+  // Marco legal: qué es la red, quién responde de qué, por qué el token no es un producto financiero,
+  // qué no se tolera y cómo se retira contenido. Es parte del servicio root: solo cambia por votación.
+  async legal() {
+    const S = st.S;
+    const stakes = await node.list('stakers:', 'root', 1000);
+    let byFounder = 0;
+    for (const s of stakes) byFounder += s.value[S.founder] ?? 0;
+    const share = S.supply.staked ? byFounder / S.supply.staked : 0;
+    const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
+    const cite = (key) => html`<p class="cite">${t(key)}</p>`;
+    const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
+    const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
+    return html`<div class="legal">
+      <h1>${t('legal.title')}</h1><p class="lead">${t('legal.lead')}</p>
+      <div class="chips filter">${toc.map((id, i) => html`<a class="chip" href="#/legal" data-scroll="legal-${id}">${i + 1}. ${t(`legal.${id}.title`)}</a>`)}</div>
+
+      <section class="doc" id="legal-what"><h2><span class="n">1</span>${t('legal.what.title')}</h2>${ps('legal.what', 3)}</section>
+
+      <section class="doc" id="legal-who"><h2><span class="n">2</span>${t('legal.who.title')}</h2><p>${t('legal.who.0')}</p>
+        <div class="card flush"><table class="ref">${['author', 'operators', 'stakers', 'publishers', 'users'].map((k) => html`<tr><td><b>${t(`legal.who.${k}`)}</b></td><td class="wrap">${th(`legal.who.${k}.d`, { author })}</td></tr>`)}</table></div></section>
+
+      <section class="doc" id="legal-token"><h2><span class="n">3</span>${t('legal.token.title')}</h2>${ps('legal.token', 2, { token: S.token.name })}
+        <h3>${t('legal.token.a.title')}</h3>${ps('legal.token.a', 2)}${cite('legal.token.a.cite')}
+        <h3>${t('legal.token.b.title')}</h3>${ps('legal.token.b', 2)}
+        <ul class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.token.b.li${i}`)}</li>`)}</ul>${cite('legal.token.b.cite')}
+        <h3>${t('legal.token.c.title')}</h3>${ps('legal.token.c', 2)}</section>
+
+      <section class="doc" id="legal-trade"><h2><span class="n">4</span>${t('legal.trade.title')}</h2>${ps('legal.trade', 4)}</section>
+
+      <section class="doc" id="legal-use"><h2><span class="n">5</span>${t('legal.use.title')}</h2>${ps('legal.use', 2)}
+        <ul class="list">${[1, 2, 3, 4, 5, 6].map((i) => html`<li>${t(`legal.use.li${i}`)}</li>`)}</ul><p>${t('legal.use.3')}</p></section>
+
+      <section class="doc" id="legal-takedown"><h2><span class="n">6</span>${t('legal.takedown.title')}</h2>${ps('legal.takedown', 2)}
+        <ol class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.takedown.li${i}`, { deposit: money(S.params.reportDeposit ?? 1000000), days: S.params.flagDays ?? 3 })}</li>`)}</ol>
+        ${ps('legal.takedown.more', 3)}${cite('legal.takedown.cite')}
+        <div class="cta"><a class="btn primary" href="#/network/mod">${t('legal.takedown.cta')}</a><a class="btn" href="${REPO}/issues" target="_blank" rel="noopener">${t('legal.takedown.contact')}</a></div></section>
+
+      <section class="doc" id="legal-resp"><h2><span class="n">7</span>${t('legal.resp.title')}</h2>
+        <h3>${t('legal.resp.a.title')}</h3>${ps('legal.resp.a', 3, { author })}
+        <h3>${t('legal.resp.b.title')}</h3>${ps('legal.resp.b', 3, { author })}
+        <div class="card tip">${icon('users')}<span><b>${t('legal.resp.now')}</b> ${t(share * 3 > 2 ? 'legal.resp.now.yes' : 'legal.resp.now.no', { pct: pct(byFounder, S.supply.staked) })}</span><a class="btn" href="#/network">${t('network.tab.validators')}</a></div>
+        <h3>${t('legal.resp.c.title')}</h3>${ps('legal.resp.c', 2)}</section>
+
+      <section class="doc" id="legal-data"><h2><span class="n">8</span>${t('legal.data.title')}</h2>${ps('legal.data', 4)}</section>
+      <section class="doc" id="legal-warranty"><h2><span class="n">9</span>${t('legal.warranty.title')}</h2>${ps('legal.warranty', 2)}</section>
+      <section class="doc" id="legal-changes"><h2><span class="n">10</span>${t('legal.changes.title')}</h2><p>${th('legal.changes.1', { v: S.root.version, gov: html`<a href="#/network/gov">${t('network.tab.gov')}</a>` })}</p></section>
+    </div>`;
+  },
+
   async tech() {
     const S = st.S;
     const adr = (n, label) => html`<a href="${REPO}/blob/main/docs/adr/${n}.md" target="_blank" rel="noopener">${label}</a>`;

@@ -67,6 +67,7 @@ export const appLink = (id, name) => html`<a class="person" href="#/app/${id}" t
 export function acct(a) {
   if (a === 'mint') return html`<a class="tag mint" href="#/ledger/moves/mint">${t('acct.mint')}</a>`;
   if (a === 'burn') return html`<a class="tag burn" href="#/ledger/moves/burn">${t('acct.burn')}</a>`;
+  if (a === 'moderation') return html`<a class="tag" href="#/network/mod">${t('acct.moderation')}</a>`;
   if (a === 'unbonding') return html`<a class="tag" href="#/ledger/moves/unbonding">${t('acct.unbonding')}</a>`;
   if (a?.startsWith('stake:')) return html`<a class="tag" href="#/ledger/moves/${a}">${t('acct.stake')}</a> ${who(a.slice(6))}`;
   if (RE.service.test(a ?? '')) return html`<span class="tag">${t('acct.app')}</span> ${appLink(a)}`;
@@ -141,7 +142,7 @@ export async function directory() {
   const [svcs, names, cards] = await Promise.all([node.list('svc:', 'root', 1000), node.list('name:', 'root', 1000), node.api('apps').catch(() => ({ apps: [] }))]);
   for (const c of cards.apps) manifests.set(c.id, c);
   const live = names.filter((n) => n.value.expires > Date.now() || n.value.auto).map((n) => ({ name: n.key.slice(5), ...n.value }));
-  const apps = svcs.filter((s) => s.key !== 'svc:root').map((s) => {
+  const apps = svcs.filter((s) => s.key !== 'svc:root' && !manifests.get(s.key.slice(4))?.hidden).map((s) => {
     const id = s.key.slice(4);
     const its = live.filter((n) => n.target === id).map((n) => n.name);
     const m = manifests.get(id) ?? {};

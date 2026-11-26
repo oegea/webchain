@@ -272,6 +272,28 @@ try {
   await p.go(BASE + '/' + founder); await p.until(`location.hash.startsWith('#/address/') && document.querySelector('table.moves')`, 'ficha de wallet'); await p.shot('L10-wallet');
   log('wallet fundadora, sus movimientos: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1, 5).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
 
+  // 10b · Legal y retirada de contenido (con la wallet fundadora, que tiene stake)
+  await p.go(BASE + '/#/legal'); await p.until(`document.querySelectorAll('.legal .doc').length === 10 && document.querySelector('.legal .tip')`, 'página legal'); await p.shot('P01-legal');
+  log('legal: ' + (await p.ev(`[...document.querySelectorAll('.legal .doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' | ' + (await p.text('.legal .tip span')).replace(/\s+/g, ' '));
+  if (/no soy abogad/i.test(await p.text('.legal'))) throw new Error('la página legal usa una expresión vetada');
+  await p.go(BASE + '/#/app/' + club); await p.until(`document.querySelector('[data-act=report]')`, 'ficha del club');
+  await p.click('[data-act=report]'); await p.dlgTitle('Pedir que se retire'); await p.shot('P02-pedir-retirada');
+  await p.dlg({ category: 'fraud', reason: 'Prueba: esta app suplanta a otra para engañar.' });
+  await p.noteHas('aprobada');
+  await p.until(`location.hash === '#/network/mod' && document.querySelector('.prop') && document.querySelectorAll('table tr').length >= 2`, 'retirada visible'); await p.shot('P03-retiradas');
+  log('retirada: ' + (await p.ev(`document.querySelector('.prop .row').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.text('.prop .reason')) + ' · ya no se sirve: ' + (await p.ev(`[...document.querySelectorAll('table tr')].slice(1).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  const gone = await fetch(BASE + '/' + club + '/');
+  log('la app retirada responde ' + gone.status + ' en el nodo y ' + (await fetch(`http://localhost:${PORT + 1}/${club}/`)).status + ' en otro');
+  if (gone.status !== 451) throw new Error('la app retirada se sigue sirviendo');
+  await p.go(BASE + '/#/apps'); await sleep(900);
+  log('directorio tras la retirada: ' + (await p.ev(`[...document.querySelectorAll('.app b, .appcard b')].map((b) => b.innerText).join(', ')`)));
+  await p.go(BASE + '/#/app/' + club); await p.until(`document.querySelector('.tip.warn')`, 'aviso de app retirada'); await p.shot('P04-app-retirada');
+  await p.go(BASE + '/#/network/mod'); await p.until(`document.querySelector('[data-undo]')`, 'botón de revertir');
+  await p.click('[data-undo]'); await p.dlgTitle('Pedir que se vuelva a mostrar'); await p.dlg({ reason: 'Fin de la prueba: era legítima.' }); await p.noteHas('aprobada');
+  await p.until(`!document.querySelector('[data-undo]')`, 'retirada revertida');
+  if ((await fetch(BASE + '/' + club + '/')).status !== 200) throw new Error('la app no volvió a servirse');
+  log('revertida por el mismo procedimiento: la app vuelve a responder 200');
+
   // 11 · Idioma y tema
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');
   await p.click('#lang'); await p.until(`document.querySelector('#nav a').textContent === 'Home'`, 'inglés'); await p.shot('L11-english');
@@ -282,7 +304,7 @@ try {
   log(`tema: ${bgBefore} → ${await p.ev(`getComputedStyle(document.body).backgroundColor`)} (data-theme=${await p.ev(`document.documentElement.dataset.theme`)}); se recuerda: ${await p.ev(`localStorage['wc.theme']`)}`);
   // Desbordes: ningún número se sale de su caja en las pantallas con cifras grandes.
   const overflow = [];
-  for (const route of ['#/', '#/wallets', '#/ledger/supply', '#/network', '#/ledger', '#/address/' + founder]) {
+  for (const route of ['#/', '#/wallets', '#/ledger/supply', '#/network', '#/network/mod', '#/legal', '#/ledger', '#/address/' + founder]) {
     await p.go(BASE + '/' + route); await sleep(700);
     const bad = await p.ev(`[...document.querySelectorAll('.tile, .card, .who, .eq, .big')].filter((e) => e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('flush')).map((e) => e.className + ': ' + e.innerText.slice(0, 30).replace(/\\s+/g, ' '))`);
     if (bad.length) overflow.push(route + ' → ' + bad.join(' | '));

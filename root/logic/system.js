@@ -21,6 +21,8 @@ const ADDED_PARAMS = {
   domainDay: { def: 50000, min: 0, max: 100000000000, group: 'names', kind: 'token' },
   slashPct: { def: 5, min: 0, max: 100, group: 'validators', kind: 'pct' },
   unstakeDays: { def: 3, min: 0, max: 60, group: 'validators', kind: 'int' },
+  reportDeposit: { def: 1000000, min: 0, max: 1000000000, group: 'gov', kind: 'token' },
+  flagDays: { def: 3, min: 1, max: 30, group: 'gov', kind: 'int' },
 };
 function migrate() {
   const meta = db.get('params_meta');
@@ -31,10 +33,18 @@ function migrate() {
   db.set('params_meta', meta);
   db.set('params', p);
 }
+// Formatos antiguos de datos que la lógica actual ya no usa.
+function migrateData() {
+  const old = db.get('unbonding'); // antes: una sola lista con todas las retiradas en espera
+  if (Array.isArray(old)) {
+    for (const e of old) db.set('unbond:' + e.staker, [...(db.get('unbond:' + e.staker) ?? []), { node: e.node, amount: e.amount, from: e.at - (params().unstakeDays ?? 3) * DAY, at: e.at }]);
+    db.del('unbonding');
+  }
+}
 
 // Mantenimiento al inicio de cada bloque.
 export function _tick() {
   migrate();
-  releaseUnbonded();
+  migrateData();
   renewNames();
 }

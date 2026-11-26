@@ -11,10 +11,17 @@ function namePrice(name) {
   return name.length <= 4 ? p.nameShort : name.length <= 7 ? p.nameMid : p.nameLong;
 }
 
+// Lo que caduca cada día se apunta en tramos de tamaño fijo (exp:<día>:<n>), para que ninguna lista pueda
+// crecer hasta no caber: alquilar miles de nombres que caduquen el mismo día no bloquea a nadie.
+const CHUNK = 100;
 function schedule(name, expires) {
-  const key = 'exp:' + dayOf(expires);
-  const list = db.get(key) ?? [];
-  if (!list.includes(name)) { list.push(name); db.set(key, list); }
+  const d = dayOf(expires);
+  let n = db.get('expn:' + d) ?? 0;
+  let list = db.get(`exp:${d}:${n}`) ?? [];
+  if (list.includes(name)) return;
+  if (list.length >= CHUNK) { n += 1; db.set('expn:' + d, n); list = []; }
+  list.push(name);
+  db.set(`exp:${d}:${n}`, list);
 }
 
 function ownName(name) {
@@ -53,28 +60,42 @@ export function name_auto({ name, auto }) {
   return { name, auto: !!auto };
 }
 
-// Lo llama el mantenimiento de cada bloque: renueva lo que caduca y tiene renovación automática.
-// Cada entrada de la lista es un nombre, o la clave de un dominio ("dom:<dominio>:<wallet>").
+// Renueva una entrada si le toca: un nombre, o la clave de un dominio ("dom:<dominio>:<wallet>").
+function renewOne(name, d) {
+  const isDomain = name.startsWith('dom:');
+  const key = isDomain ? name : 'name:' + name;
+  const rec = db.get(key);
+  if (!rec || !rec.auto || dayOf(rec.expires) !== d) return;
+  const payer = isDomain ? name.slice(name.lastIndexOf(':') + 1) : rec.owner;
+  const cost = rec.period * (isDomain ? domainPrice() : namePrice(name));
+  if (bal(payer) < cost) { db.set(key, { ...rec, auto: false }); return; }
+  charge(payer, cost, 'renew');
+  const expires = rec.expires + rec.period * DAY;
+  db.set(key, { ...rec, expires });
+  schedule(name, expires);
+}
+
+// Lo llama el mantenimiento de cada bloque. Procesa como mucho PER_TICK entradas y recuerda por dónde iba
+// (tick: { day, chunk, idx }): por muchas renovaciones que coincidan, ningún bloque se atasca.
+// chunk = -1 es la lista sin tramos de las redes anteriores (exp:<día>).
+const PER_TICK = 60;
 function renewNames() {
   const today = dayOf(ctx.time);
-  const last = db.get('tick_day') ?? today;
-  for (let d = last; d <= today; d++) {
-    const names = db.get('exp:' + d);
-    if (!names) continue;
-    for (const name of names) {
-      const isDomain = name.startsWith('dom:');
-      const key = isDomain ? name : 'name:' + name;
-      const rec = db.get(key);
-      if (!rec || !rec.auto || dayOf(rec.expires) !== d) continue;
-      const payer = isDomain ? name.slice(name.lastIndexOf(':') + 1) : rec.owner;
-      const cost = rec.period * (isDomain ? domainPrice() : namePrice(name));
-      if (bal(payer) < cost) { db.set(key, { ...rec, auto: false }); continue; }
-      charge(payer, cost, 'renew');
-      const expires = rec.expires + rec.period * DAY;
-      db.set(key, { ...rec, expires });
-      schedule(name, expires);
+  const saved = db.get('tick');
+  const cur = saved ? { ...saved } : { day: db.get('tick_day') ?? today, chunk: -1, idx: 0 };
+  let budget = PER_TICK;
+  while (budget > 0 && cur.day <= today) {
+    const key = cur.chunk === -1 ? 'exp:' + cur.day : `exp:${cur.day}:${cur.chunk}`;
+    const list = db.get(key);
+    if (!list) {
+      if (cur.chunk < (db.get('expn:' + cur.day) ?? 0)) { cur.chunk += 1; cur.idx = 0; continue; }
+      if (cur.day >= today) break;
+      db.del('expn:' + cur.day);
+      cur.day += 1; cur.chunk = -1; cur.idx = 0;
+      continue;
     }
-    db.del('exp:' + d);
+    while (cur.idx < list.length && budget > 0) { renewOne(list[cur.idx], cur.day); cur.idx += 1; budget -= 1; }
+    if (cur.idx >= list.length) { db.del(key); cur.chunk += 1; cur.idx = 0; }
   }
-  if (last !== today) db.set('tick_day', today);
+  if (!saved || saved.day !== cur.day || saved.chunk !== cur.chunk || saved.idx !== cur.idx) db.set('tick', cur);
 }

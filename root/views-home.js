@@ -118,10 +118,12 @@ export const views = {
     const mine = st.active?.address === v.owner;
     const path = `/${names[0] ?? id}/`;
     const card = manifests.get(id) ?? {};
+    const gone = card.hidden;
     return html`
       ${crumbs([[t('nav.apps'), '#/apps'], [isRoot ? t('app.root') : card.title ?? names[0] ?? short(id)]])}
       <div class="head"><div class="title">${appIcon(id, 'xl')}<div><h1>${isRoot ? t('app.root') : card.title ?? names[0] ?? t('app.unnamed')}</h1><p class="lead">${card.description ?? html`<span class="mono">${id}</span>`}</p></div></div>
-        ${isRoot ? '' : html`<a class="btn primary" href="${path}">${t('common.open')} ${icon('arrow')}</a>`}</div>
+        ${isRoot || gone ? '' : html`<a class="btn primary" href="${path}">${t('common.open')} ${icon('arrow')}</a>`}</div>
+      ${gone ? html`<div class="card tip warn">${icon('shield')}<span>${t('mod.gone.app')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
       ${mine && !card.title && !isRoot ? html`<div class="card tip">${icon('spark')}<span>${th('app.no_card', { file: html`<code>app.json</code>` })}</span><a class="btn" href="#/dev">${t('apps.docs')}</a></div>` : ''}
       ${mine && !names.length ? html`<div class="card tip">${icon('tag')}<span>${th('app.tip', { url: html`<code>${location.host}${path}</code>` })}</span><a class="btn" href="#/names">${t('app.rent_name')}</a></div>` : ''}
       <div class="card"><dl class="kv">
@@ -133,6 +135,7 @@ export const views = {
         <dt>${t('app.code')}</dt><dd class="mono tiny">${v.codeHash}<small>${t('app.code.help')}</small></dd></dl>
       </div>
       ${mine ? html`<h2>${t('app.new_version')}</h2>${dropzone(id)}` : ''}
+      ${isRoot || gone ? '' : html`<p class="hint"><a href="#/network/mod" data-act="report" data-kind="service" data-id="${id}">${icon('shield')} ${t('mod.report.app')}</a></p>`}
       <h2>${t('common.activity')}</h2>${feed(act.items, t('app.no_activity'))}`;
   },
 
@@ -198,7 +201,8 @@ export const views = {
   async store(id, group) {
     const meta = RE.service.test(id ?? '') || /^d[0-9a-f]{24}$/.test(id ?? '') ? await node.get('store:' + id, 'root') : null;
     if (!meta) return notFound();
-    const all = await node.list('', id, 1000);
+    let all;
+    try { all = await node.list('', id, 1000); } catch (e) { if (e.code !== 'hidden') throw e; return html`${crumbs([[t('nav.apps'), '#/apps'], [t('store.title')]])}<div class="card tip warn">${icon('shield')}<span>${t('mod.gone.app')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>`; }
     const groupOf = (key) => (key.includes(':') ? key.split(':')[0] : t('store.loose'));
     const groups = new Map();
     for (const i of all) groups.set(groupOf(i.key), (groups.get(groupOf(i.key)) ?? 0) + 1);
@@ -214,8 +218,8 @@ export const views = {
         </div>
         <div class="search slim">${icon('search')}<input id="store-filter" placeholder="${t('store.filter')}" autocomplete="off" spellcheck="false"></div>
         <div class="records" id="records">${items.slice(0, 300).map((i) => html`<div class="card record" data-text="${`${i.key} ${JSON.stringify(i.value)}`.toLowerCase()}">
-          <div class="rkey">${showKey(i.key)}</div><div class="rval">${showValue(i.value)}</div>
-          <details><summary>JSON</summary><pre>${JSON.stringify(i.value, null, 2)}</pre></details></div>`)}</div>
+          <div class="rkey">${showKey(i.key)}</div><div class="rval">${i.hidden ? html`<span class="tag burn">${t('mod.gone.record')}</span>` : showValue(i.value)}</div>
+          ${i.hidden ? '' : html`<details><summary>JSON</summary><pre>${JSON.stringify(i.value, null, 2)}</pre><a class="hint" href="#/network/mod" data-act="report" data-kind="record" data-id="${id}" data-key="${i.key}">${icon('shield')} ${t('mod.report.record')}</a></details>`}</div>`)}</div>
         <p class="hint" id="no-records" hidden>${t('store.no_match')}</p>
         ${items.length > 300 ? html`<p class="hint">${t('store.first', { n: 300, total: num(items.length) })}</p>` : ''}`
     : html`<div class="card empty">${t('store.empty')}</div>`}

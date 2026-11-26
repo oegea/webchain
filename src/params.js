@@ -9,6 +9,8 @@ export const K = {
   MAX_TX_BYTES: 32 * 1024, // sin contar el zip
   MAX_BLOCK_TXS: 100,
   MAX_MEMPOOL: 2000,
+  MAX_PENDING_PER_WALLET: 16, // operaciones en cola de una misma wallet
+  RATE: { web: 1200, tx: 120, p2p: 30_000 }, // peticiones por origen cada 10 s
   MAX_UNZIPPED: 8 * 1024 * 1024,
   MAX_FILES: 500,
 
@@ -48,6 +50,8 @@ const META = {
   slashPct: [5, 0, 100, 'validators', 'pct'],
   unstakeDays: [3, 0, 60, 'validators', 'int'],
   voteDays: [7, 1, 60, 'gov', 'int'],
+  reportDeposit: [T, 0, 1000 * T, 'gov', 'token'],
+  flagDays: [3, 1, 30, 'gov', 'int'],
   maxZipKb: [1024, 16, 16_384, 'apps', 'int'],
   storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],
   storeCreate: [50_000, 0, 1000 * T, 'apps', 'token'],

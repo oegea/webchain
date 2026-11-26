@@ -94,7 +94,8 @@ export function runLogic({ code, method, args, ctx, stores, read, gasLimit, syst
     });
     define('__emit', (e) => {
       const text = vm.getString(e);
-      if (events.length >= K.MAX_EVENTS || text.length > K.MAX_EVENT) throw new Error('too_many_events');
+      // El mantenimiento del núcleo procesa muchas entradas por bloque y necesita más margen que una operación.
+      if (events.length >= (system ? K.MAX_EVENTS * 16 : K.MAX_EVENTS) || text.length > K.MAX_EVENT) throw new Error('too_many_events');
       spend(K.GAS_CALL + text.length);
       const event = JSON.parse(text);
       // Los movimientos de tokens solo los anota el root o el propio núcleo: una app no puede inventárselos.

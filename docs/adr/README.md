@@ -31,6 +31,9 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0021](0021-naturaleza-del-proyecto.md) | Qué es el proyecto, qué no es y a dónde va su gobierno | Vigente |
 | [0022](0022-penalizacion-y-espera.md) | Penalización por doble firma y espera al retirar stake | Vigente |
 | [0023](0023-ficha-de-apps-y-contactos.md) | Ficha de presentación de las apps, contactos y prueba de navegador en el repositorio | Vigente |
+| [0024](0024-retirada-de-contenido.md) | Retirada de contenido: lo pide cualquiera, lo deciden los stakers, lo aplican los nodos | Vigente |
+| [0025](0025-marco-legal.md) | Marco legal: una página razonada, y qué puede y qué no puede afirmar | Vigente |
+| [0026](0026-endurecimiento.md) | Revisión de seguridad: lo que se podía abusar y cómo se cerró | Vigente |
 
 ## Cómo añadir uno
 

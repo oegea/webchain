@@ -1,6 +1,7 @@
 # 0022 · Penalización por doble firma y espera al retirar stake
 
-**Estado:** vigente. Resuelve en parte el riesgo más grave que figuraba en [0018](0018-riesgos-y-deuda.md).
+**Estado:** vigente, con dos cambios posteriores en [0026](0026-endurecimiento.md): el stake en espera lo recoge
+su dueño con `withdraw` (ya no se devuelve solo), y el validador recuerda lo que firmó tras un reinicio. Resuelve en parte el riesgo más grave que figuraba en [0018](0018-riesgos-y-deuda.md).
 
 ## Contexto
 

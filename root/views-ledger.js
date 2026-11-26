@@ -110,6 +110,7 @@ export const views = {
       ${crumbs([[t('nav.ledger'), '#/ledger'], [t('feed.block', { n: num(e.height) }), '#/block/' + e.height], [t('tx.crumb')]])}
       <h1>${t(r.ok ? 'tx.title_ok' : 'tx.title_bad')}</h1><p class="lead">${when(e.time)}</p>
       <div class="card sentence"><span class="ic ${r.ok ? '' : 'bad'}">${icon(r.ok ? 'check' : 'spark')}</span><span>${who(e.tx.from)} ${describe(e)}</span></div>
+      ${e.hidden ? html`<div class="card tip warn">${icon('shield')}<span>${t('mod.gone.tx')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
       ${r.ok ? '' : html`<div class="card tip warn">${icon('shield')}<span><b>${t('tx.why_rejected')}</b> ${errOf(r)}. ${t('tx.rejected_note')}</span></div>`}
       ${section(1, t('tx.who'))}
       <div class="card"><dl class="kv">
@@ -125,7 +126,8 @@ export const views = {
         <dt>${t('tx.fee_tip')}</dt><dd>${amt(r.tip)} → ${who(e.proposer)}</dd></dl></div>
       ${section(3, t('tx.moves'), t('tx.moves.help'))}${movesTable(e.moves, { empty: t('tx.no_moves') })}
       <details class="card"><summary>${t('tx.raw')}</summary><pre>${JSON.stringify({ hash, tx: e.tx, receipt: r }, null, 2)}</pre></details>
-      ${json('tx/' + hash)}`;
+      ${json('tx/' + hash)}
+      ${e.hidden ? '' : html`<p class="hint"><a href="#/network/mod" data-act="report" data-kind="tx" data-id="${hash}">${icon('shield')} ${t('mod.report.tx')}</a></p>`}`;
   },
 
   async address(a) {

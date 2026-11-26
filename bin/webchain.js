@@ -152,6 +152,9 @@ if (!cmd || flags.help) {
   const r = await send('root', cmd, { node: toAddress(need(sub, 'node')), amount: units(rest[0]) });
   console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
   if (cmd === 'unstake' && r.receipt.result.available > Date.now()) say('cli.unbonding', { date: new Date(r.receipt.result.available).toLocaleString(locale()) });
+} else if (cmd === 'withdraw') {
+  const r = await send('root', 'withdraw', {});
+  say('validators.withdrawn', { amount: cred(r.receipt.result.withdrawn) });
 } else if (cmd === 'deploy') {
   const buf = packed(need(sub, 'path'));
   const callArgs = { codeHash: sha256(buf), size: buf.length };
@@ -183,7 +186,8 @@ if (!cmd || flags.help) {
   if (sub === 'params') out = await send('root', 'propose', { kind: 'params', data: JSON.parse(need(rest[0], 'json')) });
   else if (sub === 'token') out = await send('root', 'propose', { kind: 'token', data: { name: need(rest[0], 'tokenName'), symbol: need(rest[1], 'symbol').toUpperCase() } });
   else if (sub === 'upgrade') { const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
-  else die(t('cli.need', { what: 'params | token | upgrade' }));
+  else if (sub === 'hide' || sub === 'unhide') out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // retirar o volver a mostrar contenido
+  else die(t('cli.need', { what: 'params | token | upgrade | hide | unhide' }));
   showProposal(out.receipt.result);
 } else if (cmd === 'vote') {
   const { receipt } = await send('root', 'vote', { id: int(need(sub, 'proposal'), 'proposal'), yes: /^(yes|si|sí|y|s)$/i.test(need(rest[0], 'vote')) });

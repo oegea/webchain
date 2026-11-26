@@ -436,6 +436,27 @@ export const acts = {
   proposeUpgrade,
   use: ({ address }) => unlock(address),
   lock: () => { activate(null); },
+  // Pedir que algo deje de mostrarse. Lo deciden los stakers; quien lo pide deja un depósito.
+  async report({ kind, id, key, undo }) {
+    await ensureActive();
+    const p = st.S.params;
+    const v = await ask({
+      title: t(undo ? 'mod.undo.title' : 'mod.report.title'), ok: t(undo ? 'mod.undo.ok' : 'mod.report.ok', { deposit: money(p.reportDeposit ?? 1000000) }),
+      text: t(undo ? 'mod.undo.text' : 'mod.report.text', { deposit: money(p.reportDeposit ?? 1000000), days: p.flagDays ?? 3 }),
+      body: html`<div class="addr"><span class="tag">${t('mod.kind.' + kind)}</span><code>${key ? `${key}` : id}</code></div>`,
+      fields: [
+        ...(undo ? [] : [{ name: 'category', label: t('mod.category'), type: 'select', value: 'illegal', options: ['illegal', 'fraud', 'personal', 'other'].map((c) => [c, t('mod.cat.' + c)]) }]),
+        { name: 'reason', label: t('mod.reason'), type: 'textarea', rows: 4, placeholder: t('mod.reason.placeholder'), hint: t('mod.reason.hint') },
+      ],
+      validate: (x) => (x.reason.trim().length < 10 ? t('err.bad_reason') : null),
+    });
+    if (!v) throw cancel();
+    const target = key ? { kind, id, key } : { kind, id };
+    govNote(await tx('root', 'propose', { kind: undo ? 'unhide' : 'hide', data: { targets: [target], category: v.category ?? 'other', reason: v.reason.trim() } }));
+    location.hash = '#/network/mod';
+  },
+  closeCase: async ({ id }) => { govNote(await tx('root', 'close', { id: Number(id) })); },
+  withdraw: async () => { const r = await tx('root', 'withdraw', {}); note('ok', t('validators.withdrawn', { amount: money(r.withdrawn) })); },
   // Poner nombre a una dirección ajena, para reconocerla y enviarle sin copiar y pegar.
   async contact({ address }) {
     const v = await ask({ title: t('contact.title'), text: t('contact.text'), fields: [{ name: 'label', label: t('common.name'), value: contacts()[address] ?? '' }], ok: t('common.save') });

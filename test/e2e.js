@@ -230,6 +230,39 @@ async function main() {
   await converged(all, 'operación con el root nuevo');
   ok('todos los nodos pasan a ejecutar la versión 2 del root');
 
+  step('Retirada de contenido: lo piden terceros, lo deciden los stakers, lo aplican los nodos');
+  const entryKey = (await wc.connect(A.url).list('entry:', store))[0].key;
+  const ask = await viaC.call(alice, 'root', 'propose', { kind: 'hide', data: { targets: [{ kind: 'service', id: club }, { kind: 'record', id: store, key: entryKey }, { kind: 'tx', id: signed.hash }], category: 'fraud', reason: 'Prueba de retirada: contenido que no debe servirse.' } });
+  assert.equal(ask.receipt.ok, true, ask.receipt.error);
+  assert.equal(ask.receipt.result.status, 'open');
+  await converged(all, 'petición de retirada');
+  assert.equal((await fetch(`${B.url}/${club}/`)).status, 200, 'pedirlo no retira nada');
+  root('vote', String(ask.receipt.result.id), 'yes');
+  await converged(all, 'retirada aprobada');
+  for (const n of all) {
+    assert.equal((await fetch(`${n.url}/${club}/`)).status, 451);
+    assert.equal((await fetch(`${n.url}/_/api/store/${clubStore}`)).status, 451);
+    assert.equal((await api(n, 'apps')).apps.find((x) => x.id === club).hidden, true);
+    assert.equal((await api(n, 'apps')).apps.find((x) => x.id === club).title, undefined);
+    const item = (await api(n, `store/${store}?prefix=entry:`)).items[0];
+    assert.deepEqual([item.key, item.value, item.hidden], [entryKey, null, true]);
+    assert.equal((await api(n, `store/${store}/${encodeURIComponent(entryKey)}`)).hidden, true);
+    const t = await api(n, 'tx/' + signed.hash);
+    assert.deepEqual([t.hidden, t.tx.args, t.tx.from], [true, {}, alice.address]);
+    assert.equal((await api(n, 'hidden')).voted.length, 3);
+    assert.match(await (await fetch(`${n.url}/guestbook/`)).text(), /Libro de visitas/); // lo demás sigue igual
+  }
+  // La lógica sigue viendo el dato (si no, los nodos discreparían): Alice sigue sin poder firmar dos veces.
+  assert.match((await viaC.call(alice, svc, 'sign', { name: 'Alice', msg: 'de nuevo' })).receipt.error, /ya ha firmado/);
+  root('propose', 'unhide', JSON.stringify({ targets: [{ kind: 'service', id: club }, { kind: 'record', id: store, key: entryKey }, { kind: 'tx', id: signed.hash }], category: 'other', reason: 'Fin de la prueba: se vuelve a mostrar.' }));
+  await converged(all, 'retirada revertida');
+  for (const n of all) {
+    assert.equal((await fetch(`${n.url}/${club}/`)).status, 200);
+    assert.equal((await api(n, `store/${store}?prefix=entry:`)).items[0].value.wallet, alice.address);
+    assert.equal((await api(n, 'hidden')).voted.length, 0);
+  }
+  ok('lo retirado deja de servirse en los 4 nodos sin tocar la cadena, y se puede revertir');
+
   step('Rendimiento del stake: para quien lo puso');
   const rewards = (await api(A, 'ledger?limit=200&account=mint')).items.filter((m) => m.why === 'reward');
   assert.ok(rewards.length > 0);
@@ -274,9 +307,16 @@ async function main() {
   ok('al volver un validador, la operación pendiente se confirma');
 
   step('El nodo caído vuelve y se pone al día');
+  // Su operador decide, por su cuenta, no servir una app en su nodo.
+  const dConf = JSON.parse(fs.readFileSync(path.join(D.dir, 'config.json'), 'utf8'));
+  fs.writeFileSync(path.join(D.dir, 'config.json'), JSON.stringify({ ...dConf, block: ['service:' + club] }, null, 2));
   await start(D);
   await converged(all, 'reincorporación de D');
-  ok('D recupera los bloques perdidos y coincide con el resto');
+  assert.equal((await fetch(`${D.url}/${club}/`)).status, 451);
+  assert.equal((await fetch(`${A.url}/${club}/`)).status, 200);
+  assert.deepEqual((await api(D, 'hidden')).local, ['service:' + club]);
+  assert.ok(fs.existsSync(path.join(A.dir, 'votes.json')), 'cada validador guarda en disco lo que ha firmado');
+  ok('D recupera los bloques perdidos y coincide con el resto; su operador bloquea una app solo en su nodo');
 
   step('Un nodo nuevo se une tarde y reconstruye todo el estado');
   cli(E, 'join', B.url, '--port', String(E.port));

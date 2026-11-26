@@ -13,8 +13,8 @@ confianza; no está lista para custodiar valor ni para operar con desconocidos.
 *Resuelto en lo principal* ([0022](0022-penalizacion-y-espera.md)): la doble firma de votos se penaliza y el
 stake retirado queda en espera unos días.
 
-*Lo que falta:* penalizar la doble propuesta; que un validador persista su último voto para no firmar dos veces
-tras un reinicio (ahora ese error cuesta stake); y una doble firma real probada entre nodos en marcha.
+*Lo que falta:* penalizar la doble propuesta y una doble firma real probada entre nodos en marcha. Que un
+validador recuerde lo que firmó tras un reinicio ya está resuelto ([0026](0026-endurecimiento.md)).
 
 ### 2. Una versión defectuosa del root no tiene vuelta atrás
 
@@ -26,8 +26,11 @@ ella; y un plazo entre aprobar y aplicar una versión.
 
 ### 3. La red entre nodos está abierta
 
-Cualquiera puede anunciarse como par, no hay límites de tráfico y los mensajes entre nodos no van autenticados
-más allá de las firmas de su contenido. Un atacante puede saturar un nodo.
+*Resuelto en parte* ([0026](0026-endurecimiento.md)): los pares se comprueban antes de aceptarlos y hay límites
+de tráfico por origen y de operaciones en cola por wallet.
+
+*Lo que falta:* los mensajes entre nodos no van autenticados más allá de las firmas de su contenido, y los
+límites por dirección de origen no frenan un ataque distribuido.
 
 ### 4. El navegador confía en el nodo
 
@@ -100,7 +103,9 @@ Suficiente para decenas o cientos de operaciones por segundo.
 
 ## Legal
 
-El proyecto no ha recibido asesoramiento jurídico. Su planteamiento (experimento técnico; tokens que no se
+El proyecto no ha recibido asesoramiento jurídico. Su posición razonada, con las normas en que se apoya y sus
+límites, está en [0025](0025-marco-legal.md), y el modo de retirar contenido en
+[0024](0024-retirada-de-contenido.md). Su planteamiento (experimento técnico; tokens que no se
 venden ni se entregan a cambio de nada) y la forma de expresarlo están en
 [0021](0021-naturaleza-del-proyecto.md). Si esos hechos cambiasen —venta, listado en un mercado, promoción como
 inversión— habría que asesorarse antes. Quien opera un nodo sirve contenido de terceros.
@@ -121,4 +126,6 @@ Para que no vuelva a aparecer:
 | Doble firma sin coste y retirada de stake inmediata | Penalización y espera ([0022](0022-penalizacion-y-espera.md)) |
 | Operación atascada en un nodo recién reiniciado | Pares recordados y reanuncio de lo pendiente ([0023](0023-ficha-de-apps-y-contactos.md)) |
 | La prueba de navegador no estaba en el repositorio | `npm run test:web` ([0023](0023-ficha-de-apps-y-contactos.md)) |
+| Listas comunes que un tercero podía llenar para bloquear a los demás | Colas por wallet, tramos y topes ([0026](0026-endurecimiento.md)) |
+| Nadie podía dejar de servir un contenido | Retirada por votación y bloqueo local ([0024](0024-retirada-de-contenido.md)) |
 | No se veía de dónde salían los tokens | Libro de movimientos ([0011](0011-libro-de-movimientos.md)) |

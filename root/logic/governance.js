@@ -6,6 +6,17 @@
 //   kind:      "params"  { ajuste: valor, … }
 //              "token"   { name, symbol }
 //              "upgrade" { codeHash, size }  — versión nueva del root; el zip viaja con la propuesta
+//              "hide"    { targets, category, reason }  — retirar contenido de la vista pública
+//              "unhide"  { targets, category, reason }  — volver a mostrarlo
+//
+// Retirada de contenido. Nada se borra de la cadena (no se puede), pero los stakers pueden decidir que algo
+// deje de mostrarse: una app entera, una entrada de sus datos, un nombre, un dominio o una operación. Lo que
+// se aprueba queda anotado aquí, a la vista de todos, y los nodos dejan de servirlo:
+//
+//   hidden:<tipo>:<id>[:<clave>]   { case, time }
+//
+// Cualquier wallet puede pedirlo, dejando un depósito que se reparte entre los stakers que respondan con su
+// voto, sea cual sea el resultado: cobra quien atiende la petición, y pedir retiradas en masa cuesta.
 
 const power = (a) => db.get('staked:' + a) ?? 0;
 
@@ -29,7 +40,45 @@ function checkToken(d) {
   return { name: d.name.trim(), symbol: d.symbol };
 }
 
+const TARGETS = {
+  service: (t) => /^s[0-9a-f]{24}$/.test(t.id),
+  record: (t) => /^d[0-9a-f]{24}$/.test(t.id) && typeof t.key === 'string' && t.key.length > 0 && t.key.length <= 256,
+  name: (t) => /^[a-z][a-z0-9-]{2,31}$/.test(t.id),
+  domain: (t) => typeof t.id === 'string' && HOST.test(t.id),
+  tx: (t) => /^[0-9a-f]{64}$/.test(t.id),
+};
+const CATEGORIES = ['illegal', 'fraud', 'personal', 'other'];
+const hiddenKey = (t) => `hidden:${t.kind}:${t.id}${t.kind === 'record' ? ':' + t.key : ''}`;
+
+function checkCase(d) {
+  if (!d || !Array.isArray(d.targets) || d.targets.length < 1 || d.targets.length > 20) fail('bad_report');
+  const targets = d.targets.map((t) => {
+    if (!t || typeof t.id !== 'string' || !TARGETS[t.kind] || !TARGETS[t.kind](t)) fail('bad_report');
+    return t.kind === 'record' ? { kind: t.kind, id: t.id, key: t.key } : { kind: t.kind, id: t.id };
+  });
+  if (!CATEGORIES.includes(d.category)) fail('bad_report');
+  if (typeof d.reason !== 'string' || d.reason.trim().length < 10 || d.reason.length > 600) fail('bad_reason');
+  return { targets, category: d.category, reason: d.reason.trim() };
+}
+
+// Al cerrarse un caso, su depósito se reparte entre quienes votaron, según su stake. Si nadie votó, se destruye.
+function settle(p) {
+  if (!p.deposit) return;
+  const voters = Object.keys(p.votes).filter((v) => power(v) > 0).sort();
+  const total = voters.reduce((sum, v) => sum + power(v), 0);
+  let paid = 0;
+  for (const v of voters) {
+    const share = Math.floor((p.deposit * power(v)) / total);
+    move('moderation', v, share, 'review');
+    paid += share;
+  }
+  move('moderation', 'burn', p.deposit - paid, 'review');
+  p.deposit = 0;
+}
+
 function apply(p) {
+  if (p.kind === 'hide') for (const t of p.data.targets) db.set(hiddenKey(t), { case: p.id, time: ctx.time });
+  if (p.kind === 'unhide') for (const t of p.data.targets) db.del(hiddenKey(t));
   if (p.kind === 'params') db.set('params', checkParams(p.data));
   if (p.kind === 'token') db.set('token', { ...db.get('token'), ...p.data });
   if (p.kind === 'upgrade') {
@@ -51,21 +100,47 @@ function cast(p, yes) {
     if (p.yes * 3 > p.total * 2) { apply(p); p.status = 'passed'; p.closed = ctx.time; }
     else if (p.no * 3 >= p.total) { p.status = 'rejected'; p.closed = ctx.time; } // ya no puede llegar a 2/3
   }
+  if (p.status !== 'open') settle(p);
   db.set('prop:' + p.id, p);
   emit('gov', { id: p.id, kind: p.kind, status: p.status });
   return { id: p.id, status: p.status, yes: p.yes, no: p.no, total: p.total };
 }
 
 export function propose({ kind, data }) {
-  if (power(ctx.sender) <= 0) fail('not_staker');
+  const moderation = kind === 'hide' || kind === 'unhide';
+  // Cambiar las reglas solo lo proponen los stakers; pedir una retirada, cualquiera (con depósito).
+  if (!moderation && power(ctx.sender) <= 0) fail('not_staker');
   let before;
+  let deposit = 0;
   if (kind === 'params') { checkParams(data); before = Object.fromEntries(Object.keys(data).map((k) => [k, params()[k]])); }
   else if (kind === 'token') { data = checkToken(data); before = { name: db.get('token').name, symbol: db.get('token').symbol }; }
   else if (kind === 'upgrade') data = { codeHash: data.codeHash, size: data.size }; // el núcleo ya validó el zip
-  else fail('bad_proposal');
+  else if (moderation) {
+    data = checkCase(data);
+    deposit = params().reportDeposit ?? 1000000;
+    move(ctx.sender, 'moderation', deposit, 'report');
+  } else fail('bad_proposal');
   const id = db.get('gov:next') ?? 1;
   db.set('gov:next', id + 1);
-  return cast({ id, by: ctx.sender, kind, data, before, created: ctx.time, expires: ctx.time + params().voteDays * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: 0 }, true);
+  const days = moderation ? (params().flagDays ?? 3) : params().voteDays;
+  const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
+  if (power(ctx.sender) > 0) return cast(p, true); // quien propone con stake, vota a favor
+  db.set('prop:' + id, p);
+  emit('gov', { id, kind, status: 'open' });
+  return { id, status: 'open', yes: 0, no: 0, total: p.total };
+}
+
+// Cierra un caso cuyo plazo ha pasado sin decidirse, para que su depósito no quede retenido. Lo puede hacer cualquiera.
+export function close({ id }) {
+  const p = db.get('prop:' + id);
+  if (!p) fail('no_proposal');
+  if (p.status !== 'open') fail('proposal_closed');
+  if (ctx.time <= p.expires) fail('still_open');
+  p.status = 'expired';
+  settle(p);
+  db.set('prop:' + id, p);
+  emit('gov', { id, kind: p.kind, status: 'expired' });
+  return { id, status: 'expired' };
 }
 
 export function vote({ id, yes }) {

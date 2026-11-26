@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
 import { Kernel, blockHash } from './kernel.js';
-import { Consensus } from './consensus.js';
+import { Consensus, VoteLog } from './consensus.js';
 import { txHash, verifyTx, signTx } from './crypto.js';
 
 const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
@@ -168,6 +168,7 @@ export async function startNode({ dir, log = console.log }) {
     if (!verifyTx(kernel.chain, tx)) throw fail(400, 'bad_signature');
     let pending = 0;
     for (const t of pool.values()) if (t.from === tx.from) pending += 1;
+    if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
     if (kernel.balance(tx.from) < kernel.maxFee() * (pending + 1) + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee() + (tx.value ?? 0) });
@@ -220,11 +221,22 @@ export async function startNode({ dir, log = console.log }) {
     } catch { /* URL inválida */ }
   }
 
+  // Antes de aceptar un par se comprueba que responde y que es de esta misma red: así nadie puede hacer que
+  // este nodo envíe mensajes a direcciones arbitrarias con solo anunciarlas.
+  const checking = new Set();
+  async function verifyPeer(url) {
+    let clean;
+    try { const u = new URL(url); clean = u.origin + u.pathname.replace(/\/$/, ''); } catch { return; }
+    if (clean === myUrl || peers.has(clean) || checking.has(clean) || peers.size >= 64 || checking.size >= 16) return;
+    checking.add(clean);
+    try { if ((await fetchJson(`${clean}/_/api/status`, null, 3000)).chain === kernel.chain) addPeer(clean); } catch { /* no responde o no es de esta red */ } finally { checking.delete(clean); }
+  }
+
   async function heartbeat() {
     for (const p of [...peers]) {
       try {
         const r = await fetchJson(`${p}/_/p2p/hello`, { url: myUrl });
-        for (const other of r.peers ?? []) addPeer(other);
+        for (const other of r.peers ?? []) verifyPeer(other);
         if (r.height > kernel.height) await syncFrom(p);
       } catch { /* par caído: se reintenta en el siguiente latido */ }
     }
@@ -252,13 +264,32 @@ export async function startNode({ dir, log = console.log }) {
     }
   }
 
-  consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, log });
+  const votesFile = path.join(dir, 'votes.json');
+  const votes = new VoteLog(
+    () => { try { return readJson(votesFile); } catch { return null; } },
+    (state) => fs.writeFileSync(votesFile, JSON.stringify(state), { mode: 0o600 }),
+  );
+  consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
 
   // ── HTTP ──────────────────────────────────────────────────────────────────
   const json = (res, code, v) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(v)); };
 
+  // ── Contenido retirado ────────────────────────────────────────────────────
+  // Nada se borra de la cadena, pero un nodo deja de servir (1) lo que los stakers han votado retirar, anotado
+  // en el almacén del root, y (2) lo que su operador ha bloqueado por su cuenta en config.json ("block"), por
+  // ejemplo para cumplir la ley de su país. Formato: "service:<id>", "record:<almacén>:<clave>", "name:<n>",
+  // "domain:<d>", "tx:<huella>".
+  const blocked = new Set(config.block ?? []);
+  const isHidden = (kind, id, key) => {
+    const ref = `${kind}:${id}${key === undefined ? '' : ':' + key}`;
+    return blocked.has(ref) || kernel.get(K.ROOT, 'hidden:' + ref) !== undefined;
+  };
+  const storeHidden = (storeId) => (kernel.get(K.ROOT, 'store:' + storeId)?.services ?? []).some((s) => isHidden('service', s));
+  const GONE = (res) => { res.writeHead(451, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end('<!doctype html><meta charset="utf-8"><title>451</title><body style="font:16px system-ui;max-width:520px;margin:80px auto;padding:0 16px"><h1>Contenido retirado</h1><p>Este contenido ya no se sirve en esta red: lo han retirado sus validadores o el operador de este nodo.</p><p>This content is no longer served on this network: it was withdrawn by its validators or by this node&rsquo;s operator.</p><p><a href="/#/network/mod">Ver / See</a></p>'); };
+
   function resolveService(label) {
     if (RE.service.test(label)) return kernel.get(K.ROOT, 'svc:' + label) ? label : null;
+    if (isHidden('name', label)) return null;
     const n = kernel.get(K.ROOT, 'name:' + label);
     return n && n.target && (n.expires > Date.now() || n.auto) && kernel.get(K.ROOT, 'svc:' + n.target) ? n.target : null;
   }
@@ -287,7 +318,7 @@ export async function startNode({ dir, log = console.log }) {
   async function domainService(host) {
     for (const w of await domainWallets(host)) {
       const rec = kernel.get(K.ROOT, `dom:${host}:${w}`);
-      if (liveClaim(rec) && rec.target && kernel.get(K.ROOT, 'svc:' + rec.target)) return rec.target;
+      if (liveClaim(rec) && rec.target && kernel.get(K.ROOT, 'svc:' + rec.target) && !isHidden('domain', host)) return rec.target;
     }
     return null;
   }
@@ -330,7 +361,12 @@ export async function startNode({ dir, log = console.log }) {
     return m;
   }
 
-  const txView = (hash) => index.txs.get(hash);
+  // Una operación retirada sigue en el libro (quién, cuándo, cuánto costó), pero sin su contenido.
+  const txView = (hash) => {
+    const e = index.txs.get(hash);
+    if (!e || !isHidden('tx', hash)) return e;
+    return { ...e, hidden: true, tx: { ...e.tx, args: {} }, receipt: { ...e.receipt, result: undefined, events: (e.receipt.events ?? []).filter(isMove) } };
+  };
   const page = (list, url, max = 50) => {
     const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || max));
     const before = url.searchParams.has('before') ? Number(url.searchParams.get('before')) : Infinity;
@@ -353,7 +389,7 @@ export async function startNode({ dir, log = console.log }) {
       if (a === 'genesis') return json(res, 200, kernel.genesis);
       if (a === 'hello' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req, 4096)).toString());
-        if (typeof body.url === 'string') addPeer(body.url);
+        if (typeof body.url === 'string') verifyPeer(body.url);
         return json(res, 200, { height: kernel.height, peers: [...peers, myUrl] });
       }
       if (a === 'blocks') {
@@ -405,7 +441,14 @@ export async function startNode({ dir, log = console.log }) {
       });
     }
     if (a === 'supply') return json(res, 200, supply());
-    if (a === 'apps') return json(res, 200, { apps: kernel.list(K.ROOT, 'svc:', 1000).filter((s) => s.key !== 'svc:root').map(({ key, value }) => ({ id: key.slice(4), owner: value.owner, version: value.version, size: value.size, ...manifestOf(value) })) });
+    if (a === 'apps') {
+      return json(res, 200, { apps: kernel.list(K.ROOT, 'svc:', 1000).filter((s) => s.key !== 'svc:root').map(({ key, value }) => {
+        const id = key.slice(4);
+        return isHidden('service', id) ? { id, owner: value.owner, version: value.version, size: value.size, hidden: true } : { id, owner: value.owner, version: value.version, size: value.size, ...manifestOf(value) };
+      }) });
+    }
+    // Lo retirado: por votación (queda en la cadena) y por decisión local de este nodo.
+    if (a === 'hidden') return json(res, 200, { voted: kernel.list(K.ROOT, 'hidden:', 1000).map(({ key, value }) => ({ ref: key.slice(7), ...value })), local: [...blocked] });
     if (a === 'account') {
       let pending = 0;
       for (const t of pool.values()) if (t.from === b) pending += 1;
@@ -413,9 +456,14 @@ export async function startNode({ dir, log = console.log }) {
       return json(res, 200, { address: b, balance: kernel.balance(b), staked: kernel.get(K.ROOT, 'staked:' + b) ?? 0, nonce, next: nonce + pending + 1 });
     }
     if (a === 'store' && RE.store.test(b ?? '')) {
-      if (c !== undefined) return json(res, 200, { value: kernel.get(b, decodeURIComponent(c)) ?? null });
+      if (b !== K.ROOT && storeHidden(b)) throw fail(451, 'hidden');
+      if (c !== undefined) {
+        const key = decodeURIComponent(c);
+        return isHidden('record', b, key) ? json(res, 200, { value: null, hidden: true }) : json(res, 200, { value: kernel.get(b, key) ?? null });
+      }
       const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 200));
-      return json(res, 200, { items: kernel.list(b, url.searchParams.get('prefix') ?? '', limit) });
+      // Una entrada retirada conserva su clave, para que las apps sepan que existe, pero no su contenido.
+      return json(res, 200, { items: kernel.list(b, url.searchParams.get('prefix') ?? '', limit).map((i) => (isHidden('record', b, i.key) ? { key: i.key, value: null, hidden: true } : i)) });
     }
     // Estado de un dominio: qué wallets publica su DNS y quién lo ha alquilado en la red.
     if (a === 'domain' && HOST.test(b ?? '')) {
@@ -427,7 +475,7 @@ export async function startNode({ dir, log = console.log }) {
     if (a === 'tls') return (await domainService(String(url.searchParams.get('domain') ?? '').toLowerCase())) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
     if (a === 'resolve') {
       const service = resolveService(b ?? '');
-      return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null });
+      return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null, ...(service && isHidden('service', service) ? { hidden: true } : {}) });
     }
     if (a === 'tx' && req.method === 'POST') {
       const { tx } = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString());
@@ -483,20 +531,35 @@ export async function startNode({ dir, log = console.log }) {
     const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (isCustomHost(host)) {
       const app = await domainService(host);
-      if (app) return url.pathname.startsWith('/_/') ? system(req, res, url, app) : serveFile(res, app, url.pathname, CSP_APP, true);
+      if (app) return url.pathname.startsWith('/_/') ? system(req, res, url, app) : isHidden('service', app) ? GONE(res) : serveFile(res, app, url.pathname, CSP_APP, true);
     }
     if (url.pathname.startsWith('/_/')) return system(req, res, url);
     const [, seg, ...rest] = url.pathname.split('/');
     const app = seg && seg !== K.ROOT ? resolveService(seg) : null;
     if (!app) return serveFile(res, K.ROOT, url.pathname, CSP_ROOT);
+    if (isHidden('service', app)) return GONE(res);
     if (rest.length === 0) { res.writeHead(308, { location: `/${seg}/${url.search}` }); return res.end(); }
     return serveFile(res, app, '/' + rest.join('/'), CSP_APP, true);
   }
 
+  // Límite de peticiones por dirección de origen, en ventanas de 10 segundos. Evita que una sola máquina sature
+  // el nodo. Los mensajes entre nodos tienen un margen mucho mayor que las peticiones de usuarios.
+  const hits = new Map();
+  setInterval(() => hits.clear(), 10_000).unref();
+  function limited(req) {
+    const path = req.url ?? '';
+    const kind = path.startsWith('/_/p2p/') ? 'p2p' : path === '/_/api/tx' && req.method === 'POST' ? 'tx' : 'web';
+    const key = `${req.socket.remoteAddress}|${kind}`;
+    const n = (hits.get(key) ?? 0) + 1;
+    hits.set(key, n);
+    return n > K.RATE[kind];
+  }
+
   const server = http.createServer((req, res) => {
+    if (limited(req)) { res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '10', 'access-control-allow-origin': '*' }); return res.end('{"error":"slow_down"}'); }
     handle(req, res).catch((e) => {
       if (res.headersSent) return res.end();
-      json(res, e.status ?? (e instanceof SyntaxError ? 400 : 500), { error: e.code ?? (e instanceof SyntaxError ? 'bad_json' : 'internal'), ...(e.detail ? { detail: e.detail } : {}), ...(e.code ? {} : { message: e.message }) });
+      json(res, e.status ?? (e instanceof SyntaxError || e instanceof URIError ? 400 : 500), { error: e.code ?? (e instanceof SyntaxError || e instanceof URIError ? 'bad_json' : 'internal'), ...(e.detail ? { detail: e.detail } : {}), ...(e.code ? {} : { message: e.message }) });
     });
   });
   await new Promise((resolve, reject) => server.once('error', reject).listen(config.port, resolve));
