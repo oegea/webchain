@@ -663,6 +663,76 @@ console.log('\n▸ Ninguna operación de la que depende la red puede bloquearse 
   ok('votar, denunciar una doble firma y liquidar traslados funcionan con las listas al máximo: nadie puede bloquearlos inflándolas');
 }
 
+console.log('\n▸ Valores del tipo equivocado: ninguna operación los confunde con uno bueno');
+{
+  const H = 3_600_000, D = 24 * H;
+  const { k, founder, node, call, get } = net({ protocol: 2 });
+  // Las cuentas, exactas: lo emitido = saldos + bloqueado + stake + colas + ofertas; y el stake cuadra por todos lados.
+  const audit = (when) => {
+    let sum = 0, stakers = 0; const perStaker = {}, perNode = {};
+    for (const [key, raw] of k.kv) {
+      const v = JSON.parse(raw);
+      if (key.startsWith('root/bal:')) { assert.ok(Number.isSafeInteger(v) && v >= 0, `${when}: saldo inválido en ${key}: ${v}`); sum += v; }
+      else if (key.startsWith('root/locks:')) sum += v.bal;
+      else if (key.startsWith('root/unbond:')) for (const e of v) sum += e.amount;
+      else if (key.startsWith('root/offer:')) sum += v.amount;
+      else if (key.startsWith('root/domchk:') && v.open) sum += v.fee;
+      else if (key.startsWith('root/prop:') && v.status === 'open') sum += v.deposit ?? 0;
+      else if (key.startsWith('root/stakers:')) for (const [w, x] of Object.entries(v)) { assert.ok(Number.isSafeInteger(x) && x > 0, `${when}: stake inválido ${x}`); stakers += x; perStaker[w] = (perStaker[w] ?? 0) + x; perNode[key.slice(13)] = (perNode[key.slice(13)] ?? 0) + x; }
+    }
+    assert.equal(sum + get('staked_total'), k.get('root', 'supply'), `${when}: lo que existe no coincide con lo emitido`);
+    assert.equal(stakers, get('staked_total'), `${when}: el stake total no coincide con la suma de aportaciones`);
+    assert.deepEqual(get('validators'), perNode, `${when}: el stake de cada nodo no coincide con sus aportaciones`);
+    for (const [w, x] of Object.entries(perStaker)) assert.equal(get('staked:' + w), x, `${when}: el stake de una wallet no coincide`);
+  };
+  const a = newWallet(), b = newWallet(), n2 = newWallet();
+  call(founder, 'transfer', { to: a.address, amount: 5000 * U });
+  call(founder, 'transfer', { to: b.address, amount: 5000 * U });
+  call(founder, 'stake', { node: n2.address, amount: 300 * U }); // un nodo pequeño: no llega a validar, pero tiene stake
+  call(a, 'stake', { node: n2.address, amount: 600 * U });
+  call(a, 'stake', { node: node.address, amount: 500 * U });
+  call(a, 'grant', { to: a.address, amount: 300 * U, days: 30 });
+  call(a, 'grant', { to: b.address, amount: 200 * U, days: 30 });
+  call(a, 'name_rent', { name: 'prueba-tipos', days: 30 });
+  call(a, 'domain_rent', { domain: 'tipos.example', days: 30 });
+  call(a, 'unstake', { node: n2.address, amount: 10 * U });
+  const prop = call(a, 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'algo' }], category: 'other', reason: 'Motivo suficiente para la prueba.' } }).result.id;
+  audit('antes');
+  // El caso que se explotó: el mismo nodo como origen y destino, uno de ellos envuelto en una lista.
+  for (const [from, to] of [[[n2.address], n2.address], [n2.address, [n2.address]], [[n2.address], [n2.address]], [{ toString: () => n2.address }, n2.address], [n2.address, n2.address]]) {
+    const r = call(a, 'restake', { from, to, amount: 200 * U });
+    assert.equal(r.error, 'bad_node', 'mover stake de un nodo a sí mismo: ' + JSON.stringify([from, to]));
+  }
+  assert.equal(get('stakers:' + n2.address)[a.address], 590 * U, 'el stake no se ha duplicado');
+  audit('tras intentar duplicar');
+  // Y de forma sistemática: cada argumento de cada operación de dinero o stake, cambiado por un valor del tipo
+  // equivocado. Pueden rechazarse o no, pero las cuentas no pueden moverse de sitio.
+  const ops = [
+    [a, 'transfer', { to: b.address, amount: 3 * U }], [a, 'stake', { node: n2.address, amount: 5 * U }], [a, 'unstake', { node: n2.address, amount: 5 * U }],
+    [a, 'restake', { from: n2.address, to: node.address, amount: 5 * U }], [a, 'withdraw', {}], [a, 'unlock', {}], [a, 'stake_locked', { node: n2.address, amount: 5 * U }],
+    [a, 'grant', { to: b.address, amount: 150 * U, days: 5, stake: true, node: n2.address }], [b, 'grant_accept', { from: a.address }], [b, 'grant_decline', { from: a.address }],
+    [a, 'grant_cancel', { to: b.address }], [a, 'vote', { id: prop, yes: true }], [a, 'close', { id: prop }], [a, 'name_rent', { name: 'otro-nombre', days: 3 }],
+    [a, 'name_point', { name: 'prueba-tipos', target: null }], [a, 'domain_rent', { domain: 'otro.example', days: 3 }], [a, 'domain_check', { domain: 'tipos.example', wallet: a.address }],
+    [node, 'domain_attest', { domain: 'tipos.example', wallet: a.address, ok: true, seen: ['x'] }],
+  ];
+  call(founder, 'transfer', { to: node.address, amount: 20 * U });
+  const twist = (v) => (typeof v === 'string' ? [[v], [v, v], { toString: () => v }, { length: v.length }, 7, true, null]
+    : typeof v === 'number' ? [[v], String(v), v + 0.5, -v, { valueOf: () => v }, v * 1e12, null, true]
+      : typeof v === 'boolean' ? ['true', 1, [v], {}] : [[v], 'x', 1]);
+  let tried = 0;
+  for (const [w, method, args] of ops) {
+    for (const field of Object.keys(args)) {
+      for (const bad of twist(args[field])) {
+        let r;
+        try { r = call(w, method, { ...args, [field]: bad }); } catch (e) { assert.fail(`${method}.${field} = ${JSON.stringify(bad)} hace fallar el bloque: ${e.message}`); }
+        tried += 1;
+        audit(`${method}.${field} = ${JSON.stringify(bad)} (${r.ok ? 'aceptada' : r.error})`);
+      }
+    }
+  }
+  ok(`${tried} operaciones con un argumento del tipo equivocado (listas, objetos, números donde va texto y al revés): las cuentas siguen exactas`);
+}
+
 console.log('\n▸ Cesión con condiciones');
 {
   const H = 3_600_000, D = 24 * H;

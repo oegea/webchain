@@ -42,7 +42,7 @@ export const K = {
   // listas hacía que la operación de un tercero se quedase sin cómputo. Denunciar una doble firma no puede fallar
   // por eso (y no se puede abusar de su límite: exige dos firmas reales de un validador, y cada una se denuncia
   // una vez). Las de stake tienen margen para el peor caso.
-  ROOT_GAS_BY_METHOD: { report: 400_000, stake: 150_000, unstake: 150_000, withdraw: 150_000, restake: 150_000, stake_locked: 150_000, unlock: 150_000, grant: 150_000, grant_accept: 150_000 },
+  ROOT_GAS_BY_METHOD: { report: 400_000, propose: 100_000, vote: 100_000, close: 100_000, stake: 150_000, unstake: 150_000, withdraw: 150_000, restake: 150_000, stake_locked: 150_000, unlock: 150_000, grant: 150_000, grant_accept: 150_000 },
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,
@@ -97,10 +97,14 @@ export const DEFAULT_PARAMS = Object.fromEntries(Object.entries(META).map(([k, v
 export const PARAMS_META = Object.fromEntries(Object.entries(META).map(([k, [def, min, max, group, kind]]) => [k, { def, min, max, group, kind }]));
 export const DEFAULT_TOKEN = { name: 'Crédito', symbol: 'CRED' };
 
-export const RE = {
+// Comprobaciones de formato. Solo dan por bueno un TEXTO: una expresión regular convierte a texto lo que recibe, y
+// una lista con una dirección dentro pasaría por dirección.
+const strict = (r) => ({ source: r.source, test: (x) => typeof x === 'string' && r.test(x) });
+const RAW_RE = {
   wallet: /^w[0-9a-f]{64}$/,
   service: /^(root|s[0-9a-f]{24})$/,
   store: /^(root|d[0-9a-f]{24})$/,
   hash: /^[0-9a-f]{64}$/,
   method: /^[a-z][A-Za-z0-9_]{0,63}$/,
 };
+export const RE = Object.fromEntries(Object.entries(RAW_RE).map(([k, r]) => [k, strict(r)]));

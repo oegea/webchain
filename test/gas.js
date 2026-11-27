@@ -123,7 +123,7 @@ const allParams = Object.fromEntries(Object.entries(k.params()).filter(([key]) =
 must(call(founder, 'propose', { kind: 'params', data: allParams }), 'propose'); // todos los ajustes a la vez, y se aplica
 must(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
 must(call(founder, 'propose', { kind: 'halt_extend', data: { reason: reason.padEnd(1200, '.') } }), 'propose');
-must(call(founder, 'propose', { kind: 'erase', data: { targets: Array.from({ length: 10 }, (_, j) => ({ kind: 'record', id: app.store, key: 'clave-' + j })), category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
+must(call(founder, 'propose', { kind: 'erase', data: { targets: Array.from({ length: 20 }, (_, j) => ({ kind: 'record', id: app.store, key: 'k'.repeat(195) + String(j).padStart(2, '0') })), category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
 must(call(founder, 'close', { id: ids[1] }, { after: 5 * D }), 'close'); // caducada: reparte el depósito entre los primeros votantes
 
 // Resultado: cada operación, frente a su límite.

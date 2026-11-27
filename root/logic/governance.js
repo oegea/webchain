@@ -113,7 +113,9 @@ function checkToken(d) {
 
 const TARGETS = {
   service: (t) => /^s[0-9a-f]{24}$/.test(t.id),
-  record: (t) => /^d[0-9a-f]{24}$/.test(t.id) && typeof t.key === 'string' && t.key.length > 0 && t.key.length <= 256,
+  // (hasta 200 caracteres de clave: la marca de retirada lleva la clave dentro de la suya, que tiene un máximo. Un
+  // dato con una clave más larga se retira o se borra con su almacén entero.)
+  record: (t) => /^d[0-9a-f]{24}$/.test(t.id) && typeof t.key === 'string' && t.key.length > 0 && t.key.length <= 200,
   name: (t) => /^[a-z][a-z0-9-]{2,31}$/.test(t.id),
   domain: (t) => typeof t.id === 'string' && HOST.test(t.id),
   tx: (t) => /^[0-9a-f]{64}$/.test(t.id),
@@ -212,7 +214,9 @@ function apply(p) {
         }
       }
     }
-    emit('erase', { case: p.id, targets: p.data.targets });
+    // Un aviso por objetivo: todos juntos en uno solo no caben en el tamaño máximo de un aviso, y una orden con
+    // muchos objetivos no podía llegar a aprobarse.
+    for (const t of p.data.targets) emit('erase', { case: p.id, targets: [t] });
   }
   if (p.kind === 'halt') {
     haltAllowed();

@@ -13,6 +13,14 @@
 // Cada "export function" es una operación que una wallet puede firmar. Para rechazarla se llama a
 // fail(código, { datos }): el código es estable y cada interfaz lo traduce a su idioma.
 
+// Ninguna comprobación de formato acepta algo que no sea un texto. En JavaScript, una expresión regular convierte
+// a texto lo que recibe: una lista con una dirección dentro (["w…"]) «tiene forma de dirección», pero no es igual
+// (===) a esa dirección, y sin embargo al usarla como parte de una clave vuelve a convertirse en ella. Con eso se
+// pudo mover stake de un nodo a sí mismo y duplicarlo. Se cierra aquí, para todas las reglas presentes y futuras:
+// en este servicio, `expresión.test(x)` es falso si x no es un texto.
+const regexTest = RegExp.prototype.test;
+RegExp.prototype.test = function test(x) { return typeof x === 'string' && regexTest.call(this, x); };
+
 const DAY = 86400000;
 const WALLET = /^w[0-9a-f]{64}$/;
 

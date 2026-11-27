@@ -141,7 +141,9 @@ haberla guardado. **Regla:** lo que es inválido se rechaza antes de persistir. 
 7. **¿Lo inválido se rechaza antes de guardarlo?**
 8. **¿Cambia el resultado de bloques ya confirmados?** Entonces va detrás de una versión de protocolo.
 9. **¿Hay un invariante que se pueda comprobar con operaciones aleatorias?** Escribirlo.
-10. **Revisión independiente con mentalidad de atacante, antes de publicar.** Y otra después de corregir lo que
+10. **¿Se fija el tipo de cada dato externo antes de usarlo?** ¿Se prueba con listas, objetos y números donde
+    va un texto? ¿Hay dos lecturas de registros que podrían ser el mismo?
+11. **Revisión independiente con mentalidad de atacante, antes de publicar.** Y otra después de corregir lo que
     encuentre: la corrección es código nuevo.
 
 ## Sobre la robustez del sistema
@@ -200,3 +202,61 @@ para cambiar un campo, y cualquier `db.set` dentro de un bucle.
 **Regla que sale de aquí** (añadida a la lista de comprobación): para toda operación de la que dependa la seguridad
 o el gobierno (denunciar, votar, parar, retirar lo propio), escribir una prueba con sus listas **al máximo que
 permiten las reglas**, y comprobar que cabe en su límite con margen.
+
+### Ronda 2 · un fallo crítico: se podían crear tokens
+
+Segundo agente nuevo, con el documento de lecciones como mapa. Revisó las 26 operaciones una por una, el gobierno
+con los votos separados, el reparto de rendimiento (49 ms por bloque con 50.000 aportaciones: no para la red), el
+turno de proponer y las cuentas internas. Todo eso aguantó. Encontró una cosa, y era la peor posible.
+
+**Qué falló.** Mover stake de un nodo a otro (`restake`) comprobaba que origen y destino «tuvieran forma de
+dirección» y que no fuesen el mismo. Enviando como origen la dirección metida en una lista, `["w…"]`:
+
+- la comprobación de formato la daba por buena, porque una expresión regular convierte a texto lo que recibe;
+- la comparación «¿son el mismo?» decía que no, porque una lista no es igual a un texto;
+- y al construir la clave del registro volvía a convertirse en texto: origen y destino eran **el mismo registro**.
+
+La operación leía ese registro dos veces, restaba en una copia, sumaba en la otra, y la segunda escritura pisaba a
+la primera. Resultado: el stake de quien firmaba se duplicaba. Cuatro veces seguidas, por dieciséis. Al retirarlo,
+esos tokens llegaban al saldo. Coste: un token de stake y las comisiones.
+
+**Por qué se pudo abusar.** Tres cosas juntas, y bastaba con romper cualquiera:
+
+1. Validar la *forma* de un valor sin validar su *tipo*.
+2. Usar el mismo valor de dos maneras con reglas de conversión distintas (comparar no convierte; concatenar sí).
+3. Leer dos veces el mismo registro creyendo que eran dos, y escribir las dos copias.
+
+**Por qué no lo vi.** Todas las pruebas, y los dos fuzz anteriores, enviaban valores del tipo correcto: direcciones
+válidas, direcciones inválidas, números fuera de rango. Ninguna enviaba una lista donde va un texto. El invariante
+contable no saltó porque nadie le dio la entrada que lo rompía. Es el mismo punto ciego de siempre con otra cara:
+probé las entradas que yo imaginaba.
+
+**Cómo se corrigió.** No solo en `restake`. En el servicio root, toda comprobación de formato rechaza ahora lo que
+no sea un texto, de una vez y para las reglas futuras; en el núcleo, lo mismo. Y hay una prueba que toma dieciocho
+operaciones de dinero y stake, cambia cada argumento por ocho valores del tipo equivocado (listas, objetos que se
+convierten en el valor bueno, números donde va texto y al revés) y comprueba tras cada una que las cuentas siguen
+exactas: 232 casos.
+
+**Cómo puede repetirse.** En cualquier lenguaje con conversiones implícitas, cada vez que un dato externo se use
+sin fijar antes su tipo. Señales en el código: una expresión regular aplicada a un argumento sin `typeof` delante;
+`a === b` como guardia cuando después `a` y `b` se usan como texto; dos lecturas de registros cuyas claves salen de
+argumentos distintos (¿y si son la misma?). Y en las pruebas: un fuzz que solo genera valores bien formados no
+prueba la frontera.
+
+**Familia nueva (7): confusión de tipos en la frontera.** Añadida a la lista de comprobación.
+
+De paso, al escribir la prueba de peor caso aparecieron dos fallos menores propios, corregidos: una orden de borrado
+con sus veinte objetivos no podía aprobarse (su aviso interno no cabía en el tamaño máximo), y un dato con clave
+muy larga no podía retirarse individualmente.
+
+### Lo que la ronda 2 deja abierto: el fallo de fondo del cómputo
+
+Tres veces se ha podido bloquear algo inflando una lista. Se han subido los límites y hay una prueba que mide las
+26 operaciones con todo al máximo, pero eso acota el problema, no lo quita: sigue habiendo registros que contienen
+una lista entera (quién respalda a un nodo, qué nodos hay), y operar sobre ellos cuesta en proporción a lo llenos
+que estén. El autor lo señaló con razón: «puedes decir "ya va con 100" y que te añadan 200».
+
+La corrección de raíz es de diseño, y es la que usan las redes maduras: un registro por aportación de stake (no una
+lista por nodo), el rendimiento como un acumulador por nodo que cada cual cobra por diferencia (no una escritura
+por persona en cada bloque), y la multa como una reducción del fondo del nodo (no un recorrido de sus
+participantes). Queda como el siguiente trabajo, por delante de cualquier otra cosa.

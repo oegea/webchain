@@ -228,7 +228,7 @@ function settleMoves(staker) {
 }
 
 export function restake({ from, to, amount }) {
-  if (!WALLET.test(from ?? '') || !WALLET.test(to ?? '') || from === to) fail('bad_node');
+  if (!WALLET.test(from) || !WALLET.test(to) || from === to) fail('bad_node'); // dos textos distintos: dos registros distintos
   settleMoves(ctx.sender);
   const p = params();
   const src = db.get('stakers:' + from) ?? {};
