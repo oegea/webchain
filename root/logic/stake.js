@@ -64,9 +64,10 @@ function settleRewards(node, staker, pos) {
   return acc;
 }
 // Fija el importe de una aportación (0 la elimina), con su cuenta de rendimiento al día.
-function setPos(node, staker, amount, acc, existed) {
+// owed: rendimiento que se le debe y aún no se le ha pagado (en unidades × SCALE); se conserva en su cuenta.
+function setPos(node, staker, amount, acc, existed, owed = 0n) {
   if (amount === 0) { db.del(posKey(node, staker)); if (existed) bump('stkn:' + node, -1); return; }
-  db.set(posKey(node, staker), { a: amount, d: String(BigInt(amount) * acc) });
+  db.set(posKey(node, staker), { a: amount, d: String(BigInt(amount) * acc - owed) });
   if (!existed) bump('stkn:' + node, 1);
 }
 // Suma (o resta, con signo) stake a una aportación, cobrando antes su rendimiento. No mueve tokens ni toca el total
@@ -209,8 +210,11 @@ export function report({ a }) {
     const staker = k.slice(k.lastIndexOf(':') + 1);
     const part = Math.floor((pos.a * rate) / 100);
     if (part <= 0) continue;
-    settleRewards(node, staker, pos); // lo que rindió hasta ahora, sobre lo que tenía, es suyo
-    setPos(node, staker, pos.a - part, acc, true);
+    // Lo que rindió hasta ahora, sobre lo que tenía, sigue siendo suyo; pero no se le paga aquí (un pago por staker
+    // no cabe en una sola operación con el nodo lleno): queda anotado en su cuenta y lo cobra como siempre. Si la
+    // penalización se lo lleva todo, sí se le paga, porque su aportación desaparece.
+    if (pos.a - part === 0) settleRewards(node, staker, pos);
+    setPos(node, staker, pos.a - part, acc, true, BigInt(pos.a) * acc - BigInt(pos.d));
     const old = db.get('staked:' + staker) ?? 0;
     unvote(staker, old - part);
     sq += BigInt(old - part) ** 2n - BigInt(old) ** 2n;

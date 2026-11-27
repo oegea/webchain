@@ -65,6 +65,8 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
 // que siguen abiertas; en la ficha de una propuesta se cargan todos.
 async function loadVotes(list, me, full = false) {
   await Promise.all(list.map(async (p) => {
+    // Descuentos pendientes de sumar a los totales (stake que bajó después de votar).
+    if (p.status === 'open') { const tl = await node.get('tally:' + p.id, 'root'); if (tl) { p.yes = Math.max(0, p.yes - tl.yes); p.no = Math.max(0, p.no - tl.no); } }
     if (p.votes) return; // formato anterior: los lleva la propia propuesta
     p.votes = {};
     if (full) for (const x of await node.list(`vote:${p.id}:`, 'root', 500)) p.votes[x.key.slice(x.key.lastIndexOf(':') + 1)] = x.value.yes;

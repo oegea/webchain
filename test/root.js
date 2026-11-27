@@ -653,7 +653,30 @@ console.log('\n▸ Ninguna operación de la que depende la red puede bloquearse 
     const q = call(big, 'propose', { kind: 'params', data: { baseFee: 112 } });
     assert.equal(q.result.status, 'open');
     assert.equal(call(big, 'unstake', { node: node.address, amount: 3990 * U }).ok, true);
-    assert.deepEqual([get('prop:' + q.result.id).yes, get(`vote:${q.result.id}:${big.address}`).power, get('prop:' + q.result.id).status], [10 * U, 10 * U, 'open']);
+    // El descuento se apunta aparte (la propuesta no se reescribe) y entra en los totales con el siguiente voto.
+    assert.deepEqual([get('prop:' + q.result.id).yes - get('tally:' + q.result.id).yes, get(`vote:${q.result.id}:${big.address}`).power, get('prop:' + q.result.id).status], [10 * U, 10 * U, 'open']);
+    const again = call(dust[0], 'vote', { id: q.result.id, yes: true });
+    assert.deepEqual([again.result.yes, get('prop:' + q.result.id).yes, get('tally:' + q.result.id)], [11 * U, 11 * U, { yes: 0, no: 0 }], 'recuento con el descuento aplicado');
+    assert.equal(get('tally:' + r.result.id), undefined, 'una propuesta cerrada no deja registro de descuentos');
+  }
+  // Penalizar a un nodo con mucha gente que firma (todos con rendimiento pendiente): cabe en una operación, no
+  // paga a nadie en ese momento y nadie pierde lo que había rendido.
+  {
+    const D = 86_400_000;
+    const { k, founder, node, call, get, last } = net({ protocol: 3 });
+    const crowd = [];
+    for (let i = 0; i < 80; i++) { const w = newWallet(); crowd.push(w); call(founder, 'transfer', { to: w.address, amount: 30 * U }); assert.equal(call(w, 'stake', { node: node.address, amount: 20 * U }).ok, true); }
+    call(founder, 'transfer', { to: crowd[0].address, amount: 1 }, { after: D }); // un día de rendimiento pendiente para los 81
+    const pend = (w) => k.stakeView(w.address).pending[node.address] ?? 0;
+    const owed = pend(crowd[5]);
+    assert.ok(owed > 2000, 'rendimiento pendiente: ' + owed);
+    const vote = (b) => { const x = { t: 'precommit', height: 3, round: 0, block: b, from: node.address }; return { ...x, sig: sign(voteBody('test', x), node) }; };
+    const rep = call(crowd[1], 'report', { a: vote('a'.repeat(64)), b: vote('b'.repeat(64)) });
+    assert.equal(rep.ok, true, 'denunciar con 81 stakers con rendimiento pendiente: ' + rep.error);
+    assert.equal(rep.events.filter((e) => e.type === 'move' && e.why === 'reward').length, 0, 'sin un pago por staker');
+    assert.deepEqual([get('stakers:' + node.address)[crowd[5].address], pend(crowd[5]) >= owed], [19 * U, true], 'pierde el 5 % del stake, no lo que ya había rendido');
+    const got = call(crowd[5], 'claim', { node: node.address }).result.claimed;
+    assert.ok(got >= owed && got < owed + 100, `y lo cobra entero después: ${got} de ${owed}`);
   }
   // 2) Denunciar una doble firma funciona aunque el nodo tenga los 100 stakers que admite y la red, 50 nodos.
   {

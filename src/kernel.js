@@ -345,12 +345,16 @@ export class Kernel {
       const dt = BigInt(Math.min(block.time - this.time, cap));
       let minted = 0;
       for (const { from } of block.lastCommit.sigs) {
-        const amount = (BigInt(this.prevValidators.get(from)) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS));
+        let amount = (BigInt(this.prevValidators.get(from)) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS));
         const stakers = getJ(`${ROOT}/stakers:${from}`);
         if (stakers === undefined) {
           // Un registro por aportación: no se escribe el saldo de cada una en cada bloque. Se suma a lo que ha rendido
           // cada unidad de stake de ese nodo, y cada aportación cobra la diferencia cuando se toca (root: stake.js).
+          // Se emite sobre el stake que el nodo tiene AHORA, si es menos que el que tenía al firmar: lo que ya salió
+          // hacia la cola de retirada no rinde, ni su parte va a quien se quedó.
           const all = getJ(`${ROOT}/val:${from}`) ?? 0;
+          const had = this.prevValidators.get(from);
+          if (all < had) amount = (BigInt(all) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS));
           if (amount <= 0n || all <= 0) continue;
           setJ(`${ROOT}/acc:${from}`, String(BigInt(getJ(`${ROOT}/acc:${from}`) ?? '0') + (amount * K.ACC_SCALE) / BigInt(all)));
           setJ(`${ROOT}/rewards_pool`, (getJ(`${ROOT}/rewards_pool`) ?? 0) + Number(amount));

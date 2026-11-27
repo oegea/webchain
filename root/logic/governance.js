@@ -57,20 +57,37 @@ const MAX_OPEN_VOTES = 8; // propuestas abiertas en las que una wallet puede ten
 
 // El stake de una wallet baja (retirada, penalización): sus votos en propuestas abiertas bajan con él. Si no, se
 // podría votar y retirar después para reducir el total sobre el que se calcula la mayoría.
+// Pasa a los totales de la propuesta lo descontado desde la última vez, y deja el registro a cero.
+function fold(p) {
+  const tl = db.get('tally:' + p.id);
+  if (!tl) return;
+  p.yes = Math.max(0, p.yes - tl.yes);
+  p.no = Math.max(0, p.no - tl.no);
+}
+// Tras decidir el estado de la propuesta: el registro de descuentos existe solo mientras sigue abierta.
+function keepTally(p) { if (p.status === 'open') db.set('tally:' + p.id, { yes: 0, no: 0 }); else db.del('tally:' + p.id); }
 function unvote(staker, left) {
   const ids = db.get('voted:' + staker);
   if (!ids) return;
   const keep = [];
   for (const id of ids) {
-    const p = db.get('prop:' + id);
-    if (!p || p.status !== 'open') continue;
+    // No se toca la propuesta, que puede ser grande: reescribirla por cada votante y cada propuesta hacía que
+    // penalizar a un nodo concurrido, o retirar stake tras votar mucho, se quedase sin cómputo. Lo que hay que
+    // descontar se apunta en un registro pequeño (tally:<id>), que existe mientras la propuesta sigue abierta y se
+    // suma a sus totales la próxima vez que alguien vota o al cerrarla (fold).
+    let tl = db.get('tally:' + id);
+    if (tl === undefined) { // propuesta anterior a este registro: se mira una vez
+      const p = db.get('prop:' + id);
+      if (!p || p.status !== 'open') continue;
+      tl = { yes: 0, no: 0 };
+    }
     keep.push(id);
     const key = `vote:${id}:${staker}`;
     const v = db.get(key);
     if (!v || v.power <= left) continue;
-    if (v.yes) p.yes -= v.power - left; else p.no -= v.power - left;
+    if (v.yes) tl.yes += v.power - left; else tl.no += v.power - left;
     db.set(key, { yes: v.yes, power: left });
-    db.set('prop:' + id, p);
+    db.set('tally:' + id, tl);
   }
   if (keep.length) db.set('voted:' + staker, keep); else db.del('voted:' + staker);
 }
@@ -101,7 +118,8 @@ function checkParams(patch) {
     if (!Number.isSafeInteger(v) || v < m.min || v > m.max) fail('param_out_of_range', { key, min: m.min, max: m.max });
     next[key] = v;
   }
-  if (validatingWith(next.minStake) === 0) fail('no_validators_left');
+  // Solo si cambia el mínimo hay que recontar los nodos (recorre un registro por nodo).
+  if (Object.hasOwn(patch, 'minStake') && validatingWith(next.minStake) === 0) fail('no_validators_left');
   return next;
 }
 
@@ -241,7 +259,7 @@ function apply(p) {
   if (p.kind === 'params') {
     const next = checkParams(p.data);
     db.set('params', next);
-    db.set('valok', validatingWith(next.minStake)); // el mínimo para validar puede haber cambiado
+    if (Object.hasOwn(p.data, 'minStake')) db.set('valok', validatingWith(next.minStake)); // el mínimo para validar ha cambiado
   }
   if (p.kind === 'token') db.set('token', { ...db.get('token'), ...p.data });
   if (p.kind === 'upgrade') {
@@ -252,6 +270,7 @@ function apply(p) {
 
 // Anota el voto, recuenta con el stake actual de cada votante y, si se alcanza el umbral, aplica el cambio.
 function cast(p, yes) {
+  fold(p);
   if (ctx.time > p.expires) {
     p.status = 'expired';
   } else {
@@ -293,6 +312,7 @@ function cast(p, yes) {
     else if (lost) { p.status = 'rejected'; p.closed = ctx.time; } // ya no puede alcanzar lo que necesita
   }
   if (p.status !== 'open') settle(p);
+  keepTally(p);
   db.set('prop:' + p.id, p);
   emit('gov', { id: p.id, kind: p.kind, status: p.status });
   return { id: p.id, status: p.status, yes: p.yes, no: p.no, total: p.total };
@@ -328,6 +348,7 @@ export function propose({ kind, data }) {
   const days = kind === 'erase' ? (params().flagDays ?? 3) : kind === 'halt' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
   const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', voters: 0, first: [], yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
   if (power(ctx.sender) > 0) return cast(p, true); // quien propone con stake, vota a favor
+  keepTally(p);
   db.set('prop:' + id, p);
   emit('gov', { id, kind, status: 'open' });
   return { id, status: 'open', yes: 0, no: 0, total: p.total };
@@ -339,8 +360,10 @@ export function close({ id }) {
   if (!p) fail('no_proposal');
   if (p.status !== 'open') fail('proposal_closed');
   if (ctx.time <= p.expires) fail('still_open');
+  fold(p);
   p.status = 'expired';
   settle(p);
+  keepTally(p);
   db.set('prop:' + id, p);
   emit('gov', { id, kind: p.kind, status: 'expired' });
   return { id, status: 'expired' };

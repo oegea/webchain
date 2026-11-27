@@ -27,6 +27,7 @@ const k = new Kernel({
 const nonces = new Map();
 let now = k.time;
 const worst = {}; // operación → mayor cómputo visto
+const signers = []; // nodos que, además del principal, firman cada bloque (y por tanto rinden)
 function call(w, method, args = {}, { after = 1000, service = 'root', blob } = {}) {
   const n = (nonces.get(w.address) ?? 0) + 1;
   const tx = signTx('gas', { service, method, args, nonce: n, blob }, w);
@@ -34,8 +35,9 @@ function call(w, method, args = {}, { after = 1000, service = 'root', blob } = {
   const { block, exec } = k.build([tx], node.address, now);
   if (!exec.receipts.length) throw new Error(`${method}: la operación no entró en el bloque`);
   nonces.set(w.address, n);
+  const set = k.validators;
   k.validate(block, { checkTime: false });
-  k.commit(block, exec, { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('gas', { t: 'precommit', height: block.height, round: 0, block: block.hash }), node) }] });
+  k.commit(block, exec, { round: 0, sigs: [node, ...signers].filter((w) => set.has(w.address)).map((w) => ({ from: w.address, sig: sign(voteBody('gas', { t: 'precommit', height: block.height, round: 0, block: block.hash }), w) })) });
   const r = exec.receipts[0];
   if (service === 'root') worst[method] = Math.max(worst[method] ?? 0, r.gas);
   return r;
@@ -51,6 +53,7 @@ console.log('\n▸ Peor caso de cómputo: todas las listas al máximo que permit
 // 1) La red llena: 50 nodos, y dos de ellos con 100 personas cada uno.
 const full = newWallet(), other = newWallet(); // dos nodos concurridos
 must(call(founder, 'stake', { node: full.address, amount: 2000 * U }), 'stake');
+signers.push(full); // el nodo concurrido firma: todos sus stakers tienen rendimiento pendiente cuando se le penaliza
 must(call(founder, 'stake', { node: other.address, amount: 2000 * U }), 'stake');
 const crowd = [];
 for (let i = 0; i < 98; i++) { const w = funded(40); crowd.push(w); must(call(w, 'stake', { node: full.address, amount: 2 * U }), 'stake'); } // 98 + el fundador: vip será la número 100
@@ -81,6 +84,9 @@ for (let i = 0; i < 8; i++) {
   ids.push(r.result.id);
 }
 for (const w of crowd.slice(0, 60)) must(call(w, 'vote', { id: ids[0], yes: false }), 'vote');
+// Y todos los del nodo concurrido, con voto en las 8: al penalizarlo hay que ajustar 100 × 8 votos.
+for (const w of crowd) for (const id of ids) if (!get(`vote:${id}:${w.address}`)) must(call(w, 'vote', { id, yes: false }), 'vote');
+assert.ok(JSON.stringify(get('prop:' + ids[1])).length > 2000 && get('voted:' + crowd[97].address).length === 8);
 assert.equal(get('voted:' + vip.address).length, 8);
 must(call(vip, 'vote', { id: ids[0], yes: false }), 'vote'); // cambia su voto en la más concurrida
 

@@ -266,3 +266,42 @@ acumulador. Con las listas al máximo, aportar stake cuesta diez veces menos y n
 nodo. Queda una sola operación que recorre a terceros, la penalización por doble firma, con su máximo y su límite
 medidos. La regla que sale de aquí: **un registro que contiene una lista de cosas de varias personas es un fallo de
 diseño**, aunque tenga tope; solo son aceptables las listas propias de la wallet que firma, y acotadas.
+
+### Ronda 3 · sobre el rediseño del stake: la penalización volvía a poder anularse
+
+Tercer agente nuevo, contra el cambio de almacenamiento (ADR 0043). La contabilidad aguantó: 20.000 bloques de
+fuzz con valores mal tipados y 2.795 penalizaciones reales, con todos los invariantes comprobados tras cada bloque
+y un segundo núcleo validando; ni cobro doble, ni rendimiento de antes de llegar, ni índice desincronizado, ni
+migración duplicada. Lo que falló fue, otra vez, **el coste de la única operación que recorre a terceros**.
+
+**F0 (grave, introducido por mí en el rediseño).** Al penalizar a un nodo, cada staker cobraba en ese momento su
+rendimiento pendiente, y cada pago deja un aviso. Una operación admite 64 avisos: con 62 stakers con algo
+pendiente, denunciar fallaba siempre. No hacía falta atacante.
+*Por qué no lo vi:* la prueba de peor caso llenaba el nodo, pero ese nodo no firmaba, así que nadie tenía nada
+pendiente. Medí el peor caso de bytes y no el de avisos. *Corrección:* la penalización no paga; lo pendiente queda
+anotado en la cuenta de cada aportación y se cobra como siempre.
+
+**F1 y F2 (grave y medio).** Al bajar el stake de alguien hay que bajar sus votos abiertos. Eso reescribía la
+propuesta entera, por cada staker y cada propuesta: con 100 stakers y propuestas de 7 KB, denunciar agotaba su
+cómputo; y quien había votado en 8 propuestas grandes no podía retirar su stake. *Por qué se pudo abusar:* el
+tamaño de la propuesta lo elige quien la escribe, y el coste lo pagaba otro. *Corrección:* el descuento se apunta
+en un registro pequeño por propuesta, que se suma a los totales con el siguiente voto o al cerrar.
+
+**F3 y F4 (medios).** El voto que aplica un cambio de ajustes recontaba todos los nodos aunque el mínimo no
+cambiase, y votar no tenía margen propio. *Corrección:* se recuenta solo si cambia el mínimo; proponer, votar y
+cerrar tienen su límite.
+
+**O1/O2 (menores).** El rendimiento se emitía sobre el stake que el nodo tenía al firmar y se repartía entre el que
+tiene ahora: quien se quedaba cobraba lo de quien ya se había ido a la cola de retirada. *Corrección:* se emite
+sobre el menor de los dos.
+
+**Cómo puede repetirse.** Tres señales: (1) una operación que hace «algo por cada» elemento de una lista ajena,
+aunque la lista tenga tope: hay que contar todos los recursos que gasta por elemento (bytes, avisos, CPU), no uno;
+(2) reescribir un registro cuyo tamaño eligió otro; (3) una prueba de peor caso en la que el estado «lleno» no
+está «vivo» (nodos que no firman, propuestas pequeñas, colas vacías). La prueba de peor caso penaliza ahora a un
+nodo lleno, que firma, cuyos 100 stakers tienen voto en 8 propuestas grandes.
+
+**Queda abierto, y es de diseño (no lo he tocado, por el freeze): ocupar plazas.** Con 49 tokens se ocupan las 50
+plazas de nodo (cuenta cualquier dirección con stake, no solo las que validan), y con 100 tokens las 100 plazas de
+staker de un nodo ajeno. Nadie pierde fondos y el gobierno puede subir el máximo de nodos, pero bloquea la entrada
+de validadores nuevos por muy poco. Ya ocurría antes del rediseño.

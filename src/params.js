@@ -47,7 +47,7 @@ export const K = {
   // Desde la versión 3 el stake se guarda en un registro por aportación y ninguna operación recorre listas ajenas,
   // salvo denunciar una doble firma (los stakers del nodo, con un máximo). El resto vuelve a un límite bajo: el que
   // hace falta para las colas propias de la wallet que firma (sus retiradas en espera, sus cesiones, sus votos).
-  ROOT_GAS_V3: { report: 400_000, propose: 100_000, stake: 50_000, unstake: 50_000, withdraw: 50_000, restake: 50_000, claim: 50_000, stake_locked: 50_000, unlock: 50_000, grant: 50_000, grant_accept: 50_000 },
+  ROOT_GAS_V3: { report: 400_000, propose: 150_000, vote: 150_000, close: 150_000, stake: 50_000, unstake: 50_000, withdraw: 50_000, restake: 50_000, claim: 50_000, stake_locked: 50_000, unlock: 50_000, grant: 50_000, grant_accept: 50_000 },
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,
