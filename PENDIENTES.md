@@ -1,0 +1,67 @@
+# Pendientes
+
+Lo que se ha detectado y **no** se ha hecho, para no perderlo de vista. No es un plan: es un registro. Cada punto dice
+qué pasa, por qué no se ha tocado y cuál sería el arreglo de fondo (ver la regla de `CLAUDE.md`: nada de ajustes).
+El detalle de cómo se encontró cada cosa está en `docs/seguridad-lecciones.md`.
+
+Cuando algo se haga, se quita de aquí y queda en su ADR.
+
+## 1. Problemas de diseño conocidos
+
+Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, robar ni congelar fondos.
+
+| Qué pasa | Cuándo importa | Arreglo de fondo |
+| --- | --- | --- |
+| **Plazas de nodo por orden de llegada.** La red admite 50 nodos (`maxValidators`) y cuenta cualquier dirección con stake, valide o no: con 49 tokens se ocupan todas y no entra un validador nuevo hasta que el gobierno sube el máximo. | Si alguien quiere impedir que entren validadores. | Sin plazas: cualquiera se registra y validan los N nodos con más stake. Toca el consenso: va solo, con ADR y ronda de ataque. |
+| **Máximo de 100 personas por nodo** (`MAX_STAKERS`). Con 100 tokens se llenan las plazas de un nodo ajeno. | Si un nodo se hace popular, o si alguien quiere que no reciba stake. | Multa aplicada al fondo del nodo de una vez (participaciones), sin recorrer a quienes aportaron: el máximo deja de hacer falta. Hay que resolver cómo se ajusta el peso de voto tras una multa (ADR 0043, alternativas). |
+| **Índices de historial en memoria.** El nodo guarda una ficha por operación (unos 16 KB): 67.000 operaciones ≈ 1 GB. | Con mucho tráfico acumulado. | Servir historial desde disco, como ya se hizo con el libro y los zips. |
+| **Arrancar vuelve a ejecutar todo el libro** (del orden de minutos por cada 10.000 bloques). Sincronizar desde cero, igual. | Con una cadena larga. | Instantáneas de estado firmadas. |
+| **El contador de cómputo cuenta instrucciones, no tiempo.** Un bloque ya decidido no tiene cota exacta de tiempo; lo acota lo que aceptaron quienes lo votaron (4 s por bloque en sus máquinas). Quien paga comisiones puede llenar cada bloque con operaciones «al borde». | Máquinas muy lentas sincronizando; un validador malicioso (pierde su turno). | Un motor de apps que mida su propio trabajo (instrucciones ponderadas por tamaño de operandos). Es compilar un motor propio. |
+
+Estos límites se pueden levantar más adelante sin rehacer la red: las reglas del núcleo cambian por **versión de
+protocolo** y las de la red por actualización del root, con migración de datos por bloques. Ya se hizo una vez
+(versión 3, ADR 0043).
+
+## 2. Mitigaciones que siguen en el código y no son arreglo de fondo
+
+| Dónde | Qué es | Qué habría que decidir |
+| --- | --- | --- |
+| `HARDEN` en `src/vm.js` | Cobra las búsquedas en texto de las apps según su tamaño (versión 3). Tapa un caso; no cubre operadores ni otras funciones. | La defensa real es poder parar el hilo del motor. O se quita (cambia lo que cuestan las apps: decisión de diseño), o se sustituye por el motor del punto anterior. |
+| `ROOT_GAS_V3` en `src/params.js` | Límites de cómputo distintos por tipo de operación del root, puestos a mano y medidos con `test/gas.js`. | Desde el rediseño del stake solo `report` y `propose` los necesitan de verdad. Revisar si el resto vuelve a un único límite. |
+| `K.APP_MEM_BYTES`, `SLOW_*` en `src/params.js` | Topes de memoria y de tiempo real para las apps. Son números. | Son defensa de cada nodo (tiempo) y regla medible (memoria): se quedan mientras no haya motor propio, pero se revisan con datos de uso real. |
+| Cupos por origen en `src/node.js` (`hits`, tope de operaciones inválidas, cupo de bytes entre nodos) | Limitan por dirección de origen. | Detrás de un proxy con `proxy: true`, alguien con acceso local al servidor puede hacer que se dejen de atender las operaciones de otro cliente. Arreglo: que el nodo escuche solo en local cuando hay proxy y tome la dirección real de forma verificable. |
+
+## 3. Observaciones menores sin corregir
+
+- **Cola frente a bloque en el cambio de versión.** `kernel.freeReport()` (lo que usa la cola del nodo) mira la hora
+  actual; el bloque usa la suya. Solo podrían discrepar en el bloque exacto en que se pasa de la versión 2 a la 3, y
+  solo afecta a si una denuncia entra en la cola. No demostrado.
+- **Caída a mitad de sincronizar una red con contenido borrado.** Los bloques con huecos se guardan antes que su
+  orden de borrado; si el nodo muere entre medias, al arrancar rechaza su propio libro. Se recupera borrando el libro
+  y volviendo a sincronizar. Arreglo de fondo: guardar el tramo entero de una vez.
+- **Restaurar a mano un `votes.json` antiguo** no protege de firmar dos veces la misma altura (el registro no está
+  ligado al libro). Es un error del operador que se penaliza a sí mismo.
+- **Aportaciones a cero con rendimiento por cobrar** (tras una multa del 100 %) ocupan plaza en el nodo hasta que su
+  dueño cobra.
+- **Una verificación de dominio antigua sigue vigente** cuando el dominio cambia de dueño, hasta que alguien paga una
+  nueva comprobación.
+- **Ajustes al máximo** (`baseFee`, `gasPrice`) pueden hacer impagable deshacerlos. Requiere que la mayoría vote su
+  propio daño.
+- **Conexiones HTTPS con nombres aleatorios**: cada una consulta disco y estado, sin tope propio. Medido: 34.000 en
+  10 s sin efecto apreciable.
+
+## 4. No probado todavía
+
+- El paso de la versión 2 a la 3 en red real con carga.
+- Máquinas de distinto tipo y sistema ejecutando el mismo libro (todo se ha probado en una sola máquina).
+- Un root nuevo que rompa el mantenimiento de la red (`_tick`).
+- Dos nodos mintiendo a la vez al verificar un dominio, en red de varios nodos.
+- Disco lleno de verdad; emisión real de certificados (ACME).
+- El botón «Cobrar» de la web no tiene prueba propia en navegador (la operación sí, en reglas y en red de 4 nodos).
+
+*(La ronda 12 de ataque tiene encargadas las tres primeras; se actualiza al terminar.)*
+
+## 5. Aplazado por el freeze
+
+- **Velocidad:** no recompilar la lógica en cada operación; guardar las firmas una sola vez; difundir por huellas.
+- **Interfaz:** botón para crear un almacén; `webchain block`; ayuda de la CLI.

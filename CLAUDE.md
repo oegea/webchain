@@ -7,6 +7,8 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
 - **`docs/seguridad-lecciones.md`** — once rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
   puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
   algo de ese documento, el fallo ya está descrito ahí.
+- **`PENDIENTES.md`** — lo detectado y no hecho: problemas de diseño conocidos, mitigaciones que no son arreglo de
+  fondo, observaciones menores, lo no probado y lo aplazado. Si detectas algo y no lo arreglas, va ahí.
 - **`docs/adr/`** — una decisión por documento, con contexto, alternativas descartadas y límites conocidos. Toda
   decisión nueva lleva su ADR; si corrige una anterior, se añade una sección «Revisión» a la anterior.
 
@@ -84,13 +86,7 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 - Estilo explicativo en páginas técnicas y legales; se dice «aportar stake».
 - Hay *freeze* de mecanismos nuevos: mientras dure, solo se tocan fallos detectados.
 
-## Límites conocidos (decididos, no olvidados)
+## Límites conocidos
 
-- Plazas de nodo (50) y de personas por nodo (100) se ocupan por orden de llegada y con poco dinero. La solución de
-  fondo es de diseño: que validen los N nodos con más stake, y multa aplicada al fondo del nodo.
-- Los índices de historial del nodo viven en memoria y crecen con la cadena; arrancar vuelve a ejecutar el libro.
-  Solución de fondo: historial servido desde disco e instantáneas de estado.
-- El contador de cómputo cuenta instrucciones, no tiempo. La defensa real es poder parar el hilo del motor; no hay
-  cota determinista para un bloque ya decidido. Solución de fondo: un motor que mida su propio trabajo.
-- Mitigaciones que siguen en el código y no son arreglo de fondo: el cobro de búsquedas en texto por tamaño
-  (`HARDEN` en `src/vm.js`) y los límites de cómputo por tipo de operación (`ROOT_GAS_V3` en `src/params.js`).
+Están en `PENDIENTES.md`, con su arreglo de fondo. La primera versión se cierra sin tocarlos: se empieza con una red
+pequeña y se levantan, si hace falta, por versión de protocolo.
