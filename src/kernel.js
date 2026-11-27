@@ -266,6 +266,12 @@ export class Kernel {
   #freeReport(tx, read = (k) => this.kv.get(k)) {
     if (tx.service !== ROOT || tx.method !== 'report' || !this.#checkEvidence(tx.args)) return false;
     const a = tx.args.a;
+    // Solo si de verdad penaliza a alguien: el denunciado es (o acaba de ser) validador y tiene stake. Una «prueba»
+    // firmada por una wallet cualquiera es válida como firma, pero no es gratis: si no, cualquiera fabricaba
+    // denuncias sin fin y sin coste.
+    if (!this.validators.has(a.from) && !this.prevValidators.has(a.from)) return false;
+    const stake = read(`${ROOT}/val:${a.from}`);
+    if (stake === undefined || !(JSON.parse(stake) > 0)) return false;
     return read(`${ROOT}/slashed:${a.from}:${a.height}:${a.round}:${a.t}`) === undefined;
   }
   /** ¿Es una denuncia de doble firma que no paga comisión? (para la cola del nodo) */
@@ -417,6 +423,8 @@ export class Kernel {
         // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
         // firmados), no es válida.
         if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1))) throw invalid('bad_tx');
+        // En cualquier versión: una operación marcada como borrada no se ejecuta (solo se reproduce desde su acta).
+        if (tx.erased !== undefined || tx.hash !== undefined || tx.blobHash !== undefined) throw invalid('bad_tx');
         if (!strict && included.length >= K.MAX_BLOCK_TXS) break; // el resto, al siguiente bloque
         // Al proponer: agotado el tiempo del bloque para apps, las que quedan esperan al siguiente (siguen en la cola).
         if (!strict && blockBudgetMs && appMs >= blockBudgetMs && tx.service !== ROOT) { deferred.push(tx); continue; }

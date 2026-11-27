@@ -1026,6 +1026,17 @@ console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
     assert.deepEqual([exec.receipts.length, exec.rejected.length], protocol >= 3 ? [0, 1] : [1, 0], 'versión ' + protocol);
     k.validate(block, { checkTime: false });
   }
+  // Una operación que llega marcada como «borrada» (campo que no va firmado) no entra en un bloque en ninguna
+  // versión: el bloque que la llevase solo podría comprobarse con un acta que una propuesta no trae.
+  for (const protocol of [undefined, 2, 3]) {
+    const { k, founder, node } = net({ protocol });
+    for (const extra of [{ erased: true }, { hash: 'ab'.repeat(32) }, { blobHash: 'ab'.repeat(32) }]) {
+      const tx = { ...signTx('test', { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 }, nonce: 1 }, founder), ...extra };
+      const { block, exec } = k.build([tx], node.address, k.time + 1000);
+      assert.deepEqual([exec.receipts.length, exec.rejected.length, block.txs.length], [0, 1, 0], JSON.stringify(extra));
+      k.validate(block, { checkTime: false });
+    }
+  }
   ok('un campo desconocido en una operación ni entra en un bloque (versión 3) ni hace fallar al núcleo');
 }
 
@@ -1190,6 +1201,12 @@ export function longcode({ n }) { throw new Error('x'.repeat(n)); }`;
   assert.equal(k.build([again], node.address, k.time + 1000).exec.rejected.length, 1, 'la misma prueba otra vez ya no es gratis: sin saldo no entra');
   const junk = signTx('test', { service: 'root', method: 'report', args: { a: dv(1, 'a'.repeat(64)), b: dv(1, 'a'.repeat(64)) }, nonce: 1 }, newWallet());
   assert.equal(k.build([junk], node.address, k.time + 1000).exec.rejected.length, 1, 'ni una prueba que no lo es');
+  // Una «prueba» firmada por una wallet que no es validador es una firma válida, pero no es gratis.
+  const ghost = newWallet();
+  const gv = (b) => { const x = { t: 'precommit', height: 2, round: 0, block: b, from: ghost.address }; return { ...x, sig: sign(voteBody('test', x), ghost) }; };
+  const fake = signTx('test', { service: 'root', method: 'report', args: { a: gv('a'.repeat(64)), b: gv('b'.repeat(64)) }, nonce: 1 }, newWallet());
+  assert.equal(k.build([fake], safe.address, k.time + 1000).exec.rejected.length, 1, 'denuncia contra quien no valida: sin saldo no entra');
+  assert.equal(k.freeReport(fake), false);
   ok('una doble firma se puede denunciar sin saldo: la denuncia válida y nueva no paga comisión');
 }
 

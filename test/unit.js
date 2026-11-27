@@ -229,3 +229,20 @@ console.log('\n▸ JSON que viene de fuera');
   ok('todo JSON externo se lee con medida de anidamiento; los campos que no son de una operación se descartan');
 }
 
+console.log('\n▸ Lo que no depende de la máquina');
+{
+  const fs = await import('node:fs');
+  const { zipDir } = await import('../src/blobs.js');
+  const { sha256 } = await import('../src/crypto.js');
+  const dir = new URL('../examples/guestbook', import.meta.url).pathname;
+  const hashes = ['UTC', 'Asia/Tokyo', 'Pacific/Kiritimati', 'America/Los_Angeles'].map((tz) => { process.env.TZ = tz; return sha256(zipDir(dir)); });
+  delete process.env.TZ;
+  assert.equal(new Set(hashes).size, 1, 'el zip de una carpeta es el mismo en cualquier zona horaria');
+  // El root se ejecuta en el hilo principal, con el reloj de la máquina: sus reglas no pueden usar la hora local.
+  for (const f of fs.readdirSync(new URL('../root/logic', import.meta.url))) {
+    const src = fs.readFileSync(new URL('../root/logic/' + f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+    assert.equal(/new Date\(|Date\.now|getHours|getTimezoneOffset|toLocale|localeCompare|Math\.random|getDay\(|getDate\(|getMonth\(|getFullYear\(/.test(src), false, `root/logic/${f} usa reloj, zona horaria, idioma o azar de la máquina`);
+  }
+  ok('el zip de una app no depende de la zona horaria; las reglas del root no usan reloj, zona, idioma ni azar de la máquina');
+}
+

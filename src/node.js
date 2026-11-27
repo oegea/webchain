@@ -117,13 +117,16 @@ export async function startNode({ dir, log = console.log }) {
   // Un solo proceso por directorio de nodo: dos a la vez compartirían la identidad del validador y podrían firmar
   // dos bloques distintos en la misma altura.
   const lockFile = path.join(dir, 'lock');
-  try {
-    const pid = Number(fs.readFileSync(lockFile, 'utf8'));
+  for (let attempt = 0; ; attempt++) {
+    try { fs.writeFileSync(lockFile, String(process.pid), { mode: 0o600, flag: 'wx' }); break; } catch (e) { if (e.code !== 'EEXIST' || attempt > 2) throw e; }
+    // Ya existe: si su proceso sigue vivo, no se arranca; si no, es un resto de un apagado brusco y se retira.
+    let pid = 0;
+    try { pid = Number(fs.readFileSync(lockFile, 'utf8')); } catch { /* lo acaban de quitar */ }
     let alive = false;
     try { if (pid && pid !== process.pid) { process.kill(pid, 0); alive = true; } } catch (e) { alive = e.code === 'EPERM'; }
     if (alive) throw new Error(`ya hay un nodo en marcha con este directorio (proceso ${pid}). Si no es así, borra ${lockFile}.`);
-  } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  fs.writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
+    try { fs.unlinkSync(lockFile); } catch { /* otro arranque se adelantó: se reintenta */ }
+  }
   process.on('exit', () => { try { if (Number(fs.readFileSync(lockFile, 'utf8')) === process.pid) fs.unlinkSync(lockFile); } catch { /* ya no está */ } });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
   const config = readJson(path.join(dir, 'config.json'));
@@ -464,10 +467,16 @@ export async function startNode({ dir, log = console.log }) {
   // red local de pruebas, donde todos los nodos están en la misma).
   const peerId = (u) => (localNet || u.pathname === '/' ? u.origin + u.pathname.replace(/\/$/, '') : u.origin);
   const roomFor = (u) => localNet || [...peers].filter((p) => { try { return new URL(p).hostname === u.hostname; } catch { return false; } }).length < 2;
+  const misses = new Map(); // par → latidos seguidos sin respuesta
   function addPeer(url) {
     try {
       const u = new URL(url);
       const clean = peerId(u);
+      if (peers.size >= 64 && !peers.has(clean)) {
+        // Lista llena: el par que más tiempo lleva sin responder (al menos 30 latidos) deja su plaza al nuevo.
+        const [silent, n] = [...misses].sort((x, y) => y[1] - x[1])[0] ?? [];
+        if (n >= 30) { peers.delete(silent); misses.delete(silent); }
+      }
       if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64 && !peers.has(clean) && roomFor(u)) {
         peers.add(clean);
         // Se recuerdan entre reinicios: un nodo que vuelve a arrancar no debe esperar a que lo encuentren.
@@ -485,7 +494,7 @@ export async function startNode({ dir, log = console.log }) {
   async function verifyPeer(url) {
     let clean;
     try { const u = new URL(url); clean = peerId(u); if (!roomFor(u)) return; } catch { return; }
-    if (clean === myUrl || peers.has(clean) || checking.has(clean) || peers.size >= 64 || checking.size >= 16) return;
+    if (clean === myUrl || peers.has(clean) || checking.has(clean) || (peers.size >= 64 && ![...misses.values()].some((n) => n >= 30)) || checking.size >= 16) return;
     // Cualquiera puede decirle a este nodo «soy un nodo, estoy en tal dirección». Para que eso no sirva para sondear
     // redes internas ni para generar tráfico contra terceros: solo se comprueban direcciones de internet (salvo que
     // este mismo nodo sea local, como en pruebas), cada dirección una vez cada diez minutos, y con un cupo por minuto.
@@ -513,8 +522,6 @@ export async function startNode({ dir, log = console.log }) {
     lastBeat = Date.now();
     try { await beat(); } finally { beating = false; }
   }
-  const misses = new Map(); // par → latidos seguidos sin respuesta
-  const pinned = new Set(config.seeds ?? []); // pares fijados por el operador (config.seeds): no se retiran
   async function beat() {
     for (const p of [...peers]) {
       try {
@@ -525,9 +532,10 @@ export async function startNode({ dir, log = console.log }) {
       } catch {
         // Par caído: se reintenta en el siguiente latido; si lleva muchos seguidos sin responder, deja su plaza (los
         // que el operador puso a mano en la configuración se conservan).
-        const n = (misses.get(p) ?? 0) + 1;
-        misses.set(p, n);
-        if (n >= 30 && !pinned.has(p)) { peers.delete(p); misses.delete(p); try { writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2)); } catch { /* no es crítico */ } }
+        // Se lleva la cuenta, pero NO se le olvida: un corte de red de un par de minutos entre nodos que siguen
+        // encendidos hacía que todos se borrasen entre sí y la red no volviera a juntarse sola. Un par callado solo
+        // cede su plaza si la lista está llena y llega uno nuevo (addPeer).
+        misses.set(p, (misses.get(p) ?? 0) + 1);
       }
     }
     // Lo que siga pendiente se vuelve a anunciar: la entrega entre nodos no está garantizada, y una operación

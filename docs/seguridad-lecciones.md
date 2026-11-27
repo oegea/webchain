@@ -501,3 +501,44 @@ el nodo se detiene con un mensaje claro.
 entorno (hora, zona, idioma, azar, memoria). Cada una de esas preguntas es una entrada, y hay que listarlas todas.
 (2) Un tope puesto con prisa para cerrar un ataque es un fallo nuevo si no se prueba contra el uso legítimo más
 grande. (3) Lo que un documento afirma tiene que tener una prueba con su mismo enunciado.
+
+### Ronda 10 · tres consecuencias de los arreglos de la ronda 9
+
+Dos agentes nuevos. Lo esencial aguantó: seis semillas de 2.500 bloques de fuzz contable en protocolo 3 con un
+segundo núcleo validando (conservación exacta), el inventario completo de lo que el motor pregunta a la máquina
+(19 entradas; el entorno de las apps da el mismo resultado en 7 combinaciones de zona horaria, idioma y memoria),
+la activación de la versión 3 (todos los nodos en el mismo bloque) y 34.000 conexiones HTTPS con nombres
+aleatorios sin emitir un certificado.
+
+**Una operación marcada como «borrada» paraba la red (crítico; arreglo de la ronda 6).** Al definir «los campos de
+una operación» incluí `erased` y `hash`, que solo existen en una operación ya borrada que un nodo lee de su libro.
+En una que llega de fuera no van firmados; el nodo los conservaba, el proponente la metía en su bloque y todos los
+demás lo rechazaban porque un bloque con una operación «borrada» solo se comprueba con un acta que una propuesta
+no trae. Gratis, y repetido para siempre porque la operación nunca salía de la cola.
+*Qué falló:* una sola lista para dos cosas distintas (lo que alguien puede enviar y lo que un nodo puede leer de su
+propio disco).
+
+**Denuncias gratis sin fin (grave; arreglo de la ronda 9).** Hice gratis la denuncia «con prueba válida y nueva»,
+pero «válida» solo comprobaba dos firmas de una misma wallet: no que esa wallet fuese validador. Cualquiera
+fabricaba pruebas con wallets recién creadas: 2 GB de libro por hora, sin coste.
+*Qué falló:* quité el coste de una operación sin comprobar que la condición que la justificaba («penaliza a
+alguien») se cumplía de verdad. Ahora es gratis solo si el denunciado valida y tiene stake.
+
+**Un corte de red de dos minutos partía la red para siempre (grave; arreglo de la ronda 9).** Hice que un nodo
+olvidase a los pares que no responden, y que lo guardase en disco. Con la red cortada 90 segundos entre nodos
+encendidos, todos se borraban entre sí; al volver la red, nadie sabía a quién saludar. Sin atacante.
+*Qué falló:* un arreglo contra un ataque (lista llena de pares muertos) que no probé contra el fallo más corriente
+de una red. Ahora un par callado solo cede su plaza si la lista está llena y llega otro.
+
+**Menores:** el cerrojo de directorio se crea de forma exclusiva; el zip de una app ya no depende de la zona
+horaria de quien lo empaqueta; una prueba impide que las reglas del root usen reloj, zona, idioma o azar de la
+máquina (el root corre en el hilo principal).
+
+**Queda como límite conocido:** los índices de historial del nodo viven en memoria y crecen con la cadena (unos
+16 KB por operación), y arrancar vuelve a ejecutar todo el libro. La solución son instantáneas de estado e
+historial servido desde disco.
+
+**Cómo puede repetirse.** Las tres vienen de arreglos hechos bajo la presión de la ronda anterior. Regla que saco:
+cada arreglo que *relaja* algo (acepta un campo, quita un coste, borra un dato) necesita, antes de darlo por bueno,
+la pregunta inversa a la que lo motivó: *¿quién más puede usar ahora esta puerta, y qué pasa en el caso normal más
+aburrido (un corte de red, un reinicio, un usuario sin saldo)?*

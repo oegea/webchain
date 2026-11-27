@@ -44,5 +44,5 @@ export function zipDir(dir) {
     }
   };
   walk('');
-  return Buffer.from(zipSync(entries, { level: 9, mtime: new Date('2020-01-01T12:00:00Z') }));
+  return Buffer.from(zipSync(entries, { level: 9, mtime: new Date(2020, 0, 1, 12, 0, 0) }));
 }

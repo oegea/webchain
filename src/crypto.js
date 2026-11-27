@@ -70,8 +70,10 @@ export function parseJson(text, maxDepth = 96) {
 export function jsonSize(v) {
   try { return JSON.stringify(v).length; } catch (e) { if (e instanceof RangeError) return canonical(v).length; throw e; }
 }
-// Los campos de una operación. Solo estos se firman; cualquier otro no forma parte de ella.
-const TX_FIELDS = ['service', 'method', 'args', 'from', 'nonce', 'value', 'sig', 'blob', 'hash', 'erased'];
+// Los campos de una operación que alguien envía. Cualquier otro no forma parte de ella. (`erased` y `hash` solo
+// existen en una operación ya borrada que un nodo lee de su libro; en una que llega de fuera no son suyos: aceptarlos
+// hacía que el bloque que la llevase solo pudiera comprobarse con un acta que una propuesta no trae, y paraba la red.)
+const TX_FIELDS = ['service', 'method', 'args', 'from', 'nonce', 'value', 'sig', 'blob'];
 /** ¿Lleva la operación algún campo que no es suyo? */
 export const extraFields = (tx) => Object.keys(tx).some((k) => !TX_FIELDS.includes(k));
 /** La operación, solo con sus campos (los demás no están firmados: se descartan al recibirla). */
