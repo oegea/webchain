@@ -97,7 +97,19 @@ console.log('Texto libre simplificado');
   assert.deepEqual((await shown('propose', { kind: 'hide', data: data('é","targets":[]') }))[4],
     ['Data', '{"category":"fraud","reason":"e\\",\\"targets\\":[]","targets":[{"id":"shop","kind":"name"}]}']);
   assert.equal((await shown('propose', { kind: 'hide', data: data('Sells "fake" tickets') }))[3][0], 'Data');
-  ok('una declaración y el motivo de una propuesta, en cualquier idioma: texto simplificado, tras una pantalla que lo dice');
+  assert.deepEqual((await shown('propose', { kind: 'token', data: { name: 'Céntimo «nuevo»', symbol: 'CTM' } })).slice(3, 5),
+    [['Simplified', NOTICE], ['Data', '{"name":"Centimo \\"nuevo\\"","symbol":"CTM"}']]);
+  const rec = 'd' + '0'.repeat(24);
+  for (const kind of ['hide', 'unhide', 'erase']) {
+    const targets = (a, b) => [{ kind: 'record', id: rec, key: a }, { kind: 'name', id: 'shop' }, { kind: 'record', id: rec, key: b }];
+    const got = await shown('propose', { kind, data: { targets: targets('canción/1', 'año\n"2"'), category: 'other', reason: 'Engaño' } });
+    assert.ok(isSimplified(got[3][0]), kind);
+    assert.equal(got.filter(([k]) => k.endsWith('Data')).map(([, x]) => x).join(''),
+      '{"category":"other","reason":"Engano","targets":[{"id":"' + rec + '","key":"cancion/1","kind":"record"},{"id":"shop","kind":"name"},{"id":"' + rec + '","key":"ano \\"2\\"","kind":"record"}]}');
+  }
+  assert.equal((await shown('propose', { kind: 'hide', data: { targets: [{ kind: 'record', id: rec, key: 'é"},{"id":"shop' }] } }))[4][1],
+    '{"targets":[{"id":"' + rec + '","key":"e\\"},{\\"id\\":\\"shop","kind":"record"}]}');
+  ok('una declaración; el motivo, el nombre del token y las claves de registro de una propuesta, en cualquier idioma: texto simplificado, tras una pantalla que lo dice');
 
   const refused = (method, args) => assert.equal(unreviewable(txBody('webchain-test', { service: 'root', method, args, from, nonce: 1 })), true, method + ' ' + JSON.stringify(args));
   refused('name_rent', { name: 'p\u0430ypal', days: 30 }); // «а» cirílica
@@ -110,7 +122,20 @@ console.log('Texto libre simplificado');
   refused('deploy', { codeHash: 'ab12', size: 1, service: 'señal' });
   refused('store_create', { services: ['sé'] });
   refused('propose', { kind: 'parámetros', data: 1 });
-  refused('propose', { kind: 'token', data: { name: 'Céntimo', symbol: 'CTM' } });
+  refused('propose', { kind: 'token', data: { name: 'Centimo', symbol: 'CÉN' } });
+  // Dentro de los datos de una propuesta, el texto libre es exactamente: reason; name si es de tipo token; y la
+  // clave (key) de cada objetivo si es hide, unhide o erase. Fuera de ahí, o en otro tipo, ASCII exacto.
+  refused('propose', { kind: 'params', data: { name: 'Céntimo' } });
+  refused('propose', { kind: 'hide', data: { name: 'Céntimo' } });
+  refused('propose', { kind: 'token', data: { name: ['Céntimo'], symbol: 'CTM' } });
+  refused('propose', { kind: 'token', data: { targets: [{ kind: 'record', id: rec, key: 'ñ' }] } });
+  refused('propose', { kind: 'halt', data: { targets: [{ kind: 'record', id: rec, key: 'ñ' }] } });
+  refused('propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'cançó' }] } });
+  refused('propose', { kind: 'hide', data: { targets: [{ kind: 'record', id: rec, key: ['ñ'] }] } });
+  refused('propose', { kind: 'hide', data: { targets: [[{ kind: 'record', id: rec, key: 'ñ' }]] } });
+  refused('propose', { kind: 'hide', data: { targets: { key: 'ñ' } } });
+  refused('propose', { kind: 'hide', data: { key: 'ñ' } });
+  refused('propose', { kind: 'hide', data: { other: [{ key: 'ñ' }] } });
   refused('propose', { kind: 'halt', data: { category: 'oth\u0435r', reason: 'x' } });
   refused('propose', { kind: 'hide', data: { targets: [{ reason: 'é' }] } });
   refused('propose', { kind: 'hide', data: { reason: ['é'] } });
@@ -141,6 +166,10 @@ console.log('Lo que construye la web encaja en la tabla');
     ['statement', { text: null }], ['statement', { text: 'Declaración del operador: este nodo opera desde Barcelona.\n\nAvisos: ¡escríbenos!', part: 1, parts: 2 }],
     ['vote', { id: 12, yes: true }], ['close', { id: 12 }],
     ['propose', { kind: 'params', data: { baseFee: 700 } }], ['propose', { kind: 'token', data: { name: 'Peseta', symbol: 'PTA' } }],
+    ['propose', { kind: 'token', data: { name: 'Céntimo de 円', symbol: 'CTM' } }],
+    ['propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'canción «nº 1» 😀' }], category: 'illegal', reason } }],
+    ['propose', { kind: 'hide', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'entrada/año' }], category: 'other', reason } }],
+    ['propose', { kind: 'unhide', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'entrada/año' }], category: 'other', reason } }],
     ['propose', { kind: 'upgrade', data: { codeHash: 'ab'.repeat(32), size: 2048 } }],
     ['propose', { kind: 'protocol', data: { version: 2, height: 1000, urgent: true } }], ['propose', { kind: 'protocol', data: { cancel: true } }],
     ['propose', { kind: 'halt', data: { category: 'other', reason } }], ['propose', { kind: 'halt_extend', data: { reason } }],

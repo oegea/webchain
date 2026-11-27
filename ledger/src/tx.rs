@@ -4,8 +4,9 @@
 //! (`txBody` in `src/crypto.js` of the webchain repository). [`Tx::parse`] validates it and
 //! [`Tx::describe`] turns it into the list of `name / value` screens shown on the device.
 //!
-//! Free text (a node statement, the reason of a proposal) has no effect on the rules of the
-//! network and may be written in any language: it is signed as it is and displayed simplified to
+//! Free text (a node statement; the reason of a proposal, the token name or the record keys it
+//! proposes) has no effect on the rules of the network before a vote and may be written in any
+//! language: it is signed as it is and displayed simplified to
 //! printable ASCII by [`Simplified`], after a screen that says so. Everything else an operation
 //! of the network carries must be printable ASCII, exactly as displayed.
 //!
@@ -87,9 +88,10 @@ enum Ty {
     FreeTextOrNull,
     /// Any JSON value written in printable ASCII, displayed as its raw text.
     Raw,
-    /// Like [`Ty::Raw`], except that the top-level string member `reason` of an object is free
-    /// text: it may hold any character and is displayed simplified inside the JSON text.
-    RawFreeReason,
+    /// The `data` of a proposal: like [`Ty::Raw`], except for the strings listed by
+    /// [`FreeSpans`], which are free text. They may hold any character and are displayed
+    /// simplified inside the JSON text.
+    ProposalData,
 }
 
 struct Arg {
@@ -239,7 +241,7 @@ static OPS: &[Op] = &[
         "Propose",
         &[
             req("kind", "Type", Ty::Text),
-            req("data", "Data", Ty::RawFreeReason),
+            req("data", "Data", Ty::ProposalData),
         ],
     ),
     op(
@@ -460,14 +462,148 @@ impl Iterator for Simplified<'_> {
     }
 }
 
-/// The top-level string member `reason` of a JSON object, if `v` is one that has it.
-fn reason_of<'a>(v: &Value<'a>) -> Option<Value<'a>> {
-    if v.kind != Kind::Object {
-        return None;
+/// Where the `data` of a proposal may hold free text, given the `kind` of the proposal.
+///
+/// A proposal does nothing until the stake votes it, and voters see the real data: its free text
+/// can be shown simplified. Exactly these strings, and nothing else in the data:
+///
+/// * `reason`, at the top level, for every kind (why something is to be hidden, erased, halted);
+/// * `name`, at the top level, for the kind `token` (the displayed name of the token);
+/// * `key` of each object of the top-level array `targets`, for the kinds `hide`, `unhide` and
+///   `erase` (the key of a record of an app, which the app chooses).
+#[derive(Clone, Copy)]
+struct FreeIn {
+    name: bool,
+    keys: bool,
+}
+
+fn free_in(args: &[u8]) -> FreeIn {
+    let kind = find(args, "kind").and_then(|k| k.plain_str());
+    FreeIn {
+        name: kind == Some("token"),
+        keys: matches!(kind, Some("hide" | "unhide" | "erase")),
     }
-    json::members(v.raw)
-        .find(|(k, m)| *k == b"reason" && m.kind == Kind::String)
-        .map(|(_, m)| m)
+}
+
+/// The free-text strings of the `data` of a proposal, in the order they are written: for each,
+/// the byte range of the string value, quotes included, inside the JSON text of `data`.
+#[derive(Clone)]
+struct FreeSpans<'a> {
+    data: &'a [u8],
+    free: FreeIn,
+    /// The members of `data` still to be looked at (none when `data` is not an object).
+    top: Option<json::Members<'a>>,
+    /// The array `targets` being walked, and the position of its next element.
+    targets: Option<(&'a [u8], usize)>,
+}
+
+impl<'a> FreeSpans<'a> {
+    fn new(data: &Value<'a>, free: FreeIn) -> FreeSpans<'a> {
+        FreeSpans {
+            data: data.raw,
+            free,
+            top: (data.kind == Kind::Object).then(|| json::members(data.raw)),
+            targets: None,
+        }
+    }
+
+    /// `v` is a value inside `data`: its position there.
+    fn span(&self, v: &Value) -> (usize, usize) {
+        let start = v.raw.as_ptr() as usize - self.data.as_ptr() as usize;
+        (start, start + v.raw.len())
+    }
+}
+
+impl Iterator for FreeSpans<'_> {
+    type Item = (usize, usize);
+
+    fn next(&mut self) -> Option<(usize, usize)> {
+        loop {
+            if let Some((array, pos)) = self.targets {
+                if array[pos] == b']' {
+                    self.targets = None;
+                    continue;
+                }
+                let pos = if array[pos] == b',' { pos + 1 } else { pos };
+                let target = Value::at(&array[pos..]);
+                self.targets = Some((array, pos + target.raw.len()));
+                if target.kind == Kind::Object {
+                    let key = json::members(target.raw)
+                        .find(|(k, m)| *k == b"key" && m.kind == Kind::String);
+                    if let Some((_, key)) = key {
+                        return Some(self.span(&key));
+                    }
+                }
+                continue;
+            }
+            let (key, v) = self.top.as_mut()?.next()?;
+            match key {
+                b"reason" if v.kind == Kind::String => return Some(self.span(&v)),
+                b"name" if self.free.name && v.kind == Kind::String => {
+                    return Some(self.span(&v))
+                }
+                b"targets" if self.free.keys && v.kind == Kind::Array => {
+                    self.targets = Some((v.raw, 1));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// The JSON text of the `data` of a proposal as it is displayed: every free-text string is
+/// replaced by its simplified form, written as a JSON string (its `"` and `\\` escaped). The
+/// result is the canonical JSON of the same data with those strings simplified, so that nothing
+/// in one of them can pass for another member. A string that needs no simplification comes out
+/// as it is written.
+#[derive(Clone)]
+struct Spliced<'a> {
+    data: &'a [u8],
+    pos: usize,
+    spans: FreeSpans<'a>,
+    /// The next free string, not yet reached.
+    span: Option<(usize, usize)>,
+    /// The free string being written.
+    text: Option<Simplified<'a>>,
+}
+
+impl<'a> Spliced<'a> {
+    fn new(data: &Value<'a>, free: FreeIn) -> Spliced<'a> {
+        let mut spans = FreeSpans::new(data, free);
+        let span = spans.next();
+        Spliced {
+            data: data.raw,
+            pos: 0,
+            spans,
+            span,
+            text: None,
+        }
+    }
+}
+
+impl Iterator for Spliced<'_> {
+    type Item = u8;
+
+    fn next(&mut self) -> Option<u8> {
+        if let Some(text) = &mut self.text {
+            if let Some(b) = text.next() {
+                return Some(b);
+            }
+            self.text = None;
+            return Some(b'"');
+        }
+        if let Some((start, end)) = self.span {
+            if self.pos == start {
+                self.text = Some(Simplified::new(&self.data[start + 1..end - 1], true));
+                self.pos = end;
+                self.span = self.spans.next();
+                return Some(b'"');
+            }
+        }
+        let b = *self.data.get(self.pos)?;
+        self.pos += 1;
+        Some(b)
+    }
 }
 
 /// Whether `s` is a webchain address: `w` and 64 lowercase hex digits.
@@ -514,28 +650,30 @@ fn find<'a>(object: &'a [u8], key: &str) -> Option<Value<'a>> {
         .map(|(_, v)| v)
 }
 
-fn type_matches(ty: Ty, v: &Value) -> bool {
+/// Whether `v` is a valid argument of type `ty`. `args` is the object it belongs to: what is
+/// free text in the data of a proposal depends on the kind of proposal.
+fn type_matches(ty: Ty, v: &Value, args: &[u8]) -> bool {
     match ty {
         Ty::Wallet => v.plain_str().is_some_and(is_wallet),
         Ty::Amount => v.uint().is_some_and(|n| n > 0),
         Ty::Uint => v.uint().is_some(),
         Ty::Bool => v.boolean().is_some(),
         Ty::Text => v.plain_str().is_some_and(|s| !s.is_empty()),
-        Ty::TextOrNull => v.kind == Kind::Null || type_matches(Ty::Text, v),
+        Ty::TextOrNull => v.kind == Kind::Null || type_matches(Ty::Text, v, args),
         Ty::FreeTextOrNull => {
             v.kind == Kind::Null || v.string_body().is_some_and(|s| !s.is_empty())
         }
         Ty::Raw => json::is_printable(v.raw),
-        Ty::RawFreeReason => {
-            if reason_of(v).is_none() {
-                return json::is_printable(v.raw);
+        Ty::ProposalData => {
+            // Everything but the free-text strings must be printable: keys and other values.
+            let mut pos = 0;
+            for (start, end) in FreeSpans::new(v, free_in(args)) {
+                if !json::is_printable(&v.raw[pos..start]) {
+                    return false;
+                }
+                pos = end;
             }
-            // Everything but the value of `reason` must be printable: every key, `reason`
-            // included (it is, being that word), and every other value.
-            json::members(v.raw).all(|(k, m)| {
-                json::is_printable(k)
-                    && ((k == b"reason" && m.kind == Kind::String) || json::is_printable(m.raw))
-            })
+            json::is_printable(&v.raw[pos..])
         }
     }
 }
@@ -597,30 +735,16 @@ fn emit_free(sink: &mut impl Sink, label: &str, body: &[u8]) -> bool {
         && emit_bytes(sink, label, Simplified::new(body, false))
 }
 
-/// Sends a [`Ty::RawFreeReason`] value: its JSON text, in which the value of `reason` is
-/// replaced, when it cannot be displayed as it is, by its simplified form written as a JSON
-/// string. What is displayed is then the canonical JSON of the same value with a simplified
-/// reason, and nothing in a reason can pass for another member.
-fn emit_raw_free_reason(sink: &mut impl Sink, label: &str, v: &Value) -> bool {
-    let reason = reason_of(v).filter(|r| Simplified::changes(r.string_body().unwrap_or(b"")));
-    let Some(reason) = reason else {
+/// Sends the `data` of a proposal ([`Ty::ProposalData`]): its JSON text, with its free text
+/// simplified ([`Spliced`]) and announced by the notice screen when that changes anything.
+fn emit_proposal_data(sink: &mut impl Sink, label: &str, v: &Value, args: &[u8]) -> bool {
+    let free = free_in(args);
+    let changed = FreeSpans::new(v, free)
+        .any(|(start, end)| Simplified::changes(&v.raw[start + 1..end - 1]));
+    if !changed {
         return emit(sink, label, raw_str(v));
-    };
-    // `reason.raw` is a part of `v.raw`: split the text around it.
-    let start = reason.raw.as_ptr() as usize - v.raw.as_ptr() as usize;
-    let end = start + reason.raw.len();
-    let (Some(before), Some(after)) = (v.raw.get(..start), v.raw.get(end..)) else {
-        return false;
-    };
-    let quote = core::iter::once(b'"');
-    let text = before
-        .iter()
-        .copied()
-        .chain(quote.clone())
-        .chain(Simplified::new(reason.string_body().unwrap_or(b""), true))
-        .chain(quote)
-        .chain(after.iter().copied());
-    notice_simplified(sink) && emit_bytes(sink, label, text)
+    }
+    notice_simplified(sink) && emit_bytes(sink, label, Spliced::new(v, free))
 }
 
 fn push_uint(out: &mut String, n: u64) {
@@ -754,7 +878,7 @@ impl<'a> Tx<'a> {
             let Some(arg) = op.args.iter().find(|a| a.key.as_bytes() == key) else {
                 return false;
             };
-            if !type_matches(arg.ty, &v) {
+            if !type_matches(arg.ty, &v, self.args.raw) {
                 return false;
             }
         }
@@ -829,7 +953,7 @@ impl<'a> Tx<'a> {
                         emit_free(sink, arg.label, v.string_body().unwrap_or(b""))
                     }
                     Ty::Uint | Ty::Raw => emit(sink, arg.label, raw_str(&v)),
-                    Ty::RawFreeReason => emit_raw_free_reason(sink, arg.label, &v),
+                    Ty::ProposalData => emit_proposal_data(sink, arg.label, &v, self.args.raw),
                 },
             };
             if !ok {

@@ -1,6 +1,6 @@
 [package]
 name = "webchain"
-version = "0.1.2"
+version = "0.1.3"
 authors = ["webchain"]
 license = "Apache-2.0"
 edition = "2021"

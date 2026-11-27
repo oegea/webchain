@@ -453,6 +453,7 @@ pub fn skip_value(buf: &[u8], pos: usize) -> usize {
 }
 
 /// Iterator over the members of a validated object: `(key body, value)`.
+#[derive(Clone)]
 pub struct Members<'a> {
     buf: &'a [u8],
     pos: usize,

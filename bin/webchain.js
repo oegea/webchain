@@ -165,7 +165,7 @@ if (!cmd || flags.help) {
   const founder = keep(file('wallets', 'founder.json'), newWallet);
   const symbolFlag = typeof flags.symbol === 'string' ? flags.symbol.toUpperCase() : undefined;
   if (symbolFlag && !/^[A-Z0-9]{2,8}$/.test(symbolFlag)) die(t('err.bad_token'));
-  const SUPPLY = String(flags.supply ?? '100000000'), STAKE = String(flags.stake ?? '60000000');
+  const SUPPLY = String(flags.supply ?? '100000000'), STAKE = String(flags.stake ?? DEFAULT_PARAMS.minStake / K.UNIT); // por defecto, lo justo para que el primer nodo valide
   if (units(SUPPLY) <= units(STAKE)) die(t('cli.bad_value', { what: '--supply', value: SUPPLY }));
   await saveWallet(file('node.json'), node);
   await saveWallet(file('wallets', 'founder.json'), founder);

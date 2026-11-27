@@ -273,8 +273,12 @@ A new network is born with **100,000,000 tokens**:
 
 | | Default | Why |
 | --- | --- | --- |
-| Staked on the first node | **60,000,000** | Stake is what decides. Nobody can reach 1/3 without receiving 30 million. |
-| Free in the founder wallet | **40,000,000** | To publish, to hand out, and to fund future validators. |
+| Staked on the first node | **10,000** | The minimum for a node to validate: just enough for the network to produce blocks. |
+| Free in the founder wallet | **99,990,000** | Everything else. **You** decide how much to stake, from which wallet, and what to hand out. |
+
+The network is born with almost nothing staked on purpose: the founder key lives in a file on a server, and stake
+is what governs. Stake the real amount yourself right after creation, from a wallet you keep safer — ideally a
+hardware wallet (see [Using a Ledger](#using-a-ledger-unofficial-app)) — **before giving tokens to anyone**.
 
 Change them at creation with `webchain init --supply <total> --stake <staked>`. They cannot be changed afterwards
 (new tokens only come from staking yield, 3 % a year by default; a share of every fee is burned).
@@ -331,7 +335,7 @@ revoked: that is the point.
 
 | Share | Tokens | For | How |
 | --- | --- | --- | --- |
-| 60 % | 60,000,000 | **Founder**, staked on the first node | Already there at birth. The starting majority. Lock it in yearly tranches (below). |
+| 60 % | 60,000,000 | **Founder**, staked on the first node | You stake it right after creation (below). The starting majority. Lock it in yearly tranches. |
 | 20 % | 20,000,000 | **Initial validators**, at most 5 % each | *Must stay staked* on their own nodes, released in tranches over several years. Part now, the rest once they have proved reliable. |
 | 10 % | 10,000,000 | **Foundation reserve**, a safety net | In a separate "foundation" wallet, *non-transferable* for years. Nobody can spend it early — you included. |
 | 5 % | 5,000,000 | **Later validators** | For people who join after the start. Smaller amounts than the initial ones, same pattern. |
@@ -345,7 +349,7 @@ own 60 % — choose that moment on purpose.
 
 **Locking the founder's own stake**
 
-The founder can also tie their own hands: lock the 60 million as *must stay staked* until a date. It is the
+Whoever holds the founder's share can also tie their own hands: lock the 60 million as *must stay staked* until a date. It is the
 strongest signal you can give — anyone can check on the ledger that those tokens cannot be withdrawn or sold, and
 nobody can undo it. It keeps validating, voting and earning yield.
 
@@ -359,22 +363,31 @@ Keep in mind:
 - Locking does not reduce your voting power; it guarantees you will not sell or withdraw.
 - Yield is not locked: at the default 3 % a year, 60 million staked produce about 1.8 million free tokens a year.
 
-**The simple way: start with a low stake and lock the rest yourself, before giving anything to anyone.** Nobody
-else has tokens until the founder hands them out, so the network can be born with just enough stake to validate
-(the minimum is 10,000) and the founder can stake the rest immediately, already locked in dated tranches:
+**Right after creating the network: stake your share yourself, before giving anything to anyone.** Nobody else has
+tokens until the founder hands them out, so there is no risk in the network being born with just the minimum
+staked — as long as this is the first thing you do. Two ways:
+
+*From a hardware wallet (recommended).* Add a Ledger account in the web, then send it the tokens already staked and
+locked in dated tranches. The Ledger account accepts each one from the web (*Wallets* shows the pending offers):
 
 ```sh
-webchain init --stake 10000                       # 100 million tokens, almost all free in the founder wallet
+webchain init                                     # 100 million tokens; 10,000 staked, the rest free in the founder wallet
 webchain start
-# right away, before any other transfer: 60 million into stake, 20 million expiring each year
-webchain grant <founder-address> 20000000 --days 365  --stake --on node
-webchain grant <founder-address> 20000000 --days 730  --stake --on node
-webchain grant <founder-address> 20000000 --days 1095 --stake --on node
+# right away, before any other transfer: 60 million into stake for your Ledger account, 20 million expiring each year
+webchain grant <your-ledger-address> 20000000 --days 365  --stake --on node
+webchain grant <your-ledger-address> 20000000 --days 730  --stake --on node
+webchain grant <your-ledger-address> 20000000 --days 1095 --stake --on node
 ```
 
-Sending to yourself with a restriction takes effect at once (there is nobody to accept it). From that moment the
-ledger shows 60 million staked that cannot be withdrawn before each date. **Do this first.** With a low stake and
-tokens already given away, whoever received more than you have staked could stake it and outvote you.
+From then on that stake votes, validates and earns yield, and can only be moved with the device. To stake without a
+lock instead, send the tokens (`webchain transfer <your-ledger-address> <amount>`) and stake them from the web.
+
+*From the founder wallet itself.* Same commands with `<founder-address>`: sending to yourself with a restriction
+takes effect at once (there is nobody to accept it).
+
+Either way, from that moment the ledger shows 60 million staked that cannot be withdrawn before each date. **Do this
+first.** With a low stake and tokens already given away, whoever received more than you have staked could stake it
+and outvote you.
 
 If the network already exists with its initial stake unlocked, the only way is the long one: withdraw a slice
 (`webchain unstake node <amount>`), wait the unstaking period (7 days by default, during which that slice does not

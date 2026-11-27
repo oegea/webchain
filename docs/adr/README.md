@@ -54,6 +54,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0044](0044-fronteras-y-tiempo-de-computo.md) | Fronteras de datos con medida de forma; el tiempo real como defensa de cada nodo | Vigente |
 | [0045](0045-adjuntos-conexiones-hora-y-reparacion.md) | Lo que viaja con una operación; conexiones; la hora de un bloque; reparación de un nodo en otra rama | Vigente |
 | [0046](0046-operar-el-nodo-e-instalar-en-el-ledger.md) | Parar un nodo, guardar sus claves e instalar la app del Ledger sin fiarse de lo que no puede demostrarse | Vigente |
+| [0047](0047-actualizacion-automatica-del-software.md) | El software del nodo se actualiza solo, desde el registro, por una cartera que el stake autoriza | Vigente |
 
 ## Cómo añadir uno
 

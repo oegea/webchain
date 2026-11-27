@@ -511,8 +511,9 @@ try {
   log('wallet fundadora, sus movimientos: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1, 5).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
 
   // 10b · Legal y retirada de contenido (con la wallet fundadora, que tiene stake)
-  await p.go(BASE + '/#/legal'); await p.until(`document.querySelectorAll('.legal .doc').length === 10 && document.querySelector('.legal .tip')`, 'página legal'); await p.shot('P01-legal');
-  log('legal: ' + (await p.ev(`[...document.querySelectorAll('.legal .doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' | ' + (await p.text('.legal .tip span')).replace(/\s+/g, ' '));
+  await p.go(BASE + '/#/legal'); await p.until(`document.querySelectorAll('.legal .doc').length === 10`, 'página legal'); await p.shot('P01-legal');
+  log('legal: ' + (await p.ev(`[...document.querySelectorAll('.legal .doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)));
+  if (await p.ev(`!!document.querySelector('.legal .tip')`)) throw new Error('la página legal vuelve a resumir cuánto stake tiene la wallet fundadora');
   if (/no soy abogad/i.test(await p.text('.legal'))) throw new Error('la página legal usa una expresión vetada');
   await p.go(BASE + '/#/app/' + club); await p.until(`document.querySelector('[data-act=report]')`, 'ficha del club');
   await p.click('[data-act=report]'); await p.dlgTitle('Pedir que se retire'); await p.shot('P02-pedir-retirada');

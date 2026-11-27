@@ -232,7 +232,7 @@ export const isSimplified = (title) => title === SIMPLIFIED[0];
 // Tipos: wallet, amount, uint, bool, text (ASCII exacto), textnull, raw (JSON en ASCII), y los dos de texto libre:
 //   freenull   texto en cualquier idioma, o null: se enseña simplificado. Solo para texto que las reglas guardan
 //              sin mirarlo; nunca para algo que comparan, buscan o ejecutan (un nombre, un dominio, una dirección);
-//   rawreason  como raw, salvo que el miembro `reason` de primer nivel, si es un texto, es texto libre.
+//   proposal   los datos de una propuesta: como raw, salvo los textos libres que enumera `mapFree`.
 const NODE_AMOUNT = [['node', 'Node', 'wallet', false, 'Own node'], ['amount', 'Amount', 'amount', true]];
 export const OPS = {
   transfer: ['Send', [['to', 'To', 'wallet', true], ['amount', 'Amount', 'amount', true]]],
@@ -249,7 +249,7 @@ export const OPS = {
   stake_locked: ['Stake locked', [['node', 'Node', 'wallet', true], ['amount', 'Amount', 'amount', true]]],
   vote: ['Vote', [['id', 'Proposal', 'uint', true], ['yes', 'Vote', 'bool', true]]],
   close: ['Close proposal', [['id', 'Proposal', 'uint', true]]],
-  propose: ['Propose', [['kind', 'Type', 'text', true], ['data', 'Data', 'rawreason', true]]],
+  propose: ['Propose', [['kind', 'Type', 'text', true], ['data', 'Data', 'proposal', true]]],
   name_rent: ['Rent name', [['name', 'Name', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false]]],
   domain_rent: ['Rent domain', [['domain', 'Domain', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false], ['target', 'Target', 'textnull', false]]],
   deploy: ['Deploy app', [['codeHash', 'Code hash', 'text', true], ['size', 'Size (bytes)', 'uint', true], ['service', 'Service', 'text', false]]],
@@ -261,17 +261,34 @@ export const OPS = {
   domain_check: ['Check domain', [['domain', 'Domain', 'text', true], ['wallet', 'Wallet', 'wallet', false, 'Own wallet']]],
   store_create: ['Create data store', [['services', 'Services', 'raw', true]]],
 };
-/** El texto libre de un valor `rawreason`: su miembro `reason` de primer nivel, si el valor es un objeto y eso un texto. */
-const hasReason = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.reason === 'string';
-const fits = (type, v) => ({
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/**
+ * Los datos de una propuesta de tipo `kind`, con cada texto libre pasado por `f` (misma lista que `FreeSpans` de
+ * ledger/src/tx.rs). Una propuesta no hace nada hasta que la vota el stake, y quien vota ve el dato real: su texto
+ * libre puede enseñarse simplificado. Exactamente estos textos, y nada más de los datos:
+ *   · `reason`, en el primer nivel, en cualquier tipo de propuesta (el motivo);
+ *   · `name`, en el primer nivel, en el tipo `token` (el nombre visible del token);
+ *   · `key` de cada objeto de la lista `targets` del primer nivel, en `hide`, `unhide` y `erase` (la clave de un
+ *     registro de una app, que elige la app).
+ */
+function mapFree(kind, data, f) {
+  if (!isObject(data)) return data;
+  const out = { ...data };
+  if (typeof data.reason === 'string') out.reason = f(data.reason);
+  if (kind === 'token' && typeof data.name === 'string') out.name = f(data.name);
+  if (['hide', 'unhide', 'erase'].includes(kind) && Array.isArray(data.targets)) {
+    out.targets = data.targets.map((t) => (isObject(t) && typeof t.key === 'string' ? { ...t, key: f(t.key) } : t));
+  }
+  return out;
+}
+/** ¿Encaja `v` en el tipo `type`? `args` son los argumentos a los que pertenece (el texto libre de una propuesta depende de su tipo). */
+const fits = (type, v, args) => ({
   wallet: () => isWallet(v), amount: () => isUint(v) && v > 0, uint: () => isUint(v), bool: () => typeof v === 'boolean',
   text: () => label(v), textnull: () => v === null || label(v),
   freenull: () => v === null || (typeof v === 'string' && v !== ''),
   raw: () => printable(canonical(v)),
-  // Todo imprimible menos el valor de `reason`: cada clave (también esa) y cada uno de los demás valores.
-  rawreason: () => (hasReason(v)
-    ? Object.keys(v).filter((k) => v[k] !== undefined).every((k) => printable(JSON.stringify(k)) && (k === 'reason' || printable(canonical(v[k]))))
-    : printable(canonical(v))),
+  // Todo imprimible menos los textos libres: las claves y los demás valores.
+  proposal: () => printable(canonical(mapFree(args.kind, v, () => ''))),
 }[type]());
 
 // Una sola presentación por efecto y lista cerrada (rondas 15A y 16; las mismas reglas que `is_root`, `root_op`,
@@ -288,7 +305,7 @@ function fitsOp(body, op) {
   const a = body.args;
   if (body.value !== undefined || !a || typeof a !== 'object' || Array.isArray(a)) return false;
   const keys = Object.keys(a).filter((k) => a[k] !== undefined);
-  for (const k of keys) { const arg = op[1].find((x) => x[0] === k); if (!arg || !fits(arg[2], a[k])) return false; }
+  for (const k of keys) { const arg = op[1].find((x) => x[0] === k); if (!arg || !fits(arg[2], a[k], a)) return false; }
   if (op[1].some((x) => x[3] && !keys.includes(x[0]))) return false;
   if (op[2] === 'grant' && (a.stake === true) !== keys.includes('node')) return false;
   return true;
@@ -356,11 +373,12 @@ export async function review(chain, tx) {
       if (type === 'amount') emit(title, deviceAmount(v));
       else if (type === 'bool') emit(title, v ? 'Yes' : 'No');
       else if (type === 'raw') emit(title, canonical(v));
-      else if (type === 'rawreason') {
-        // El JSON tal como se firma; si el motivo no se puede dibujar, el mismo JSON con el motivo simplificado.
-        const changed = hasReason(v) && simplify(v.reason) !== v.reason;
-        if (changed) fields.push(SIMPLIFIED);
-        emit(title, canonical(changed ? { ...v, reason: simplify(v.reason) } : v));
+      else if (type === 'proposal') {
+        // El JSON tal como se firma; si algún texto libre no se puede dibujar, el JSON canónico de los mismos datos
+        // con esos textos simplificados (sus comillas y barras siguen escapadas: no pueden fingir otro miembro).
+        const shown = canonical(mapFree(a.kind, v, simplify));
+        if (shown !== canonical(v)) fields.push(SIMPLIFIED);
+        emit(title, shown);
       } else if (v === null) emit(title, 'None');
       else if (type === 'freenull') { if (simplify(v) !== v) fields.push(SIMPLIFIED); emit(title, simplify(v)); }
       else emit(title, String(v));

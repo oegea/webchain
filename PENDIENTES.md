@@ -36,10 +36,12 @@ al que también se conecta la herramienta oficial de Ledger.
 - Stax y Flex (pantalla táctil) no están soportados; el Nano X no admite apps no oficiales.
 - **La firma a ciegas** sigue disponible para apps de terceros con texto no ASCII, sin un ajuste que la habilite.
   Para las operaciones de la propia red ya no existe: o vista legible, o no se firma.
-- Con un Ledger se firma todo lo que la web deja hacer, con dos excepciones deliberadas, ambas en propuestas de
-  gobierno: un **nombre de token** con caracteres no ASCII, y la **clave de un registro** no ASCII en una propuesta de
-  retirada. Son datos con efecto (se verían distintos de lo que se firma) y no se simplifican. El texto libre sin
-  efecto (declaración de nodo, motivo de una propuesta) se enseña simplificado, con una pantalla que lo avisa.
+- Con un Ledger se firma todo lo que la web deja hacer (`test/ledger-tabla.js` lo comprueba forma a forma). El texto
+  que la pantalla no puede dibujar se enseña simplificado, tras una pantalla que lo avisa, en dos clases de sitio: el
+  texto libre sin efecto (declaración de nodo, motivo de una propuesta) y, solo dentro de una propuesta, el nombre del
+  token y la clave de un registro (tienen efecto, pero no antes de que 2/3 lo voten viendo el dato real). Fuera de una
+  propuesta, nombres, dominios y direcciones siguen exigiéndose exactos. Único límite: una red cuyo identificador no
+  sea ASCII no puede usarse con el Ledger.
 - El fuzz diferencial aparato↔web (2,4 millones de mensajes, 0 discrepancias) no está en el repositorio: se pasa a
   mano. Lo permanente es `test/ledger-tabla.js` (tablas iguales) y `test/ledger-emulador.mjs` (pantallas iguales).
 - Dos pestañas con el mismo Ledger abierto pueden cruzarse respuestas (acabaría en firma inválida, no indebida). Sin probar.

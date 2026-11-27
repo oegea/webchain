@@ -17,7 +17,8 @@
 //     es válida;
 //   · cada tipo de operación: las pantallas que anuncia la web son las del aparato, títulos incluidos (un valor
 //     largo sale por partes con el número delante: «1/3 Args (raw)»; un `data: null` se anuncia «null»);
-//   · texto libre (una declaración con tildes, emoji y saltos de línea; el motivo de una retirada): la web anuncia
+//   · texto libre (una declaración con tildes, emoji y saltos de línea; el motivo de una retirada, el nombre del
+//     token y las claves de registro de una propuesta): la web anuncia
 //     el texto simplificado que enseña el aparato, tras la pantalla «Simplified» que lo avisa, con una línea que lo explica, y la
 //     firma vale sobre el texto original;
 //   · una operación del root que no está en la tabla, no encaja en su vista o lleva un nombre que no es ASCII exacto
@@ -224,6 +225,8 @@ async function main() {
     ['root', 'statement', { text: 'áéíóúñçüß… '.repeat(60) }],                         // simplificado y por partes
     ['root', 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'visitas' }], category: 'fraud', reason: 'Suplantación de «Tienda»:\nengaña a quien paga' } }],
     ['root', 'propose', { kind: 'halt_extend', data: { reason: 'Sigue el fallo: hace falta más tiempo. Motivo «técnico», con comillas " y barra \\.' } }],
+    ['root', 'propose', { kind: 'token', data: { name: 'Céntimo «nuevo» 円', symbol: 'CTM' } }],                // nombre del token: simplificado
+    ['root', 'propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'canción/1' }, { kind: 'record', id: 'd' + '0'.repeat(24), key: 'é"},{"id":"x' }], category: 'illegal', reason: 'Engaño' } }], // claves de registro: simplificadas
     ['root', 'name_point', { name: 'visitas', target: service }],
     ['root', 'name_auto', { name: 'visitas', auto: false }],
     ['root', 'domain_point', { domain: 'miweb.test', target: null }],
@@ -281,7 +284,8 @@ async function main() {
     ['transfer', { to: other, amount: 1000000 }, 'un pago adjunto', 5],
     ['name_rent', { name: 'p\u0430ypal', days: 30 }, 'un nombre con una «а» cirílica'],
     ['domain_rent', { domain: 'año.test', days: 30 }, 'un dominio con eñe'],
-    ['propose', { kind: 'token', data: { name: 'Céntimo', symbol: 'CTM' } }, 'datos de propuesta con tilde fuera del motivo'],
+    ['propose', { kind: 'token', data: { name: 'Centimo', symbol: 'CÉN' } }, 'datos de propuesta con tilde fuera del texto libre'],
+    ['propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'cançó' }], category: 'other', reason: 'x' } }, 'un objetivo de retirada con un nombre no ASCII'],
     ['report', { a: {}, b: {} }, 'un método que firman los nodos, fuera de la tabla'],
     ['metodo_futuro', { nota: 'ñ' }, 'un método que no está en la tabla, con texto no ASCII'],
     ['restake', { from: nodeAddr, to: other }, 'restake sin importe'],

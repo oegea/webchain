@@ -300,7 +300,7 @@ mod tests {
             ("deploy", r#"{"codeHash":"ab12","service":"señal","size":1}"#),
             ("propose", r#"{"data":{"text":"€"},"kind":"params"}"#),
             ("propose", r#"{"data":1,"kind":"parámetros"}"#),
-            ("propose", r#"{"data":{"name":"Céntimo","symbol":"CTM"},"kind":"token"}"#),
+            ("propose", r#"{"data":{"name":"Centimo","symbol":"CÉN"},"kind":"token"}"#),
             ("store_create", r#"{"services":["sé"]}"#),
             ("name_point", r#"{"name":"shop","target":"sé"}"#),
         ] {
@@ -486,6 +486,78 @@ mod tests {
         assert_eq!(parts[0].0, "1/3 Data");
         let joined: String = parts.iter().map(|(_, v)| v.as_str()).collect();
         assert_eq!(joined, data(&"n".repeat(600)));
+    }
+
+    #[test]
+    fn the_token_name_and_the_record_keys_of_a_proposal_are_shown_simplified_and_nothing_else() {
+        let propose = |kind: &str, data: &str| body("root", "propose", &format!(r#"{{"data":{data},"kind":"{kind}"}}"#), None);
+        // The displayed name of the token.
+        let s = screens(&propose("token", r#"{"name":"Céntimo «nuevo»","symbol":"CTM"}"#));
+        assert_eq!(
+            s,
+            pairs(&[
+                ("Network", "webchain-test"),
+                ("Operation", "Propose"),
+                ("Type", "token"),
+                (SIMPLIFIED_TITLE, SIMPLIFIED_NOTICE),
+                ("Data", r#"{"name":"Centimo \"nuevo\"","symbol":"CTM"}"#),
+                ("Nonce", "7"),
+            ])
+        );
+        let s = screens(&propose("token", r#"{"name":"Peseta","symbol":"PTA"}"#));
+        assert_eq!(s[3], ("Data".into(), r#"{"name":"Peseta","symbol":"PTA"}"#.into()));
+        // The keys of the records to hide, unhide or erase, together with the reason.
+        let rec = "d000000000000000000000000";
+        for kind in ["hide", "unhide", "erase"] {
+            let data = format!(
+                r#"{{"category":"other","reason":"Engaño","targets":[{{"id":"{rec}","key":"canción/1","kind":"record"}},{{"id":"shop","kind":"name"}},{{"id":"{rec}","key":"ok","kind":"record"}},{{"id":"{rec}","key":"año\n\"2\"","kind":"record"}}]}}"#
+            );
+            let s = screens(&propose(kind, &data));
+            assert_eq!(s[3].0, SIMPLIFIED_TITLE, "{kind}");
+            let shown: String = s.iter().filter(|(n, _)| n.ends_with("Data")).map(|(_, v)| v.as_str()).collect();
+            // The signed data with its free text simplified, and nothing else changed.
+            let expected = data
+                .replace("Engaño", "Engano")
+                .replace("canción", "cancion")
+                .replace(r#"año\n\"2\""#, r#"ano \"2\""#);
+            assert_ne!(expected, data);
+            assert_eq!(shown, expected, "{kind}");
+        }
+        // A key cannot pass for another member or another target: its quotes stay escaped.
+        let s = screens(&propose("hide", &format!(r#"{{"targets":[{{"id":"{rec}","key":"é\"}},{{\"id\":\"shop","kind":"record"}}]}}"#)));
+        assert_eq!(s[4].1, format!(r#"{{"targets":[{{"id":"{rec}","key":"e\"}},{{\"id\":\"shop","kind":"record"}}]}}"#));
+        // Many targets: the displayed text is still the same data, split in parts.
+        let many: Vec<String> = (0..40).map(|i| format!(r#"{{"id":"{rec}","key":"ñ{i}","kind":"record"}}"#)).collect();
+        let s = screens(&propose("erase", &format!(r#"{{"targets":[{}]}}"#, many.join(","))));
+        let joined: String = s.iter().filter(|(n, _)| n.ends_with(" Data")).map(|(_, v)| v.as_str()).collect();
+        assert_eq!(joined, format!(r#"{{"targets":[{}]}}"#, many.join(",")).replace('ñ', "n"));
+
+        // Exactly there. Anywhere else, and for any other kind, the data must be printable ASCII.
+        for (kind, data) in [
+            ("params", r#"{"name":"Céntimo"}"#.to_string()),
+            ("hide", r#"{"name":"Céntimo"}"#.to_string()),
+            ("token", r#"{"name":"Centimo","symbol":"CÉN"}"#.to_string()),
+            ("token", r#"{"name":["Céntimo"],"symbol":"CTM"}"#.to_string()),
+            ("token", r#"{"name":{"name":"Céntimo"},"symbol":"CTM"}"#.to_string()),
+            ("token", format!(r#"{{"targets":[{{"id":"{rec}","key":"ñ","kind":"record"}}]}}"#)),
+            ("halt", format!(r#"{{"targets":[{{"id":"{rec}","key":"ñ","kind":"record"}}]}}"#)),
+            ("hide", r#"{"targets":[{"id":"cançó","kind":"name"}]}"#.to_string()),
+            ("hide", r#"{"targets":[{"id":"shop","kind":"nóm"}]}"#.to_string()),
+            ("hide", r#"{"targets":[{"id":"shop","key":["ñ"],"kind":"record"}]}"#.to_string()),
+            ("hide", r#"{"targets":[{"id":"shop","key":{"key":"ñ"},"kind":"record"}]}"#.to_string()),
+            ("hide", r#"{"targets":[[{"id":"shop","key":"ñ","kind":"record"}]]}"#.to_string()),
+            ("hide", r#"{"targets":["ñ"]}"#.to_string()),
+            ("hide", r#"{"targets":{"key":"ñ"}}"#.to_string()),
+            ("hide", r#"{"key":"ñ"}"#.to_string()),
+            ("hide", r#"{"other":[{"key":"ñ"}]}"#.to_string()),
+            ("hide", r#"{"targets":[{"kéy":"x"}]}"#.to_string()),
+            ("erase", r#"{"category":"otró","targets":[]}"#.to_string()),
+        ] {
+            refused(&propose(kind, &data));
+        }
+        // Outside proposals nothing changes: a name or a domain acts at once, and must be exact.
+        refused(&body("root", "name_rent", r#"{"days":30,"name":"céntimo"}"#, None));
+        refused(&body("root", "domain_rent", r#"{"days":30,"domain":"año.example"}"#, None));
     }
 
     #[test]

@@ -18,7 +18,8 @@ showing them on its screen.
 * One presentation per effect, and a closed list: an operation of the network (`root`) is either
   shown with its readable view, in full, or **not signed at all**. It is never shown raw and
   never signed blind (see "Limits").
-* Free text (a node statement, the reason of a proposal) can be written in any language: the
+* Free text (a node statement; the reason, token name and record keys of a proposal) can be
+  written in any language: the
   original text is signed, and the device shows it simplified to what its screen can draw (no
   accents, `?` for what has no equivalent), after a screen titled `Simplified` that says so.
 * It refuses to sign anything that is not the exact canonical JSON of a webchain operation sent
@@ -35,7 +36,7 @@ the node they are connected to. The device shows the **identifier** before insta
 
 | Version | Device | Identifier (shown by the device) | SHA-256 of `webchain.apdu` |
 | --- | --- | --- | --- |
-| 0.1.2 | Nano S Plus (API level 27) | `8f9f695700f485800dc00f14d296d7bccd6b1cd0d3048cf27898c46a4c063c75` | `1ca3adb803a3debb6c862e78eafa096167bd0ede88d314b3a96ca75ba528d969` |
+| 0.1.3 | Nano S Plus (API level 27) | `8a9737f3ab4fb299a4c4079eab343329824e88493bf11d054fbe6e13122d64c6` | `aad3559db80a3444f64b58ad8081630dcec5a7667cbf6e84672f83484c0826b0` |
 
 `test/ledger-instalador.js` fails if this table and `root/ledger-app/app.json` disagree.
 
@@ -242,11 +243,12 @@ is unchanged.
   * `grant` with `stake: false` and a `node` (send it without `node`);
   * any operation with an argument the table does not list, or with an attached payment;
   * an operation whose name, domain, service, proposal type or proposal data (other than its
-    `reason`) is not printable ASCII: for instance a `token` proposal naming the token with an
-    accent, or a request to hide a record whose key has one. Also any operation on a network
-    whose name (`chain`) is not printable ASCII.
-* **Free text is shown simplified.** The text of a node `statement` and the `reason` of a
-  proposal are signed as written, in any language, and displayed without what the screen cannot
+    free text) is not printable ASCII: for instance a `name_rent` of a name with an accent,
+    which the network refuses too. Also any operation on a network whose name (`chain`) is not
+    printable ASCII.
+* **Free text is shown simplified.** The text of a node `statement` and, in a proposal, its
+  `reason`, the `name` of the token it proposes and the `key` of the records it asks to hide or
+  erase (a proposal does nothing until it is voted) are signed as written, in any language, and displayed without what the screen cannot
   draw: `á` as `a`, `ñ` as `n`, a line break as a space, an emoji or a Chinese character as `?`
   (the full table is in PROTOCOL.md). A screen titled `Simplified` comes first and says so. Two
   texts that differ only in what is simplified away look the same on

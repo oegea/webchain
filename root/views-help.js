@@ -60,19 +60,16 @@ export const views = {
       </div>`)}`;
   },
 
-  // Qué es el proyecto, qué no es, quién está detrás y cómo está repartido su gobierno hoy.
+  // Qué es el proyecto, qué no es y quién está detrás.
   async about() {
     const S = st.S;
-    let byFounder = 0;
-    for (const each of Object.values((await node.api('stake')).stakers)) byFounder += each[S.founder] ?? 0;
     const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
     return html`
       <h1>${t('about.title')}</h1><p class="lead">${t('about.lead')}</p>
       ${sec(1, t('about.what'), html`<p>${t('about.what.1')}</p><p>${t('about.what.2')}</p>`)}
       ${sec(2, t('about.not'), li('about.not', 3))}
       ${sec(3, t('about.token'), li('about.token', 3))}
-      ${sec(4, t('about.who'), html`<p>${th('about.who.1', { author })}</p><p>${t('about.who.2')}</p><p>${t('about.who.3')}</p>
-        <div class="card tip">${icon('users')}<span><b>${t('about.now')}.</b> ${t('about.now.text', { pct: pct(byFounder, S.supply.staked), n: num(S.validators.length) })}</span><a class="btn" href="#/network">${t('network.tab.validators')}</a></div>`)}
+      ${sec(4, t('about.who'), html`<p>${th('about.who.1', { author })}</p><p>${t('about.who.2')}</p><p>${t('about.who.3')}</p>`)}
       ${sec(5, t('about.join'), html`<p>${t('about.join.text')}</p>
         <div class="cta"><a class="btn primary" href="${REPO}/issues" target="_blank" rel="noopener">${t('about.join.cta')}</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">${t('about.code')}</a></div>`)}
       ${sec(6, t('about.notice'), html`<div class="card"><p class="hint" style="margin:0">${t('about.notice.text')}</p></div>`)}`;
@@ -82,9 +79,6 @@ export const views = {
   // qué no se tolera y cómo se retira contenido. Es parte del servicio root: solo cambia por votación.
   async legal() {
     const S = st.S;
-    let byFounder = 0;
-    for (const each of Object.values((await node.api('stake')).stakers)) byFounder += each[S.founder] ?? 0;
-    const share = S.supply.staked ? byFounder / S.supply.staked : 0;
     const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
     const cite = (key) => html`<p class="cite">${t(key)}</p>`;
     const toc = ['what', 'who', 'token', 'trade', 'use', 'takedown', 'resp', 'data', 'warranty', 'changes'];
@@ -130,7 +124,6 @@ export const views = {
       <section class="doc" id="legal-resp"><h2><span class="n">7</span>${t('legal.resp.title')}</h2>
         <h3>${t('legal.resp.a.title')}</h3>${ps('legal.resp.a', 3, { author })}
         <h3>${t('legal.resp.b.title')}</h3>${ps('legal.resp.b', 4, { author })}
-        <div class="card tip">${icon('users')}<span><b>${t('legal.resp.now')}</b> ${t(share * 3 > 2 ? 'legal.resp.now.yes' : 'legal.resp.now.no', { pct: pct(byFounder, S.supply.staked) })}</span><a class="btn" href="#/network">${t('network.tab.validators')}</a></div>
         <h3>${t('legal.resp.c.title')}</h3>${ps('legal.resp.c', 2)}</section>
 
       <section class="doc" id="legal-data"><h2><span class="n">8</span>${t('legal.data.title')}</h2><p>${t('legal.gdpr.0')}</p>

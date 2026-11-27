@@ -124,7 +124,7 @@ test('the emulator is on the home screen', async () => {
 });
 
 test('GET_VERSION', async () => {
-  assert.equal(await ledger.getVersion(t), '0.1.2');
+  assert.equal(await ledger.getVersion(t), '0.1.3');
 });
 
 test('GET_ADDRESS gives the same addresses as the web wallet (root/hd.js) for accounts 0, 1 and 5', async () => {
@@ -321,7 +321,13 @@ test('a root operation holding non-ASCII text anywhere but in free text is refus
   await expectNoSignature(0, op('deploy', { codeHash: 'ab12', size: 1, service: 'señal' }), 0x6a80);
   await expectNoSignature(0, op('store_create', { services: ['sé'] }), 0x6a80);
   await expectNoSignature(0, op('propose', { kind: 'params', data: { text: '€' } }), 0x6a80);
-  await expectNoSignature(0, op('propose', { kind: 'token', data: { name: 'Céntimo', symbol: 'CTM' } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'token', data: { name: 'Centimo', symbol: 'CÉN' } }), 0x6a80);
+  // Free text in the data of a proposal is exactly: reason; name for a token; the key of each target to hide, unhide or erase.
+  await expectNoSignature(0, op('propose', { kind: 'params', data: { name: 'Céntimo' } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'halt', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'ñ' }] } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'cançó' }] } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'hide', data: { targets: [[{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'ñ' }]] } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'hide', data: { key: 'ñ' } }), 0x6a80);
   await expectNoSignature(0, op('propose', { kind: 'halt', data: { category: 'oth\u0435r', reason: 'x' } }), 0x6a80);
   await expectNoSignature(0, op('propose', { kind: 'hide', data: { targets: [{ reason: 'é' }] } }), 0x6a80); // "reason" is free at the top level only
   await expectNoSignature(0, op('withdraw', {}, { chain: 'red-ñ' }), 0x6a80);
@@ -374,6 +380,27 @@ test('a proposal to hide content with a reason written with accents is signed: a
   const ascii = { ...data, reason: 'Sells fake tickets' };
   const a = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'unhide', data: ascii }, nonce: 10 });
   assert.deepEqual(a.fields.slice(3), [['Data', canonical(ascii)], ['Nonce', '10']]);
+});
+
+test('a proposal naming the token with accents, and one to erase records whose keys have them, are signed: name and keys are shown simplified inside the data', async () => {
+  const token = { name: 'Céntimo «nuevo»', symbol: 'CTM' };
+  let r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'token', data: token }, nonce: 10 });
+  assert.equal(r.signed.args.data.name, token.name);
+  assert.deepEqual(r.fields.map(([k, v]) => [k, strip(v)]), [['Network', CHAIN], ['Operation', 'Propose'], ['Type', 'token'], [SIMPLIFIED[0], strip(SIMPLIFIED[1])],
+    ['Data', strip(canonical({ name: 'Centimo "nuevo"', symbol: 'CTM' }))], ['Nonce', '10']]);
+  const rec = 'd' + '0'.repeat(24);
+  const targets = (a, b) => [{ kind: 'record', id: rec, key: a }, { kind: 'service', id: APP }, { kind: 'record', id: rec, key: b }];
+  const data = { targets: targets('canción/1', 'é"},{"id":"shop'), category: 'illegal', reason: 'Engaño' };
+  r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'erase', data }, nonce: 10 });
+  assert.deepEqual(r.signed.args.data, data);
+  assert.deepEqual([r.fields[3][0], r.fields.at(-1)], [SIMPLIFIED[0], ['Nonce', '10']]);
+  // What is displayed is the canonical JSON of the same data with those texts simplified: a key cannot pass for another target.
+  const shown = r.fields.slice(4, -1);
+  assert.ok(shown.every(([k], i) => k === (shown.length === 1 ? 'Data' : `${i + 1}/${shown.length} Data`)), JSON.stringify(shown.map(([k]) => k)));
+  assert.equal(strip(shown.map(([, v]) => v).join('')), strip(canonical({ ...data, targets: targets('cancion/1', 'e"},{"id":"shop'), reason: 'Engano' })));
+  // ASCII name and keys: no notice, the JSON exactly as signed.
+  r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'token', data: { name: 'Peseta', symbol: 'PTA' } }, nonce: 10 });
+  assert.deepEqual(r.fields.slice(3), [['Data', canonical({ name: 'Peseta', symbol: 'PTA' })], ['Nonce', '10']]);
 });
 
 test('names, domains and data stores: point, auto-renew, check and create have a readable view', async () => {
@@ -480,7 +507,7 @@ test('protocol errors: class, instruction, parameters, lengths, sequence', async
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7b])), '0xb007', 'continuation without a first chunk');
   // Any other command in the middle of a message abandons it.
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
-  assert.equal(await ledger.getVersion(t), '0.1.2');
+  assert.equal(await ledger.getVersion(t), '0.1.3');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7d])), '0xb007', 'continuation after another command');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
   assert.equal(hexSw(await raw([0xe0, 0x09, 0, 0, 0])), '0x6d00');
