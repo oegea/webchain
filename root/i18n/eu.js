@@ -1910,4 +1910,5 @@ Dena, nodoak abiaraztea izan ezik, nodoaren webetik ere egin daiteke.`,
   'stake.claimed': 'Kobratuta: {amount}',
   'err.upgrade_pending': 'sarea stake-datuak formatu berrira pasatzen ari da: saiatu berriro minutu batzuk barru',
   'cli.upgrade_needs_protocol': 'Sareak oraindik ez du aplikatzen nukleoaren arauen {version}. bertsioa, eta root honek behar du. Lehenik: webchain propose protocol {version} <blokea>. Indarrean dagoenean, errepikatu agindu hau.',
+  'err.too_slow': 'app horrek luzeegi jo du nodo honetan eta bere eragiketek minutu batzuk itxarongo dute; zurea bada, murriztu eragiketa bakoitzak egiten duen lana',
 };

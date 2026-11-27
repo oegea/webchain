@@ -1,7 +1,7 @@
 // Núcleo: estado de la red y transición de estado. Es la parte mínima que no vive en el servicio root:
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
-import { sha256, canonical, verify, verifyTx, txHash, tooDeep } from './crypto.js';
+import { sha256, canonical, verify, verifyTx, txHash, tooDeep, jsonSize, extraFields } from './crypto.js';
 import { parseBlob } from './blobs.js';
 import { runLogic } from './vm.js';
 
@@ -57,6 +57,7 @@ export class Kernel {
   constructor(genesis, from = null) {
     // Copia de un núcleo en marcha (ver fork): comparte lo inmutable y duplica el estado.
     if (from) { Object.assign(this, from); this.kv = new Map(from.kv); this.blobs = new Map(from.blobs); this.prio = new Map(from.prio); this.valIdx = new Set(from.valIdx); this.stkIdx = new Map([...from.stkIdx].map(([n, s]) => [n, new Set(s)])); return; }
+    this.slowApps = new Map(); // app → hasta cuándo este nodo no propone operaciones suyas (defensa local, no regla de la red)
     this.sigOk = new Set(); // huellas de operaciones cuya firma ya se comprobó (la huella incluye la firma)
     this.genesis = genesis;
     this.chain = genesis.chain;
@@ -261,7 +262,7 @@ export class Kernel {
 
   // ── Ejecución ─────────────────────────────────────────────────────────────
 
-  #call(read, { service, method, args, ctx, gasLimit, system, list }) {
+  #call(read, { service, method, args, ctx, gasLimit, system, list, hard, budgetMs }) {
     const none = (error) => ({ ok: false, error, gas: 0, writes: new Map(), events: [] });
     const raw = read(`${ROOT}/svc:${service}`);
     if (raw === undefined) return none('no_service');
@@ -273,6 +274,7 @@ export class Kernel {
     if (!code) return none('no_logic');
     return runLogic({
       code, method, args, read, list, gasLimit, system, stores: svc.stores,
+      hard: !!hard && service !== ROOT, budgetMs: service !== ROOT ? budgetMs : 0,
       ctx: { value: 0, ...ctx, service, owner: svc.owner, store: svc.stores[0], stores: svc.stores },
     });
   }
@@ -313,7 +315,9 @@ export class Kernel {
    * operación, las recompensas emitidas y los eventos del mantenimiento.
    * strict=true (validar): cualquier tx inválida invalida el bloque. strict=false (proponer): se omite.
    */
-  #execute(block, txs, strict) {
+  // budgetMs: tiempo real máximo por operación de app. Solo al proponer y al votar una propuesta; nunca al aplicar
+  // un bloque ya decidido (sincronizar, recargar), donde el resultado tiene que ser el mismo en todos los nodos.
+  #execute(block, txs, strict, budgetMs = 0) {
     const W = new Map();
     this.need = false; // se activa si la ejecución toca un contenido borrado: entonces no vale re-ejecutar
     const read = (k) => {
@@ -396,10 +400,13 @@ export class Kernel {
     for (const tx of txs) {
       try {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
-        // Desde la versión 3, una operación con argumentos anidados sin medida no es válida.
-        if (protocol >= 3 && tooDeep(tx.args, K.MAX_DEPTH)) throw invalid('bad_tx');
+        // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
+        // firmados), no es válida.
+        if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1))) throw invalid('bad_tx');
+        // Al proponer, este nodo no incluye operaciones de una app que acaba de resultar demasiado lenta aquí.
+        if (!strict && (this.slowApps.get(tx.service) ?? 0) > Date.now()) throw invalid('too_slow');
         const hash = txHash(tx);
-        if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw invalid('tx_too_big');
+        if (jsonSize({ ...tx, blob: undefined }) > K.MAX_TX_BYTES) throw invalid('tx_too_big');
         if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === ROOT)) throw invalid('bad_tx');
         if (!this.sigOk.has(hash) && !verifyTx(this.chain, tx)) throw invalid('bad_signature');
         const nonce = getJ(`k/nonce:${tx.from}`) ?? 0;
@@ -434,7 +441,12 @@ export class Kernel {
         }
         const r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+        if (r.slow) {
+          this.slowApps.set(tx.service, Date.now() + K.SLOW_APP_MS);
+          if (strict) throw new Error('la propuesta lleva una operación demasiado lenta'); // este nodo no la vota
+          throw invalid('too_slow'); // al proponer: no entra en el bloque
+        }
         if (r.ok && protocol >= 3 && tooDeep([r.result, r.events], K.MAX_DEPTH + 2)) { r.ok = false; r.error = 'value_too_big'; r.writes = new Map(); r.events = []; delete r.result; }
         if (r.ok) {
           for (const [k, v] of paid) W.set(k, v);
@@ -520,7 +532,7 @@ export class Kernel {
       picked.push(tx);
     }
     const block = { chain: this.chain, height: this.height + 1, prev: this.lastHash, time: Math.max(now, this.time + 1), proposer, lastCommit: this.lastCommit };
-    const exec = this.#execute(block, picked, false);
+    const exec = this.#execute(block, picked, false, K.SLOW_TX_MS);
     block.txs = exec.included;
     block.results = exec.results;
     block.hash = blockHash(block);
@@ -528,7 +540,7 @@ export class Kernel {
   }
 
   /** Valida un bloque re-ejecutándolo. Lanza si no es exactamente lo que este nodo habría calculado. */
-  validate(block, { checkTime = true, fx } = {}) {
+  validate(block, { checkTime = true, fx, budgetMs = 0 } = {}) {
     if (!block || block.chain !== this.chain) throw new Error('bloque de otra red');
     if (block.height !== this.height + 1 || block.prev !== this.lastHash) throw new Error('el bloque no encadena');
     if (!Number.isSafeInteger(block.time) || block.time <= this.time) throw new Error('hora de bloque inválida');
@@ -547,7 +559,7 @@ export class Kernel {
     // contenido borrado, o lee uno, se recurre a su acta.
     if (block.txs.every((t) => !t.erased && !t.blobHash)) {
       try {
-        const exec = this.#execute(block, block.txs, true);
+        const exec = this.#execute(block, block.txs, true, budgetMs);
         if (exec.results !== block.results) throw new Error('el resultado de ejecutar el bloque no coincide');
         return exec;
       } catch (e) { if (!e.needRecord) throw e; }

@@ -368,3 +368,33 @@ las versiones 1, 2 y 3, y comprueba el tamaño del acta.
 entra o sale el dato. Pregunta de control tras cada arreglo: *¿por cuántos caminos llega este dato aquí, y los he
 cubierto todos con una sola comprobación en su origen?* Y en las pruebas: para cada límite, probar el camino de
 éxito **y** el de error.
+
+### Ronda 6 · dos formas de parar la red gratis: otra rama sin cubrir, y el cómputo que no medía
+
+Sexto agente nuevo, con el encargo de enumerar todas las fronteras por las que entra un dato ajeno.
+
+**A1 (crítico): un campo desconocido en una operación.** Tras dos rondas poniendo medida de forma a campos
+concretos (argumentos; resultado; detalle de error), quedaba uno: cualquier campo que la operación no tiene por qué
+llevar (`tx.cualquiercosa`). No va firmado, pero viajaba en la cola y entraba en el bloque propuesto. Con 6.600
+listas anidadas en 13 KB, la función que *mide el tamaño* de la operación agotaba la pila dentro del consenso: la
+red se quedaba clavada, sin coste para el atacante.
+*Qué falló:* es la tercera vez del mismo fallo. Seguí arreglando campos en vez de la frontera.
+*Corrección:* ahora sí en la frontera. Todo JSON externo se lee por una única función que mide el anidamiento
+sobre el texto antes de interpretarlo; los campos que no son de una operación se descartan al recibirla (y desde
+la versión 3 la invalidan); medir un dato ya no puede agotar la pila.
+
+**A2 (crítico): el cómputo no medía el tiempo.** El contador cuenta instrucciones del intérprete, y una sola
+instrucción puede recorrer megas dentro del motor. Una operación de 250 unidades (0,00035 tokens) costaba 25
+segundos de CPU a cada nodo; con una sola, la red dejaba de confirmar.
+*Qué falló:* di por acotada la familia «el cómputo como arma» tras bajar el tramo de corte, midiendo solo bucles
+del intérprete. No medí nunca el tiempo real del peor caso por unidad de cómputo.
+*Corrección (ADR 0044):* el tiempo real pasa a ser una defensa de cada nodo (no propone ni vota operaciones
+lentas; la app queda apartada un rato), y en la versión 3 las búsquedas en texto se cobran por tamaño y las apps
+tienen 1 MB de memoria. Medido: de 25–50 s a un corte en 0,3–2,6 s, y la red sigue confirmando bajo el ataque.
+*Límite que queda, dicho con claridad:* no hay cota determinista del tiempo de una operación ya decidida; solo un
+validador puede aprovecharlo, y pierde su turno. La solución completa es medir dentro del motor.
+
+**Cómo puede repetirse.** (1) Un mismo fallo que aparece dos veces en sitios distintos ya no es un fallo: es una
+frontera sin control, y hay que buscar la puerta, no la siguiente ventana. (2) Cualquier recurso que se limita por
+una medida indirecta (instrucciones por tiempo, bytes por forma, elementos por bytes) hay que medirlo también
+directamente, en el peor caso, con un atacante que elige la peor relación entre ambas.

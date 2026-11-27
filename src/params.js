@@ -17,6 +17,17 @@ export const K = {
 
   // Intérprete de lógica
   VM_MEMORY: 32 * 1024 * 1024,
+  // Desde la versión 3, para las apps (no para el root): menos memoria, porque el contador de cómputo cuenta
+  // instrucciones y una sola instrucción puede trabajar sobre todo lo que quepa en memoria.
+  VM_MEMORY_APP: 1024 * 1024,
+  NATIVE_UNIT: 1024, // una unidad de cómputo por cada tantos caracteres recorridos por una búsqueda nativa en texto
+  // No es una regla de la red, sino una defensa de cada nodo al PROPONER: una operación de una app que tarda más
+  // que esto no entra en su bloque, y esa app queda apartada un rato en este nodo.
+  SLOW_TX_MS: 250,
+  // Al votar la propuesta de otro: diez veces más margen, para que un nodo más lento no rechace bloques honrados.
+  // Quien propone un bloque con una operación así de lenta pierde su turno, no detiene a los demás.
+  SLOW_VOTE_MS: 2500,
+  SLOW_APP_MS: 10 * 60_000,
   VM_STACK: 256 * 1024,
   // Por cada tramo de CPU del intérprete (unas 3.000 instrucciones, ~0,7 ms). Una operación normal consume un solo
   // tramo. Con 10 unidades por tramo, el límite de 5.000 permitía a una operación ocupar la CPU de todos los

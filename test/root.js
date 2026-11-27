@@ -1014,6 +1014,62 @@ console.log('\n▸ Cesión con condiciones');
 }
 
 console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
+// Una operación con un campo que no es suyo (no va firmado): desde la versión 3 no es válida; antes se tolera, pero
+// por anidado que venga no puede hacer fallar al núcleo.
+{
+  let junk = 1;
+  for (let i = 0; i < 10_000; i++) junk = [junk]; // 20 KB: cabe en el tamaño máximo de una operación
+  for (const protocol of [2, 3]) {
+    const { k, founder, node } = net({ protocol });
+    const tx = { ...signTx('test', { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 }, nonce: 1 }, founder), junk };
+    const { block, exec } = k.build([tx], node.address, k.time + 1000);
+    assert.deepEqual([exec.receipts.length, exec.rejected.length], protocol >= 3 ? [0, 1] : [1, 0], 'versión ' + protocol);
+    k.validate(block, { checkTime: false });
+  }
+  ok('un campo desconocido en una operación ni entra en un bloque (versión 3) ni hace fallar al núcleo');
+}
+
+// El contador de cómputo cuenta instrucciones, y una sola instrucción puede hacer mucho trabajo dentro del motor.
+// Versión 3: las búsquedas en texto se cobran por su tamaño y las apps tienen menos memoria. Y en cualquier versión,
+// como defensa de cada nodo: una operación que tarda demasiado no entra en el bloque que propone, ni vota la
+// propuesta de otro que la lleve; al aplicar un bloque ya decidido no hay reloj, para que todos calculen lo mismo.
+{
+  const { k, founder, node, call } = net({ protocol: 3 });
+  const src = `export function search({ n }) { const s = 'a'.repeat(n); const t = 'a'.repeat(n >> 1) + 'b'; return s.indexOf(t); }
+export function text() { const s = 'uno,dos,tres'.repeat(50); return [s.split(',').length, s.includes('tres'), s.replace('uno', 'x').length, s.indexOf('dos'), 'ab'.startsWith('a')]; }
+export function fill({ n }) { const a = new Uint8Array(n); let x = 0; for (;;) { a.fill(x++ & 255); } }
+export function mem() { return 'a'.repeat(3_000_000).length; }`;
+  const zip = Buffer.from(zipSync({ 'logic.js': strToU8(src), 'index.html': strToU8('<!doctype html>x') }));
+  const svc = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') }).result.service;
+  const usual = call(founder, 'text', {}, { service: svc });
+  assert.deepEqual([usual.result, usual.gas < 600], [[101, true, 598, 4, true], true], 'el uso normal de texto apenas cuesta: ' + usual.gas);
+  let t0 = performance.now();
+  const q = call(founder, 'search', { n: 400_000 }, { service: svc });
+  assert.deepEqual([q.error, performance.now() - t0 < 500], ['out_of_gas', true], 'una búsqueda cuadrática se cobra antes de hacerla');
+  assert.equal(call(founder, 'mem', {}, { service: svc }).ok, false, 'memoria de app acotada');
+  // Al proponer: la operación lenta no entra, y la app queda apartada un rato en este nodo.
+  t0 = performance.now();
+  assert.equal(call(founder, 'fill', { n: 500_000 }, { service: svc }).error, 'not_included');
+  assert.ok(performance.now() - t0 < 2000 && k.slowApps.get(svc) > Date.now(), 'cortada en ' + Math.round(performance.now() - t0) + ' ms');
+  assert.equal(call(founder, 'text', {}, { service: svc }).error, 'not_included', 'apartada');
+  assert.equal(call(founder, 'transfer', { to: node.address, amount: 1 }).ok, true, 'lo demás sigue');
+  k.slowApps.clear();
+  // Un proponente que la incluye de todos modos: quien vota su propuesta la rechaza a tiempo; ya decidido el
+  // bloque, se aplica sin reloj y con el mismo resultado para todos.
+  const { K: KK } = await import('../src/params.js');
+  const saved = KK.SLOW_TX_MS;
+  KK.SLOW_TX_MS = 60_000;
+  const tx = signTx('test', { service: svc, method: 'fill', args: { n: 500_000 }, nonce: 6 }, founder);
+  const { block, exec } = k.build([tx], node.address, k.time + 1000);
+  KK.SLOW_TX_MS = saved;
+  assert.deepEqual([exec.receipts.length, exec.receipts[0]?.error], [1, 'out_of_gas']);
+  t0 = performance.now();
+  assert.throws(() => k.validate(block, { checkTime: false, budgetMs: 100 }), /demasiado lenta/);
+  assert.ok(performance.now() - t0 < 1000);
+  assert.equal(k.validate(block, { checkTime: false }).results, exec.results, 'sin reloj: mismo resultado');
+  ok('búsquedas en texto cobradas por tamaño y memoria acotada (versión 3); una operación lenta no entra en el bloque propio ni se vota la ajena');
+}
+
 // Lo que una app deja en el recibo de una operación (resultado, o detalle del error) tiene medida de tamaño y de
 // forma. Un detalle de error con miles de niveles pasaba la validación y tumbaba a todos los nodos al guardar el bloque.
 {

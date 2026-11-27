@@ -44,6 +44,20 @@ export function exportsOf(code) {
   return new Set([...code.matchAll(/^export\s+function\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
 }
 
+// Versión 3, apps: las funciones de búsqueda en texto cobran por el trabajo que van a hacer.
+const HARDEN = `(() => {
+  const charge = __charge;
+  for (const name of ['indexOf', 'lastIndexOf', 'includes', 'split', 'replace', 'replaceAll', 'search', 'match', 'matchAll', 'startsWith', 'endsWith', 'localeCompare', 'normalize']) {
+    const f = String.prototype[name];
+    if (typeof f !== 'function') continue;
+    Object.defineProperty(String.prototype, name, { writable: false, configurable: false, value: function (a, b) {
+      const n = typeof this === 'string' || this instanceof String ? this.length : 1;
+      charge(n, typeof a === 'string' ? a.length : 1);
+      return arguments.length > 1 ? f.call(this, a, b) : f.call(this, a);
+    } });
+  }
+})();`;
+
 // "codigo {json}" → { error, detail }. Un texto libre (una app que lanza su propio mensaje) se deja tal cual.
 function parseError(message) {
   const m = /^([a-z][a-z0-9_]*)(?: (\{.*\}))?$/s.exec(message);
@@ -56,7 +70,7 @@ function parseError(message) {
  * Ejecuta una operación de la lógica de un servicio.
  * read(clave) lee el estado; las escrituras y los eventos se devuelven sin aplicar.
  */
-export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false }) {
+export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false, budgetMs = 0 }) {
   const writes = new Map();
   const events = [];
   // ÚNICA salida del sandbox. Todo lo que una operación deja en su recibo (resultado, o código y detalle del error)
@@ -73,9 +87,13 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
   let gas = 0;
   const spend = (n) => { gas += n; if (gas > gasLimit) throw new Error('out_of_gas'); };
   const rt = QuickJS.newRuntime();
-  rt.setMemoryLimit(K.VM_MEMORY);
+  rt.setMemoryLimit(hard ? K.VM_MEMORY_APP : K.VM_MEMORY);
   rt.setMaxStackSize(K.VM_STACK);
-  rt.setInterruptHandler(() => { gas += K.GAS_TICK; return gas > gasLimit; }); // corte no capturable
+  // budgetMs: tiempo real máximo (solo al proponer; nunca al validar, donde el resultado debe ser idéntico en todos
+  // los nodos). El motor solo deja cortar entre tramos de instrucciones, así que el corte llega algo después.
+  const deadline = budgetMs > 0 ? performance.now() + budgetMs : 0;
+  let slow = false;
+  rt.setInterruptHandler(() => { gas += K.GAS_TICK; if (deadline && performance.now() > deadline) slow = true; return slow || gas > gasLimit; }); // corte no capturable
   const vm = rt.newContext();
   try {
     // Una app escribe solo en sus almacenes. Leer, puede leer además el almacén del root, que es el estado público
@@ -173,6 +191,12 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
       r.value.dispose();
       return v;
     };
+    if (hard) {
+      // Las búsquedas en texto las hace el motor de una vez, sin pasar por el contador, y su coste crece con el
+      // producto de los dos tamaños. Se cobran antes de hacerlas.
+      define('__charge', (a, b) => { spend(Math.ceil((Math.max(1, vm.getNumber(a)) * Math.max(1, vm.getNumber(b))) / K.NATIVE_UNIT)); return vm.undefined; });
+      evalOrThrow(HARDEN, 'harden.js');
+    }
     evalOrThrow(PRELUDE, 'prelude.js');
     evalOrThrow(code.replace(/^export\s+(?=function\s)/gm, ''), 'logic.js');
     const out = evalOrThrow(`__run(${method})`, 'call.js');
@@ -180,6 +204,7 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
     if (typeof out !== 'string' || out.length > K.MAX_RESULT) throw new Error('bad_result');
     return done(true, { result: JSON.parse(out) }, gas);
   } catch (e) {
+    if (slow) return { ...done(false, { error: 'too_slow' }, gas), slow: true };
     return done(false, parseError(String(e.message)), gas);
   } finally {
     try { vm.dispose(); rt.dispose(); } catch { /* el runtime se descarta igualmente */ }

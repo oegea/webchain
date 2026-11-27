@@ -1910,4 +1910,5 @@ Tot, tret d’engegar nodes, també es pot fer des de la web del node.`,
   'stake.claimed': 'Cobrat: {amount}',
   'err.upgrade_pending': 'la xarxa està passant les dades de stake al seu format nou: torna-ho a provar d\'aquí a uns minuts',
   'cli.upgrade_needs_protocol': 'La xarxa encara no aplica la versió {version} de les regles del nucli, i aquest root la necessita. Primer: webchain propose protocol {version} <bloc>. Quan sigui vigent, repeteix aquesta ordre.',
+  'err.too_slow': 'aquesta app acaba de trigar massa en aquest node i les seves operacions esperen uns minuts; si és teva, redueix la feina que fa cada operació',
 };

@@ -1911,4 +1911,5 @@ Todo, salvo arrancar nodos, se puede hacer también desde la web del nodo.`,
   'stake.claimed': 'Cobrado: {amount}',
   'err.upgrade_pending': 'la red está pasando los datos de stake a su formato nuevo: prueba de nuevo en unos minutos',
   'cli.upgrade_needs_protocol': 'La red aún no aplica la versión {version} de las reglas del núcleo, y este root la necesita. Primero: webchain propose protocol {version} <bloque>. Cuando esté en vigor, repite esta orden.',
+  'err.too_slow': 'esa app acaba de tardar demasiado en este nodo y sus operaciones esperan unos minutos; si es tuya, reduce el trabajo que hace cada operación',
 };

@@ -1911,4 +1911,5 @@ Todo, agás arrincar nodos, pódese facer tamén desde a web do nodo.`,
   'stake.claimed': 'Cobrado: {amount}',
   'err.upgrade_pending': 'a rede está a pasar os datos de stake ao seu formato novo: proba de novo nuns minutos',
   'cli.upgrade_needs_protocol': 'A rede aínda non aplica a versión {version} das regras do núcleo, e este root precísaa. Primeiro: webchain propose protocol {version} <bloque>. Cando estea en vigor, repite esta orde.',
+  'err.too_slow': 'esa app acaba de tardar de máis neste nodo e as súas operacións agardan uns minutos; se é túa, reduce o traballo que fai cada operación',
 };

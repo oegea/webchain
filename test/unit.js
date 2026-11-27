@@ -214,3 +214,18 @@ console.log('\n▸ Datos anidados sin medida');
   ok('la forma canónica de un dato no depende de cuánto esté anidado, y el anidamiento se mide sin recursión');
 }
 
+console.log('\n▸ JSON que viene de fuera');
+{
+  const { parseJson, cleanTx, extraFields, jsonSize } = await import('../src/crypto.js');
+  assert.deepEqual(parseJson('{"a":[1,{"b":"[[[[{{{{ \\" ]]]] \\\\"}]}', 3), { a: [1, { b: '[[[[{{{{ " ]]]] \\' }] }, 'los corchetes dentro de un texto no cuentan');
+  assert.throws(() => parseJson('{"a":[1,{"b":[]}]}', 3), /too_deep/);
+  assert.throws(() => parseJson('['.repeat(100_000) + ']'.repeat(100_000)), /too_deep/, 'se rechaza sin llegar a interpretarlo');
+  assert.throws(() => parseJson('{"a":'), SyntaxError);
+  const tx = { service: 'root', method: 'transfer', args: { a: 1 }, from: 'w1', nonce: 3, sig: 'x', junk: [[1]], __proto__x: 1 };
+  assert.deepEqual([extraFields(tx), Object.keys(cleanTx(tx)).sort(), cleanTx(tx).args, extraFields(cleanTx(tx))], [true, ['args', 'from', 'method', 'nonce', 'service', 'sig'], { a: 1 }, false]);
+  let deep = 1;
+  for (let i = 0; i < 100_000; i++) deep = [deep];
+  assert.equal(jsonSize({ x: deep }), 200_007, 'medir un dato no puede agotar la pila');
+  ok('todo JSON externo se lee con medida de anidamiento; los campos que no son de una operación se descartan');
+}
+

@@ -191,7 +191,7 @@ export class Consensus {
     const hash = p.block.hash;
     if (!this.checked.has(hash)) {
       try {
-        this.checked.set(hash, this.kernel.validate(p.block));
+        this.checked.set(hash, this.kernel.validate(p.block, { budgetMs: K.SLOW_VOTE_MS }));
       } catch (e) {
         this.log(`propuesta rechazada (altura ${this.h}, ronda ${p.round}): ${e.message}`);
         this.checked.set(hash, false);

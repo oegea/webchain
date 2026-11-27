@@ -11,7 +11,7 @@ import { K, RE } from './params.js';
 import { Kernel, blockHash, protectedKey, redactReceipt, redactTx } from './kernel.js';
 import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
-import { sha256, txHash, verifyTx, signTx, tooDeep } from './crypto.js';
+import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
 import { Book, BlobStore } from './book.js';
 import zlib from 'node:zlib';
 
@@ -84,7 +84,7 @@ async function fetchPublicJson(url, timeout = 3000, maxBytes = 256 * 1024) {
       const parts = [];
       let size = 0;
       res.on('data', (c) => { size += c.length; if (size > maxBytes) req.destroy(new Error('respuesta demasiado grande')); else parts.push(c); });
-      res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); } });
+      res.on('end', () => { try { resolve(parseJson(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); } });
       res.on('error', reject);
     });
     req.on('timeout', () => req.destroy(new Error('tiempo agotado')));
@@ -102,7 +102,7 @@ async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024)
   if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new Error('respuesta demasiado grande');
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > maxBytes) throw new Error('respuesta demasiado grande');
-  return JSON.parse(buf.toString('utf8'));
+  return parseJson(buf.toString('utf8'));
 }
 
 export async function startNode({ dir, log = console.log }) {
@@ -327,9 +327,11 @@ export async function startNode({ dir, log = console.log }) {
   let stakeCache = { height: -1, view: null };
   // ── Cola de operaciones ───────────────────────────────────────────────────
   function admit(tx) {
+    tx = cleanTx(tx); // los campos que no son de la operación no van firmados: no se guardan ni se difunden
     if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
     if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
-    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx'); // este nodo no admite ni difunde operaciones anidadas sin medida
+    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx');
+    if ((kernel.slowApps.get(tx.service) ?? 0) > Date.now()) throw fail(429, 'too_slow'); // esa app acaba de resultar demasiado lenta en este nodo // este nodo no admite ni difunde operaciones anidadas sin medida
     if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
     const hash = txHash(tx);
     if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
@@ -677,7 +679,7 @@ export async function startNode({ dir, log = console.log }) {
       const files = kernel.blobs.get(svc.codeHash)?.files;
       const raw = files?.get('app.json');
       if (raw && raw.length <= 4096) {
-        const j = JSON.parse(Buffer.from(raw).toString('utf8'));
+        const j = parseJson(Buffer.from(raw).toString('utf8'), 8);
         const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
         m.title = text(j.title, 40);
         m.description = text(j.description, 160);
@@ -718,7 +720,7 @@ export async function startNode({ dir, log = console.log }) {
     if (area === 'p2p') {
       if (a === 'genesis') return json(res, 200, kernel.genesis);
       if (a === 'hello' && req.method === 'POST') {
-        const body = JSON.parse((await readBody(req, 4096)).toString());
+        const body = parseJson((await readBody(req, 4096)).toString(), 8);
         if (typeof body.url === 'string') verifyPeer(body.url);
         return json(res, 200, { height: kernel.height, peers: [...peers, myUrl] });
       }
@@ -741,9 +743,9 @@ export async function startNode({ dir, log = console.log }) {
         const declared = Number(req.headers['content-length']);
         const cap = Number.isFinite(declared) && declared > 0 ? Math.min(declared, 32 * 1024 * 1024) : 256 * 1024;
         if (overBytes(req, cap)) return json(res, 429, { error: 'slow_down' });
-        const msg = JSON.parse((await readBody(req, cap)).toString());
+        const msg = parseJson((await readBody(req, cap)).toString());
         if (msg?.t === 'tx') {
-          try { if (admit(msg.tx).isNew) { gossip(msg); consensus.onTx(); } } catch { /* operación inválida: se ignora */ }
+          try { if (admit(msg.tx).isNew) { gossip({ t: 'tx', tx: cleanTx(msg.tx) }); consensus.onTx(); } } catch { /* operación inválida: se ignora */ }
         } else {
           let fresh = false;
           try { fresh = consensus.handle(msg); } catch { /* mensaje mal formado */ }
@@ -831,9 +833,9 @@ export async function startNode({ dir, log = console.log }) {
       return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null, ...(service && isHidden('service', service) ? { hidden: true } : {}) });
     }
     if (a === 'tx' && req.method === 'POST') {
-      const { tx } = JSON.parse((await readBody(req, 24 * 1024 * 1024)).toString()); // cabe una app de 16 MB, que es el máximo que admite el ajuste
+      const { tx } = parseJson((await readBody(req, 24 * 1024 * 1024)).toString()); // cabe una app de 16 MB, que es el máximo que admite el ajuste
       const { hash, isNew } = admit(tx);
-      if (isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
+      if (isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }); consensus.onTx(); }
       if (!index.txs.has(hash)) {
         await new Promise((resolve) => {
           push(waiters, hash, resolve);

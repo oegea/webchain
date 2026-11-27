@@ -1910,4 +1910,5 @@ Tutto, tranne avviare i nodi, si può fare anche dal sito del nodo.`,
   'stake.claimed': 'Riscosso: {amount}',
   'err.upgrade_pending': 'la rete sta passando i dati di stake al nuovo formato: riprova tra qualche minuto',
   'cli.upgrade_needs_protocol': 'La rete non applica ancora la versione {version} delle regole del nucleo, e questo root ne ha bisogno. Prima: webchain propose protocol {version} <blocco>. Quando sarà in vigore, ripeti questo comando.',
+  'err.too_slow': 'quella app ha appena impiegato troppo tempo su questo nodo e le sue operazioni attenderanno qualche minuto; se è tua, riduci il lavoro di ogni operazione',
 };

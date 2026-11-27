@@ -49,6 +49,34 @@ export function tooDeep(root, max) {
   return false;
 }
 
+/**
+ * Lee JSON que viene de fuera (una petición, la respuesta de otro nodo). Antes de interpretarlo comprueba, sobre el
+ * propio texto, que no anida listas u objetos más allá de `maxDepth`. TODO dato externo entra por aquí: así ningún
+ * `JSON.stringify` posterior (guardar un bloque, reenviarlo, medirlo) puede agotar la pila, lleve el dato en el
+ * campo que lo lleve.
+ */
+export function parseJson(text, maxDepth = 96) {
+  let depth = 0, inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (inString) { if (c === 92) i++; else if (c === 34) inString = false; continue; }
+    if (c === 34) inString = true;
+    else if (c === 91 || c === 123) { if (++depth > maxDepth) throw Object.assign(new Error('too_deep'), { status: 400, code: 'bad_request' }); }
+    else if (c === 93 || c === 125) depth--;
+  }
+  return JSON.parse(text);
+}
+/** JSON de un dato sin riesgo de agotar la pila (mismo texto que JSON.stringify para datos JSON, salvo el orden de claves si hay que recurrir a la forma sin recursión). */
+export function jsonSize(v) {
+  try { return JSON.stringify(v).length; } catch (e) { if (e instanceof RangeError) return canonical(v).length; throw e; }
+}
+// Los campos de una operación. Solo estos se firman; cualquier otro no forma parte de ella.
+const TX_FIELDS = ['service', 'method', 'args', 'from', 'nonce', 'value', 'sig', 'blob', 'hash', 'erased'];
+/** ¿Lleva la operación algún campo que no es suyo? */
+export const extraFields = (tx) => Object.keys(tx).some((k) => !TX_FIELDS.includes(k));
+/** La operación, solo con sus campos (los demás no están firmados: se descartan al recibirla). */
+export const cleanTx = (tx) => (tx && typeof tx === 'object' && !Array.isArray(tx) && extraFields(tx) ? Object.fromEntries(TX_FIELDS.filter((k) => tx[k] !== undefined).map((k) => [k, tx[k]])) : tx);
+
 const pubX = (address) => Buffer.from(address.slice(1), 'hex').toString('base64url');
 
 export function newWallet() {

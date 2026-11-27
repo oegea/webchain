@@ -1910,4 +1910,5 @@ export default {
   'stake.claimed': '受け取りました：{amount}',
   'err.upgrade_pending': 'ネットワークがステークのデータを新しい形式に移行中です。数分後にもう一度お試しください',
   'cli.upgrade_needs_protocol': 'ネットワークはまだカーネル規則のバージョン {version} を適用しておらず、この root にはそれが必要です。まず：webchain propose protocol {version} <ブロック>。有効になったら、このコマンドをもう一度実行してください。',
+  'err.too_slow': 'このアプリはこのノードで時間がかかりすぎたため、その操作は数分間待機します。あなたのアプリなら、各操作の処理量を減らしてください',
 };

@@ -1911,4 +1911,5 @@ export default {
   'stake.claimed': '已领取：{amount}',
   'err.upgrade_pending': '网络正在把质押数据转换为新格式：请几分钟后重试',
   'cli.upgrade_needs_protocol': '网络尚未采用内核规则的第 {version} 版，而此 root 需要它。请先执行：webchain propose protocol {version} <区块>。生效后再重复此命令。',
+  'err.too_slow': '该应用刚才在此节点上耗时过长，它的操作需等待几分钟；如果它是你的，请减少每次操作的工作量',
 };

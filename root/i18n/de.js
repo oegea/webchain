@@ -1910,4 +1910,5 @@ Alles außer dem Starten von Knoten geht auch über die Website des Knotens.`,
   'stake.claimed': 'Abgeholt: {amount}',
   'err.upgrade_pending': 'das Netzwerk überführt die Stake-Daten in das neue Format: versuche es in ein paar Minuten erneut',
   'cli.upgrade_needs_protocol': 'Das Netzwerk wendet Version {version} der Kernregeln noch nicht an, und dieses Root benötigt sie. Zuerst: webchain propose protocol {version} <Block>. Sobald sie gilt, wiederhole diesen Befehl.',
+  'err.too_slow': 'diese App hat auf diesem Knoten gerade zu lange gebraucht, ihre Vorgänge warten einige Minuten; wenn sie dir gehört, verringere die Arbeit pro Vorgang',
 };

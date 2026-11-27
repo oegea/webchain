@@ -1910,4 +1910,5 @@ Tout, sauf démarrer des nœuds, peut aussi se faire depuis le site du nœud.`,
   'stake.claimed': 'Perçu : {amount}',
   'err.upgrade_pending': 'le réseau transfère les données de stake vers son nouveau format : réessayez dans quelques minutes',
   'cli.upgrade_needs_protocol': 'Le réseau n\'applique pas encore la version {version} des règles du noyau, et ce root en a besoin. D\'abord : webchain propose protocol {version} <bloc>. Une fois en vigueur, répétez cette commande.',
+  'err.too_slow': 'cette app vient de prendre trop de temps sur ce nœud et ses opérations attendront quelques minutes ; si elle est à vous, réduisez le travail de chaque opération',
 };

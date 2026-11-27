@@ -1911,4 +1911,5 @@ Everything except starting nodes can also be done from the node's web page.`,
   'stake.claimed': 'Collected: {amount}',
   'err.upgrade_pending': 'the network is moving its stake data to the new format: try again in a few minutes',
   'cli.upgrade_needs_protocol': 'The network does not yet apply version {version} of the kernel rules, and this root needs it. First: webchain propose protocol {version} <block>. Once it is in force, repeat this command.',
+  'err.too_slow': 'that app has just taken too long on this node and its operations will wait a few minutes; if it is yours, reduce the work each operation does',
 };
