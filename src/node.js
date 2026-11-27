@@ -29,6 +29,14 @@ const CSP_APP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; c
 const CSP_ROOT = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+// Escribir un fichero de una vez: a uno temporal, asegurado en disco, y renombrado. Si el proceso muere a mitad,
+// queda el anterior entero, nunca uno a medias.
+function writeAtomic(file, text) {
+  const tmp = `${file}.tmp`;
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, file);
+}
 const push = (map, key, v) => { const l = map.get(key); if (l) l.push(v); else map.set(key, [v]); };
 // Los errores de la API son códigos estables (más datos); cada interfaz los traduce a su idioma.
 const fail = (status, code, detail) => Object.assign(new Error(code), { status, code, detail });
@@ -423,7 +431,7 @@ export async function startNode({ dir, log = console.log }) {
       if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64 && !peers.has(clean)) {
         peers.add(clean);
         // Se recuerdan entre reinicios: un nodo que vuelve a arrancar no debe esperar a que lo encuentren.
-        try { fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2), { mode: 0o600 }); } catch { /* no es crítico */ }
+        try { writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2)); } catch { /* no es crítico */ }
       }
     } catch { /* URL inválida */ }
   }
@@ -500,8 +508,10 @@ export async function startNode({ dir, log = console.log }) {
 
   const votesFile = path.join(dir, 'votes.json');
   const votes = new VoteLog(
-    () => { try { return readJson(votesFile); } catch { return null; } },
-    (state) => fs.writeFileSync(votesFile, JSON.stringify(state), { mode: 0o600 }),
+    // Lo que este nodo ya ha firmado. Si el fichero existe y no se puede leer, el nodo NO arranca: empezar de cero
+    // sería arriesgarse a firmar dos bloques distintos en la misma altura, que se penaliza.
+    () => { if (!fs.existsSync(votesFile)) return null; try { return readJson(votesFile); } catch (e) { throw new Error(`no se puede leer ${votesFile} (el registro de lo que este nodo ha firmado): ${e.message}. No lo borres sin saber hasta qué altura firmó este nodo.`); } },
+    (state) => writeAtomic(votesFile, JSON.stringify(state)),
   );
   consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
 
