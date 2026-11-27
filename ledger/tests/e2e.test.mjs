@@ -18,6 +18,9 @@ const CHAIN = 'webchain-e2e001';
 const OTHER = 'w' + '2'.repeat(64);
 const NODE = 'w' + '3'.repeat(64);
 const APP = 's0123456789abcdef01234567';
+// The screen shown before a field whose free text is displayed simplified (SIMPLIFIED_NOTICE in src/tx.rs).
+const SIMPLIFIED = ['Simplified', 'The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'];
+const strip = (x) => x.replace(/ /g, ''); // spaces at the edge of a line are not rendered
 
 const t = ledger.speculosTransport(SPECULOS);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -121,7 +124,7 @@ test('the emulator is on the home screen', async () => {
 });
 
 test('GET_VERSION', async () => {
-  assert.equal(await ledger.getVersion(t), '0.1.1');
+  assert.equal(await ledger.getVersion(t), '0.1.2');
 });
 
 test('GET_ADDRESS gives the same addresses as the web wallet (root/hd.js) for accounts 0, 1 and 5', async () => {
@@ -306,22 +309,104 @@ test('SIGN of a long message in 17 parts: every screen title starts with the num
   console.log(`  titles as displayed: ${JSON.stringify(shown.slice(0, 2))} … ${JSON.stringify(shown.at(-1))}`);
 });
 
-test('a root operation with a readable view that holds text the device cannot display is refused, not signed blind: 0x6A80, nothing shown', async () => {
+test('a root operation holding non-ASCII text anywhere but in free text is refused, not simplified and not signed blind: 0x6A80, nothing shown', async () => {
   const from = await webAddress(0);
   const op = (method, args, extra = {}) => canonical({ chain: CHAIN, service: 'root', method, args, from, nonce: 10, ...extra });
-  await expectNoSignature(0, op('statement', { text: 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.' }), 0x6a80);
   await expectNoSignature(0, op('name_rent', { name: 'cançó', days: 30 }), 0x6a80);
-  await expectNoSignature(0, op('domain_rent', { domain: 'año.example', days: 30 }), 0x6a80);
+  await expectNoSignature(0, op('name_rent', { name: 'p\u0430ypal', days: 30 }), 0x6a80); // homograph: Cyrillic "а"
+  await expectNoSignature(0, op('name_point', { name: 'p\u0430ypal', target: null }), 0x6a80);
+  await expectNoSignature(0, op('domain_rent', { domain: 'ex\u0430mple.org', days: 30 }), 0x6a80);
+  await expectNoSignature(0, op('domain_point', { domain: 'año.example', target: null }), 0x6a80);
+  await expectNoSignature(0, op('transfer', { to: '\uff57' + OTHER.slice(1), amount: 1 }), 0x6a80); // fullwidth "w"
   await expectNoSignature(0, op('deploy', { codeHash: 'ab12', size: 1, service: 'señal' }), 0x6a80);
+  await expectNoSignature(0, op('store_create', { services: ['sé'] }), 0x6a80);
   await expectNoSignature(0, op('propose', { kind: 'params', data: { text: '€' } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'token', data: { name: 'Céntimo', symbol: 'CTM' } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'halt', data: { category: 'oth\u0435r', reason: 'x' } }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'hide', data: { targets: [{ reason: 'é' }] } }), 0x6a80); // "reason" is free at the top level only
   await expectNoSignature(0, op('withdraw', {}, { chain: 'red-ñ' }), 0x6a80);
 });
 
-test('a root method without a readable view, and a third-party app, can still be signed blind', async () => {
-  const tx = { service: 'root', method: 'name_point', args: { name: 'cançó', target: null }, nonce: 10 };
+test('a node statement with accents, an emoji and line breaks is signed: shown simplified after a "Simplified" screen that says so, and the signature is over the original text', async () => {
+  const text = 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.\n¿Dudas? Escríbenos, «sin compromiso» 😀\tAño 2026.';
+  const titles = [];
+  const { fields, message, signed } = await signAndVerify({ service: 'root', method: 'statement', args: { text, part: 1, parts: 2 }, nonce: 10 }, { titles });
+  // What was signed is the original text, byte for byte (signAndVerify checked the signature over `message`).
+  assert.ok(message.includes(Buffer.from('Declaración del nodo')) && message.includes(Buffer.from('😀')) && message.includes(Buffer.from('\\n')));
+  assert.equal(signed.args.text, text);
+  const simplified = 'Declaracion del nodo: operamos desde Barcelona - 100 % renovable. ?Dudas? Escribenos, "sin compromiso" ? Ano 2026.';
+  assert.deepEqual(fields.map(([k, v]) => [k, strip(v)]), [
+    ['Network', CHAIN], ['Operation', 'Nodestatement'], [SIMPLIFIED[0], strip(SIMPLIFIED[1])], ['Text', strip(simplified)], ['Part', '1'], ['Of parts', '2'], ['Nonce', '10'],
+  ]);
+  // No title was shortened by the device: the notice and the text are displayed under their whole titles.
+  const shown = titles.filter((x) => /Simplified|Text/.test(x));
+  assert.ok(shown.length >= 4 && shown.every((x) => /^(Simplified|Text) \(\d\/\d\)$/.test(x)), JSON.stringify(shown));
+  console.log(`  titles as displayed: ${JSON.stringify(shown)}`);
+  // Plain ASCII text: no notice.
+  const plain = await signAndVerify({ service: 'root', method: 'statement', args: { text: 'We run this node from Barcelona since 2026.' }, nonce: 10 });
+  assert.deepEqual(plain.fields.map(([k]) => k), ['Network', 'Operation', 'Text', 'Nonce']);
+});
+
+test('a long statement with accents is shown in parts of its simplified text, each title starting with its part number', async () => {
+  const text = Array.from({ length: 900 }, (_, i) => [...'áéíóúñçüß… '][i % 11]).join('');
+  const titles = [];
+  const { fields } = await signAndVerify({ service: 'root', method: 'statement', args: { text }, nonce: 10 }, { titles });
+  assert.deepEqual([fields[2][0], strip(fields[2][1])], [SIMPLIFIED[0], strip(SIMPLIFIED[1])]);
+  const parts = fields.slice(3, -1);
+  const expected = Array.from({ length: 900 }, (_, i) => ['a', 'e', 'i', 'o', 'u', 'n', 'c', 'u', 'ss', '...', ' '][i % 11]).join('');
+  assert.deepEqual(parts.map(([k]) => k), Array.from({ length: parts.length }, (_, i) => `${i + 1}/${parts.length} Text`));
+  assert.equal(parts.length, Math.ceil(expected.length / 240));
+  assert.equal(parts.map(([, v]) => v).join('').replace(/ /g, ''), expected.replace(/ /g, ''));
+  console.log(`  titles as displayed: ${JSON.stringify(titles.filter((x) => /^\d/.test(x)).slice(0, 3))}`);
+});
+
+test('a proposal to hide content with a reason written with accents is signed: after a "Simplified" screen, the reason is shown simplified inside its data', async () => {
+  const data = { targets: [{ kind: 'name', id: 'shop' }], category: 'fraud', reason: 'Suplantación de «Tienda»:\nengaña a quien paga' };
+  const { fields, signed } = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'hide', data }, nonce: 10 });
+  assert.equal(signed.args.data.reason, data.reason);
+  const shown = canonical({ ...data, reason: 'Suplantacion de "Tienda": engana a quien paga' });
+  assert.deepEqual(fields.map(([k, v]) => [k, strip(v)]), [['Network', CHAIN], ['Operation', 'Propose'], ['Type', 'hide'], [SIMPLIFIED[0], strip(SIMPLIFIED[1])], ['Data', strip(shown)], ['Nonce', '10']]);
+  // A reason cannot pass for another member of the data: its quotes stay escaped on the screen.
+  const tricky = { ...data, reason: 'é","targets":[]' };
+  const r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'hide', data: tricky }, nonce: 10 });
+  assert.deepEqual(r.fields[4], ['Data', canonical({ ...tricky, reason: 'e","targets":[]' })]);
+  // An ASCII reason: no notice, the JSON exactly as signed.
+  const ascii = { ...data, reason: 'Sells fake tickets' };
+  const a = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'unhide', data: ascii }, nonce: 10 });
+  assert.deepEqual(a.fields.slice(3), [['Data', canonical(ascii)], ['Nonce', '10']]);
+});
+
+test('names, domains and data stores: point, auto-renew, check and create have a readable view', async () => {
+  const sign = async (method, args) => (await signAndVerify({ service: 'root', method, args, nonce: 10 })).fields.slice(1, -1);
+  const me = await webAddress(0);
+  assert.deepEqual(await sign('name_point', { name: 'shop', target: APP }), [['Operation', 'Point name'], ['Name', 'shop'], ['Target', APP]]);
+  assert.deepEqual(await sign('name_point', { name: 'shop', target: null }), [['Operation', 'Point name'], ['Name', 'shop'], ['Target', 'None']]);
+  assert.deepEqual(await sign('name_auto', { name: 'shop', auto: false }), [['Operation', 'Name auto-renew'], ['Name', 'shop'], ['Auto-renew', 'No']]);
+  assert.deepEqual(await sign('domain_point', { domain: 'example.org', target: APP }), [['Operation', 'Point domain'], ['Domain', 'example.org'], ['Target', APP]]);
+  assert.deepEqual(await sign('domain_auto', { domain: 'example.org', auto: true }), [['Operation', 'Domain auto-renew'], ['Domain', 'example.org'], ['Auto-renew', 'Yes']]);
+  assert.deepEqual(await sign('domain_check', { domain: 'example.org' }), [['Operation', 'Check domain'], ['Domain', 'example.org'], ['Own wallet', me]]);
+  assert.deepEqual(await sign('domain_check', { domain: 'example.org', wallet: OTHER }), [['Operation', 'Check domain'], ['Domain', 'example.org'], ['Wallet', OTHER]]);
+  assert.deepEqual(await sign('store_create', { services: [APP] }), [['Operation', 'Create data store'], ['Services', canonical([APP])]]);
+  const from = me;
+  const op = (method, args) => canonical({ chain: CHAIN, service: 'root', method, args, from, nonce: 10 });
+  await expectNoSignature(0, op('name_point', { name: 'shop' }), 0x6a80); // target is required: null says "nowhere"
+  await expectNoSignature(0, op('name_auto', { name: 'shop' }), 0x6a80);
+  await expectNoSignature(0, op('domain_check', { domain: 'example.org', wallet: null }), 0x6a80);
+});
+
+test('closed list: a method of the root service that is not in the table is refused, neither raw nor blind (0x6A80, nothing shown); third-party apps can still be signed blind', async () => {
+  // Attack round 16, finding 5: a root method without a readable view used to be signed raw, or blind with non-ASCII text.
+  const from = await webAddress(0);
+  const op = (method, args, extra = {}) => canonical({ chain: CHAIN, service: 'root', method, args, from, nonce: 10, ...extra });
+  for (const method of ['report', 'domain_attest', '_tick', '_genesis', 'future_method', 'Transfer', 'transfer ', '', 'enviá']) {
+    await expectNoSignature(0, op(method, {}), 0x6a80);
+    await expectNoSignature(0, op(method, { nota: 'ñ' }), 0x6a80);
+    await expectNoSignature(0, op(method, {}, { value: 9 }), 0x6a80);
+  }
+  const tx = { service: APP, method: 'report', args: { nota: 'ñ' }, nonce: 10 };
   const { fields, message } = await signAndVerify(tx, { blind: true });
   assert.deepEqual(fields.at(-1), ['SHA-256', crypto.createHash('sha256').update(message).digest('hex')]);
-  assert.deepEqual(fields.slice(1, 4), [['Service', 'root'], ['Method', 'name_point'], ['Args (raw)', '(cannot be displayed)']]);
+  assert.deepEqual(fields.slice(1, 4), [['Service', APP], ['Method', 'report'], ['Args (raw)', '(cannot be displayed)']]);
 });
 
 test('a blind-signing request can be refused at the warning', async () => {
@@ -370,12 +455,6 @@ test('attack round 15A (H1): the same transfer cannot be downgraded to a raw or 
   await expectNoSignature(0, transfer({ a: '-'.repeat(219) }), 0x6a80);
 });
 
-test('a root method without a readable view is still shown raw', async () => {
-  const args = { name: 'shop', target: null };
-  const { fields } = await signAndVerify({ service: 'root', method: 'name_point', args, nonce: 12 });
-  assert.deepEqual(fields, [['Network', CHAIN], ['Service', 'root'], ['Method', 'name_point'], ['Args (raw)', canonical(args)], ['Nonce', '12']]);
-});
-
 test('a proposal whose data is null shows "null" (raw JSON), and an empty statement shows "None"', async () => {
   let { fields } = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'halt', data: null }, nonce: 12 });
   assert.deepEqual(fields, [['Network', CHAIN], ['Operation', 'Propose'], ['Type', 'halt'], ['Data', 'null'], ['Nonce', '12']]);
@@ -401,7 +480,7 @@ test('protocol errors: class, instruction, parameters, lengths, sequence', async
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7b])), '0xb007', 'continuation without a first chunk');
   // Any other command in the middle of a message abandons it.
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
-  assert.equal(await ledger.getVersion(t), '0.1.1');
+  assert.equal(await ledger.getVersion(t), '0.1.2');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7d])), '0xb007', 'continuation after another command');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
   assert.equal(hexSw(await raw([0xe0, 0x09, 0, 0, 0])), '0x6d00');

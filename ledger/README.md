@@ -13,12 +13,14 @@ showing them on its screen.
   webchain web wallet: account `n` is the SLIP-0010 Ed25519 key at `m/44'/7765'/n'/0'`.
 * Before signing, the device parses the operation and shows the network, the operation and its
   data: destination and amount of a transfer, the condition of a grant, the proposal and choice
-  of a vote, and so on. For anything it has no readable view for (third-party apps, and the
-  methods of the network's `root` service outside its table), it shows service, method, attached
-  payment and the complete raw arguments.
-* One presentation per effect: an operation of the network (`root`) that has a readable view is
-  either shown with it, in full, or **not signed at all**. It is never shown raw and never
-  signed blind (see "Limits").
+  of a vote, and so on. For third-party apps it shows service, method, attached payment and the
+  complete raw arguments.
+* One presentation per effect, and a closed list: an operation of the network (`root`) is either
+  shown with its readable view, in full, or **not signed at all**. It is never shown raw and
+  never signed blind (see "Limits").
+* Free text (a node statement, the reason of a proposal) can be written in any language: the
+  original text is signed, and the device shows it simplified to what its screen can draw (no
+  accents, `?` for what has no equivalent), after a screen titled `Simplified` that says so.
 * It refuses to sign anything that is not the exact canonical JSON of a webchain operation sent
   by the account asked to sign.
 
@@ -33,7 +35,7 @@ the node they are connected to. The device shows the **identifier** before insta
 
 | Version | Device | Identifier (shown by the device) | SHA-256 of `webchain.apdu` |
 | --- | --- | --- | --- |
-| 0.1.1 | Nano S Plus (API level 27) | `d12a01d32a5f1d717744088cf7e2431aafaac4b58a3e5266561a9188b505b84e` | `c11f4900a7822f00cf0792a89e769ffd23b224415265b48fd05a8180b45a98d8` |
+| 0.1.2 | Nano S Plus (API level 27) | `8f9f695700f485800dc00f14d296d7bccd6b1cd0d3048cf27898c46a4c063c75` | `1ca3adb803a3debb6c862e78eafa096167bd0ede88d314b3a96ca75ba528d969` |
 
 `test/ledger-instalador.js` fails if this table and `root/ledger-app/app.json` disagree.
 
@@ -108,8 +110,13 @@ The end-to-end tests press the emulator's buttons, read every screen and check, 
 * an operation whose `from` is another address, JSON with spaces, unsorted keys or duplicate
   keys, and a message over the maximum length are refused without showing anything;
 * messages sent in several chunks, up to the 16384-byte maximum, are signed correctly;
-* text the device cannot display, in a third-party app or a root method without a readable view,
-  leads to the blind-signing warning and the message's SHA-256;
+* text the device cannot display, in a third-party app, leads to the blind-signing warning and
+  the message's SHA-256;
+* a node statement with accents, an emoji and line breaks, and a proposal whose reason has
+  accents, are shown simplified after the `Simplified` screen, under titles the device does not
+  shorten, and the signature verifies over the original text;
+* a name, domain, address or service with a look-alike character (a Cyrillic "а") is refused,
+  not simplified; a `root` method outside the table is refused, neither raw nor blind;
 * a root operation with a readable view is refused (`0x6A80`, nothing shown) when it carries an
   extra, missing or wrongly typed argument, an attached payment, or text the device cannot
   display; the five messages of attack round 15A that moved the same 5000 tokens with five
@@ -218,26 +225,32 @@ is unchanged.
   heaviest paths (blind review of a maximum-size message, multi-part raw review, grant review,
   address review) still worked with only about 3.7 KB of stack and failed with 1.7 KB, so the
   chosen size leaves four times the measured need. Longer messages are refused (`0x6700`).
-* **Blind signing, only outside the network's known operations.** The screen only renders
-  printable ASCII. An operation of a third-party app (or of a `root` method without a readable
-  view) holding any other character in its arguments, for example an app message written with
-  accents, cannot be displayed: the device warns, shows what it can (network, service, method,
-  payment, nonce) and the SHA-256 of the message, and asks to accept the risk. Compare the hash
-  with the one your computer shows, or do not sign.
-* **Known operations of the network are shown readably or not signed.** When `service` is `root`
-  and the method is one of the table in [PROTOCOL.md](PROTOCOL.md), the device signs only if the
+* **Blind signing, only for third-party apps.** The screen only renders printable ASCII. An
+  operation of a third-party app holding any other character in its arguments, for example an
+  app message written with accents, cannot be displayed: the device warns, shows what it can
+  (network, service, method, payment, nonce) and the SHA-256 of the message, and asks to accept
+  the risk. Compare the hash with the one your computer shows, or do not sign.
+* **Operations of the network are shown readably or not signed.** When `service` is `root`, the
+  device signs only if the method is one of the table in [PROTOCOL.md](PROTOCOL.md), the
   operation fits that view exactly and all of it can be displayed. The rules of the network
   ignore arguments they do not know, so any other policy would let whoever prepares the message
-  decide that a transfer is signed without its destination and amount being shown. The price,
-  accepted on purpose, is that **these valid operations cannot be signed with the device**:
-  * `statement`, `name_rent`, `domain_rent`, `deploy` and `propose` holding non-ASCII text (a
-    node statement written with accents, a proposal whose data has them), or any known operation
-    on a network whose name (`chain`) is not printable ASCII;
+  decide that a transfer is signed without its destination and amount being shown. Everything
+  the network's website lets a person do is in the table. Not in it, on purpose: the methods
+  nodes sign by themselves (`report`, `domain_attest`). The price, accepted on purpose, is that
+  these operations, which the network may accept, cannot be signed with the device:
   * `restake` without `amount` (the rules then move everything: send the amount);
   * `grant` with `stake: false` and a `node` (send it without `node`);
-  * any of them with an argument the table does not list, or with an attached payment.
-
-  Sign those with another wallet. The web says so before sending anything to the device.
+  * any operation with an argument the table does not list, or with an attached payment;
+  * an operation whose name, domain, service, proposal type or proposal data (other than its
+    `reason`) is not printable ASCII: for instance a `token` proposal naming the token with an
+    accent, or a request to hide a record whose key has one. Also any operation on a network
+    whose name (`chain`) is not printable ASCII.
+* **Free text is shown simplified.** The text of a node `statement` and the `reason` of a
+  proposal are signed as written, in any language, and displayed without what the screen cannot
+  draw: `á` as `a`, `ñ` as `n`, a line break as a space, an emoji or a Chinese character as `?`
+  (the full table is in PROTOCOL.md). A screen titled `Simplified` comes first and says so. Two
+  texts that differ only in what is simplified away look the same on
+  the device; this is only done where the text changes nothing in the rules of the network.
 * **Numbers must be integers** within JavaScript's safe range. An operation with a fractional or
   exponent number anywhere is refused, because the device cannot check that it is canonical.
 * **Nesting** of arrays and objects is limited to 32 levels.

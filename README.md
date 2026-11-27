@@ -193,8 +193,8 @@ With `--detach` the password is asked in the terminal and handed to the node thr
 disk and it is not left in the process environment.
 
 `stop` and `restart` **ask the node to stop**; they never kill a process by number. While it runs, a node listens on
-a private local port protected by a random token, both written to `<dir>/lock`. If nothing answers there, there is
-no node, whatever the file says. If the file points at a live process that does not answer as a node (a node still
+a private local port and proves who it is with a random secret kept in `<dir>/lock.<n>` (the secret itself is
+never sent). If nothing there can prove it is the node, there is no node, whatever the file says. If the file points at a live process that does not answer as a node (a node still
 loading its ledger, a node started by an older version, or an unrelated program that got the same process number),
 the CLI stops nothing, starts nothing, and tells you. `restart` checks your password before stopping anything.
 
@@ -470,9 +470,13 @@ Read this first:
 - Only the Nano S Plus is supported. The Nano X cannot install apps from outside Ledger's catalogue; Stax and Flex
   are not supported yet.
 - The page must be served over HTTPS (or `localhost`): browsers only let secure pages talk to USB devices.
-- For operations of the network itself (send, stake, vote…), the device either shows a readable review or refuses
-  to sign: it will not sign them with unexpected data or with text it cannot display (non-ASCII). A backup does not
-  carry Ledger accounts: after importing one, add them again with the assistant.
+- **Everything the web lets you do can be signed with the Ledger**, and for operations of the network itself (send,
+  stake, vote, names, domains…) the device always shows a readable review: it never signs them blind, and it refuses
+  anything with data it does not expect. The screen cannot draw accents or other symbols, so free text that has no
+  effect (a node statement, the reason of a proposal) is shown *simplified* — `declaración` as `declaracion`, `?`
+  where there is no equivalent — after a screen that says so. What you sign is always the original text. Anything
+  that has an effect (addresses, amounts, names, domains) must match exactly or the device will not sign.
+- A backup does not carry Ledger accounts: after importing one, add them again with the assistant.
 
 The device app, its protocol and how to build and install it by hand are in [`ledger/`](ledger/README.md).
 
@@ -488,8 +492,10 @@ npm run test:web    # the web interface in a real browser (do not run both at on
 The network has been through fourteen rounds of independent attack, each by a fresh reviewer. The last one found
 no way for someone without stake to create or steal tokens, halt the network, or write to the ledger without
 paying for it. A fifteenth round covered what was added afterwards (encrypted keys, background commands, the Ledger
-app and its web integration): it found three serious problems in the operator tooling, all fixed, and none in what
-the device signs. What was found, why it
+app and its web integration): it found three serious problems in the operator tooling and none in what the device
+signs. A sixteenth, aimed at those fixes, found that the new directory lock let two nodes start with the same key;
+the lock was redesigned (numbered lock files that are created, never replaced) and is now tested with many
+processes at once. What was found, why it
 could be abused and how it could happen again is written down in
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in

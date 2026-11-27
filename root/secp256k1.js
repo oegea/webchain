@@ -95,6 +95,8 @@ function derRead(sig) {
     if (sig[at] !== 2) return null;
     const len = sig[at + 1];
     if (len < 1 || len > 33 || at + 2 + len > sig.length) return null;
+    // DER estricto: un entero positivo, escrito con los bytes justos (sin signo negativo ni ceros de más).
+    if (sig[at + 2] & 0x80 || (len > 1 && sig[at + 2] === 0 && !(sig[at + 3] & 0x80))) return null;
     return { n: toBig(sig.subarray(at + 2, at + 2 + len)), end: at + 2 + len };
   };
   const r = int(2); if (!r) return null;

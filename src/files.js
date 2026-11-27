@@ -1,5 +1,6 @@
 // Escribir ficheros del nodo sin poder dejarlos a medias. Una sola función para todo lo que no se puede perder
 // (claves, configuración, registro de firmas): la usan el nodo y la CLI.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -9,11 +10,12 @@ import path from 'node:path';
  * El fichero queda legible solo por su dueño (0600), también si el anterior tenía otros permisos.
  */
 export function writeAtomic(file, text) {
-  const tmp = `${file}.tmp`;
+  // El temporal es de esta escritura y de ninguna otra: con un nombre compartido, dos escritores del mismo fichero
+  // (el nodo y la CLI sobre `config.json`) se pisaban el temporal y uno de los dos renombraba un fichero a medias.
+  const tmp = `${file}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
   let fd;
   try {
-    fd = fs.openSync(tmp, 'w', 0o600);
-    fs.fchmodSync(fd, 0o600); // por si quedaba un temporal antiguo con otros permisos
+    fd = fs.openSync(tmp, 'wx', 0o600);
     fs.writeSync(fd, text);
     fs.fsyncSync(fd);
     fs.closeSync(fd); fd = undefined;

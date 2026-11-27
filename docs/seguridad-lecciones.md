@@ -749,3 +749,60 @@ ocurría.
 **Sin probar:** nada de lo del Ledger se ha ejecutado en un aparato físico. El instalador de la web se ha probado
 contra un panel simulado al que también se conecta la herramienta oficial de Ledger (los dos envían lo mismo), no
 contra el firmware real.
+
+### Ronda 16 · el arreglo de la 15 abría una doble firma
+
+Ronda de confirmación sobre los arreglos de la 15 y el instalador nuevo, con el encargo expreso de romperlos. No
+salió limpia: **el bloqueo nuevo del directorio del nodo permitía dos nodos con la misma clave**, y el auditor lo
+llevó hasta una doble firma real (dos bloques distintos a la misma altura firmados por la misma clave).
+
+**1. Dos arranques a la vez sobre un bloqueo antiguo entraban los dos (crítico).**
+
+- *Qué falló.* Tomar el directorio era: crear `lock` si no existe; si existe, leerlo, decidir si es un resto y
+  borrarlo. Entre que B lo lee y lo borra, A ya había borrado el resto y puesto el suyo: B borraba el de A. Además el
+  fichero se creaba vacío y se escribía después.
+- *Por qué se pudo abusar.* **Se borraba por nombre algo que se había juzgado antes.** Tres pasos sin atomicidad.
+  El código anterior a la ronda 15 tenía la misma forma; mi arreglo la heredó y la empeoró: decidir «es un resto»
+  pasó de instantáneo a tardar hasta tres segundos (una consulta de red), así que la ventana se hizo enorme.
+- *Por qué no se vio.* La prueba nueva arrancaba dos veces **una detrás de otra**. Nadie arrancó dos a la vez.
+- *Arreglo de raíz.* No se borra ni se sustituye lo que se juzga. Los bloqueos van numerados (`lock.1`, `lock.2`…)
+  y solo cuenta el más alto. Tomar el directorio es **crear el número siguiente**, ya con su contenido, en una sola
+  operación que falla si existe: de dos arranques, uno gana y el otro se encuentra un dueño vivo. Los números
+  menores ya no cuentan para nadie y los retira el ganador. Un nodo que sale no borra su fichero: lo marca liberado.
+- *Cómo puede repetirse.* Todo «comprobar y luego actuar» sobre un nombre compartido (fichero, puerto, clave de un
+  almacén). La pregunta que lo detecta: ¿qué pasa si otro hace lo mismo entre mi comprobación y mi acción?
+
+**2. Un usuario local podía hacerse pasar por el nodo (grave).**
+
+- *Qué falló.* El canal de control autenticaba al cliente ante el nodo (enviándole el secreto) pero no al nodo ante
+  el cliente. Tras un apagón, cualquiera podía escuchar en el puerto que quedó apuntado, contestar «ok», impedir
+  arrancar y parar, y recibir el secreto.
+- *Causa de fondo.* La misma que el fallo que este canal venía a arreglar: **el puerto, como el número de proceso,
+  sobrevive al nodo y el sistema lo reutiliza**. Cambié un dato reciclable por otro.
+- *Arreglo de raíz.* El secreto no viaja: cada lado demuestra que lo tiene firmando los números al azar de esa
+  conversación. Quien no lo tiene no puede decir «soy el nodo» ni aprende nada.
+
+**3. El cambio de contraseña «todo o nada» no lo era con otra orden a la vez (medio).** Toda orden de la CLI
+limpiaba los «restos» de un cambio a medias, y no podía distinguirlos de un cambio en curso: los borraba, y el
+cambio terminaba diciendo «Hecho» con claves bajo dos contraseñas. *Arreglo:* nadie borra lo que no es suyo. Cada
+cambio tiene un identificador que llevan sus ficheros, y decidirlo es crear un fichero que no puede existir ya.
+
+**4. La escritura «de una vez» compartía el temporal (medio).** Dos escritores del mismo fichero usaban el mismo
+`<fichero>.tmp`: escrituras que fallaban y lecturas de un fichero de 0 bytes. *Arreglo:* un temporal por escritura.
+
+**5. Métodos de la red sin vista propia seguían firmándose a ciegas en el Ledger (medio).** El arreglo de la 15
+cubría los métodos «conocidos»; los demás seguían en bruto o a ciegas, y entre ellos había operaciones con efecto
+(apuntar un nombre a la app de otro). *Arreglo:* lista cerrada. Para el servicio de la red, lo que no tiene vista
+propia no se firma; y una prueba compara la tabla con las reglas para que un método nuevo no se quede fuera sin
+decidirlo. (Es el «campo hermano» de siempre: arreglé los conocidos y dejé el resto.)
+
+**Menores:** la verificación de firmas de la curva aceptaba codificaciones no estrictas; con una dirección IPv6
+literal no se pintaba el paso de instalar.
+
+**Lo que enseña esta ronda.**
+
+- La regla «el arreglo anterior es el primer objetivo» volvió a cumplirse, en código que no es el núcleo.
+- Tres de los cinco hallazgos son concurrencia: dos procesos sobre el mismo directorio. Las pruebas de la ronda 15
+  eran todas secuenciales. **Toda pieza que toca disco compartido necesita una prueba con varios procesos a la vez.**
+- Un ADR volvió a afirmar algo sin prueba con ese enunciado («un fallo a mitad deja el fichero anterior entero»;
+  no con dos escritores).

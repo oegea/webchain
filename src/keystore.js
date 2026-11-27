@@ -56,34 +56,43 @@ export const openWalletFile = (file, password) => unseal(JSON.parse(fs.readFileS
 // ── Cambiar la contraseña de varias claves: todas o ninguna ───────────────────
 // Recifrar es escribir un fichero por clave. Si el proceso muere a mitad, no puede quedar una parte con la
 // contraseña nueva y otra con la vieja. Se hace en dos tiempos:
-//   1. se escribe cada clave recifrada junto a la suya, como `<fichero>.rekey` (la original no se toca);
-//   2. se escribe `rekey.commit` con la lista: desde ese instante el cambio está decidido;
-//   3. cada `.rekey` sustituye a su original, y se borra `rekey.commit`.
-// Si se interrumpe antes del paso 2, quedan las claves de antes (los `.rekey` sueltos se tiran). Si se interrumpe
-// después, el paso 3 se termina la próxima vez que se use el directorio (`finishRekey`). El camino normal y el de
-// recuperación son el mismo código.
+//   1. se escribe cada clave recifrada junto a la suya, como `<fichero>.rekey.<id>` (la original no se toca);
+//      `<id>` es de este cambio y de ningún otro;
+//   2. se crea `rekey.commit` con ese id y la lista: desde ese instante el cambio está decidido. Solo puede haber
+//      uno: si ya existe, hay otro cambio decidido sin terminar y este no empieza;
+//   3. cada `.rekey.<id>` sustituye a su original, y se borra `rekey.commit`.
+// Si se interrumpe antes del paso 2, quedan las claves de antes. Si se interrumpe después, el paso 3 se termina la
+// próxima vez que se use el directorio (`finishRekey`). El camino normal y el de recuperación son el mismo código.
+//
+// Nadie borra los `.rekey.<id>` de un cambio que no es el suyo: otra orden de la CLI a la vez no puede saber si son
+// restos o un cambio en curso (ronda 16: los borraba, y el cambio quedaba a medias diciendo «Hecho»). Los de un
+// cambio que murió antes de decidirse se quedan en disco: son claves cifradas con una contraseña que no llegó a
+// usarse. No se retiran solos (PENDIENTES.md).
 const COMMIT = 'rekey.commit';
 const keyFile = (rel) => rel === 'node.json' || /^wallets\/[^/\\]+\.json$/.test(rel);
+const ID = /^[0-9a-f]{16}$/;
 
 /** Deja decidido el cambio: `entries` es [{ file (relativo al directorio), stored }]. Falta `finishRekey`. */
 export function prepareRekey(dir, entries) {
   if (!entries.every((e) => keyFile(e.file))) throw new Error('bad key file name');
-  for (const e of entries) writeAtomic(path.join(dir, e.file + '.rekey'), JSON.stringify(e.stored, null, 2));
-  writeAtomic(path.join(dir, COMMIT), JSON.stringify(entries.map((e) => e.file)));
+  finishRekey(dir); // uno decidido antes y sin terminar va primero
+  const id = crypto.randomBytes(8).toString('hex');
+  for (const e of entries) writeAtomic(path.join(dir, `${e.file}.rekey.${id}`), JSON.stringify(e.stored, null, 2));
+  // Decidir es CREAR el fichero, entero y sin sustituir a otro: de dos cambios a la vez, solo uno se decide.
+  const commit = path.join(dir, COMMIT), tmp = `${commit}.${id}`;
+  writeAtomic(tmp, JSON.stringify({ id, files: entries.map((e) => e.file) }));
+  try { fs.linkSync(tmp, commit); } catch (e) { throw e.code === 'EEXIST' ? new Error('rekey_in_progress') : e; } finally { fs.unlinkSync(tmp); }
 }
 
-/** Termina un cambio de contraseña decidido, o tira los restos de uno que no llegó a decidirse. Se puede repetir. */
+/** Termina un cambio de contraseña ya decidido, si lo hay. Se puede repetir, y pueden hacerlo dos procesos a la vez. */
 export function finishRekey(dir) {
   const commit = path.join(dir, COMMIT);
-  if (fs.existsSync(commit)) {
-    const list = JSON.parse(fs.readFileSync(commit, 'utf8'));
-    if (!Array.isArray(list) || !list.every((f) => typeof f === 'string' && keyFile(f))) throw new Error('bad rekey.commit');
-    for (const f of list) if (fs.existsSync(path.join(dir, f + '.rekey'))) fs.renameSync(path.join(dir, f + '.rekey'), path.join(dir, f));
-    fs.unlinkSync(commit);
-    return list.length;
-  }
-  const stray = [path.join(dir, 'node.json.rekey')];
-  try { for (const f of fs.readdirSync(path.join(dir, 'wallets'))) if (f.endsWith('.json.rekey')) stray.push(path.join(dir, 'wallets', f)); } catch { /* sin wallets */ }
-  for (const f of stray) try { fs.unlinkSync(f); } catch { /* no estaba */ }
-  return 0;
+  let text;
+  try { text = fs.readFileSync(commit, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return 0; throw e; }
+  const c = JSON.parse(text);
+  if (!ID.test(String(c?.id)) || !Array.isArray(c.files) || !c.files.every((f) => typeof f === 'string' && keyFile(f))) throw new Error('bad rekey.commit');
+  // Sustituir es renombrar: si el recifrado ya no está, es que ya se sustituyó (aquí antes, o en otro proceso ahora).
+  for (const f of c.files) try { fs.renameSync(path.join(dir, `${f}.rekey.${c.id}`), path.join(dir, f)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  try { fs.unlinkSync(commit); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return c.files.length;
 }

@@ -37,7 +37,7 @@ const TARGET = '0x33100004'; // Nano S Plus
 export function command(os, app, what = 'install') {
   const o = location.origin;
   // Lo que se interpola en una orden de terminal se comprueba antes: el origen de esta página y un nombre de fichero simple.
-  if (!/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o) || !/^[\w.-]+$/.test(String(app.file))) throw new LedgerError('bad_script');
+  if (!/^https?:\/\/(\[[0-9a-f:]+\]|[a-z0-9.-]+)(:\d+)?$/i.test(o) || !/^[\w.-]+$/.test(String(app.file))) throw new LedgerError('bad_script');
   const win = os === 'win';
   const home = win ? '$HOME\\.webchain-ledger' : '~/.webchain-ledger';
   const bin = (tool) => (win ? `& ${home}\\Scripts\\${tool}` : `${home}/bin/${tool}`);

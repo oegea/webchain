@@ -35,9 +35,13 @@ al que también se conecta la herramienta oficial de Ledger.
 - Quitar la app desde la web: el motor está (`loader.remove`, probado); falta el botón. Hoy se da la orden de terminal.
 - Stax y Flex (pantalla táctil) no están soportados; el Nano X no admite apps no oficiales.
 - **La firma a ciegas** sigue disponible para apps de terceros con texto no ASCII, sin un ajuste que la habilite.
-  Opciones: un ajuste en el aparato apagado de fábrica, o enseñar el texto no ASCII con sus escapes. A decidir.
-- Con un Ledger no se pueden firmar operaciones de la red con texto no ASCII (una declaración de nodo con acentos,
-  un nombre) ni con argumentos que la app no espera: se rechazan (ronda 15). Es deliberado.
+  Para las operaciones de la propia red ya no existe: o vista legible, o no se firma.
+- Con un Ledger se firma todo lo que la web deja hacer, con dos excepciones deliberadas, ambas en propuestas de
+  gobierno: un **nombre de token** con caracteres no ASCII, y la **clave de un registro** no ASCII en una propuesta de
+  retirada. Son datos con efecto (se verían distintos de lo que se firma) y no se simplifican. El texto libre sin
+  efecto (declaración de nodo, motivo de una propuesta) se enseña simplificado, con una pantalla que lo avisa.
+- El fuzz diferencial aparato↔web (2,4 millones de mensajes, 0 discrepancias) no está en el repositorio: se pasa a
+  mano. Lo permanente es `test/ledger-tabla.js` (tablas iguales) y `test/ledger-emulador.mjs` (pantallas iguales).
 - Dos pestañas con el mismo Ledger abierto pueden cruzarse respuestas (acabaría en firma inválida, no indebida). Sin probar.
 - Tras cada compilación de la app hay que ejecutar `ledger/publish-web.sh` y actualizar el root para que la web
   ofrezca esa versión.
@@ -131,10 +135,19 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 - `webchain <orden> <alias>` toma la dirección de `wallets/<alias>.json` sin autenticar (va en claro junto a la
   clave cifrada): quien pueda escribir en ese directorio puede desviar un `transfer <alias>`. Exige ya acceso al disco.
-- Un nodo arrancado con una versión anterior deja un `lock` con solo su número de proceso: la CLI nueva no lo para
+- Un nodo arrancado con una versión anterior deja un `lock` de formato antiguo: la CLI nueva no lo para
   (dice cómo hacerlo a mano) y no arranca otro encima. Desaparece al reiniciar ese nodo una vez.
 - La orden de las reglas udev de Linux que enseña el asistente baja un guion de la rama principal del repositorio
   de Ledger (es la instrucción oficial de Ledger). `pip install ledgerblue==0.1.58` fija versión pero no huellas.
+- Tras un apagón, si el sistema ha dado el número de proceso del nodo muerto a otro programa, `start` se niega (no
+  puede distinguirlo de un nodo que no contesta) hasta que el operador borra el `lock.<n>` que se le indica. Con un
+  supervisor que reintenta, se queda reintentando. *Mejora posible:* guardar también la hora de arranque del proceso.
+- El canal de control admite pocas conexiones a la vez: un usuario local puede ocuparlas y retrasar un `stop`
+  (no parar el nodo ni suplantarlo). *Arreglo de fondo:* un socket dentro del directorio del nodo, que solo su dueño
+  puede abrir; hoy no se usa por el límite de longitud de su ruta.
+- Un cambio de contraseña que muere antes de decidirse deja ficheros `*.json.rekey.<id>` (claves cifradas con una
+  contraseña que no llegó a usarse). No se retiran solos: nadie puede saber desde fuera si son restos o un cambio en
+  curso.
 - `webchain stop` no para un nodo que está arrancando y aún no atiende su canal de control (recargando el libro):
   lo dice y hay que repetir.
 

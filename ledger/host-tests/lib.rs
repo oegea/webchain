@@ -291,14 +291,18 @@ mod tests {
     }
 
     #[test]
-    fn a_known_root_operation_that_cannot_be_displayed_is_refused_not_signed_blind() {
+    fn a_root_operation_that_cannot_be_displayed_is_refused_not_signed_blind() {
+        // Only free text may hold anything but printable ASCII. Names, domains, services, the
+        // type of a proposal and its data are compared or acted upon by the rules: exact or refused.
         for (method, args) in [
-            ("statement", r#"{"text":"declaración del nodo"}"#),
             ("name_rent", r#"{"days":30,"name":"cançó"}"#),
             ("domain_rent", r#"{"days":30,"domain":"año.example"}"#),
             ("deploy", r#"{"codeHash":"ab12","service":"señal","size":1}"#),
             ("propose", r#"{"data":{"text":"€"},"kind":"params"}"#),
             ("propose", r#"{"data":1,"kind":"parámetros"}"#),
+            ("propose", r#"{"data":{"name":"Céntimo","symbol":"CTM"},"kind":"token"}"#),
+            ("store_create", r#"{"services":["sé"]}"#),
+            ("name_point", r#"{"name":"shop","target":"sé"}"#),
         ] {
             refused(&body("root", method, args, None));
         }
@@ -309,23 +313,203 @@ mod tests {
         refused(&msg);
     }
 
+    /// Simplification is for free text only. A name that looks like another one is not shown
+    /// "simplified": it is refused.
     #[test]
-    fn root_methods_without_a_readable_review_keep_the_raw_and_blind_reviews() {
-        let args = r#"{"name":"shop","target":null}"#;
+    fn homographs_in_names_domains_and_addresses_are_refused_never_simplified() {
+        // U+0430 CYRILLIC SMALL LETTER A, U+00E9, U+2019, a fullwidth "w", a non-breaking space.
+        for (method, args) in [
+            ("name_rent", "{\"days\":30,\"name\":\"p\u{430}ypal\"}".to_string()),
+            ("name_point", "{\"name\":\"p\u{430}ypal\",\"target\":null}".to_string()),
+            ("name_auto", "{\"auto\":true,\"name\":\"caf\u{e9}\"}".to_string()),
+            ("domain_rent", "{\"days\":30,\"domain\":\"ex\u{430}mple.org\"}".to_string()),
+            ("domain_point", "{\"domain\":\"ex\u{430}mple.org\",\"target\":null}".to_string()),
+            ("domain_auto", "{\"auto\":false,\"domain\":\"it\u{2019}s.org\"}".to_string()),
+            ("domain_check", "{\"domain\":\"a\u{a0}b.org\"}".to_string()),
+            ("transfer", format!("{{\"amount\":1,\"to\":\"\u{ff57}{}\"}}", &OTHER[1..])),
+            ("propose", "{\"data\":{\"category\":\"oth\u{435}r\",\"reason\":\"x\"},\"kind\":\"halt\"}".to_string()),
+            // The free member is `reason` at the top level of `data`, as a string: nowhere else.
+            ("propose", "{\"data\":{\"reas\u{43e}n\":\"x\"},\"kind\":\"halt\"}".to_string()),
+            ("propose", "{\"data\":{\"targets\":[{\"reason\":\"\u{e9}\"}]},\"kind\":\"hide\"}".to_string()),
+            ("propose", "{\"data\":{\"reason\":[\"\u{e9}\"]},\"kind\":\"hide\"}".to_string()),
+            ("propose", "{\"data\":[\"\u{e9}\"],\"kind\":\"hide\"}".to_string()),
+            ("propose", "{\"data\":\"\u{e9}\",\"kind\":\"hide\"}".to_string()),
+        ] {
+            refused(&body("root", method, &args, None));
+        }
+    }
+
+    /// Closed list: the `root` service only signs the methods of the table. The others are the
+    /// ones nodes sign by themselves, and whatever the rules may add later.
+    #[test]
+    fn a_root_method_outside_the_table_is_refused_neither_raw_nor_blind() {
+        for (method, args) in [
+            ("report", r#"{"a":{},"b":{}}"#),
+            ("domain_attest", r#"{"domain":"example.org","ok":true,"wallet":"w"}"#),
+            ("_tick", "{}"),
+            ("_genesis", "{}"),
+            ("future_method", "{}"),
+            ("future_method", r#"{"nota":"ñ"}"#),
+            ("Transfer", "{}"),
+            ("transfer ", "{}"),
+            ("", "{}"),
+            ("enviá", "{}"),
+            ("tr\\u0000ansfer", "{}"),
+        ] {
+            refused(&body("root", method, args, None));
+            refused(&body("root", method, args, Some(9)));
+        }
+    }
+
+    fn simplified(body: &str) -> String {
+        Simplified::new(body.as_bytes(), false).map(char::from).collect()
+    }
+
+    #[test]
+    fn simplification_table() {
+        // Printable ASCII is kept, all of it.
+        let ascii: String = (0x20u8..=0x7e).map(char::from).filter(|c| *c != '"' && *c != '\\').collect();
+        assert_eq!(simplified(&ascii), ascii);
+        assert!(!Simplified::changes(ascii.as_bytes()));
+        // Escapes, as they are written in the signed JSON: quotes and backslashes are themselves,
+        // controls are one space, a lone surrogate is one "?".
+        assert_eq!(simplified(r#"a\"b\\c"#), r#"a"b\c"#);
+        assert!(!Simplified::changes(br#"a\"b\\c"#));
+        assert_eq!(simplified(r#"a\nb\tc\rd\be\ff\u0000g\u001fh"#), "a b c d e f g h");
+        assert_eq!(simplified(r#"\ud800x\udc00"#), "?x?");
+        assert!(Simplified::changes(br#"a\nb"#));
+        assert_eq!(simplified("\u{7f}"), "?");
+        // Latin-1 Supplement and Latin Extended-A, U+00A0 to U+017F: the whole table.
         assert_eq!(
-            screens(&body("root", "name_point", args, None)),
+            simplified(" ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĲĳĴĵĶķĸĹĺĻļĽľĿŀŁłŃńŅņŇňŉŊŋŌōŎŏŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽžſ"),
+            " !????????a\"???????????.??o\"????AAAAAAAECEEEEIIIIDNOOOOOxOUUUUYThssaaaaaaaeceeeeiiiidnooooo/ouuuuythyAaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIJijJjKkkLlLlLlLlLlNnNnNnnNnOoOoOoOEoeRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs"
+        );
+        // Typographic punctuation.
+        assert_eq!(
+            simplified("\u{2018}a\u{2019} \u{201a}b \u{201c}c\u{201d} \u{201e}d \u{2013} \u{2014} \u{2026}"),
+            "'a' 'b \"c\" \"d - - ..."
+        );
+        // Anything else: one "?" per character, never dropped.
+        assert_eq!(simplified("a\u{1f600}b\u{4e2d}\u{6587}c\u{43f}\u{440}\u{20ac}\u{200b}\u{301}d"), "a?b??c?????d");
+        assert_eq!(simplified("\u{180}\u{9f}\u{2028}\u{feff}\u{10ffff}"), "?????");
+        assert!(Simplified::changes("é".as_bytes()));
+        // Written as the body of a JSON string: quotes and backslashes are escaped again.
+        let json: String = Simplified::new("«a» \\\\ \\\" é".as_bytes(), true).map(char::from).collect();
+        assert_eq!(json, r#"\"a\" \\ \" e"#);
+    }
+
+    #[test]
+    fn a_statement_in_any_language_is_shown_simplified_after_a_screen_that_says_so() {
+        let text = "Declaración del nodo: operamos desde Barcelona — 100 % renovable.\\n¿Dudas? Escríbenos 😀";
+        let s = screens(&body("root", "statement", &format!(r#"{{"part":1,"parts":2,"text":"{text}"}}"#), None));
+        assert_eq!(
+            s,
             pairs(&[
                 ("Network", "webchain-test"),
-                ("Service", "root"),
-                ("Method", "name_point"),
-                ("Args (raw)", args),
+                ("Operation", "Node statement"),
+                (SIMPLIFIED_TITLE, SIMPLIFIED_NOTICE),
+                ("Text", "Declaracion del nodo: operamos desde Barcelona - 100 % renovable. ?Dudas? Escribenos ?"),
+                ("Part", "1"),
+                ("Of parts", "2"),
                 ("Nonce", "7"),
             ])
         );
-        let msg = body("root", "name_point", r#"{"name":"cançó"}"#, None);
-        let tx = Tx::parse(msg.as_bytes(), &me()).unwrap();
-        assert!(!tx.is_displayable());
-        assert_eq!(screens(&msg).last().unwrap().0, "SHA-256");
+        assert_eq!(SIMPLIFIED_TITLE, "Simplified");
+        assert_eq!(SIMPLIFIED_NOTICE, "The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.");
+        // Plain ASCII text: no notice, literal text. An escaped quote is the quote that is signed.
+        let s = screens(&body("root", "statement", r#"{"text":"We run this node from \"Barcelona\" since 2026."}"#, None));
+        assert_eq!(s[2], ("Text".into(), r#"We run this node from "Barcelona" since 2026."#.into()));
+        // An empty text is not a text (the rules take it as "remove"; the web sends null).
+        refused(&body("root", "statement", r#"{"text":""}"#, None));
+        refused(&body("root", "statement", r#"{"text":5}"#, None));
+        // What is signed does not change: the message is the one given, byte for byte.
+        let msg = body("root", "statement", r#"{"text":"año"}"#, None);
+        assert!(msg.contains("año"));
+        assert!(Tx::parse(msg.as_bytes(), &me()).unwrap().is_displayable());
+    }
+
+    #[test]
+    fn a_long_statement_with_accents_is_split_in_parts_of_its_simplified_text() {
+        // 3000 characters, 2 bytes each in the signed message; "ß" becomes two letters.
+        let text: String = "áéíóúñçüß…".chars().cycle().take(3000).collect();
+        let expected: String = "aeiouncuss...".chars().cycle().take(3900).collect();
+        let s = screens(&body("root", "statement", &format!(r#"{{"text":"{text}"}}"#), None));
+        assert_eq!(s[2].0, SIMPLIFIED_TITLE);
+        let parts: Vec<_> = s.iter().filter(|(n, _)| n.ends_with(" Text")).collect();
+        assert_eq!(parts.len(), 17); // 3900 / 240, rounded up
+        for (i, (name, value)) in parts.iter().enumerate() {
+            assert_eq!(name, &format!("{}/17 Text", i + 1));
+            assert_eq!(value.len(), if i < 16 { 240 } else { 60 });
+        }
+        let joined: String = parts.iter().map(|(_, v)| v.as_str()).collect();
+        assert_eq!(joined, expected);
+        assert_eq!(s.len(), 2 + 1 + 17 + 1);
+    }
+
+    #[test]
+    fn the_reason_of_a_proposal_is_shown_simplified_inside_its_data() {
+        let target = r#"{"id":"shop","kind":"name"}"#;
+        let data = |reason: &str| format!(r#"{{"category":"fraud","reason":"{reason}","targets":[{target}]}}"#);
+        let shown = |reason: &str| screens(&body("root", "propose", &format!(r#"{{"data":{},"kind":"hide"}}"#, data(reason)), None));
+        let s = shown("Suplantación de «Tienda»:\\nengaña a quien paga");
+        assert_eq!(
+            s,
+            pairs(&[
+                ("Network", "webchain-test"),
+                ("Operation", "Propose"),
+                ("Type", "hide"),
+                (SIMPLIFIED_TITLE, SIMPLIFIED_NOTICE),
+                ("Data", &data(r#"Suplantacion de \"Tienda\": engana a quien paga"#)),
+                ("Nonce", "7"),
+            ])
+        );
+        // ASCII reason: no notice, the JSON text exactly as signed (escapes included).
+        let s = shown(r#"Sells \"fake\" tickets"#);
+        assert_eq!(s[3], ("Data".into(), data(r#"Sells \"fake\" tickets"#)));
+        assert_eq!(s.len(), 5);
+        // A reason cannot pass for another member: its quotes stay escaped on the screen.
+        let s = shown(r#"é\",\"targets\":[]"#);
+        assert_eq!(s[3].0, SIMPLIFIED_TITLE);
+        assert_eq!(s[4], ("Data".into(), data(r#"e\",\"targets\":[]"#)));
+        // The other kinds with a reason, and data without one.
+        let s = screens(&body("root", "propose", r#"{"data":{"reason":"Prórroga"},"kind":"halt_extend"}"#, None));
+        assert_eq!(s[3].0, SIMPLIFIED_TITLE);
+        assert_eq!(s[4], ("Data".into(), r#"{"reason":"Prorroga"}"#.into()));
+        let s = screens(&body("root", "propose", r#"{"data":{"reason":5},"kind":"halt"}"#, None));
+        assert_eq!(s[3], ("Data".into(), r#"{"reason":5}"#.into()));
+        // A long reason: the parts are those of the displayed text.
+        let long = "ñ".repeat(600);
+        let s = shown(&long);
+        assert_eq!(s[3].0, SIMPLIFIED_TITLE);
+        let parts: Vec<_> = s.iter().filter(|(n, _)| n.ends_with(" Data")).collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0].0, "1/3 Data");
+        let joined: String = parts.iter().map(|(_, v)| v.as_str()).collect();
+        assert_eq!(joined, data(&"n".repeat(600)));
+    }
+
+    #[test]
+    fn names_domains_and_data_stores() {
+        let s = screens(&body("root", "name_point", r#"{"name":"shop","target":"s0123456789abcdef01234567"}"#, None));
+        assert_eq!(s[1..4], pairs(&[("Operation", "Point name"), ("Name", "shop"), ("Target", "s0123456789abcdef01234567")]));
+        let s = screens(&body("root", "name_point", r#"{"name":"shop","target":null}"#, None));
+        assert_eq!(s[3], ("Target".into(), "None".into()));
+        refused(&body("root", "name_point", r#"{"name":"shop"}"#, None));
+        let s = screens(&body("root", "name_auto", r#"{"auto":false,"name":"shop"}"#, None));
+        assert_eq!(s[1..4], pairs(&[("Operation", "Name auto-renew"), ("Name", "shop"), ("Auto-renew", "No")]));
+        refused(&body("root", "name_auto", r#"{"name":"shop"}"#, None));
+        let s = screens(&body("root", "domain_point", r#"{"domain":"example.org","target":null}"#, None));
+        assert_eq!(s[1..4], pairs(&[("Operation", "Point domain"), ("Domain", "example.org"), ("Target", "None")]));
+        let s = screens(&body("root", "domain_auto", r#"{"auto":true,"domain":"example.org"}"#, None));
+        assert_eq!(s[1..4], pairs(&[("Operation", "Domain auto-renew"), ("Domain", "example.org"), ("Auto-renew", "Yes")]));
+        let s = screens(&body("root", "domain_check", r#"{"domain":"example.org"}"#, None));
+        assert_eq!(s[1..4], pairs(&[("Operation", "Check domain"), ("Domain", "example.org"), ("Own wallet", ME)]));
+        let s = screens(&body("root", "domain_check", &format!(r#"{{"domain":"example.org","wallet":"{OTHER}"}}"#), None));
+        assert_eq!(s[3], ("Wallet".into(), OTHER.into()));
+        refused(&body("root", "domain_check", r#"{"domain":"example.org","wallet":null}"#, None));
+        let services = r#"["s0123456789abcdef01234567","sfedcba9876543210fedcba98"]"#;
+        let s = screens(&body("root", "store_create", &format!(r#"{{"services":{services}}}"#), None));
+        assert_eq!(s[1..3], pairs(&[("Operation", "Create data store"), ("Services", services)]));
     }
 
     #[test]
@@ -352,10 +536,8 @@ mod tests {
         let args = format!(r#"{{"amount":1,"to":"{OTHER}"}}"#);
         let s = screens(&body("s0123456789abcdef01234567", "transfer", &args, None));
         assert_eq!(s[1].0, "Service");
-        // A root method without a readable review shows its payment like any other service.
-        let s = screens(&body("root", "name_point", "{}", Some(5)));
-        assert_eq!(s[1].0, "Service");
-        assert_eq!(s[3], ("PAYMENT".into(), "0.000005".into()));
+        // Nor does a root operation carrying a payment: it is refused.
+        refused(&body("root", "transfer", &args, Some(5)));
     }
 
     #[test]
@@ -406,8 +588,9 @@ mod tests {
             ])
         );
         // A method name with an escape or non-ASCII character is not displayable either.
+        // (Third-party apps only: the `root` service signs nothing blind.)
         for method in ["tr\\u0000ansfer", "enviá", ""] {
-            let msg = body("root", method, "{}", Some(9));
+            let msg = body("s0123456789abcdef01234567", method, "{}", Some(9));
             let tx = Tx::parse(msg.as_bytes(), &me()).unwrap();
             assert!(!tx.is_displayable(), "{method}");
             let s = screens(&msg);
@@ -553,6 +736,36 @@ mod tests {
             ("vote", r#"{"id":1,"yes":true}"#.into(), "Vote"),
             ("close", r#"{"id":1}"#.into(), "Close proposal"),
             ("propose", r#"{"data":{},"kind":"halt"}"#.into(), "Propose"),
+            (
+                "name_point",
+                r#"{"name":"shop","target":null}"#.into(),
+                "Point name",
+            ),
+            (
+                "name_auto",
+                r#"{"auto":true,"name":"shop"}"#.into(),
+                "Name auto-renew",
+            ),
+            (
+                "domain_point",
+                r#"{"domain":"example.org","target":null}"#.into(),
+                "Point domain",
+            ),
+            (
+                "domain_auto",
+                r#"{"auto":true,"domain":"example.org"}"#.into(),
+                "Domain auto-renew",
+            ),
+            (
+                "domain_check",
+                r#"{"domain":"example.org"}"#.into(),
+                "Check domain",
+            ),
+            (
+                "store_create",
+                r#"{"services":["s0123456789abcdef01234567"]}"#.into(),
+                "Create data store",
+            ),
             (
                 "name_rent",
                 r#"{"auto":true,"days":30,"name":"shop"}"#.into(),

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,10 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { retu
 let n = 0;
 const ok = (name) => { n += 1; console.log('  ✓ ' + name); };
 const mine = []; // procesos lanzados aquí, para no dejar ninguno
+// El bloqueo vigente es el fichero `lock.<n>` de número más alto. Para simular uno, se escribe con un número mayor.
+const lockFiles = () => fs.readdirSync(dir).filter((f) => /^lock(\.\d+)?$/.test(f));
+const fakeLock = (text) => { for (const f of lockFiles()) fs.unlinkSync(path.join(dir, f)); fs.writeFileSync(path.join(dir, 'lock.900'), text); };
+const noLock = () => { for (const f of lockFiles()) fs.unlinkSync(path.join(dir, f)); };
 
 try {
   console.log('Claves en disco');
@@ -51,17 +56,52 @@ try {
   {
     // Interrumpido ANTES de quedar decidido: hay claves recifradas a medio escribir, pero ninguna original tocada.
     const open = unseal(read('node.json'), PW2);
-    writeAtomic(path.join(dir, 'node.json.rekey'), JSON.stringify(seal(open, 'a-medias-123')));
+    writeAtomic(path.join(dir, 'node.json.rekey.0123456789abcdef'), JSON.stringify(seal(open, 'a-medias-123')));
     assert.match(good(['wallet', 'export', 'ahorros'], { pw: PW2 }), /w[0-9a-f]{64}/);
-    assert.ok(!fs.existsSync(path.join(dir, 'node.json.rekey')) && keyFiles().every((f) => opens(f, PW2))); ok('interrumpido antes de decidirse: sigue valiendo la de antes y no quedan restos');
+    assert.ok(keyFiles().every((f) => opens(f, PW2))); ok('interrumpido antes de decidirse: sigue valiendo la de antes');
     // Interrumpido DESPUÉS de quedar decidido, con una sola clave ya sustituida: la siguiente orden lo termina.
     const files = keyFiles();
     prepareRekey(dir, files.map((f) => ({ file: f, stored: seal(unseal(read(f), PW2), PW) })));
-    fs.renameSync(path.join(dir, files[0] + '.rekey'), path.join(dir, files[0]));
+    const id = JSON.parse(fs.readFileSync(path.join(dir, 'rekey.commit'), 'utf8')).id;
+    fs.renameSync(path.join(dir, `${files[0]}.rekey.${id}`), path.join(dir, files[0]));
     assert.ok(opens(files[0], PW) && opens(files[1], PW2), 'el estado mixto que dejaba el fallo');
     assert.match(good(['wallet', 'export', 'ahorros']), /w[0-9a-f]{64}/);
     assert.ok(keyFiles().every((f) => opens(f, PW) && !opens(f, PW2)) && !fs.existsSync(path.join(dir, 'rekey.commit'))); ok('interrumpido después de decidirse: la siguiente orden lo termina, todas con la nueva');
     assert.equal(finishRekey(dir), 0); ok('terminar dos veces no hace nada');
+  }
+  {
+    // Ronda 16: otras órdenes de la CLI a la vez que un cambio de contraseña (un supervisor que reintenta, un cron)
+    // borraban las claves recifradas a medio preparar, y el cambio quedaba mezclado diciendo «Hecho».
+    for (let i = 0; i < 6; i++) good(['wallet', 'new', 'extra' + i]);
+    let stop = false;
+    const noise = (async () => { while (!stop) await new Promise((r) => spawn('node', [BIN, '--dir', dir, '--help'], { stdio: 'ignore' }).on('close', r)); })();
+    const change = (from, to) => new Promise((r) => { const p = spawn('node', [BIN, '--dir', dir, '--lang', 'es', 'password'], { env: { ...process.env, WEBCHAIN_PASSWORD: from, WEBCHAIN_NEW_PASSWORD: to } }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (status) => r({ status, out })); });
+    for (const [from, to] of [[PW, PW2], [PW2, PW], [PW, PW2], [PW2, PW]]) {
+      const r = await change(from, to);
+      assert.equal(r.status, 0, r.out);
+      assert.ok(keyFiles().every((f) => opens(f, to)), 'la CLI dice «Hecho» y quedan claves con la contraseña anterior');
+    }
+    stop = true; await noise;
+    ok('con otras órdenes de la CLI ejecutándose a la vez, el cambio sigue siendo completo');
+    // Dos cambios a la vez: gane quien gane, todas las claves acaban con UNA de las dos contraseñas.
+    const [a, b] = await Promise.all([change(PW, 'primera-de-dos-1'), change(PW, 'segunda-de-dos-2')]);
+    const now = ['primera-de-dos-1', 'segunda-de-dos-2', PW].filter((pw) => keyFiles().every((f) => opens(f, pw)));
+    assert.equal(now.length, 1, 'claves con contraseñas mezcladas: ' + a.out + b.out);
+    good(['password'], { pw: now[0], env: { WEBCHAIN_NEW_PASSWORD: PW } });
+    ok('dos cambios de contraseña a la vez no dejan claves mezcladas');
+    for (let i = 0; i < 6; i++) fs.unlinkSync(path.join(dir, `wallets/extra${i}.json`));
+    {
+      // Dos escritores del mismo fichero (el nodo y la CLI sobre config.json): nunca se lee uno a medias.
+      const f = path.join(S, 'compartido.json'); writeAtomic(f, '{"n":0}');
+      const writer = `import('${new URL('../src/files.js', import.meta.url)}').then(({ writeAtomic }) => { const end = Date.now() + 2500; let n = 0; while (Date.now() < end) writeAtomic(${JSON.stringify(f)}, JSON.stringify({ n: ++n, pad: 'x'.repeat(2000) })); })`;
+      const ws = [0, 1].map(() => new Promise((r) => { const p = spawn('node', ['-e', writer], { stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; p.stderr.on('data', (d) => { err += d; }); p.on('close', (status) => r({ status, err })); }));
+      let bad = 0, reads = 0;
+      const until = Date.now() + 2300;
+      while (Date.now() < until) { try { JSON.parse(fs.readFileSync(f, 'utf8')); } catch { bad += 1; } reads += 1; if (reads % 200 === 0) await sleep(1); }
+      const done = await Promise.all(ws);
+      assert.ok(done.every((w) => w.status === 0), 'una escritura ha fallado: ' + done.map((w) => w.err).join(''));
+      assert.equal(bad, 0, `${bad} lecturas de un fichero a medias, de ${reads}`); ok(`dos procesos escribiendo el mismo fichero: ninguna escritura falla y ${reads} lecturas lo ven siempre entero`);
+    }
   }
   {
     // Una clave antigua en claro y legible por todos: al ponerle contraseña queda solo para su dueño.
@@ -100,15 +140,15 @@ try {
   const second = readLock(dir);
   assert.ok(second.pid !== lock.pid && !alive(lock.pid) && alive(second.pid)); mine.push(second.pid); ok('restart: para el anterior y arranca otro');
   assert.match(good(['stop']), /parado/);
-  assert.ok(!alive(second.pid) && !fs.existsSync(path.join(dir, 'lock'))); ok('stop: el nodo para porque se le pide, y retira su fichero');
+  assert.ok(!alive(second.pid) && readLock(dir).released && (await nodeState(dir)).state === 'none'); ok('stop: el nodo para porque se le pide, y deja su bloqueo marcado como liberado');
   assert.ok(/no hay ningún nodo/.test(cli(['stop']).out)); ok('stop sin nodo: lo dice');
 
   console.log('El fichero lock no decide a quién se para');
   {
     // Un programa ajeno que «hereda» el número de proceso apuntado en lock (o un lock manipulado).
     const other = spawn('sleep', ['60'], { stdio: 'ignore' }); mine.push(other.pid);
-    for (const [what, text] of [['de una versión anterior (solo el número)', String(other.pid)], ['con el formato actual', JSON.stringify({ pid: other.pid, port: 9, token: 'ab'.repeat(32) })]]) {
-      fs.writeFileSync(path.join(dir, 'lock'), text);
+    for (const [what, text] of [['de una versión anterior (solo el número)', String(other.pid)], ['con el formato actual', JSON.stringify({ v: 2, pid: other.pid, port: 9, token: 'ab'.repeat(32) })], ['con el formato de la ronda 15', JSON.stringify({ pid: other.pid, port: 9, token: 'ab'.repeat(32) })]]) {
+      fakeLock(text);
       const r = cli(['stop']);
       assert.ok(r.status !== 0 && alive(other.pid), 'stop ha matado un proceso ajeno: ' + r.out);
       const r2 = cli(['restart']);
@@ -117,20 +157,66 @@ try {
       ok(`lock ${what} que apunta a un proceso ajeno: stop y restart no lo tocan, y no se arranca encima`);
     }
     for (const text of ['-1', '-' + other.pid, '0', '1e3', '{"pid":-1,"port":1,"token":"x"}', 'basura']) {
-      fs.writeFileSync(path.join(dir, 'lock'), text);
+      fakeLock(text);
       assert.ok(/no hay ningún nodo/.test(cli(['stop']).out), text);
     }
     assert.ok(alive(other.pid)); ok('un lock con números negativos (grupos de procesos) o basura no para a nadie');
+    // Ronda 16: un usuario local, sin acceso al directorio, escucha en el puerto que quedó apuntado tras un apagón y
+    // contesta «ok» a todo. No puede hacerse pasar por el nodo (no tiene el secreto) ni se le envía el secreto.
+    {
+      const got = [];
+      const fake = net.createServer((sock) => { sock.on('error', () => {}); sock.on('data', (d) => { got.push(String(d)); sock.write('ok\n'); }); sock.write('ok\n'); });
+      await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+      const token = 'cd'.repeat(32);
+      fakeLock(JSON.stringify({ v: 2, pid: 999999, port: fake.address().port, token }));
+      assert.equal((await nodeState(dir)).state, 'none');
+      assert.ok(/no hay ningún nodo/.test(cli(['stop']).out));
+      assert.ok(!got.join('').includes(token), 'el secreto del canal ha viajado a quien escuchaba'); ok('un impostor en el puerto de un bloqueo antiguo no pasa por nodo y no recibe el secreto');
+      fake.close();
+    }
     other.kill();
     // Resto de un apagado brusco: el proceso ya no existe. Se arranca sin más.
-    fs.writeFileSync(path.join(dir, 'lock'), '999999');
+    fakeLock('999999');
     good(['start', '--detach']); mine.push(readLock(dir).pid);
-    assert.equal((await nodeState(dir)).state, 'running'); ok('un lock de un proceso que ya no existe no impide arrancar');
+    assert.equal((await nodeState(dir)).state, 'running'); ok('un bloqueo de un proceso que ya no existe no impide arrancar');
     // Muerte brusca del nodo: su fichero queda, su canal no. No hay nodo.
     const dead = readLock(dir).pid;
     process.kill(dead, 'SIGKILL'); for (let i = 0; i < 50 && alive(dead); i++) await sleep(100);
-    assert.ok(fs.existsSync(path.join(dir, 'lock')) && (await nodeState(dir)).state === 'none'); ok('tras una muerte brusca queda el fichero, pero nadie contesta: no hay nodo');
-    fs.unlinkSync(path.join(dir, 'lock'));
+    assert.ok(lockFiles().length === 1 && (await nodeState(dir)).state === 'none'); ok('tras una muerte brusca queda el fichero, pero nadie contesta: no hay nodo');
+  }
+
+  console.log('Ronda 16: muchos arranques a la vez sobre un bloqueo antiguo');
+  {
+    // El fallo: «leer el fichero, decidir que es un resto y borrarlo» dejaba pasar a dos. Ahora tomar el directorio es
+    // crear el número siguiente, y solo uno puede. Se prueba la pieza (muchos procesos) y el nodo entero.
+    const holder = `import('${new URL('../src/control.js', import.meta.url)}').then(async (c) => { try { await c.holdDirectory(process.argv[1], { onStop() { process.exit(0); } }); console.log('DENTRO'); setTimeout(() => {}, 4000); } catch (e) { console.log('FUERA'); } })`;
+    for (let round = 0; round < 12; round++) {
+      const d = path.join(S, 'carrera' + round); fs.mkdirSync(d);
+      fs.writeFileSync(path.join(d, round % 2 ? 'lock' : 'lock.7'), round % 3 ? '999999' : JSON.stringify({ v: 2, pid: 999999, port: 9, token: 'ef'.repeat(32) }));
+      const procs = Array.from({ length: 8 }, () => spawn('node', ['-e', holder, d], { stdio: ['ignore', 'pipe', 'ignore'] }));
+      for (const p of procs) mine.push(p.pid);
+      const outs = await Promise.all(procs.map((p) => new Promise((r) => { let out = ''; p.stdout.on('data', (x) => { out += x; if (/DENTRO|FUERA/.test(out)) r(out.trim()); }); p.on('close', () => r(out.trim())); })));
+      const inside = outs.filter((o) => o === 'DENTRO').length;
+      assert.equal(inside, 1, `ronda ${round}: han tomado el directorio ${inside} procesos a la vez`);
+      const winner = procs[outs.indexOf('DENTRO')];
+      assert.equal(readLock(d).pid, winner.pid, 'el bloqueo vigente no es el del que está dentro');
+      for (const p of procs) p.kill('SIGKILL');
+    }
+    ok('8 procesos a la vez sobre un bloqueo antiguo, 12 veces: siempre entra exactamente uno, y el bloqueo es el suyo');
+    // El nodo entero: 4 «webchain start» a la vez sobre el bloqueo que dejó la muerte brusca de arriba.
+    const errs = [];
+    const starts = Array.from({ length: 4 }, (_, i) => { const p = spawn('node', [BIN, '--dir', dir, '--lang', 'es', 'start'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, WEBCHAIN_PASSWORD: PW } }); errs[i] = ''; p.stderr.on('data', (x) => { errs[i] += x; }); return p; });
+    for (const p of starts) mine.push(p.pid);
+    await sleep(6000);
+    const up = starts.filter((p) => p.exitCode === null && alive(p.pid));
+    assert.equal(up.length, 1, `quedan ${up.length} nodos vivos con la misma clave`);
+    assert.equal(readLock(dir).pid, up[0].pid); assert.equal((await nodeState(dir)).state, 'running');
+    // Los demás se han quedado en la puerta: ninguno ha llegado a tocar el registro de firmas, el libro ni el puerto.
+    starts.forEach((p, i) => { if (p !== up[0]) assert.match(errs[i], /ya hay un nodo en marcha|podría ser un nodo/, 'un arranque de más ha pasado de la puerta: ' + errs[i]); });
+    ok('4 «webchain start» a la vez: un solo nodo vivo, con su bloqueo; los otros tres no pasan de la puerta');
+    good(['stop']);
+    for (let i = 0; i < 50 && alive(up[0].pid); i++) await sleep(100);
+    assert.ok(!alive(up[0].pid));
   }
 
   console.log('Nombres del nodo');

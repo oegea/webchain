@@ -1,6 +1,6 @@
 # Webchain Ledger app: APDU protocol
 
-Version of this document: app `0.1.1`. The reference host implementation is
+Version of this document: app `0.1.2`. The reference host implementation is
 [`lib/webchain-ledger.mjs`](lib/webchain-ledger.mjs); the device side is `src/main.rs`
 (dispatch), `src/keys.rs` (GET_ADDRESS) and `src/sign.rs` (SIGN). Every statement below about
 status words and behaviour is exercised by `tests/e2e.test.mjs` on the Speculos emulator.
@@ -126,15 +126,19 @@ All of these are refused with `0x6A80`, without any screen and without signing:
    `nonce`, `service` and, optionally, `value`. `chain`, `from`, `method` and `service` must be
    strings; `nonce` a non-negative integer; `value` a positive integer; `args` any JSON value.
 3. `from` must be, byte for byte, the address of the account sent in the first chunk.
-4. If `service` is `root` and `method` is one of the known operations listed below, the
-   operation must fit its readable view exactly and be displayable in full: no `value`, `args` an
-   object holding the expected arguments with the expected types and nothing else, and `chain`
-   and `args` in printable ASCII. **There is no raw review and no blind signing for these
-   methods**: the rules of the network ignore arguments they do not know, so one effect must
-   have one presentation. Consequences, accepted on purpose: with the device one cannot sign
-   `statement`, `name_rent`, `domain_rent`, `deploy` or `propose` holding non-ASCII text,
-   `restake` without `amount`, or `grant` with `stake: false` and a `node`, although the network
-   accepts them.
+4. If `service` is `root`: `method` must be one of the operations listed below (a closed list)
+   and the operation must fit its readable view exactly and be displayable in full: no `value`,
+   `args` an object holding the expected arguments with the expected types and nothing else,
+   `chain` in printable ASCII, and every argument in printable ASCII except free text (see "Free
+   text"). **There is no raw review and no blind signing for the `root` service**: its rules
+   ignore arguments they do not know, so one effect must have one presentation, and a method the
+   device has no view for is not signed. Left out on purpose are the methods that nodes sign by
+   themselves with their own key (`report`, `domain_attest`) and the internal ones (`_genesis`,
+   `_tick`); `test/ledger-tabla.js` in the webchain repository fails when the rules gain a method
+   that is neither in the table nor in that list. Consequences, accepted on purpose: with the
+   device one cannot sign `restake` without `amount`, `grant` with `stake: false` and a `node`,
+   or an operation whose name, domain, service, proposal type or proposal data (other than its
+   `reason`) is not printable ASCII, although the network may accept them.
 
 ### What the user reviews
 
@@ -142,10 +146,10 @@ The review starts with "Review operation" and ends with "Sign operation" (both b
 followed by "Reject operation". Between them, one screen per field; a value too long for one
 screen is paged by the device, which adds `(page/pages)` to the title. Nothing can be skipped.
 
-**Known operations of the `root` service.** A message with `service` `root` and one of these
-methods is only ever reviewed this way (check 4 above refuses it otherwise). Text arguments are
-non-empty printable ASCII without `"` or `\`; amounts are positive integers; a `?` marks an
-optional argument:
+**Operations of the `root` service.** A message with `service` `root` is only ever reviewed
+this way (check 4 above refuses it otherwise). Text arguments are non-empty printable ASCII
+without `"` or `\`, except free text; amounts are positive integers; a `?` marks an optional
+argument:
 
 | Method | "Operation" shown | Other screens, in order |
 | --- | --- | --- |
@@ -163,26 +167,73 @@ optional argument:
 | `stake_locked {node, amount}` | Stake locked | Node, Amount |
 | `vote {id, yes}` | Vote | Proposal, Vote (Yes/No) |
 | `close {id}` | Close proposal | Proposal |
-| `propose {kind, data}` | Propose | Type, Data (the raw JSON text of `data`, whatever its type: `null` reads `null`) |
+| `propose {kind, data}` | Propose | Type, Data (the raw JSON text of `data`, whatever its type: `null` reads `null`; its member `reason` is free text) |
 | `name_rent {name, days, auto?}` | Rent name | Name, Days, Auto-renew |
 | `domain_rent {domain, days, auto?, target?}` | Rent domain | Domain, Days, Auto-renew, Target (`None` when `null`) |
 | `deploy {codeHash, size, service?}` | Deploy app | Code hash, Size (bytes), Service |
-| `statement {text, part?, parts?}` | Node statement | Text (`None` when `null`), Part, Of parts |
+| `statement {text, part?, parts?}` | Node statement | Text (free text; `None` when `null`), Part, Of parts |
+| `name_point {name, target}` | Point name | Name, Target (`None` when `null`) |
+| `name_auto {name, auto}` | Name auto-renew | Name, Auto-renew (Yes/No) |
+| `domain_point {domain, target}` | Point domain | Domain, Target (`None` when `null`) |
+| `domain_auto {domain, auto}` | Domain auto-renew | Domain, Auto-renew (Yes/No) |
+| `domain_check {domain, wallet?}` | Check domain | Domain, Wallet (or "Own wallet" with the account's address when `wallet` is absent) |
+| `store_create {services}` | Create data store | Services (the raw JSON text of the list) |
 
 Every such review is: `Network` (the chain), `Operation`, the screens above, `Nonce`. Amounts are
 shown in tokens (the integer divided by 1 000 000, without trailing zeros: `12500000` is `12.5`).
 Addresses are shown in full.
 
-**Anything else** (third-party apps, and root methods that are not in the table): `Network`,
-`Service`, `Method`, `PAYMENT` (the attached `value`, in tokens, only if present), `Args (raw)`
-(the complete JSON text of `args` exactly as signed), `Nonce`.
+**Free text.** Two arguments are text that the rules of the network only store (they check its
+length and nothing else), so that it may be written in any language: `text` of `statement`, and
+the string member `reason` at the top level of `data` in `propose` (the reason of a request to
+hide, unhide or erase content, or to halt the network). Only these may hold characters other
+than printable ASCII. What is signed is the text as it was sent; what the device displays is
+that text **simplified**, character by character, after decoding the JSON escapes:
+
+* printable ASCII (U+0020 to U+007E) is shown as it is;
+* a control character (U+0000 to U+001F: line break, tab...) is shown as one space;
+* the characters of the table below are shown as their ASCII equivalent: the base letter of a
+  Latin letter with a diacritic, and a close equivalent for a few signs;
+* any other character (emoji, Cyrillic, CJK, DEL, a lone surrogate...) is shown as one `?` per
+  code point. Nothing is ever dropped: the user sees that something was there.
+
+| From | Characters | Shown as, one item per character |
+| --- | --- | --- |
+| U+00A0 | (nbsp)¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ | (space) ! ? ? ? ? ? ? ? ? a " ? ? ? ? ? ? ? ? ? ? . ? ? o " ? ? ? ? (U+00A0, the no-break space, comes first; the soft hyphen U+00AD, shown `?`, is left out of this row) |
+| U+00C0 | ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß | A A A A A A AE C E E E E I I I I D N O O O O O x O U U U U Y Th ss |
+| U+00E0 | àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ | a a a a a a ae c e e e e i i i i d n o o o o o / o u u u u y th y |
+| U+0100 | ĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğ | A a A a A a C c C c C c C c D d D d E e E e E e E e E e G g G g |
+| U+0120 | ĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĲĳĴĵĶķĸĹĺĻļĽľĿ | G g G g H h H h I i I i I i I i I i IJ ij J j K k k L l L l L l L |
+| U+0140 | ŀŁłŃńŅņŇňŉŊŋŌōŎŏŐőŒœŔŕŖŗŘřŚśŜŝŞş | l L l N n N n N n n N n O o O o O o OE oe R r R r R r S s S s S s |
+| U+0160 | ŠšŢţŤťŦŧŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽžſ | S s T t T t T t U u U u U u U u U u U u W w Y y Y Z z Z z Z z s |
+| U+2018 | ‘ ’ ‚ | ' ' ' |
+| U+201C | “ ” „ | " " " |
+| U+2013 | – — | - - |
+| U+2026 | … | ... |
+
+When simplifying changed anything, a screen of its own comes right before the field and says
+so: title `Simplified`, text "The next field is shown without accents, with ?
+where a symbol cannot be drawn.
+You sign the original text." When the text was already printable ASCII there is no
+such screen and the text is literal. (The warning is not a mark in the title of the field
+because the device shortens a title that does not fit beside its page counter: `Text
+(simplified) (1/2)` was displayed `Text (s...ed) (1/2)`.) For `propose`, `Data` then shows the
+JSON text of `data` with the value of `reason` replaced by its simplified form, written as a
+JSON string (its `"` and `\` stay escaped): it is the canonical JSON of the same data with a
+simplified reason, so a reason cannot pass for another member. Simplification is never applied to anything else: a name, a domain, an
+address or a service written with a character that merely looks like the ASCII one is refused
+(check 4), not shown as if it were.
+
+**Any other service** (third-party apps): `Network`, `Service`, `Method`, `PAYMENT` (the
+attached `value`, in tokens, only if present), `Args (raw)` (the complete JSON text of `args`
+exactly as signed), `Nonce`.
 
 **Long values.** A value longer than 240 characters, in any review, is split into parts titled
 with the part number first: `1/3 Args (raw)`, `2/3 Args (raw)`... The device adds its own
 `(page/pages)` counter at the end and, when the title does not fit, shortens it by its middle:
 the part number and the page counter are always visible.
 
-**Blind signing** (never for the known operations of `root`). The Nano screen can only render
+**Blind signing** (third-party apps only, never for the `root` service). The Nano screen can only render
 printable ASCII. If `chain`, `service` or `method` is empty or holds anything else (non-ASCII
 text, or an escape sequence), or if `args` holds any non-ASCII character, the operation cannot
 be shown in full. Then:
@@ -207,7 +258,7 @@ answered `0x6901` and is not executed: retry it (the reference library does).
 | `0x6700` | Wrong length: GET_ADDRESS data is not 4 bytes; first SIGN chunk shorter than 4 bytes; message longer than 16384 bytes. |
 | `0x6901` | Busy: a screen is waiting for the user or a result is being displayed. Sent by the SDK; nothing was executed. Retry. |
 | `0x6985` | Rejected by the user on the device (address verification or signature). Nothing is returned. |
-| `0x6A80` | Invalid data: account number with the top bit set; message that is not canonical JSON, is not a webchain operation, or whose `from` is not the signing account; known `root` operation that does not fit its readable view or cannot be displayed in full. |
+| `0x6A80` | Invalid data: account number with the top bit set; message that is not canonical JSON, is not a webchain operation, or whose `from` is not the signing account; operation of the `root` service whose method is not in the table, that does not fit its readable view or that cannot be displayed in full. |
 | `0x6A86` | Unsupported P1/P2 for this instruction. |
 | `0x6D00` | Unknown instruction. |
 | `0x6E00` | Unknown class. |

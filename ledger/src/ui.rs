@@ -64,8 +64,8 @@ fn sha256_hex(message: &[u8]) -> Result<String, AppSW> {
 ///
 /// Everything that is signed is displayed. When some of it cannot be (text that is not printable
 /// ASCII), the review starts with the device's blind-signing warning, shows the SHA-256 of the
-/// message and asks to accept the risk. That never happens for the root operations with a
-/// readable review: `Tx::parse` refuses those when they cannot be displayed.
+/// message and asks to accept the risk. That only happens for third-party apps: an operation
+/// of the `root` service is shown in full (its free text simplified) or refused by `Tx::parse`.
 pub fn review_tx(
     comm: &mut Comm,
     tx: &Tx,

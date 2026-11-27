@@ -70,7 +70,7 @@ export function makeBolos({ k1, records }, opts = {}) {
     const data = a.slice(5, 5 + (lc ?? 0));
     if (dev.locked) return sw(0x5515);
     if (cla === 0xb0 && ins === 0x01) {
-      const name = enc.encode(dev.app), ver = enc.encode(dev.app === 'BOLOS' ? dev.firmware : '0.1.1');
+      const name = enc.encode(dev.app), ver = enc.encode(dev.app === 'BOLOS' ? dev.firmware : '0.1.2');
       return sw(0x9000, [1, name.length, ...name, ver.length, ...ver, 1, 0]);
     }
     if (dev.app !== 'BOLOS') return sw(cla === 0xe0 ? 0x6d00 : 0x6e00); // hay una app abierta: el panel no contesta

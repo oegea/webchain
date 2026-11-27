@@ -1,10 +1,10 @@
 {
   "name": "Webchain",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "model": "nanosp",
   "targetId": "0x33100004",
   "apiLevel": 27,
   "file": "webchain.apdu",
-  "sha256": "c11f4900a7822f00cf0792a89e769ffd23b224415265b48fd05a8180b45a98d8",
-  "identifier": "d12a01d32a5f1d717744088cf7e2431aafaac4b58a3e5266561a9188b505b84e"
+  "sha256": "1ca3adb803a3debb6c862e78eafa096167bd0ede88d314b3a96ca75ba528d969",
+  "identifier": "8f9f695700f485800dc00f14d296d7bccd6b1cd0d3048cf27898c46a4c063c75"
 }

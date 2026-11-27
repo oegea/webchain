@@ -343,7 +343,7 @@ http:// {
   }
   if (next.length < 8) die(t('cli.pw.short'));
   // Todas o ninguna (src/keystore.js): si esto se interrumpe, quedan todas con la contraseña de antes o todas con la nueva.
-  prepareRekey(dir, files.map((f, i) => ({ file: path.relative(dir, f).split(path.sep).join('/'), stored: seal(opened[i], next) })));
+  try { prepareRekey(dir, files.map((f, i) => ({ file: path.relative(dir, f).split(path.sep).join('/'), stored: seal(opened[i], next) }))); } catch (e) { if (e.message === 'rekey_in_progress') die(t('cli.pw.busy')); throw e; }
   finishRekey(dir);
   say('cli.pw.changed', { n: files.length });
 } else if (cmd === 'wallet' && sub === 'list') {

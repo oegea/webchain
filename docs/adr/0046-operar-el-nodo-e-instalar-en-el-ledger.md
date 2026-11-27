@@ -87,3 +87,30 @@ terceros y métodos sin vista propia.
   falsificar es la pantalla del aparato. El identificador de la app está también en el repositorio.
 - Sin hacer, por ser cambios de núcleo: que las reglas rechacen argumentos desconocidos y que el identificador de
   cadena salga del génesis (`PENDIENTES.md`).
+
+## Revisión (ronda 16)
+
+Las decisiones 1, 2 y 3 estaban mal resueltas tal como se escribieron arriba; la ronda 16 lo demostró
+(`docs/seguridad-lecciones.md`). Lo que queda vigente:
+
+- **Decisión 1, bloqueo del directorio.** «Si nadie contesta, el fichero es un resto y se retira» era comprobar y
+  luego actuar: dos arranques a la vez podían entrar los dos (doble firma). Ahora los bloqueos van **numerados**
+  (`lock.<n>`) y solo cuenta el más alto. Tomar el directorio es crear el siguiente número con su contenido dentro,
+  en una operación que falla si existe. Nunca se borra ni se sustituye el fichero que se está juzgando; los de
+  número menor los retira quien acaba de ganar; quien sale marca el suyo como liberado.
+- **Decisión 1, canal.** El secreto no se envía. Nodo y cliente intercambian números al azar y cada uno demuestra
+  que tiene el secreto con un HMAC sobre ellos y la orden. Un programa que ocupe un puerto antiguo no puede pasar por
+  nodo ni aprende el secreto.
+- **Decisión 2.** El temporal de cada escritura tiene nombre propio. Con uno compartido, dos escritores del mismo
+  fichero se lo pisaban. La afirmación «un fallo a mitad deja el fichero anterior entero» tiene ahora una prueba
+  con dos procesos escribiendo y un tercero leyendo.
+- **Decisión 3.** Ninguna orden borra ficheros de un cambio de contraseña que no es el suyo. Cada cambio lleva un
+  identificador; decidirlo es crear `rekey.commit` (no sustituirlo), así que solo uno puede estar decidido.
+- **Decisión 8.** Lista cerrada: para el servicio de la red, un método sin vista propia tampoco se firma. Y el texto
+  libre sin efecto (una declaración, el motivo de una propuesta) se enseña simplificado en vez de rechazarse, con el
+  título avisándolo: con un Ledger se puede firmar todo lo que la web deja hacer.
+
+Límites nuevos, conocidos: tras un apagón, si el sistema ha dado el número del nodo muerto a otro programa, el nodo
+no arranca hasta que el operador borra el fichero que se le indica (ante la duda no se arranca). Un usuario local
+puede ocupar las pocas conexiones del canal y retrasar un `stop`. Los ficheros de un cambio de contraseña que murió
+antes de decidirse se quedan en disco.

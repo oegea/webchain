@@ -17,8 +17,12 @@
 //     es válida;
 //   · cada tipo de operación: las pantallas que anuncia la web son las del aparato, títulos incluidos (un valor
 //     largo sale por partes con el número delante: «1/3 Args (raw)»; un `data: null` se anuncia «null»);
-//   · una operación del root con vista legible que no encaja en ella o no se puede enseñar (ronda 15A): la web lo
-//     dice sin enviar nada al aparato, y el aparato, si se le envía de todos modos, la rechaza sin enseñar nada.
+//   · texto libre (una declaración con tildes, emoji y saltos de línea; el motivo de una retirada): la web anuncia
+//     el texto simplificado que enseña el aparato, tras la pantalla «Simplified» que lo avisa, con una línea que lo explica, y la
+//     firma vale sobre el texto original;
+//   · una operación del root que no está en la tabla, no encaja en su vista o lleva un nombre que no es ASCII exacto
+//     (rondas 15A y 16): la web lo dice sin enviar nada al aparato, y el aparato, si se le envía de todos modos, la
+//     rechaza sin enseñar nada.
 //
 // Puertos: red 20260-20262, emulador 20270, Chrome 20280. Solo para y borra lo que arranca.
 import { spawn, execFileSync } from 'node:child_process';
@@ -216,28 +220,45 @@ async function main() {
     ['root', 'domain_rent', { domain: 'miweb.test', days: 30, auto: false, target: null }],
     ['root', 'deploy', { codeHash: 'ab'.repeat(32), size: 2048 }],
     ['root', 'statement', { text: null }],
+    ['root', 'statement', { text: 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.\n¿Dudas? Escríbenos, «sin compromiso» 😀', part: 1, parts: 2 }], // texto libre: simplificado
+    ['root', 'statement', { text: 'áéíóúñçüß… '.repeat(60) }],                         // simplificado y por partes
+    ['root', 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'visitas' }], category: 'fraud', reason: 'Suplantación de «Tienda»:\nengaña a quien paga' } }],
+    ['root', 'propose', { kind: 'halt_extend', data: { reason: 'Sigue el fallo: hace falta más tiempo. Motivo «técnico», con comillas " y barra \\.' } }],
+    ['root', 'name_point', { name: 'visitas', target: service }],
+    ['root', 'name_auto', { name: 'visitas', auto: false }],
+    ['root', 'domain_point', { domain: 'miweb.test', target: null }],
+    ['root', 'domain_auto', { domain: 'miweb.test', auto: true }],
+    ['root', 'domain_check', { domain: 'miweb.test' }],
+    ['root', 'domain_check', { domain: 'miweb.test', wallet: other }],
+    ['root', 'store_create', { services: [service] }],
     ['root', 'withdraw', {}],
-    ['root', 'name_point', { name: 'visitas', target: null }],                        // sin vista propia: en bruto
+    ['root', 'name_point', { name: 'visitas', target: null }],
     [service, 'buy', { item: 'ticket', list: [1, 2, 3], note: 'a "quoted" word' }, 3250000],
     [service, 'save', { text: 'lorem ipsum dolor sit amet '.repeat(22) }],             // más de 240 caracteres: por partes
   ];
-  let titles = [];
+  let titles = [], simplifiedSeen = 0;
   for (const [svc, method, a, value] of cases) {
     await ev(`(() => { const d = document.querySelector('#dialog'); if (d.open) d.close(); d.innerHTML = ''; })()`); // sin restos de la firma anterior
     const done = ev(`import('/ledger-ui.js').then((U) => U.ledgerSign(JSON.parse(localStorage['wc.wallets']).find((w) => w.origin === 'ledger'), ${JSON.stringify({ service: svc, method, args: a, value })}).then((tx) => tx, (e) => ({ error: e.message })))`);
     await until(`document.querySelector('#hw-fields')`, `${method} anunciada`);
     announced = await webFields();
+    // Texto libre que el aparato no puede dibujar: una pantalla lo avisa antes, y la web lo explica (y solo entonces).
+    const simplified = announced.some(([k]) => k === 'Simplified');
+    const expectSimplified = svc === 'root' && /[^\x20-\x7e]/.test(JSON.stringify(a));
+    if (simplified !== expectSimplified || simplified !== await ev(`!!document.querySelector('#hw-simplified')`)) throw new Error(`${svc}.${method}: aviso de texto simplificado ${simplified ? 'inesperado' : 'ausente'} en la web`);
+    if (simplified) simplifiedSeen += 1;
     onDevice = await walk();
     if (flat(announced) !== flat(onDevice)) throw new Error(`${svc}.${method}: la web anuncia otra cosa que el aparato\n  web:     ${flat(announced)}\n  aparato: ${flat(onDevice)}`);
     const tx = await done;
     if (tx.error || !verifyTx(chain, tx)) throw new Error(`${svc}.${method}: firma no válida ` + JSON.stringify(tx));
+    if (canonical(tx.args) !== canonical(a)) throw new Error(`${svc}.${method}: lo firmado no es el texto original`);
     if (method === 'propose' && a.data === null && !flat(onDevice).includes('Data=null')) throw new Error('propose con data:null: el aparato no enseña «null»: ' + flat(onDevice));
     if (method === 'save') titles = onDevice.map(([k]) => k).filter((k) => k.includes('Args'));
     await ev(`document.querySelector('#dialog').close()`);
   }
   // Un valor largo sale por partes, con el número de parte DELANTE del nombre (ronda 15A, H5).
   if (titles.length < 3 || titles.some((k, i) => k !== `${i + 1}/${titles.length} Args (raw)`)) throw new Error('títulos de las partes inesperados en el aparato: ' + JSON.stringify(titles));
-  log(`${cases.length} operaciones más (cesiones, stake, voto, propuestas, nombres, dominio, publicar, declaración, apps con pago, argumentos largos y vistas en bruto): la web anuncia en todas lo mismo que enseña el aparato, y las firmas valen · partes: ${titles.join(', ')}`);
+  log(`${cases.length} operaciones más (cesiones, stake, voto, propuestas, nombres, dominio, publicar, declaración, apps con pago, argumentos largos y vistas en bruto): la web anuncia en todas lo mismo que enseña el aparato, y las firmas valen · partes: ${titles.join(', ')} · ${simplifiedSeen} con texto libre simplificado (pantalla «Simplified» en el aparato y aviso en la web), firmadas sobre el texto original`);
 
   // 6 · Una sola presentación por efecto (ronda 15A, H1). Una operación del root con vista legible que lleva algo
   // que esa vista no espera, o texto que la pantalla no enseña, NO se firma: ni en bruto ni a ciegas. La web lo dice
@@ -258,7 +279,11 @@ async function main() {
     ['transfer', { to: other, amount: 1000000, memo: 'é' }, 'un argumento de más con una tilde'],
     ['transfer', { to: other, amount: 1000000, memo: 'Gracias por tu compra. '.repeat(170) }, 'relleno'],
     ['transfer', { to: other, amount: 1000000 }, 'un pago adjunto', 5],
-    ['statement', { text: 'declaración del nodo' }, 'texto con tildes'],
+    ['name_rent', { name: 'p\u0430ypal', days: 30 }, 'un nombre con una «а» cirílica'],
+    ['domain_rent', { domain: 'año.test', days: 30 }, 'un dominio con eñe'],
+    ['propose', { kind: 'token', data: { name: 'Céntimo', symbol: 'CTM' } }, 'datos de propuesta con tilde fuera del motivo'],
+    ['report', { a: {}, b: {} }, 'un método que firman los nodos, fuera de la tabla'],
+    ['metodo_futuro', { nota: 'ñ' }, 'un método que no está en la tabla, con texto no ASCII'],
     ['restake', { from: nodeAddr, to: other }, 'restake sin importe'],
     ['grant', { to: other, amount: 250000000, days: 30, stake: false, node: nodeAddr }, 'grant sin stake y con nodo'],
   ];
@@ -276,7 +301,7 @@ async function main() {
     const answer = await signRaw(Buffer.from(canonical({ chain, service: 'root', method, args: a, from, nonce, value })));
     if (answer !== '6a80' || !HOME.test(await stable())) throw new Error(`${method} (${what}): el aparato no rechaza sin pantallas (respuesta ${answer}, pantalla ${JSON.stringify(await screenNow())})`);
   }
-  log(`${refusedCases.length} operaciones del root que no encajan en su vista legible o no se pueden enseñar: la web avisa sin enviar nada («${saidUnexpected}») y el aparato las rechaza (6a80) sin enseñar nada`);
+  log(`${refusedCases.length} operaciones del root que no están en la tabla, no encajan en su vista legible o llevan un nombre que no es ASCII exacto: la web avisa sin enviar nada («${saidUnexpected}») y el aparato las rechaza (6a80) sin enseñar nada`);
 
   if (errors.length) throw new Error('errores en la página o en el puente:\n' + [...new Set(errors)].join('\n'));
   log(`${apdus} órdenes cruzaron el puente (WebHID de la web → emulador)`);

@@ -124,4 +124,4 @@ ignorando.
 
 ## Historial
 
-Once rondas hasta la primera sin fallos graves; la 14 cerró la primera versión y la 15 cubrió lo añadido después (operar el nodo y el Ledger). El detalle, ronda a ronda, en `docs/seguridad-lecciones.md`.
+Once rondas hasta la primera sin fallos graves; la 14 cerró la primera versión, la 15 cubrió lo añadido después (operar el nodo y el Ledger) y la 16 rompió un arreglo de la 15. El detalle, ronda a ronda, en `docs/seguridad-lecciones.md`.

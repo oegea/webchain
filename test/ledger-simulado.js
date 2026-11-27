@@ -29,7 +29,7 @@ export const fakeLedgerSource = (cfg = {}) => `(${install.toString()})(${JSON.st
 function install(cfg, makeBolos) {
   if (window.__ledger) { Object.assign(window.__ledger, cfg); return; }
   const sim = window.__ledger = {
-    hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: [0, 1, 1], phrase: '',
+    hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: [0, 1, 2], phrase: '',
     approve: 'yes', waiting: false, seen: [], sent: 0, asked: 0, bridge: false, ...cfg,
   };
   const enc = new TextEncoder();
@@ -113,11 +113,12 @@ function install(cfg, makeBolos) {
       // Exactamente canónico, con los campos de una operación, solo enteros, y firmado por la cuenta pedida.
       const fields = Object.keys(tx ?? {}).sort().join();
       if (canonical(tx) !== text || !['args,chain,from,method,nonce,service', 'args,chain,from,method,nonce,service,value'].includes(fields) || !integersOnly(tx) || tx.from !== acc.address) return sw(0x6a80);
-      // Una operación del root con vista legible, o encaja en ella y se puede enseñar, o no se firma (ni en bruto ni
-      // a ciegas). La regla es la de la app (ledger/src/tx.rs); aquí se toma de su espejo en la web, que
-      // test/ledger-emulador.mjs compara con la app de verdad.
+      // Una operación del root, o está en la tabla de la app, encaja en su vista legible y se puede enseñar, o no se
+      // firma (ni en bruto ni a ciegas). La regla es la de la app (ledger/src/tx.rs); aquí se toma de su espejo en
+      // la web, que test/ledger-emulador.mjs y test/ledger-tabla.js comparan con la app de verdad.
       if ((await import('/ledger.js')).unreviewable(tx)) return sw(0x6a80);
-      const blind = /[^\x20-\x7e]/.test(text) || [tx.chain, tx.service, tx.method].some((s) => typeof s !== 'string' || !s || /[\\"]/.test(s));
+      // A ciegas, solo otros servicios: el texto libre de una operación del root se enseña simplificado.
+      const blind = tx.service !== 'root' && (/[^\x20-\x7e]/.test(text) || [tx.chain, tx.service, tx.method].some((s) => typeof s !== 'string' || !s || /[\\"]/.test(s)));
       if (!(await ask({ kind: 'sign', account: m.n, text, blind, sha256: hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) }))) return sw(0x6985);
       return [...new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, acc.key, bytes)), ...sw(0x9000)];
     }

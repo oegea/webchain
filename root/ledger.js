@@ -196,13 +196,48 @@ export function deviceAmount(units) {
   return s.slice(0, -6) + (frac ? '.' + frac : '');
 }
 
-// Operaciones del servicio root que el aparato enseña de forma legible (tabla OPS de ledger/src/tx.rs).
-// Cada argumento: [clave, título en pantalla, tipo, ¿obligatorio?].
-const NODE_AMOUNT = [['node', 'Node', 'wallet', false], ['amount', 'Amount', 'amount', true]];
-const OPS = {
+// ── Texto libre: se firma tal cual y el aparato lo enseña simplificado ───────
+// La pantalla solo dibuja ASCII imprimible. El texto libre (la declaración de un nodo, el motivo de una propuesta)
+// no cambia lo que hacen las reglas de la red, así que puede ir en cualquier idioma: se firma el original y el
+// aparato lo enseña simplificado, tras una pantalla que lo dice («Simplified»). Es la misma función que
+// `Simplified` de ledger/src/tx.rs, y está descrita en ledger/PROTOCOL.md.
+
+// Qué enseña el aparato por cada carácter de U+00A0 a U+017F (Latin-1 y Latin Extended-A): la letra base de una
+// letra con diacrítico, un equivalente ASCII para unos pocos signos y «?» para el resto. Misma tabla, en el mismo
+// orden, que `LATIN` de ledger/src/tx.rs.
+const LATIN = ' ,!,?,?,?,?,?,?,?,?,a,",?,?,?,?,?,?,?,?,?,?,?,.,?,?,o,",?,?,?,?,A,A,A,A,A,A,AE,C,E,E,E,E,I,I,I,I,D,N,O,O,O,O,O,x,O,U,U,U,U,Y,Th,ss,a,a,a,a,a,a,ae,c,e,e,e,e,i,i,i,i,d,n,o,o,o,o,o,/,o,u,u,u,u,y,th,y,A,a,A,a,A,a,C,c,C,c,C,c,C,c,D,d,D,d,E,e,E,e,E,e,E,e,E,e,G,g,G,g,G,g,G,g,H,h,H,h,I,i,I,i,I,i,I,i,I,i,IJ,ij,J,j,K,k,k,L,l,L,l,L,l,L,l,L,l,N,n,N,n,N,n,n,N,n,O,o,O,o,O,o,OE,oe,R,r,R,r,R,r,S,s,S,s,S,s,S,s,T,t,T,t,T,t,U,u,U,u,U,u,U,u,U,u,U,u,W,w,Y,y,Y,Z,z,Z,z,Z,z,s'.split(',');
+const PUNCT = { 0x2018: "'", 0x2019: "'", 0x201a: "'", 0x201c: '"', 0x201d: '"', 0x201e: '"', 0x2013: '-', 0x2014: '-', 0x2026: '...' };
+/**
+ * Un texto tal como lo enseña el aparato: el ASCII imprimible, igual; un carácter de control (salto de línea,
+ * tabulador…), un espacio; las letras latinas con diacríticos, su letra base (á→a, ñ→n, ß→ss); comillas y rayas
+ * tipográficas, las de ASCII; y cualquier otro carácter (emoji, cirílico, chino…), un «?» cada uno: nunca se borra.
+ */
+export function simplify(text) {
+  let out = '';
+  for (const ch of text) { // por puntos de código: un emoji es un solo «?», y medio par suelto, también
+    const c = ch.codePointAt(0);
+    out += c >= 0x20 && c <= 0x7e ? ch : c < 0x20 ? ' ' : c >= 0xa0 && c <= 0x17f ? LATIN[c - 0xa0] : PUNCT[c] ?? '?';
+  }
+  return out;
+}
+// La pantalla que el aparato enseña antes de un campo cuyo texto sale simplificado (si no ha cambiado nada, no
+// la hay). Es una pantalla propia y no una marca en el título del campo: el aparato recorta por el medio los
+// títulos que no caben junto a su contador de páginas («Text (simplified) (1/2)» se veía «Text (s...ed) (1/2)»).
+const SIMPLIFIED = ['Simplified', 'The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'];
+/** ¿Es este campo (un título de `review`) el aviso de que el siguiente sale simplificado? */
+export const isSimplified = (title) => title === SIMPLIFIED[0];
+
+// Operaciones del servicio root, las únicas de ese servicio que el aparato firma (tabla OPS de ledger/src/tx.rs).
+// Cada argumento: [clave, título en pantalla, tipo, ¿obligatorio?, título si falta y vale «la cuenta que firma»].
+// Tipos: wallet, amount, uint, bool, text (ASCII exacto), textnull, raw (JSON en ASCII), y los dos de texto libre:
+//   freenull   texto en cualquier idioma, o null: se enseña simplificado. Solo para texto que las reglas guardan
+//              sin mirarlo; nunca para algo que comparan, buscan o ejecutan (un nombre, un dominio, una dirección);
+//   rawreason  como raw, salvo que el miembro `reason` de primer nivel, si es un texto, es texto libre.
+const NODE_AMOUNT = [['node', 'Node', 'wallet', false, 'Own node'], ['amount', 'Amount', 'amount', true]];
+export const OPS = {
   transfer: ['Send', [['to', 'To', 'wallet', true], ['amount', 'Amount', 'amount', true]]],
-  stake: ['Stake', NODE_AMOUNT, 'own'],
-  unstake: ['Unstake', NODE_AMOUNT, 'own'],
+  stake: ['Stake', NODE_AMOUNT],
+  unstake: ['Unstake', NODE_AMOUNT],
   restake: ['Move stake', [['from', 'From node', 'wallet', true], ['to', 'To node', 'wallet', true], ['amount', 'Amount', 'amount', true]]],
   claim: ['Claim rewards', [['node', 'Node', 'wallet', true]]],
   withdraw: ['Withdraw unstaked', []],
@@ -214,23 +249,38 @@ const OPS = {
   stake_locked: ['Stake locked', [['node', 'Node', 'wallet', true], ['amount', 'Amount', 'amount', true]]],
   vote: ['Vote', [['id', 'Proposal', 'uint', true], ['yes', 'Vote', 'bool', true]]],
   close: ['Close proposal', [['id', 'Proposal', 'uint', true]]],
-  propose: ['Propose', [['kind', 'Type', 'text', true], ['data', 'Data', 'raw', true]]],
+  propose: ['Propose', [['kind', 'Type', 'text', true], ['data', 'Data', 'rawreason', true]]],
   name_rent: ['Rent name', [['name', 'Name', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false]]],
   domain_rent: ['Rent domain', [['domain', 'Domain', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false], ['target', 'Target', 'textnull', false]]],
   deploy: ['Deploy app', [['codeHash', 'Code hash', 'text', true], ['size', 'Size (bytes)', 'uint', true], ['service', 'Service', 'text', false]]],
-  statement: ['Node statement', [['text', 'Text', 'textnull', true], ['part', 'Part', 'uint', false], ['parts', 'Of parts', 'uint', false]]],
+  statement: ['Node statement', [['text', 'Text', 'freenull', true], ['part', 'Part', 'uint', false], ['parts', 'Of parts', 'uint', false]]],
+  name_point: ['Point name', [['name', 'Name', 'text', true], ['target', 'Target', 'textnull', true]]],
+  name_auto: ['Name auto-renew', [['name', 'Name', 'text', true], ['auto', 'Auto-renew', 'bool', true]]],
+  domain_point: ['Point domain', [['domain', 'Domain', 'text', true], ['target', 'Target', 'textnull', true]]],
+  domain_auto: ['Domain auto-renew', [['domain', 'Domain', 'text', true], ['auto', 'Auto-renew', 'bool', true]]],
+  domain_check: ['Check domain', [['domain', 'Domain', 'text', true], ['wallet', 'Wallet', 'wallet', false, 'Own wallet']]],
+  store_create: ['Create data store', [['services', 'Services', 'raw', true]]],
 };
+/** El texto libre de un valor `rawreason`: su miembro `reason` de primer nivel, si el valor es un objeto y eso un texto. */
+const hasReason = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.reason === 'string';
 const fits = (type, v) => ({
-  wallet: isWallet(v), amount: isUint(v) && v > 0, uint: isUint(v), bool: typeof v === 'boolean',
-  text: label(v), textnull: v === null || label(v), raw: true,
-}[type]);
+  wallet: () => isWallet(v), amount: () => isUint(v) && v > 0, uint: () => isUint(v), bool: () => typeof v === 'boolean',
+  text: () => label(v), textnull: () => v === null || label(v),
+  freenull: () => v === null || (typeof v === 'string' && v !== ''),
+  raw: () => printable(canonical(v)),
+  // Todo imprimible menos el valor de `reason`: cada clave (también esa) y cada uno de los demás valores.
+  rawreason: () => (hasReason(v)
+    ? Object.keys(v).filter((k) => v[k] !== undefined).every((k) => printable(JSON.stringify(k)) && (k === 'reason' || printable(canonical(v[k]))))
+    : printable(canonical(v))),
+}[type]());
 
-// Una sola presentación por efecto (ronda 15A, las mismas tres reglas que `root_op`, `fits` e `is_displayable` de
-// ledger/src/tx.rs). Las reglas de la red ignoran los argumentos que no conocen: si lo inesperado se enseñara «en
-// bruto» o se firmara a ciegas, quien prepara la operación elegiría cómo se ve una transferencia. Por eso una
-// operación del root con vista legible, o encaja exactamente en ella y se puede enseñar, o el aparato no la firma.
+// Una sola presentación por efecto y lista cerrada (rondas 15A y 16; las mismas reglas que `is_root`, `root_op`,
+// `fits` e `is_displayable` de ledger/src/tx.rs). Las reglas de la red ignoran los argumentos que no conocen: si lo
+// inesperado se enseñara «en bruto» o se firmara a ciegas, quien prepara la operación elegiría cómo se ve una
+// transferencia. Por eso una operación del root, o es de la tabla, encaja exactamente en su vista y se puede enseñar,
+// o el aparato no la firma. La vista en bruto y la firma a ciegas quedan solo para los demás servicios.
 
-/** La operación del root con vista legible que nombra `body` (por servicio y método), o null. */
+/** La operación del root que nombra `body` (por servicio y método), o null. */
 const rootOp = (body) => (body.service === 'root' && typeof body.method === 'string' && Object.hasOwn(OPS, body.method) ? OPS[body.method] : null);
 
 /** ¿Es `body` exactamente lo que enseña la vista legible de `op`? Sin pago, sin argumentos de más, de menos o de otro tipo. */
@@ -244,25 +294,31 @@ function fitsOp(body, op) {
   return true;
 }
 
-/** ¿Puede la pantalla enseñar todo lo firmado? Red, servicio y método legibles, y argumentos sin nada que no sea ASCII. */
-const displayable = (body) => label(body.chain) && label(body.service) && label(body.method) && printable(canonical(body.args));
+/**
+ * ¿Puede el aparato enseñar todo lo firmado? Una operación del root: es de la tabla, encaja en su vista (lo que exige
+ * ASCII exacto en todo menos en el texto libre) y el nombre de la red es legible. De otro servicio: red, servicio y
+ * método legibles, y argumentos sin nada que no sea ASCII (si no, solo cabe firmarla a ciegas).
+ */
+function displayable(body) {
+  if (body.service === 'root') { const op = rootOp(body); return label(body.chain) && !!op && fitsOp(body, op); }
+  return label(body.chain) && label(body.service) && label(body.method) && printable(canonical(body.args));
+}
 
 /**
- * ¿Rechazará el aparato esta operación (0x6A80, sin pantallas) por ser del root, tener vista legible y no encajar
- * en ella o no poder enseñarse? `body` es el cuerpo firmado (`txBody`). La usan `precheck`, `review` y el aparato
- * simulado de las pruebas.
+ * ¿Rechazará el aparato esta operación (0x6A80, sin pantallas)? Lo hace con toda operación del root que no pueda
+ * enseñar entera con su vista legible: un método que no está en la tabla, un argumento de más, de menos o de otro
+ * tipo, un pago, o texto que no es ASCII fuera del texto libre. `body` es el cuerpo firmado (`txBody`). La usan
+ * `precheck`, `review` y el aparato simulado de las pruebas.
  */
-export function unreviewable(body) {
-  const op = rootOp(body);
-  return !!op && !(fitsOp(body, op) && displayable(body));
-}
+export const unreviewable = (body) => body.service === 'root' && !displayable(body);
 
 /**
  * Lo que el aparato enseñará al firmar esta operación, pantalla a pantalla, con los mismos textos (en inglés, como
  * los escribe la app). Devuelve { blind, fields: [[título, valor]…], digest }.
  * `blind`: lleva texto que la pantalla no puede mostrar; el aparato avisa y enseña la huella SHA-256 del mensaje.
- * Solo pasa con apps de terceros y con métodos del root sin vista legible: para los demás, lanza `unexpected`
+ * Solo pasa con apps de terceros. Una operación del root que el aparato no puede enseñar entera lanza `unexpected`
  * (el aparato no enseñará nada: no firma).
+ * El texto libre sale simplificado, tras una pantalla que lo dice («Simplified», ver `isSimplified`).
  * Un valor de más de 240 caracteres sale en varias partes («1/3 Args (raw)»…, el número delante para que el recorte
  * del título no se lo coma), igual que en el aparato.
  */
@@ -289,15 +345,25 @@ export async function review(chain, tx) {
     return { blind: true, fields, digest };
   }
   emit('Network', body.chain);
-  const op = rootOp(body); // si la hay, encaja y se puede enseñar: lo contrario ya se ha rechazado arriba
+  const op = rootOp(body); // si es del root, la hay y encaja: lo contrario ya se ha rechazado arriba
   if (op) {
     const a = body.args;
     emit('Operation', op[0]);
-    for (const [key, title, type] of op[1]) {
+    for (const [key, title, type, , own] of op[1]) {
       if (op[2] === 'grant' && (key === 'stake' || key === 'node')) continue;
       const v = a[key];
-      if (v === undefined) { if (op[2] === 'own' && key === 'node') emit('Own node', body.from); continue; }
-      emit(title, type === 'amount' ? deviceAmount(v) : type === 'bool' ? (v ? 'Yes' : 'No') : type === 'raw' ? canonical(v) : v === null ? 'None' : String(v));
+      if (v === undefined) { if (own) emit(own, body.from); continue; }
+      if (type === 'amount') emit(title, deviceAmount(v));
+      else if (type === 'bool') emit(title, v ? 'Yes' : 'No');
+      else if (type === 'raw') emit(title, canonical(v));
+      else if (type === 'rawreason') {
+        // El JSON tal como se firma; si el motivo no se puede dibujar, el mismo JSON con el motivo simplificado.
+        const changed = hasReason(v) && simplify(v.reason) !== v.reason;
+        if (changed) fields.push(SIMPLIFIED);
+        emit(title, canonical(changed ? { ...v, reason: simplify(v.reason) } : v));
+      } else if (v === null) emit(title, 'None');
+      else if (type === 'freenull') { if (simplify(v) !== v) fields.push(SIMPLIFIED); emit(title, simplify(v)); }
+      else emit(title, String(v));
     }
     if (op[2] === 'grant') emit('Condition', a.node !== undefined ? 'must stay staked on ' + a.node : 'non-transferable');
   } else {

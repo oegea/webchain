@@ -60,8 +60,8 @@ pub enum AppSW {
     /// Rejected by the user on the device.
     Deny = 0x6985,
     /// Invalid data: account out of range, malformed or non-canonical JSON, not a webchain
-    /// operation, `from` that is not the signing account, known root operation that does not
-    /// fit its readable review or cannot be displayed.
+    /// operation, `from` that is not the signing account, operation of the `root` service that
+    /// has no readable review, does not fit it or cannot be displayed.
     InvalidData = 0x6A80,
     WrongP1P2 = 0x6A86,
     InsNotSupported = 0x6D00,
