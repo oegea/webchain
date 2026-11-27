@@ -202,12 +202,15 @@ npm run test:web    # the web interface in a real browser (do not run both at on
 
 ## Security
 
-The network has been through twelve rounds of independent attack, each by a fresh reviewer. What was found, why it
+The network has been through fourteen rounds of independent attack, each by a fresh reviewer. The last one found
+no way for someone without stake to create or steal tokens, halt the network, or write to the ledger without
+paying for it. What was found, why it
 could be abused and how it could happen again is written down in
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in
-[`PENDIENTES.md`](PENDIENTES.md). No round so far has proved the absence of bugs. Treat this as experimental
-software.
+[`PENDIENTES.md`](PENDIENTES.md). That is not proof of the absence of bugs: everything has been tested on a single
+machine, with no real-world usage and no external audit. Treat this as experimental software — reasonable for a
+small network whose tokens have no monetary value, not for real money yet.
 
 ## Where things are
 

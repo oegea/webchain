@@ -634,3 +634,29 @@ se cobra otra. Regla: o se exige la forma canónica en la entrada, o se mide exa
 **Menores, a `PENDIENTES.md`:** se puede crear un almacén sobre una app borrada (publicar sobre ella sí está
 prohibido: camino hermano); el título de una app admite caracteres engañosos en la ventana de firma (mitigado: el
 identificador real se muestra siempre); si se borra a mano `repair.json`, el tope de reparación vuelve a cero.
+
+### Ronda 14 · cierre de la primera versión: sin fallos graves
+
+Un agente nuevo, con un encargo deliberadamente estrecho y una sola pregunta: ¿puede alguien sin stake crear o
+robar tokens, parar la red o hacer divergir a los nodos, dejar un libro irrecargable, o meter datos pagando mucho
+menos de lo que ocupan? **No lo consiguió en ninguno de los cuatro.**
+
+- **Adjuntos, a fondo:** la forma canónica resiste todas las variantes de codificación; el alojamiento se cobra una
+  sola vez y nunca deja saldo negativo; un zip que miente sobre su tamaño no hace crecer la memoria.
+- **Lo que la ronda 13 no probó:** la reparación de rama con dos nodos afectados a la vez en una red real de siete
+  (se reparan los dos y la red sigue); el registro de firmas con la última línea a medias (vale la anterior, sin
+  doble firma); un validador con el reloj diez minutos adelantado (ningún bloque mal fechado decidido).
+- **Fuzz contable con adjuntos:** 6.000 bloques, conservación exacta, segundo núcleo recargando.
+
+Tres observaciones, sin corregir y en `PENDIENTES.md`: la cola de adjuntos en espera se puede ocupar pagando; abrir
+los zips de un bloque no pasa por ningún medidor de tiempo; y en una red en versión 2 un proponente puede incluir
+un adjunto no canónico (las redes nuevas nacen en la 3).
+
+**Criterio de cierre acordado con el autor.** No «cero hallazgos», que no se alcanza nunca, sino: una ronda en la
+que nadie sin stake consigue robar, crear tokens, parar la red ni escribir sin pagar. A partir de aquí las rondas
+se hacen cuando cambie el código (`COMO_PROBAR_SEGURIDAD.md`), no como bucle. En esta ronda no se arregló nada: a
+estas alturas un hallazgo menor apuntado es más seguro que un hallazgo menor «arreglado».
+
+**Lo que catorce rondas no demuestran.** Que no queden fallos. Todo se ha probado en una sola máquina, sin uso
+real y sin una auditoría externa. Es software experimental: razonable para una red pequeña con tokens sin valor
+económico; no para dinero real todavía.

@@ -45,6 +45,13 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 ## 3. Observaciones menores sin corregir
 
+- **La cola de adjuntos en espera (48 MB por nodo) se puede ocupar** para retrasar las publicaciones de otros. Quien
+  lo hace paga el alojamiento de cada zip cuando entra en un bloque (del orden de 1 token por MB).
+- **Abrir los zips de un bloque no pasa por ningún medidor de tiempo** (cientos de milisegundos por bloque en el peor
+  caso, pagando unos 8 tokens por bloque). Es la misma familia que «el cómputo cuenta instrucciones, no tiempo».
+- **En una red en versión 2 del protocolo**, un proponente puede incluir un adjunto no canónico sin pagar su
+  alojamiento (las reglas de adjuntos son de la versión 3). Las redes nuevas nacen en la 3.
+
 - **`store_create` no comprueba que la app no esté borrada** (`deploy` sí). Solo afecta a la app y los fondos de
   su dueño. Arreglo de fondo: una única comprobación compartida de «app propia y no borrada» para toda operación
   sobre una app.
@@ -89,7 +96,6 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - Una actualización del root a medias en red viva; retención del zip por un par.
 - Particiones 2+2, mensajes duplicados o reordenados.
 - Dos nodos mintiendo a la vez al verificar un dominio, en red de varios nodos.
-- La reparación de rama con dos o más nodos afectados a la vez, en red real.
 - Ventanas emergentes encadenadas o dos peticiones de firma simultáneas en la web.
 - Disco lleno de verdad; emisión real de certificados (ACME).
 
