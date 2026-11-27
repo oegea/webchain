@@ -255,12 +255,25 @@ function signMode() {
     if (typeof d.service !== 'string') return;
     if (!identify && (typeof d.method !== 'string' || !d.args || typeof d.args !== 'object' || (d.value !== undefined && (!Number.isSafeInteger(d.value) || d.value <= 0)))) return;
     req = d;
+    // Una app no puede pedir la firma de operaciones del servicio root (enviar tokens, stake, nombres, votos…): esas
+    // solo se firman desde la web de la red, donde se ve entera lo que se hace. Una app cobra con el pago adjunto
+    // («value») a su propio servicio. Se rechaza aquí, en la puerta, antes de mostrar nada que firmar.
+    if (!identify && !/^s[0-9a-f]{24}$/.test(d.service)) {
+      ev.source.postMessage({ type: 'webchain-result', id: d.id, ok: false, error: 'root_not_allowed' }, '*');
+      $('#view').innerHTML = out(html`<div class="card tip warn" id="refused">${icon('shield')}<span><b>${t('sign.refused.title')}</b> ${t('sign.refused.text')}</span></div>
+        <div class="actions"><button type="button" class="primary" id="reject">${t('common.done')}</button></div>`);
+      $('#reject').onclick = () => window.close();
+      return;
+    }
     st.S = await node.status();
     // Esta ventana no puede saber qué app la ha abierto: una app aislada no revela su dirección ni su origen. Por eso
     // se muestra siempre a qué servicio va dirigida la operación y qué hace, que es lo que de verdad se firma.
     const names = (await node.list('name:', 'root', 1000)).filter((n) => n.value.target === req.service).map((n) => n.key.slice(5));
     for (const c of (await node.api('apps').catch(() => ({ apps: [] }))).apps) manifests.set(c.id, c);
-    const appName = req.service === 'root' ? 'root' : manifests.get(req.service)?.title ?? names[0] ?? short(req.service);
+    // El nombre lo pone quien publicó la app (en su app.json) y puede decir cualquier cosa: se muestra entre comillas,
+    // junto al identificador del servicio, que es lo único que no se puede falsear.
+    const given = req.service === 'root' ? null : manifests.get(req.service)?.title ?? names[0] ?? null; // nombre puesto por el autor, si lo hay
+    const appName = req.service === 'root' ? 'root' : given ?? short(req.service);
     const list = V.wallets();
     const accounts = await Promise.all(list.map((w) => node.account(w.address)));
     const value = req.value ?? 0;
@@ -273,7 +286,7 @@ function signMode() {
         ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}</b><small>${short(w.address)}</small></span>
         <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint())) })}</small>`}</span></label>`;
     })}</div>`;
-    const head = html`<div class="signhead">${appIcon(req.service, 'xl')}<div><small>${t('sign.app')}</small><b>${appName}</b><code class="tiny">${req.service}</code></div></div>
+    const head = html`<div class="signhead">${appIcon(req.service, 'xl')}<div><small>${t('sign.app')}</small><b>${given ? `«${given}»` : appName}</b><code class="tiny" id="svcid">${req.service}</code>${given ? html`<small class="by">${t('sign.name_by')}</small>` : ''}</div></div>
       <div class="seal"><span>${V.mySeal()}</span><small>${t('seal.hint')}</small></div>`;
     const none = html`<div class="card tip">${icon('wallet')}<span>${t('sign.no_wallet')} <a href="/" target="_blank">${t('sign.create')}</a></span></div>`;
 
@@ -283,7 +296,6 @@ function signMode() {
     } else {
       $('#view').innerHTML = out(html`${head}<h1>${t(value ? 'sign.title_pay' : 'sign.title')}</h1>
         <p class="lead">${t(value ? 'sign.lead_pay' : 'sign.lead', { app: appName })}</p>
-        ${req.service === 'root' ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.root_warning', { token: sym() })}</span></div>` : ''}
         ${value ? html`<div class="card pay"><small>${t('sign.you_pay')}</small><div class="big">${cred(value)} <small>${sym()}</small></div><small>${t('sign.pay_to', { app: appName })}</small></div>` : ''}
         <div class="card"><dl class="kv"><dt>${t('sign.action')}</dt><dd><code>${req.method}</code></dd>
           ${Object.keys(req.args).length ? html`<dt>${t('sign.data')}</dt><dd><pre>${JSON.stringify(req.args, null, 2)}</pre></dd>` : ''}

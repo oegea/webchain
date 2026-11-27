@@ -100,15 +100,22 @@ export async function readBackup(text, exportPassword) {
   try { return await unseal(exportPassword, box); } catch { throw new Error('bad_password'); }
 }
 
-/** Incorpora a la bóveda lo que trae una copia. Devuelve cuántas wallets nuevas han entrado. */
-export function merge(v, incoming) {
+/**
+ * Incorpora a la bóveda lo que trae una copia. Devuelve cuántas wallets nuevas han entrado.
+ * La dirección de cada wallet se recalcula SIEMPRE desde su clave: la que trae el fichero no se da por buena. Si no
+ * coincide con la que sale de la clave, o la clave no vale, esa entrada se descarta (una copia manipulada podía
+ * mostrar una dirección y firmar con la clave de otra).
+ */
+export async function merge(v, incoming) {
   const samePhrase = !v.phrase || v.phrase === incoming.phrase;
   if (samePhrase && incoming.phrase) { v.phrase = incoming.phrase; v.next = Math.max(v.next, incoming.next ?? 0); }
   let added = 0;
-  for (const w of incoming.wallets ?? []) {
-    if (v.wallets.some((x) => x.address === w.address)) continue;
-    const fromPhrase = w.origin === 'frase' && samePhrase;
-    v.wallets.push({ label: w.label, address: w.address, secret: w.secret, origin: fromPhrase ? 'frase' : 'clave', ...(fromPhrase ? { index: w.index } : {}) });
+  for (const w of Array.isArray(incoming.wallets) ? incoming.wallets : []) {
+    let real;
+    try { real = await wc.walletFromSecret(w.secret); } catch { continue; }
+    if (real.address !== w.address || v.wallets.some((x) => x.address === real.address)) continue;
+    const fromPhrase = w.origin === 'frase' && samePhrase && Number.isSafeInteger(w.index);
+    v.wallets.push({ label: String(w.label ?? '').slice(0, 30) || 'Wallet', address: real.address, secret: real.secret, origin: fromPhrase ? 'frase' : 'clave', ...(fromPhrase ? { index: w.index } : {}) });
     added += 1;
   }
   return added;

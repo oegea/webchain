@@ -133,6 +133,9 @@ export const views = {
           <button class="option" data-act="proposeToken" ${can ? '' : raw('disabled')}>${icon('tag')}<b>${t('gov.new.token')}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></button>
           <button class="option" data-act="proposeErase" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('erase.propose')}</b><small>${t('erase.rule')}</small></button>
           <button class="option" data-act="proposeUpgrade" ${can ? '' : raw('disabled')}>${icon('up')}<b>${t('gov.new.upgrade')}</b><small>${t('gov.new.upgrade.help', { n: S.root.version })}</small></button>
+          ${S.protocol?.next
+    ? html`<button class="option" data-act="proposeProtocolCancel" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('gov.new.protocol_cancel', { version: S.protocol.next.version })}</b><small>${t('gov.new.protocol_cancel.help', { version: S.protocol.next.version, height: num(S.protocol.next.height) })}</small></button>`
+    : html`<button class="option" data-act="proposeProtocol" ${can ? '' : raw('disabled')}>${icon('gear')}<b>${t('gov.new.protocol')}</b><small>${t('gov.new.protocol.help', { now: S.protocol?.version ?? 1, supported: S.protocol?.supported ?? 1 })}</small></button>`}
         </div>
         ${help('help.threshold')}
         <h2>${t('gov.how')}</h2>
@@ -204,49 +207,29 @@ export const views = {
         </form>`;
     }
 
-    const [sv, queue] = await Promise.all([node.api('stake' + (me ? '?address=' + me : '')), me ? node.get('unbond:' + me, 'root') : null]);
+    // La página de nodos. Lo que es de cada wallet (su stake, su rendimiento, sus condiciones) está en su cartera;
+    // aquí queda lo que es de la red: qué nodos hay, cuáles validan, y los botones para elegir a cuál aportar.
+    const focus = tab === 'node' ? id : null; // #/network/node/<nodo>: ese nodo, el primero y resaltado
+    const LOCKS_MAX = 1000;
+    const [sv, misses, lockRecs] = await Promise.all([node.api('stake'), node.get('misses', 'root'), node.list('locks:', 'root', LOCKS_MAX)]);
     const all = sv.validators;
-    const pending = Object.values(sv.pending).reduce((a, b) => a + b, 0); // rendimiento acumulado y sin cobrar
-    const leaving = queue ?? [];
-    const ready = leaving.some((e) => e.at <= Date.now());
-    const misses = (await node.get('misses', 'root')) ?? {};
     // Aviso de nodo que no rinde: lleva idleBlocks bloques seguidos sin figurar entre las firmas, durante idleHours.
-    const idle = (n) => { const m = misses[n]; return m && m.n >= (p.idleBlocks ?? 20) && Date.now() - m.since >= (p.idleHours ?? 2) * 3600000 ? m : null; };
-    const locks = me ? await node.get('locks:' + me, 'root') : null; // tokens recibidos con condiciones
-    const lockedStaked = locks ? Object.values(locks.at ?? {}).reduce((a, b) => a + b, 0) : 0;
-    // Ofertas de cesión pendientes: las que me han hecho (puedo aceptarlas o rechazarlas) y las que he hecho yo.
-    const offersIn = me ? (await node.list(`offer:${me}:`, 'root', 50)).map((x) => ({ from: x.key.slice(x.key.lastIndexOf(':') + 1), ...x.value })) : [];
-    const offersOut = me ? await Promise.all((await node.list(`offered:${me}:`, 'root', 50)).map(async (x) => { const to = x.key.slice(x.key.lastIndexOf(':') + 1); return { to, ...(await node.get(`offer:${to}:${me}`, 'root')) }; })) : [];
-    const terms = (o) => (o.stake ? th('offers.terms.stake', { amount: money(o.amount), days: num(o.days), node: who(o.node) }) : t('offers.terms.hold', { amount: money(o.amount), days: num(o.days) }));
+    const idle = (n) => { const m = (misses ?? {})[n]; return m && m.n >= (p.idleBlocks ?? 20) && Date.now() - m.since >= (p.idleHours ?? 2) * 3600000 ? m : null; };
     const backers = {};
     for (const [n, each] of Object.entries(sv.stakers)) backers[n] = Object.entries(each).sort((a, b) => b[1] - a[1]); // quién aportó el stake de cada nodo
-    const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
-    const myTotal = mine.reduce((sum, [, v]) => sum + v, 0);
+    // Dato para quien audita la red: cuánto hay sujeto a condiciones entre todas las wallets, y cuánto de eso está en stake.
+    let lockedAll = 0, lockedStaked = 0;
+    for (const { value: l } of lockRecs) { const s = Object.values(l?.at ?? {}).reduce((a, b) => a + b, 0); lockedStaked += s; lockedAll += (l?.bal ?? 0) + (l?.unbonding ?? 0) + s; }
     return html`${head('')}
       <div class="card sentence"><span class="ic">${icon('check')}</span><span>${t('network.ok', { n: num(S.validators.length), when: ago(S.time) })} <a href="#/about">${t('network.join')}</a></span></div>
       ${tiles([[t('validators.count'), num(S.validators.length)], [t('supply.staked'), amt(S.supply.staked)], [t('validators.yield'), `${p.rewardBps / 100} %`], [t('validators.min'), amt(p.minStake)]])}
       <div class="card"><b>${t('validators.what.title')}</b><p class="hint">${t('validators.what.text', { rate: p.rewardBps / 100, rest: 100 - p.burnPct })}</p></div>
       ${help('help.stake')}
-      ${me && (mine.length || leaving.length) ? html`<div class="card mystake">
-        <div><small>${t('stake.yours')}</small><div class="big">${cred(myTotal)} <small>${sym()}</small></div><small>${t('stake.yours.help', { rate: p.rewardBps / 100, yearly: money(Math.floor((myTotal * p.rewardBps) / 10000)), weight: myTotal && myTotal / S.supply.staked < 0.001 ? '< 0,1 %' : pct(myTotal, S.supply.staked) })}</small></div>
-        ${pending > 0 ? html`<div class="row pending"><small class="grow">${t('stake.pending', { amount: money(pending) })}</small><button class="primary small" data-act="claim">${t('stake.claim')}</button></div>` : ''}
-        ${leaving.length ? html`<div class="waiting"><small>${t('validators.leaving')}</small>${leaving.map((e) => html`<div class="row"><b>${money(e.amount)}</b><span class="grow"></span>${e.at <= Date.now() ? html`<span class="tag ok">${t('validators.ready')}</span>` : html`<small>${t('stake.from', { date: when(e.at) })}</small>`}</div>`)}
-          ${ready ? html`<button class="primary small" data-act="withdraw">${t('validators.withdraw')}</button>` : ''}</div>` : ''}
-      </div>` : ''}
-      ${mine.some(([n]) => idle(n)) ? html`<div class="card tip warn">${icon('shield')}<span>${t('validators.idle.alert')}</span></div>` : ''}
-      ${me ? html`<div class="card locks" id="locks">
-        <div class="row"><b>${t('locks.title')}</b><span class="grow"></span><button class="ghost small" data-act="grant">${t('locks.grant')}</button></div>
-        ${offersIn.map((o) => html`<div class="card tip warn offer"><span>${th('offers.in', { from: who(o.from) })} ${terms(o)} ${t('offers.in.help')}</span>
-          <button class="primary small" data-act="grantAccept" data-from="${o.from}">${t('offers.accept')}</button><button class="ghost small" data-act="grantDecline" data-from="${o.from}">${t('offers.decline')}</button></div>`)}
-        ${offersOut.filter((o) => o.amount).map((o) => html`<div class="card tip offer"><span>${th('offers.out', { to: who(o.to) })} ${terms(o)}</span><button class="ghost small" data-act="grantCancel" data-to="${o.to}">${t('offers.cancel')}</button></div>`)}
-        ${locks ? html`<p class="hint">${t('locks.help')}</p><div class="facts3 fixed"><div><small>${t('locks.bal')}</small><b>${cred(locks.bal)} <small>${sym()}</small></b></div><div><small>${t('locks.staked')}</small><b>${cred(lockedStaked)} <small>${sym()}</small></b></div><div><small>${t('locks.unbonding')}</small><b>${cred(locks.unbonding)} <small>${sym()}</small></b></div></div>
-          <ul class="list rules">${locks.grants.filter((g) => g.until > Date.now()).map((g) => html`<li>${th(g.stakeUntil > Date.now() ? 'locks.row.stake' : 'locks.row.hold', { amount: money(g.amount), until: day(g.until), stake: day(g.stakeUntil), from: who(g.from) })}</li>`)}</ul>
-          <p class="hint">${t('locks.rules')}</p>
-          <div class="cta">${locks.bal > 0 ? html`<button class="primary small" data-act="stakeLocked" data-max="${locks.bal}">${t('locks.stake')}</button>` : ''}<button class="ghost small" data-act="unlock">${t('locks.unlock')}</button></div>`
-        : html`<p class="hint">${t('locks.none')}</p>`}</div>` : ''}
+      ${lockedAll > 0 ? html`<div class="card" id="netlocks"><b>${t('network.locked.title')}</b><p class="hint">${t('network.locked', { total: money(lockedAll), staked: money(lockedStaked), wallets: num(lockRecs.length) })}${lockRecs.length >= LOCKS_MAX ? ' ' + t('network.locked.limit', { n: num(LOCKS_MAX) }) : ''}</p></div>` : ''}
+      ${me ? html`<p class="hint" id="yours">${th('network.yours', { link: html`<a href="#/">${t('network.yours.link')}</a>` })}</p>` : ''}
       <h2>${t('validators.nodes')}</h2>
       <p class="hint">${t('stake.nodes.help')}</p>
-      <div class="nodes">${Object.entries(all).sort((a, b) => b[1] - a[1]).map(([n, s]) => { const own = (backers[n] ?? []).find(([staker]) => staker === me)?.[1] ?? 0; const out = idle(n); const active = s >= p.minStake; return html`<div class="card vnode ${out && own ? 'warn' : ''}">
+      <div class="nodes">${Object.entries(all).sort((a, b) => (b[0] === focus) - (a[0] === focus) || b[1] - a[1]).map(([n, s]) => { const own = (backers[n] ?? []).find(([staker]) => staker === me)?.[1] ?? 0; const out = idle(n); const active = s >= p.minStake; return html`<div class="card vnode ${out && own ? 'warn' : ''} ${n === focus ? 'focus' : ''}">
         <div class="row">${who(n)}${n === S.node ? html`<span class="tag">${t('validators.this')}</span>` : ''}<span class="grow"></span>${out ? html`<span class="tag burn">${t('validators.idle')}</span>` : active ? html`<span class="tag ok">${t('validators.active')}</span>` : html`<span class="tag">${t('validators.short')}</span>`}</div>
         <div class="facts3 fixed"><div><small>${t('col.stake')}</small><b>${cred(s)} <small>${sym()}</small></b></div><div><small>${t('validators.weight')}</small><b>${active ? pct(s, S.totalStake) : '—'}</b></div><div><small>${t('stake.yours_here')}</small><b>${own ? html`${cred(own)} <small>${sym()}</small>` : '—'}</b></div></div>
         ${out ? html`<small class="hint neg">${t(own ? 'validators.idle.yours' : 'validators.idle.help', { n: num(out.n), date: day(out.since) })}</small>` : ''}

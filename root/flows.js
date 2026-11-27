@@ -169,7 +169,7 @@ async function importBackupFlow() {
   if (!v) throw cancel();
   const { password, vault } = await authorize(t('pw.for.save'));
   const before = vault.wallets.length;
-  const added = V.merge(vault, incoming);
+  const added = await V.merge(vault, incoming);
   await V.save(password, vault);
   if (!st.active && vault.wallets.length) activate(vault.wallets[before] ?? vault.wallets[0]);
   note('ok', added ? t('importfile.done', { n: added }) : t('importfile.none'));
@@ -209,29 +209,72 @@ async function removeFlow({ address }) {
 }
 
 // ── Enviar, recibir, publicar ───────────────────────────────────────────────
+// Lo que se cede y con qué condición, en una frase. Lo usan la revisión de un envío con restricciones y la aceptación.
+const grantTerms = (g) => {
+  const date = new Date(Date.now() + g.days * 86400000).toLocaleDateString(getLocale(), { dateStyle: 'long' });
+  return html`<ul class="list"><li>${g.stake ? th('grant.sum.stake', { amount: money(g.amount), days: g.days, date, node: who(g.node) }) : t('grant.sum.hold', { amount: money(g.amount), days: g.days, date })}</li></ul>`;
+};
+const MIN_GRANT = 100 * UNIT; // mínimo de un envío con restricciones (lo fija la red: locks.js)
+
+// Una única interfaz para transferir. Sin marcar «Aplicar restricciones» es un envío corriente. Marcada, el envío
+// lleva UNA condición (sin transferir, u obligado a estar en stake, durante unos días): la red lo trata como una
+// cesión, que quien recibe tiene que aceptar. A la propia wallet solo se puede enviar con restricciones.
 async function sendFlow() {
   const w = await ensureActive();
   const acc = await node.account(w.address);
   const mine = new Set(V.wallets().map((x) => x.address));
   const others = [...V.wallets().filter((x) => x.address !== w.address), ...Object.entries(contacts()).filter(([a]) => !mine.has(a)).map(([address, label]) => ({ address, label }))].slice(0, 12);
+  const vals = (await node.api('stake')).validators;
+  const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
   let to;
   let amount;
+  let grant = null; // con restricciones: lo que se firmará como cesión
   const v = await ask({
     title: t('send.title', { token: sym() }), text: t('send.from', { label: w.label, balance: money(acc.balance) }), ok: t('send.review'),
     body: others.length ? html`<div class="chips"><small>${t('send.to_mine')}</small>${others.map((o) => html`<button type="button" class="chip" data-fill="${o.address}">${avatar(o.address)}${o.label}</button>`)}</div>` : '',
-    fields: [{ name: 'to', label: t('send.to'), placeholder: t('send.to_placeholder') }, { name: 'amount', label: t('send.amount', { token: sym() }), inputmode: 'decimal', placeholder: '0' }],
-    onOpen: (form) => $$('[data-fill]', form).forEach((b) => { b.onclick = () => { form.elements.to.value = b.dataset.fill; form.elements.amount.focus(); }; }),
+    fields: [
+      { name: 'to', label: t('send.to'), placeholder: t('send.to_placeholder') },
+      { name: 'amount', label: t('send.amount', { token: sym() }), inputmode: 'decimal', placeholder: '0' },
+      { name: 'restrict', label: t('send.restrict'), type: 'check', optional: true },
+      { name: 'kind', label: t('grant.kind'), type: 'select', value: 'hold', options: [['hold', t('grant.kind.hold')], ['stake', t('grant.kind.stake')]], hint: `${t('grant.kind.hint')} ${t('send.restrict.hint', { min: money(MIN_GRANT) })}` },
+      { name: 'days', label: t('grant.days'), type: 'number', value: '365' },
+      { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes, hint: t('grant.node.hint') },
+    ],
+    onOpen: (form) => {
+      $$('[data-fill]', form).forEach((b) => { b.onclick = () => { form.elements.to.value = b.dataset.fill; form.elements.amount.focus(); }; });
+      // Las opciones de la restricción solo se ven con la casilla marcada; el nodo, solo si obliga a estar en stake.
+      const e = form.elements;
+      const sync = () => { for (const n of ['kind', 'days', 'node']) e[n].closest('label').hidden = !e.restrict.checked || (n === 'node' && e.kind.value !== 'stake'); };
+      e.restrict.onchange = sync; e.kind.onchange = sync;
+      sync();
+    },
     validate: (x) => {
       to = x.to.trim();
       amount = parseAmount(x.amount);
+      grant = null;
       if (!RE.wallet.test(to)) return t('send.bad_address');
-      if (to === w.address) return t('send.same');
+      if (x.restrict !== 'on' && to === w.address) return t('send.same');
       if (!amount) return t('send.bad_amount');
       if (amount + st.S.maxFee > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
+      if (x.restrict !== 'on') return null;
+      const days = Number(x.days);
+      if (amount < MIN_GRANT) return t('err.grant_too_small', { min: money(MIN_GRANT) });
+      if (!Number.isInteger(days) || days < 1 || days > 3650) return t('send.restrict.bad_days');
+      if (x.kind === 'stake' && !RE.wallet.test(x.node ?? '')) return t('stake.bad_node');
+      grant = { to, amount, days, ...(x.kind === 'stake' ? { stake: true, node: x.node } : {}) };
       return null;
     },
   });
   if (!v) throw cancel();
+  if (grant) {
+    // Con restricciones: se enseña en claro qué se envía y con qué condición, y que quien recibe tiene que aceptarla.
+    const sure = await ask({ title: t('grant.review'), danger: true, ok: t('grant.ok'), text: t(to === w.address ? 'grant.review.text' : 'grant.review.offer'),
+      body: html`<div class="addr">${avatar(to)}<code>${to}</code></div>${grantTerms(grant)}` });
+    if (!sure) throw cancel();
+    const r = await tx('root', 'grant', grant);
+    if (!r.accepted) note('ok', t('send.restrict.offered'));
+    return;
+  }
   const sure = await ask({
     title: t('send.confirm.title'), ok: t('send.confirm.ok'),
     body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
@@ -361,6 +404,55 @@ async function proposeToken() {
   await propose('token', { name: v.name.trim(), symbol: v.symbol.trim().toUpperCase() });
 }
 
+// Versión de las reglas del núcleo: la siguiente a la vigente, desde un bloque. Los nodos deben tener ya el software
+// que la entiende: el que no lo tenga cuando llegue ese bloque se detiene hasta actualizarse.
+const PROTOCOL_MARGIN = 30; // bloques de margen entre la propuesta y la entrada en vigor (la red exige 20)
+async function proposeProtocol() {
+  await ensureActive();
+  const pr = st.S.protocol ?? { version: 1, supported: 1 };
+  const version = pr.version + 1;
+  const v = await ask({
+    title: t('gov.protocol.ask.title'), text: t('gov.protocol.ask.text'), ok: t('gov.propose'),
+    body: version > pr.supported ? html`<div class="card tip warn">${icon('shield')}<span>${t('gov.protocol.ask.unsupported', { version, supported: pr.supported })}</span></div>` : '',
+    fields: [
+      { name: 'version', label: t('gov.protocol.ask.version'), value: String(version), readonly: true, hint: t('gov.protocol.ask.version.hint', { now: pr.version, supported: pr.supported }) },
+      { name: 'height', label: t('gov.protocol.ask.height'), type: 'number', autofocus: true, hint: t('gov.protocol.ask.height.hint', { now: num(st.S.height), min: num(st.S.height + PROTOCOL_MARGIN) }) },
+      { name: 'urgent', label: t('gov.protocol.ask.urgent'), type: 'check', optional: true },
+    ],
+    validate: (x) => (Number.isSafeInteger(Number(x.height)) && Number(x.height) >= st.S.height + PROTOCOL_MARGIN ? null : t('gov.protocol.ask.bad_height', { min: num(st.S.height + PROTOCOL_MARGIN) })),
+  });
+  if (!v) throw cancel();
+  await propose('protocol', { version, height: Number(v.height), ...(v.urgent === 'on' ? { urgent: true } : {}) });
+}
+// Anular la versión aprobada que aún no ha entrado en vigor (por si se aprobó por error o los nodos no llegan).
+async function proposeProtocolCancel() {
+  await ensureActive();
+  const next = st.S.protocol?.next;
+  if (!next) throw new Error(t('err.bad_protocol'));
+  const ok = await ask({ title: t('gov.title.protocol_cancel', { version: next.version }), text: t('gov.protocol.cancel.help', { version: next.version }), ok: t('gov.propose') });
+  if (!ok) throw cancel();
+  await propose('protocol', { cancel: true });
+}
+
+// Almacén de datos adicional, para quien publica apps: separa datos o los comparte entre varias apps del mismo titular.
+async function storeCreate({ service }) {
+  await ensureActive();
+  const me = st.active.address;
+  const apps = (await directory()).filter((a) => a.owner === me);
+  if (!apps.length) throw new Error(t('store.create.none'));
+  const picked = (x) => apps.filter((a) => x['app_' + a.id] === 'on').map((a) => a.id);
+  const v = await ask({
+    title: t('store.create'), text: t('store.create.text'), ok: t('store.create.ok', { price: money(st.S.params.storeCreate + feeHint()) }),
+    body: html`<p class="hint">${t('store.create.which')}</p>`,
+    fields: apps.slice(0, 40).map((a) => ({ name: 'app_' + a.id, label: `${a.title ?? a.label} · ${short(a.id)}`, type: 'check', value: a.id === service || apps.length === 1, optional: true })),
+    validate: (x) => (picked(x).length < 1 || picked(x).length > 8 ? t('store.create.pick') : null),
+  });
+  if (!v) throw cancel();
+  const r = await tx('root', 'store_create', { services: picked(v) });
+  note('ok', t('store.created'));
+  location.hash = '#/store/' + r.store;
+}
+
 async function proposeUpgrade() {
   await ensureActive();
   const z = await pickZip({ title: t('gov.upgrade.title'), text: t('gov.upgrade.text') });
@@ -441,6 +533,9 @@ export const acts = {
   publish: () => { location.hash = '#/apps'; throw keep(); },
   proposeToken,
   proposeUpgrade,
+  proposeProtocol,
+  proposeProtocolCancel,
+  storeCreate,
   // Parada de emergencia: detener la red unas horas. Exige un motivo desarrollado: es una medida excepcional.
   // Elegir a qué app lleva un nombre o un dominio: se ven las apps propias, con su icono, su título y su dirección.
   async pickTarget({ what, id, current }) {
@@ -696,45 +791,13 @@ export const acts = {
     }
     govNote(await tx('root', 'vote', { id: Number(id), yes: yes === '1' }));
   },
-  // Ceder tokens con UNA condición: que no se puedan transferir, o que estén obligados a stake, durante unos días.
-  async grant() {
-    await ensureActive();
-    const vals = (await node.api('stake')).validators;
-    const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
-    const read = (x) => ({ to: x.to.trim(), amount: parseAmount(x.amount, true), days: Number(x.days), ...(x.kind === 'stake' ? { stake: true, node: x.node } : {}) });
-    const v = await ask({ title: t('grant.title'), text: t('grant.text'), ok: t('common.continue'),
-      fields: [
-        { name: 'to', label: t('grant.to'), placeholder: 'w…', hint: t('grant.to.hint') },
-        { name: 'amount', label: t('col.amount') },
-        { name: 'kind', label: t('grant.kind'), type: 'select', value: 'hold', options: [['hold', t('grant.kind.hold')], ['stake', t('grant.kind.stake')]], hint: t('grant.kind.hint') },
-        { name: 'days', label: t('grant.days'), type: 'number', value: '365' },
-        { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes, hint: t('grant.node.hint') },
-      ],
-      validate: (x) => {
-        if (!RE.wallet.test(x.to.trim())) return t('err.bad_recipient');
-        let g; try { g = read(x); } catch { return t('err.bad_amount'); }
-        if (!(g.amount > 0)) return t('err.bad_amount');
-        if (g.amount < 100 * UNIT) return t('err.grant_too_small', { min: money(100 * UNIT) });
-        if (!Number.isInteger(g.days) || g.days < 1 || g.days > 3650) return t('err.bad_grant');
-        return null;
-      } });
-    if (!v) throw cancel();
-    const g = read(v);
-    const until = new Date(Date.now() + g.days * 86400000).toLocaleDateString(getLocale(), { dateStyle: 'long' });
-    const sure = await ask({ title: t('grant.review'), danger: true, ok: t('grant.ok'), text: t(g.to === st.active.address ? 'grant.review.text' : 'grant.review.offer'),
-      body: html`<div class="addr">${avatar(g.to)}<code>${g.to}</code></div><ul class="list"><li>${g.stake ? th('grant.sum.stake', { amount: money(g.amount), days: g.days, date: until, node: who(g.node) }) : t('grant.sum.hold', { amount: money(g.amount), days: g.days, date: until })}</li></ul>` });
-    if (!sure) throw cancel();
-    await tx('root', 'grant', g);
-  },
   async unlock() { await ensureActive(); await tx('root', 'unlock', {}); },
   // Una cesión con condiciones es una oferta: quien la recibe la acepta o la rechaza; quien la hizo puede retirarla.
   async grantAccept({ from }) {
     await ensureActive();
     const o = await node.get(`offer:${st.active.address}:${from}`, 'root');
     if (!o) throw new Error(t('err.no_offer'));
-    const until = new Date(Date.now() + o.days * 86400000).toLocaleDateString(getLocale(), { dateStyle: 'long' });
-    const ok = await ask({ title: t('offers.accept.title'), ok: t('offers.accept'), text: t('offers.accept.text'),
-      body: html`<ul class="list"><li>${o.stake ? th('grant.sum.stake', { amount: money(o.amount), days: o.days, date: until, node: who(o.node) }) : t('grant.sum.hold', { amount: money(o.amount), days: o.days, date: until })}</li></ul>` });
+    const ok = await ask({ title: t('offers.accept.title'), ok: t('offers.accept'), text: t('offers.accept.text'), body: grantTerms(o) });
     if (!ok) throw cancel();
     await tx('root', 'grant_accept', { from });
   },

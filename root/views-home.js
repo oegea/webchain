@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, RE, sym, num, cred, money, short, day, when, feeHint, th, who, appLink, appIcon, manifests, feed, appCard, table, notFound, directory, crumbs, help } from './state.js';
+import { node, st, RE, sym, num, cred, money, pct, short, day, when, feeHint, th, who, labelOf, appLink, appIcon, manifests, feed, appCard, table, notFound, directory, crumbs, help } from './state.js';
 
 const steps3 = (prefix, vars = {}) => html`<div class="steps3">${[1, 2, 3].map((n) => html`<div class="card"><span class="n">${n}</span><b>${t(`${prefix}.${n}.title`)}</b><p>${th(`${prefix}.${n}.text`, vars)}</p></div>`)}</div>`;
 
@@ -45,6 +45,82 @@ export const nodeList = (nodes, domain) => html`<div class="nodelist">${nodes.ma
     ${/^[a-z0-9-]+\.[a-z]{2,24}$/.test(domain) ? '' : html`<tr><td><code>CNAME</code></td><td><code>${domain}</code></td><td><code>${n.host}</code> ${copy(n.host)}</td></tr>`}
     ${(n.ips ?? []).slice(0, 2).map((ip) => html`<tr><td><code>A</code></td><td><code>${domain}</code></td><td><code>${ip}</code> ${copy(ip)}</td></tr>`)}
   </table></div>`)}<p class="hint">${t('domains.nodes.apex')}</p></div>`;
+
+// ── Lo que hay en una cartera, desglosado ────────────────────────────────────
+// Además del saldo libre, una wallet puede tener tokens con condiciones, ofertas a medias, stake repartido entre
+// nodos, rendimiento por cobrar y retiradas en espera. Todo eso es de la wallet, así que se muestra junto a su saldo
+// (y no en la página Red, que es de la red). Cada bloque sale solo si tiene algo. Las acciones son las de flows.js.
+async function holdings(me, acc) {
+  const p = st.S.params, now = Date.now();
+  const [sv, queue, moves, locks, offered, offering, misses] = await Promise.all([
+    node.api('stake?address=' + me), node.get('unbond:' + me, 'root'), node.get('moved:' + me, 'root'), node.get('locks:' + me, 'root'),
+    node.list(`offer:${me}:`, 'root', 50), node.list(`offered:${me}:`, 'root', 50), node.get('misses', 'root')]);
+  const stakes = Object.entries(sv.stakers).filter(([, each]) => each[me] > 0).map(([n, each]) => [n, each[me]]).sort((a, b) => b[1] - a[1]);
+  const staked = stakes.reduce((sum, [, v]) => sum + v, 0);
+  const pending = Object.values(sv.pending).reduce((a, b) => a + b, 0); // rendimiento acumulado y sin cobrar
+  const leaving = queue ?? [];
+  const moving = (moves ?? []).filter((e) => e.at > now);
+  // Aviso de nodo que no rinde: lleva idleBlocks bloques seguidos sin figurar entre las firmas, durante idleHours.
+  const idle = (n) => { const m = (misses ?? {})[n]; return m && m.n >= (p.idleBlocks ?? 20) && now - m.since >= (p.idleHours ?? 2) * 3600000; };
+  // Tokens recibidos con condiciones: parados, en stake (nodo a nodo) y en la cola de retirada.
+  const at = locks?.at ?? {};
+  const lockedStaked = Object.values(at).reduce((a, b) => a + b, 0);
+  const locked = locks ? locks.bal + lockedStaked + locks.unbonding : 0;
+  const grants = (locks?.grants ?? []).filter((g) => g.until > now);
+  const expired = locked - grants.reduce((sum, g) => sum + g.amount, 0); // lo que ya no está sujeto a ningún plazo
+  // Ofertas de cesión pendientes: las que me han hecho (puedo aceptarlas o rechazarlas) y las que he hecho yo.
+  const offersIn = offered.map((x) => ({ from: x.key.slice(x.key.lastIndexOf(':') + 1), ...x.value }));
+  const offersOut = (await Promise.all(offering.map(async (x) => { const to = x.key.slice(x.key.lastIndexOf(':') + 1); return { to, ...(await node.get(`offer:${to}:${me}`, 'root')) }; }))).filter((o) => o.amount);
+  const terms = (o) => (o.stake ? th('offers.terms.stake', { amount: money(o.amount), days: num(o.days), node: who(o.node) }) : t('offers.terms.hold', { amount: money(o.amount), days: num(o.days) }));
+  const nodeLink = (n) => html`<a class="person" href="#/network/node/${n}" title="${n}">${avatar(n)}<span>${labelOf(n) ?? short(n)}</span></a>`;
+  const title = (text, amount) => html`<div class="row htitle"><b>${text}</b><span class="grow"></span>${amount === undefined ? '' : html`<b class="num">${money(amount)}</b>`}</div>`;
+  const line = (label, amount) => html`<div class="row line"><span class="grow">${label}</span><b class="num">${money(amount)}</b></div>`;
+
+  const parts = [];
+  if (locks) parts.push(html`<section class="hold" data-part="locks">
+    ${title(t('locks.title'), locked)}
+    <p class="hint">${t('locks.help')}</p>
+    ${grants.map((g) => html`<div class="grant"><span class="tag">${t(g.stakeUntil > now ? 'grant.stake' : 'grant.hold')}</span> ${th(g.stakeUntil > now ? 'locks.row.stake' : 'locks.row.hold', { amount: money(g.amount), until: day(g.until), stake: day(g.stakeUntil), from: who(g.from) })}</div>`)}
+    ${locks.bal > 0 ? line(t('locks.bal'), locks.bal) : ''}${lockedStaked > 0 ? line(t('locks.staked'), lockedStaked) : ''}${locks.unbonding > 0 ? line(t('locks.unbonding'), locks.unbonding) : ''}
+    ${locks.bal > 0 || expired > 0 ? html`<div class="cta">${locks.bal > 0 ? html`<button class="primary small" data-act="stakeLocked" data-max="${locks.bal}">${t('locks.stake')}</button>` : ''}${expired > 0 ? html`<button class="ghost small" data-act="unlock">${t('locks.unlock')}</button>` : ''}</div>` : ''}
+    <details class="help"><summary>${icon('spark')} ${t('hold.cond.q')}</summary><p>${t('hold.cond.a')}</p><p>${t('locks.rules')}</p></details>
+  </section>`);
+  if (offersIn.length || offersOut.length) parts.push(html`<section class="hold" data-part="offers">
+    ${title(t('hold.offers'))}
+    ${offersIn.map((o) => html`<div class="offer in"><span>${th('offers.in', { from: who(o.from) })} ${terms(o)} ${t('offers.in.help')}</span>
+      <div class="cta"><button class="primary small" data-act="grantAccept" data-from="${o.from}">${t('offers.accept')}</button><button class="ghost small" data-act="grantDecline" data-from="${o.from}">${t('offers.decline')}</button></div></div>`)}
+    ${offersOut.map((o) => html`<div class="offer out"><span>${th('offers.out', { to: who(o.to) })} ${terms(o)} ${t('hold.offers.out.help')}</span>
+      <div class="cta"><button class="ghost small" data-act="grantCancel" data-to="${o.to}">${t('offers.cancel')}</button></div></div>`)}
+  </section>`);
+  if (stakes.length) parts.push(html`<section class="hold" data-part="stake">
+    ${title(t('stake.yours'), staked)}
+    <p class="hint">${t('stake.yours.help', { rate: p.rewardBps / 100, yearly: money(Math.floor((staked * p.rewardBps) / 10000)), weight: staked / st.S.supply.staked < 0.001 ? '< 0,1 %' : pct(staked, st.S.supply.staked) })}</p>
+    ${stakes.map(([n, v]) => html`<div class="row line">${nodeLink(n)}${idle(n) ? html`<span class="tag burn">${t('validators.idle')}</span>` : ''}<span class="grow"></span><b class="num">${money(v)}</b></div>
+      ${at[n] ? html`<small class="sub">${t('hold.stake.locked', { amount: money(at[n]) })}</small>` : ''}`)}
+    ${stakes.some(([n]) => idle(n)) ? html`<p class="hint neg">${t('hold.stake.idle')}</p>` : ''}
+    <a class="hint" href="#/network">${t('hold.stake.manage')}</a>
+  </section>`);
+  if (pending > 0) parts.push(html`<section class="hold" data-part="pending">
+    ${title(t('acct.rewards'), pending)}
+    <p class="hint">${t('stake.pending', { amount: money(pending) })}</p>
+    <div class="cta"><button class="primary small" data-act="claim">${t('stake.claim')}</button></div>
+  </section>`);
+  if (leaving.length) parts.push(html`<section class="hold" data-part="leaving">
+    ${title(t('validators.leaving'), leaving.reduce((sum, e) => sum + e.amount, 0))}
+    <p class="hint">${t('hold.leaving.help', { days: p.unstakeDays ?? 3 })}</p>
+    ${leaving.map((e) => html`<div class="row line"><b class="num">${money(e.amount)}</b><span class="grow"></span>${e.at <= now ? html`<span class="tag ok">${t('validators.ready')}</span>` : html`<small>${t('stake.from', { date: when(e.at) })}</small>`}</div>`)}
+    ${leaving.some((e) => e.at <= now) ? html`<div class="cta"><button class="primary small" data-act="withdraw">${t('validators.withdraw')}</button></div>` : ''}
+  </section>`);
+  if (moving.length) parts.push(html`<section class="hold" data-part="moving">
+    ${title(t('hold.moving'), moving.reduce((sum, e) => sum + e.amount, 0))}
+    <p class="hint">${t('hold.moving.help')}</p>
+    ${moving.map((e) => html`<div class="row line"><b class="num">${money(e.amount)}</b><span class="grow"></span><small>${t('hold.moving.until', { date: when(e.at) })}</small></div>
+      <div class="row sub">${nodeLink(e.from)} ${icon('arrow')} ${nodeLink(e.to)}</div>`)}
+  </section>`);
+  // Total: lo libre, lo bloqueado sin aportar, todo el stake (libre o bloqueado) y lo que espera en la cola de retirada.
+  const total = acc.balance + (locks?.bal ?? 0) + staked + leaving.reduce((sum, e) => sum + e.amount, 0);
+  return { total, card: parts.length ? html`<div class="card holdings" id="holdings">${parts}</div>` : '' };
+}
 
 export const views = {
   async ''() {
@@ -96,6 +172,7 @@ export const views = {
     // Propuestas abiertas en las que esta wallet tiene voto y aún no lo ha dado.
     const votedIds = me && acc.staked > 0 ? (await node.get('voted:' + me.address, 'root')) ?? [] : [];
     const pending = me && acc.staked > 0 ? (await node.list('prop:', 'root', 200)).filter((p) => p.value.status === 'open' && !votedIds.includes(p.value.id) && !(p.value.votes && me.address in p.value.votes)) : [];
+    const mineToo = me ? await holdings(me.address, acc) : null; // lo demás que tiene la wallet, además del saldo
     return html`
       <section class="go"><h1>${t('home.where')}</h1>${search}</section>
       ${news}
@@ -107,11 +184,11 @@ export const views = {
           <h2>${t('home.your_wallet')}</h2>
           ${me ? html`<div class="card balance">
             <a class="person" href="#/wallets">${avatar(me.address)}<span>${me.label}</span></a>
+            ${mineToo.card ? html`<p class="hint" id="summary">${t('hold.summary', { total: money(mineToo.total), free: money(acc.balance) })}</p><small>${t('hold.free')}</small>` : ''}
             <div class="big"><span data-count="${acc.balance}">${cred(acc.balance)}</span> <small>${sym()}</small></div>
-            ${acc.staked ? html`<small>${th('home.staked', { amount: money(acc.staked), link: html`<a href="#/network">${t('home.staked_link')}</a>` })}</small>` : ''}
             <div class="cta"><button class="primary" data-act="send">${icon('send')} ${t('common.send')}</button><button class="ghost" data-act="receive">${icon('receive')} ${t('common.receive')}</button></div>
             <a class="hint" href="#/address/${me.address}">${t('home.see_moves')}</a>
-          </div>` : html`<div class="card balance locked">
+          </div>${mineToo.card}` : html`<div class="card balance locked">
             <span class="ic">${icon('lock')}</span><b>${t('home.locked.title')}</b><p class="hint">${t('home.locked.text')}</p>
             <button class="primary" data-act="use" data-address="${V.remembered() ?? V.wallets()[0].address}">${t('pw.unlock')}</button></div>`}
           ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps one">${mine.map(appCard)}</div>` : ''}
@@ -129,6 +206,7 @@ export const views = {
       ${dropzone()}
       <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/dev">${t('apps.docs_link')}</a>` })}</p>
       ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app solo" href="#/app/${a.id}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
+      ${mine.length ? html`<div class="card tip" id="newstore">${icon('grid')}<span><b>${t('store.create')}</b> ${t('store.create.help', { price: money(st.S.params.storeCreate) })}</span><button type="button" class="ghost" data-act="storeCreate">${icon('plus')} ${t('store.create')}</button></div>` : ''}
       <h2>${t('apps.all')}</h2>
       <p class="hint"><a href="#/find">${icon('search')} ${t('home.find_all')}</a></p>
       ${apps.length ? html`<div class="apps">${apps.map(appCard)}</div>` : html`<div class="card empty">${t('apps.none')}</div>`}`;
@@ -158,7 +236,7 @@ export const views = {
         <dt>${t('app.by')}</dt><dd>${isRoot ? html`<a href="#/network/gov">${t('app.by_gov')}</a>` : who(v.owner)}</dd>
         <dt>${t('app.version')}</dt><dd>${v.version} · ${num(v.size)} bytes</dd>
         ${isRoot ? '' : html`<dt>${t('app.balance')}</dt><dd>${money(acc.balance)}<small>${t('app.balance.help')}</small></dd>`}
-        <dt>${t('app.data')}</dt><dd>${v.stores.map((d) => html`<a class="btn small" href="#/store/${d}">${icon('eye')} ${t('app.see_data')}</a> `)}</dd>
+        <dt>${t('app.data')}</dt><dd>${v.stores.map((d) => html`<a class="btn small" href="#/store/${d}">${icon('eye')} ${t('app.see_data')}</a> `)}${mine && !isRoot && !gone ? html`<button type="button" class="ghost small" data-act="storeCreate" data-service="${id}">${icon('plus')} ${t('store.create')}</button><small>${t('store.create.help', { price: money(st.S.params.storeCreate) })}</small>` : ''}</dd>
         <dt>${t('app.code')}</dt><dd class="mono tiny">${v.codeHash}<small>${t('app.code.help')}</small></dd></dl>
       </div>
       ${mine ? html`<h2>${t('app.new_version')}</h2>${dropzone(id)}` : ''}

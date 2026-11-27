@@ -260,6 +260,11 @@ http:// {
   say(flags.update ? 'cli.updated' : 'cli.published', { service: receipt.result.service });
   if (receipt.result.store) say('cli.store', { store: receipt.result.store });
   say('cli.cost', { cost: cred(receipt.result.cost + receipt.fee), bytes: buf.length });
+} else if (cmd === 'store-create') {
+  // Crea un almacén de datos adicional para una o varias apps propias (de 1 a 8): webchain store-create <app> [<app>…]
+  const { receipt, height } = await send('root', 'store_create', { services: [need(sub, 'service'), ...rest] });
+  say('cli.store_created', { store: receipt.result.store });
+  say('cli.block_fee', { height, fee: cred(receipt.fee) });
 } else if (cmd === 'name' && sub === 'rent') {
   const { receipt } = await send('root', 'name_rent', { name: need(rest[0], 'name'), days: flags.days ? int(flags.days, 'days') : 30, auto: !!flags.auto });
   console.log(t('cli.rented', { name: receipt.result.name, date: new Date(receipt.result.expires).toLocaleDateString(locale()), cost: cred(receipt.result.cost) }) + (receipt.result.auto ? t('cli.auto') : ''));

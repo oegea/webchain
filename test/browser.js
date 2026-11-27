@@ -63,10 +63,19 @@ async function attach(match) {
 }
 const log = (s) => console.log('✓ ' + s);
 const api = (p) => fetch(`http://localhost:${PORT + 2}/_/api/${p}`).then((r) => r.json()); // siempre se pregunta a OTRO nodo
+// Espera a que el otro nodo vea lo que se acaba de hacer.
+const eventually = async (check, what) => { for (let i = 0; i < 80; i++) { if (await check().catch(() => false)) return; await sleep(150); } throw new Error('timeout (otro nodo): ' + what); };
 try {
   const root = JSON.parse(fs.readFileSync(`${S}/ui/a/wallets/founder.json`));
   const p = await attach((u) => u.startsWith('about:blank'));
   await p.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: `${S}/dl` });
+  // Entra con otra wallet de la bóveda (pide la contraseña maestra).
+  const useWallet = async (address, label) => {
+    if (await p.ev(`document.querySelector('#who').innerText.includes(${JSON.stringify(label)})`)) return;
+    await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('[data-wallet="${address}"] [data-act=use]')`, 'wallets, para entrar con ' + label);
+    await p.click(`[data-wallet="${address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+    await p.until(`document.querySelector('#who').innerText.includes(${JSON.stringify(label)})`, label + ' activa');
+  };
 
   // 1 · Primera vez: bienvenida y creación guiada
   await p.go(BASE + '/'); await p.ev(`localStorage.setItem('wc.lang', 'es')`); await p.go(BASE + '/');
@@ -139,6 +148,12 @@ try {
   await p.dlg({ pw: 'copia-secreta-1' }); await p.dlgTitle('Crea tu contraseña'); await p.dlg({ a: PW, b: PW }); await p.noteHas('importadas');
   await p.go(BASE + '/#/wallets'); await p.until(`document.querySelectorAll('.wallet').length === 3`, 'copia importada');
   log('copia importada en un navegador limpio: ' + (await p.ev(`JSON.parse(localStorage['wc.wallets']).map((w) => w.label + ' (' + w.origin + ')').join(', ')`)));
+  // Una copia manipulada: la dirección que trae no es la de su clave. Esa entrada se descarta; la correcta entra.
+  const forged = await p.ev(`import('/vault.js').then(async (V) => { const v = V.empty(); const n = await V.merge(v, { wallets: [
+    { label: 'falsa', address: 'w' + 'a'.repeat(64), secret: ${JSON.stringify(root.secret)}, origin: 'clave' }, { label: 'rota', address: ${JSON.stringify(root.address)}, secret: 'no-es-una-clave', origin: 'clave' },
+    { label: 'buena', address: ${JSON.stringify(root.address)}, secret: ${JSON.stringify(root.secret)}, origin: 'clave' }] }); return n + ' · ' + v.wallets.map((w) => w.label).join(); })`);
+  if (forged !== '1 · buena') throw new Error('importar una copia acepta una dirección que no sale de su clave: ' + forged);
+  log('copia con direcciones que no corresponden a su clave: entradas descartadas (entran ' + forged + ')');
 
   // 7 · Publicar una app desde la web, ponerle nombre y verla en la portada
   if (await p.ev(`!!document.querySelector('[data-wallet="${principal.address}"] [data-act=use]')`)) { await p.click(`[data-wallet="${principal.address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW }); }
@@ -172,6 +187,10 @@ try {
   const w = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
   await w.until(`document.querySelector('#sign')`, 'ventana de firma'); await w.shot('M03-firma');
   log('sello en la ventana de firma: ' + (await w.text('.seal span')));
+  // El nombre de la app lo pone su autor: va siempre con el identificador del servicio y con el aviso de quién lo puso.
+  const asker = await w.ev(`({ id: document.querySelector('#svcid')?.textContent, by: !!document.querySelector('.signhead .by'), text: document.querySelector('.signhead').innerText.replace(/\\s+/g, ' ') })`);
+  if (asker.id !== (await api('resolve/visitas')).service || !asker.by) throw new Error('la ventana de firma no muestra el identificador del servicio junto al nombre: ' + JSON.stringify(asker));
+  log('ventana de firma, quién pide: ' + asker.text);
   log('ventana de firma, wallets con su saldo: ' + (await w.ev(`[...document.querySelectorAll('.choice')].map((c) => c.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)) + ' · coste: ' + (await w.ev(`[...document.querySelectorAll('.kv dd')].at(-1).innerText.replace(/\\s+/g, ' ')`)));
   await w.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(principal.address)}; f.password.value = 'mala'; f.requestSubmit(f.querySelector('.primary')); })()`);
   await w.until(`document.querySelector('#sign .err:not([hidden])')`, 'contraseña incorrecta en firma');
@@ -224,15 +243,18 @@ try {
   const outside = await p.ev(`fetch('https://example.com/', { mode: 'no-cors' }).then(() => 'PERMITIDO', () => 'bloqueado')`);
   log('aislamiento de una app: ' + Object.entries(iso).map(([k, v]) => k + ' ' + v).join(' · ') + ' · conexión a otro servidor ' + outside);
   if (iso.origin !== 'null' || /ACCESIBLE|PERMITIDO/.test(JSON.stringify(iso) + outside)) throw new Error('una app no está aislada');
-  // Una app pide una operación que no es suya (una transferencia): la wallet avisa de quién lo pide.
-  await p.ev(`import('/_/client.js').then((wc) => { wc.request('transfer', { to: ${JSON.stringify("w" + "0" * 64)}, amount: 1 }, { service: 'root' }).catch(() => {}); })`);
+  // Una app pide firmar una operación del root (una transferencia de tokens): el puente la rechaza sin mostrar nada que firmar.
+  const refused = p.ev(`import('/_/client.js').then((wc) => wc.request('transfer', { to: ${JSON.stringify(principal.address)}, amount: 999000000 }, { service: 'root' }).then(() => 'ACEPTADA', (e) => e.code))`);
   const px = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
-  await px.until(`document.querySelector('.tip.warn') && document.querySelector('.signhead')`, 'aviso de operación del root'); await px.shot('M06b-operacion-root');
-  log('una app pide una operación que no es suya: la wallet muestra a quién va dirigida («' + (await px.text('.signhead b')) + '») y avisa: ' + (await px.text('.tip.warn')).replace(/\s+/g, ' ').slice(0, 140));
+  await px.until(`document.querySelector('#refused')`, 'rechazo de una operación del root pedida por una app'); await px.shot('M06b-operacion-root');
+  const refusal = await refused;
+  if (refusal !== 'root_not_allowed' || await px.ev(`!!document.querySelector('#sign, [name=password]')`)) throw new Error('una app puede pedir la firma de una operación del root: ' + refusal);
+  log('una app pide firmar una transferencia del root: recibe «' + refusal + '» y la ventana dice: ' + (await px.text('#refused')).replace(/\s+/g, ' ').slice(0, 150));
   await px.click('#reject'); await sleep(600);
   await p.ev(`(() => { document.querySelector('#name').value = 'Oriol'; document.querySelector('#join').click(); })()`);
   const pw = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
   await pw.until(`document.querySelector('.card.pay')`, 'ventana de pago'); await pw.shot('M06-pago');
+  if ((await pw.text('#svcid')) !== club || await pw.ev(`!!document.querySelector('.signhead .by')`)) throw new Error('la ventana de pago de una app sin nombre no muestra solo su identificador');
   log('ventana de pago: ' + (await pw.text('h1')) + ' · ' + (await pw.text('.card.pay')).replace(/\n+/g, ' ') + ' · ' + (await pw.ev(`[...document.querySelectorAll('.kv dd')].at(-1).innerText.replace(/\\s+/g, ' ')`)));
   log('wallet sin saldo suficiente, deshabilitada: ' + (await pw.ev(`[...document.querySelectorAll('.choice.off')].map((c) => c.querySelector('b').innerText + ' (' + c.querySelector('.neg').innerText + ')').join(', ') || 'ninguna'`)));
   await pw.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(principal.address)}; f.password.value = ${JSON.stringify(PW)}; f.requestSubmit(f.querySelector('.primary')); })()`);
@@ -247,6 +269,19 @@ try {
   await idw.ev(`(() => { const f = document.querySelector('#sign'); f.address.value = ${JSON.stringify(principal.address)}; f.requestSubmit(f.querySelector('.primary')); })()`);
   await p.until(`!document.querySelector('#inside').hidden`, 'reconocido como socio');
   log('al volver, la app reconoce al socio leyendo su almacén: ' + await p.text('#hello'));
+  // Crear un almacén de datos adicional para una app propia, desde su ficha.
+  await p.go(BASE + '/#/app/' + club); await p.until(`document.querySelector('#who') && document.querySelector('h1')`, 'ficha del club');
+  if (await p.ev(`!document.querySelector('#who').innerText.includes('Principal')`)) { await p.click('#who'); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW }); }
+  await p.until(`document.querySelector('[data-act=storeCreate]')`, 'botón de crear almacén'); await p.shot('V01-ficha-con-almacen');
+  await p.click('[data-act=storeCreate]'); await p.dlgTitle('Crear un almacén de datos'); await p.shot('V02-crear-almacen');
+  if (!(await p.ev(`document.querySelector('#dialog [name=app_${club}]').checked`))) throw new Error('la app desde la que se crea el almacén no viene marcada');
+  await p.ev(`document.querySelectorAll('#dialog input[type=checkbox]').forEach((c) => { c.checked = false; })`); await p.dlg({});
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('entre 1 y 8')`, 'un almacén necesita al menos una app');
+  await p.dlg({ ['app_' + club]: true }); await p.noteHas('Almacén creado');
+  await p.until(`location.hash.startsWith('#/store/d') && document.querySelector('.card.empty')`, 'almacén nuevo abierto');
+  const clubStores = (await api('store/root/svc:' + club)).value.stores;
+  if (clubStores.length !== 2 || !(await p.ev(`location.hash`)).endsWith(clubStores[1])) throw new Error('el almacén nuevo no consta en la app: ' + JSON.stringify(clubStores));
+  log('almacén adicional creado desde la ficha de la app: ' + clubStores[1] + ' · la app tiene ahora ' + clubStores.length + ' almacenes');
 
   // 8e · Dominio propio, ayuda, página técnica, sesión y sello
   await p.go(BASE + '/#/names'); await p.until(`document.querySelector('[data-act=addDomain]')`, 'dominios');
@@ -323,12 +358,23 @@ try {
   await p.click('.vnode [data-act=stakeAdd]'); await p.dlgTitle('Aportar stake'); await p.shot('Q03-aportar');
   log('diálogo de aportar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .facts3 > div')].map((d) => d.innerText.replace(/\\s+/g, ' ')).join(' · ')`)));
   await p.dlg({ amount: '25' }); await p.noteHas('Has aportado');
-  await p.until(`document.querySelector('.mystake') && document.querySelector('.vnode [data-act=stakeOut]')`, 'mi stake visible');
-  log('tras aportar 25: ' + (await p.text('.mystake')).replace(/\s+/g, ' ').slice(0, 160) + ' · en otro nodo consta: ' + ((await api('stake')).stakers[myNode][principal.address] / 1e6));
+  await p.until(`document.querySelector('.vnode [data-act=stakeOut]')`, 'mi aportación en la tarjeta del nodo');
+  // La página Red es de la red: lo personal ya no está ahí, solo un enlace a la cartera.
+  if (await p.ev(`!!document.querySelector('.mystake, #locks, #view [data-act=claim], #view [data-act=withdraw]')`) || !(await p.ev(`document.querySelector('#yours a')?.getAttribute('href') === '#/'`))) throw new Error('la página Red sigue mostrando lo personal, o no enlaza a la cartera');
+  log('tras aportar 25, en otro nodo consta: ' + ((await api('stake')).stakers[myNode][principal.address] / 1e6) + ' · Red: «' + (await p.text('#yours')).trim() + '»');
   await p.click('.vnode [data-act=stakeOut]'); await p.dlgTitle('Retirar stake'); await p.dlg({ amount: '10' }); await p.noteHas('Retirada en marcha');
-  await p.until(`document.querySelector('.mystake .waiting')`, 'retirada en espera'); await p.shot('Q04-mi-stake');
-  log('tras retirar 10: ' + (await p.text('.mystake .waiting')).replace(/\s+/g, ' ') + ' · queda aportado: ' + ((await api('stake')).stakers[myNode][principal.address] / 1e6));
-  if (await p.ev(`[...document.querySelectorAll('.vnode, .mystake')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('las tarjetas de nodos desbordan');
+  await eventually(async () => (await api('stake')).stakers[myNode][principal.address] === 15e6, 'retirada de 10');
+  if (await p.ev(`[...document.querySelectorAll('.vnode')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('las tarjetas de nodos desbordan');
+  // La cartera lo desglosa: cuánto hay en total y cuánto se puede mover, el stake nodo a nodo y lo que espera retirada.
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#holdings [data-part=stake] .line') && document.querySelector('#holdings [data-part=leaving] .line') && document.querySelector('#summary')`, 'desglose de la cartera'); await p.shot('Q04-cartera');
+  log('cartera · resumen: ' + (await p.text('#summary')).trim());
+  log('cartera · en stake: ' + (await p.ev(`[...document.querySelectorAll('#holdings [data-part=stake] .line')].map((l) => l.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)) + ' · en espera de retirada: ' + (await p.ev(`[...document.querySelectorAll('#holdings [data-part=leaving] .line')].map((l) => l.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  if (!(await p.text('#holdings [data-part=stake]')).includes('15') || !(await p.text('#holdings [data-part=leaving]')).includes('10')) throw new Error('el desglose de la cartera no muestra 15 en stake y 10 en espera');
+  if (await p.ev(`!!document.querySelector('#holdings [data-act=withdraw]')`)) throw new Error('se ofrece recoger una retirada que aún no ha cumplido su plazo');
+  if (await p.ev(`[...document.querySelectorAll('#holdings, #holdings .hold, .balance')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('el desglose de la cartera desborda');
+  // Cada nodo del desglose lleva a su tarjeta en la página Red.
+  await p.click('#holdings [data-part=stake] .line a'); await p.until(`location.hash === '#/network/node/${myNode}' && document.querySelector('.vnode.focus [data-act=stakeOut]')?.dataset.node === '${myNode}'`, 'del desglose al nodo en Red');
+  log('del desglose de la cartera a su nodo en Red: ' + (await p.ev(`location.hash.slice(0, 26)`)) + '… (tarjeta resaltada, la primera)');
   await p.go(BASE + '/#/network/gov'); await p.until(`document.querySelector('.options')`, 'gobierno con poco stake');
   log('con 15 de stake frente a 3.000.000: ' + (await p.ev(`document.querySelector('.options').previousElementSibling.innerText.replace(/\\s+/g, ' ')`)) + ' · opciones desactivadas: ' + (await p.ev(`document.querySelector('.options').classList.contains('off') && document.querySelector('[data-act=proposeToken]').disabled`)));
   if (!(await p.ev(`document.querySelector('.options').classList.contains('off')`))) throw new Error('quien no llega al mínimo puede proponer desde la web');
@@ -352,27 +398,83 @@ try {
   await p.until(`location.hash === '#/network/gov' && document.querySelector('.prop')`, 'propuesta visible');
   const st = await api('status');
   log(`propuesta de costes aprobada (${(await p.text('#note')).trim()}) y aplicada en otro nodo: rendimiento ${st.params.rewardBps / 100} % · comisión base ${st.params.baseFee / 1e6}`);
-  // Cesión con una condición, desde la web: la fundadora aparta 150 que no podrá transferir en 30 días.
-  await p.go(BASE + '/#/network'); await p.until(`!!document.querySelector('#locks [data-act=grant]')`, 'tarjeta de tokens con condiciones');
-  await p.click('#locks [data-act=grant]'); await p.dlgTitle('Ceder tokens con una condición'); await p.shot('U01-ceder');
-  await p.dlg({ to: founder, amount: '5', kind: 'hold', days: '30' });
-  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('al menos')`, 'una cesión con condiciones tiene un mínimo');
-  await p.dlg({ to: founder, amount: '150', kind: 'hold', days: '30' });
+  // Una única interfaz de transferencia. Sin «Aplicar restricciones» es un envío corriente (ya probado arriba, desde
+  // Wallets); aquí, desde la cartera: las opciones de la restricción solo aparecen al marcar la casilla.
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('.balance [data-act=send]')`, 'cartera de la fundadora');
+  if (await p.ev(`!!document.querySelector('[data-act=grant]')`)) throw new Error('sigue habiendo un botón aparte para ceder con condiciones');
+  await p.click('.balance [data-act=send]'); await p.dlgTitle('Enviar');
+  const shown = () => p.ev(`['kind', 'days', 'node'].filter((n) => !document.querySelector('#dialog [name=' + n + ']').closest('label').hidden).join()`);
+  const plainFields = await shown();
+  await p.ev(`(() => { const c = document.querySelector('#dialog [name=restrict]'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const holdFields = await shown();
+  await p.ev(`(() => { const k = document.querySelector('#dialog [name=kind]'); k.value = 'stake'; k.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const stakeFields = await shown(); await p.shot('U01-enviar-con-restricciones');
+  if (plainFields !== '' || holdFields !== 'kind,days' || stakeFields !== 'kind,days,node') throw new Error(`las opciones de la restricción no aparecen cuando toca: «${plainFields}» · «${holdFields}» · «${stakeFields}»`);
+  log(`enviar · sin marcar la casilla no hay opciones; marcada: ${holdFields}; si obliga a stake: ${stakeFields} · nodos a elegir: ` + (await p.ev(`document.querySelectorAll('#dialog [name=node] option').length`)));
+  // Con restricciones y a una misma: 150 que la fundadora no podrá transferir en 30 días. No necesita aceptación.
+  await p.dlg({ to: founder, amount: '5', restrict: true, kind: 'hold', days: '30' });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('al menos')`, 'un envío con restricciones tiene un mínimo');
+  await p.dlg({ to: founder, amount: '150', restrict: true, kind: 'hold', days: '30' });
   await p.dlgTitle('Revisa la cesión'); await p.shot('U02-revisar-cesion');
-  log('cesión, antes de firmar: ' + (await p.ev(`[...document.querySelectorAll('#dialog ul.list li')].map((li) => li.innerText).join(' ‖ ')`)));
+  log('envío con restricciones, antes de firmar: ' + (await p.ev(`[...document.querySelectorAll('#dialog ul.list li')].map((li) => li.innerText).join(' ‖ ')`)));
   await p.dlg({}); await p.noteHas('Hecho');
-  const lk = (await api('store/root/locks:' + founder)).value; // se lo cede a sí misma: no hace falta aceptación
-  if (!(lk.bal === 150e6 && lk.grants.length === 1)) throw new Error('la cesión no quedó como se pidió: ' + JSON.stringify(lk));
-  log('cesión hecha: ' + lk.bal / 1e6 + ' bloqueados hasta ' + new Date(lk.grants[0].until).toISOString().slice(0, 10));
-  // Y una oferta a otra wallet: queda pendiente, a la vista de quien la hizo, que puede retirarla.
-  await p.go(BASE + '/#/network'); await p.until(`!!document.querySelector('#locks [data-act=grant]')`, 'tarjeta de nuevo');
-  await p.click('#locks [data-act=grant]'); await p.dlgTitle('Ceder tokens con una condición');
-  await p.dlg({ to: principal.address, amount: '200', kind: 'hold', days: '10' }); await p.dlgTitle('Revisa la cesión'); await p.dlg({}); await p.noteHas('Hecho');
+  await eventually(async () => (await api('store/root/locks:' + founder)).value?.bal === 150e6, 'envío con restricciones a una misma');
+  const lk = (await api('store/root/locks:' + founder)).value; // se lo envía a sí misma: no hace falta aceptación
+  if (!(lk.bal === 150e6 && lk.grants.length === 1)) throw new Error('el envío con restricciones no quedó como se pidió: ' + JSON.stringify(lk));
+  log('hecho: ' + lk.bal / 1e6 + ' bloqueados hasta ' + new Date(lk.grants[0].until).toISOString().slice(0, 10));
+  // El desglose de la cartera: las condiciones (cada cesión en su línea), el stake nodo a nodo y el rendimiento por cobrar.
+  await p.until(`document.querySelector('#holdings [data-part=locks] .grant') && document.querySelectorAll('#holdings [data-part=stake] .line').length >= 2 && document.querySelector('#holdings [data-part=pending] [data-act=claim]')`, 'desglose de la cartera de la fundadora'); await p.shot('U03-cartera-desglose');
+  log('cartera · ' + (await p.text('#summary')).trim() + ' · bloques: ' + (await p.ev(`[...document.querySelectorAll('#holdings .hold')].map((h) => h.dataset.part + ' («' + h.querySelector('.htitle').innerText.replace(/\\s+/g, ' ') + '»)').join(', ')`)));
+  log('cartera · con condiciones: ' + (await p.text('#holdings [data-part=locks] .grant')).replace(/\s+/g, ' ') + ' · explicación: ' + (await p.text('#holdings [data-part=locks] .help summary')).trim());
+  if (!/Sin transferir/.test(await p.text('#holdings [data-part=locks] .grant')) || !(await p.text('#holdings [data-part=locks]')).includes('150')) throw new Error('el desglose no muestra la cesión con su condición');
+  if (await p.ev(`!!document.querySelector('#holdings [data-act=unlock]')`)) throw new Error('se ofrece desbloquear cuando no ha vencido nada');
+  if (await p.ev(`[...document.querySelectorAll('#holdings, #holdings .hold, .balance')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('el desglose de la cartera desborda');
+  // «Cobrar» el rendimiento acumulado: una operación por nodo, y el saldo sube.
+  const owedBefore = Object.values((await api('stake?address=' + founder)).pending).reduce((x, y) => x + y, 0), balBefore = (await api('account/' + founder)).balance;
+  await p.click('#holdings [data-act=claim]'); await p.noteHas('Cobrado');
+  const claimedNote = (await p.text('#note')).trim();
+  await eventually(async () => (await api('account/' + founder)).balance > balBefore, 'el rendimiento cobrado llega al saldo');
+  const owedAfter = Object.values((await api('stake?address=' + founder)).pending).reduce((x, y) => x + y, 0);
+  if (!(owedBefore > 0 && owedAfter < owedBefore)) throw new Error(`cobrar no ha vaciado el rendimiento pendiente: ${owedBefore} → ${owedAfter}`);
+  log(`cobrar el rendimiento: «${claimedNote}» · pendiente ${owedBefore / 1e6} → ${owedAfter / 1e6} · saldo +${(((await api('account/' + founder)).balance - balBefore) / 1e6).toFixed(6)} (ya descontadas las comisiones)`);
+  // Dato de red (sin acciones) en la página Red: cuánto hay sujeto a condiciones entre todas las wallets.
+  await p.go(BASE + '/#/network'); await p.until(`document.querySelector('#netlocks') && document.querySelectorAll('.vnode').length === 3`, 'resumen de tokens con condiciones en Red');
+  if (!(await p.text('#netlocks')).includes('150') || await p.ev(`!!document.querySelector('#netlocks button, #netlocks [data-act]')`)) throw new Error('el resumen de la red no muestra lo bloqueado, o trae acciones');
+  log('Red · ' + (await p.text('#netlocks')).replace(/\s+/g, ' '));
+  // Con restricciones y a OTRA wallet: es una oferta. Queda a la vista de quien la hizo, que puede retirarla.
+  const sendRestricted = async (vals) => {
+    await p.go(BASE + '/#/'); await p.until(`document.querySelector('.balance [data-act=send]')`, 'cartera');
+    await p.click('.balance [data-act=send]'); await p.dlgTitle('Enviar'); await p.dlg({ restrict: true, ...vals });
+    await p.dlgTitle('Revisa la cesión'); const review = (await p.text('#dialog .lead')).trim(); await p.dlg({}); await p.noteHas('Oferta enviada');
+    return review;
+  };
+  const offerNode = Object.keys((await api('stake')).validators)[0];
+  const review = await sendRestricted({ to: principal.address, amount: '200', kind: 'stake', days: '10', node: offerNode });
+  if (!/acept/.test(review)) throw new Error('la revisión no recuerda que quien recibe tiene que aceptar: ' + review);
+  await eventually(async () => !!(await api('store/root/offer:' + principal.address + ':' + founder)).value, 'oferta registrada');
   if ((await api('store/root/locks:' + principal.address)).value) throw new Error('una oferta sin aceptar ha impuesto condiciones a quien la recibe');
-  await p.until(`!!document.querySelector('#locks .offer [data-act=grantCancel]')`, 'oferta pendiente a la vista'); await p.shot('U03-oferta');
-  log('oferta pendiente: ' + (await p.ev(`document.querySelector('#locks .offer').innerText.replace(/\\s+/g, ' ').slice(0, 160)`)));
-  await p.click('#locks .offer [data-act=grantCancel]'); await p.noteHas('Hecho');
-  if ((await api('store/root/offer:' + principal.address + ':' + founder)).value) throw new Error('la oferta retirada sigue ahí');
+  await p.until(`!!document.querySelector('#holdings .offer.out [data-act=grantCancel]')`, 'oferta pendiente a la vista en la cartera'); await p.shot('U04-oferta');
+  log('oferta (obligado a stake) pendiente: ' + (await p.ev(`document.querySelector('#holdings .offer.out').innerText.replace(/\\s+/g, ' ').slice(0, 200)`)) + ' · revisión: ' + review.slice(0, 90) + '…');
+  await p.click('#holdings .offer.out [data-act=grantCancel]'); await p.noteHas('Hecho');
+  await eventually(async () => !(await api('store/root/offer:' + principal.address + ':' + founder)).value, 'oferta retirada');
+  await p.until(`!document.querySelector('#holdings .offer')`, 'la oferta retirada desaparece de la cartera');
+  log('oferta retirada por quien la hizo: los tokens vuelven a su saldo');
+  // Otra oferta, y esta vez quien la recibe la acepta desde su cartera: el plazo empieza a contar entonces.
+  await sendRestricted({ to: principal.address, amount: '200', kind: 'hold', days: '10' });
+  await eventually(async () => !!(await api('store/root/offer:' + principal.address + ':' + founder)).value, 'segunda oferta registrada');
+  await useWallet(principal.address, 'Principal');
+  await p.go(BASE + '/#/'); await p.until(`!!document.querySelector('#holdings .offer.in [data-act=grantAccept]') && !!document.querySelector('#holdings .offer.in [data-act=grantDecline]')`, 'oferta recibida a la vista en la cartera'); await p.shot('U05-oferta-recibida');
+  log('oferta recibida: ' + (await p.ev(`document.querySelector('#holdings .offer.in span').innerText.replace(/\\s+/g, ' ').slice(0, 220)`)));
+  await p.click('#holdings .offer.in [data-act=grantAccept]'); await p.dlgTitle('Aceptar la cesión'); await p.dlg({}); await p.noteHas('Hecho');
+  await eventually(async () => (await api('store/root/locks:' + principal.address)).value?.bal === 200e6, 'cesión aceptada');
+  await p.until(`document.querySelector('#holdings [data-part=locks] .grant') && !document.querySelector('#holdings .offer') && document.querySelector('#holdings [data-act=stakeLocked]')`, 'la cesión aceptada pasa a «con condiciones»');
+  // Lo bloqueado se puede aportar a stake desde la cartera: sigue bloqueado, pero rinde.
+  await p.click('#holdings [data-act=stakeLocked]'); await p.dlgTitle('Aportar como stake'); await p.dlg({ amount: '120', node: offerNode }); await p.noteHas('Hecho');
+  await eventually(async () => (await api('store/root/locks:' + principal.address)).value?.at?.[offerNode] === 120e6, 'bloqueado aportado a stake');
+  await p.until(`document.querySelectorAll('#holdings [data-part=locks] .line').length === 2 && !!document.querySelector('#holdings [data-part=stake] .sub')`, 'bloqueado: parte libre de stake y parte en stake'); await p.shot('U06-cartera-condiciones');
+  log('aceptada desde la otra wallet · ' + (await p.ev(`[...document.querySelectorAll('#holdings [data-part=locks] .grant, #holdings [data-part=locks] .line')].map((l) => l.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)) + ' · en stake: ' + (await p.ev(`[...document.querySelectorAll('#holdings [data-part=stake] .line, #holdings [data-part=stake] .sub')].map((l) => l.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
+  if (await p.ev(`[...document.querySelectorAll('#holdings, #holdings .hold, .balance')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('el desglose de la cartera desborda');
+  await useWallet(founder, 'Fundadora');
   await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('.prop')`, 'de vuelta en gobierno');
   await p.click('[data-act=proposeToken]'); await p.dlgTitle('Proponer otro nombre'); await p.dlg({ name: 'Libre', symbol: 'lib' }); await p.noteHas('aprobada');
   await p.until(`document.querySelector('#who').innerText.includes('LIB')`, 'símbolo nuevo en la cabecera');
@@ -386,6 +488,22 @@ try {
   if ((await p.ev(`document.querySelectorAll('#props .prop:not([hidden])').length`)) !== 2) throw new Error('el filtro de aprobadas no muestra las dos');
   await p.go(BASE + '/#/network/gov/1'); await p.until(`document.querySelectorAll('.prop').length === 1 && document.querySelector('.prop').open`, 'propuesta con dirección propia'); await p.shot('L09b-propuesta');
   log('una propuesta en su propia dirección: ' + (await p.ev(`document.querySelector('.prop summary').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.ev(`document.querySelector('.prop .tally').innerText.replace(/\\s+/g, ' ')`)) + ' · ' + (await p.text('.prop .who-voted summary')));
+  // Proponer un cambio de versión de las reglas del núcleo, y anular la versión aprobada antes de que entre en vigor.
+  await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('[data-act=proposeProtocol]:not([disabled])')`, 'opción de proponer versión de protocolo');
+  const proto = (await api('status')).protocol;
+  await p.click('[data-act=proposeProtocol]'); await p.dlgTitle('Proponer una versión nueva de las reglas del núcleo'); await p.shot('W01-proponer-protocolo');
+  log('proponer versión · versión propuesta: ' + (await p.ev(`document.querySelector('#dialog [name=version]').value + (document.querySelector('#dialog [name=version]').readOnly ? ' (fija)' : '')`)) + ' · casilla: ' + (await p.ev(`document.querySelector('#dialog [name=urgent]').closest('label').innerText.trim()`)) + ' · aviso: ' + ((await p.text('#dialog .tip.warn')) ?? '—').replace(/\s+/g, ' ').slice(0, 110));
+  await p.dlg({ height: '5' }); await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('Como pronto')`, 'el bloque de entrada en vigor tiene un mínimo');
+  const protoAt = (await api('status')).height + 500000; // muy lejos: esta red de prueba no tiene el software de la versión siguiente
+  await p.dlg({ height: String(protoAt) }); await p.noteHas('aprobada');
+  await eventually(async () => { const n = (await api('status')).protocol.next; return n?.version === proto.version + 1 && n.height === protoAt; }, 'versión de protocolo aprobada');
+  await p.until(`!!document.querySelector('[data-act=proposeProtocolCancel]:not([disabled])') && !document.querySelector('[data-act=proposeProtocol]')`, 'con una versión pendiente, la opción es anularla'); await p.shot('W02-protocolo-pendiente');
+  log(`versión ${proto.version + 1} de las reglas aprobada para el bloque ${protoAt} (vigente: ${proto.version}) · propuesta: ` + (await p.ev(`[...document.querySelectorAll('.prop .ptitle b')].find((b) => b.innerText.includes('Versión ${proto.version + 1}'))?.innerText`)) + ' · opción ahora: ' + (await p.text('[data-act=proposeProtocolCancel] b')));
+  await sleep(4000); // que se vaya el aviso anterior: el siguiente dice lo mismo («aprobada»)
+  await p.click('[data-act=proposeProtocolCancel]'); await p.dlgTitle('Anular la versión'); await p.dlg({}); await p.noteHas('aprobada');
+  await eventually(async () => (await api('status')).protocol.next === null, 'versión pendiente anulada');
+  await p.until(`!!document.querySelector('[data-act=proposeProtocol]:not([disabled])')`, 'anulada: se puede volver a proponer');
+  log('versión pendiente anulada por votación: la red sigue con la ' + (await api('status')).protocol.version);
   await p.go(BASE + '/' + founder); await p.until(`location.hash.startsWith('#/address/') && document.querySelector('table.moves')`, 'ficha de wallet'); await p.shot('L10-wallet');
   log('wallet fundadora, sus movimientos: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1, 5).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
 
