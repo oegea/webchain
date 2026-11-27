@@ -249,10 +249,11 @@ export const views = {
     const S = st.S;
     const accounts = await Promise.all(list.map((w) => node.account(w.address)));
     const hasPhrase = list.some((w) => w.origin === 'frase');
+    const hasLedger = list.some((w) => w.origin === 'ledger');
     return html`
       <div class="head"><div><h1>${t('wallets.title')}</h1><p class="lead">${t('wallets.lead')}</p></div>${st.active ? html`<button class="ghost" data-act="lock">${icon('lock')} ${t('wallets.lock')}</button>` : ''}</div>
       <div class="wallets">${list.map((w, i) => { const on = st.active?.address === w.address; return html`<div class="card wallet ${on ? 'on' : ''}" data-wallet="${w.address}">
-        <div class="person">${avatar(w.address, 'lg')}<span><b>${w.label}</b><small>${w.origin === 'frase' ? t('wallets.from_phrase', { n: w.index + 1 }) : t('wallets.from_key')}</small></span>${on ? html`<span class="tag ok">${t('wallets.in_use')}</span>` : ''}</div>
+        <div class="person">${avatar(w.address, 'lg')}<span><b>${w.label}</b><small>${w.origin === 'frase' ? t('wallets.from_phrase', { n: w.index + 1 }) : w.origin === 'ledger' ? t('hw.wallets.from', { n: w.index + 1 }) : t('wallets.from_key')}</small></span>${w.origin === 'ledger' ? html`<span class="tag hw">${icon('ledger')} Ledger</span>` : ''}${on ? html`<span class="tag ok">${t('wallets.in_use')}</span>` : ''}</div>
         <div class="big">${cred(accounts[i].balance)} <small>${sym()}</small></div>
         ${accounts[i].staked ? html`<small>${t('wallets.staked', { amount: money(accounts[i].staked) })}</small>` : ''}
         <button class="addrline" data-act="copy" data-value="${w.address}" data-what="${t('common.address_copied')}" title="${t('common.copy_address')}"><code>${w.address.slice(0, 12)}…${w.address.slice(-6)}</code>${icon('copy')}</button>
@@ -261,7 +262,8 @@ export const views = {
           <div class="tools">
             <a class="btn ghost small icon" href="#/address/${w.address}" title="${t('home.see_moves')}" aria-label="${t('home.see_moves')}">${icon('eye')}</a>
             <button class="ghost small icon" data-act="rename" data-address="${w.address}" title="${t('rename.title')}" aria-label="${t('rename.title')}">${icon('edit')}</button>
-            <button class="ghost small icon" data-act="showKey" data-address="${w.address}" title="${t('wallets.see_key')}" aria-label="${t('wallets.see_key')}">${icon('key')}</button>
+            ${w.origin === 'ledger' ? html`<button class="ghost small icon" data-act="ledgerCheck" data-address="${w.address}" title="${t('hw.check.title')}" aria-label="${t('hw.check.title')}">${icon('ledger')}</button>`
+              : html`<button class="ghost small icon" data-act="showKey" data-address="${w.address}" title="${t('wallets.see_key')}" aria-label="${t('wallets.see_key')}">${icon('key')}</button>`}
             <button class="ghost small icon" data-act="remove" data-address="${w.address}" title="${t('remove.ok')}" aria-label="${t('remove.ok')}">${icon('trash')}</button>
           </div></div></div>`; })}</div>
       ${help('help.wallets')}
@@ -271,6 +273,8 @@ export const views = {
         <button class="option" data-act="restore">${icon('spark')}<b>${t('wallets.opt.restore')}</b><small>${t('wallets.opt.restore.help')}</small></button>
         <button class="option" data-act="importKey">${icon('key')}<b>${t('wallets.opt.key')}</b><small>${t('wallets.opt.key.help')}</small></button>
         <button class="option" data-act="importBackup">${icon('file')}<b>${t('wallets.opt.file')}</b><small>${t('wallets.opt.file.help')}</small></button>
+        <button class="option" data-act="ledgerSetup">${icon('ledger')}<b>${t('hw.opt.use')}</b><small>${t('hw.opt.use.help')}</small></button>
+        ${hasLedger ? html`<button class="option" data-act="ledgerAdd">${icon('plus')}<b>${t('hw.opt.more')}</b><small>${t('hw.opt.more.help')}</small></button>` : ''}
       </div>
       <h2>${t('seal.title')}</h2>
       <div class="card row"><div class="seal big"><span>${V.mySeal()}</span></div><span class="grow hint">${t('seal.text')}</span><button class="ghost" data-act="newSeal">${t('seal.change')}</button></div>

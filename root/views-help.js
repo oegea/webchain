@@ -3,6 +3,9 @@
 import { t, getLang } from './i18n.js';
 import { html, icon } from './ui.js';
 import { node, st, money, num, pct, day, th, who, crumbs, help, feeHint, statementOf } from './state.js';
+import { installer } from './ledger-install.js';
+import { environment, uninstallCommand } from './ledger-ui.js';
+import { deviceArt } from './ledger-art.js';
 
 const REPO = 'https://github.com/oegea/webchain';
 const GLOSS = [['wallet', '#/wallets'], ['phrase', '#/wallets'], ['token', '#/ledger/supply'], ['fee', '#/network/costs'], ['app', '#/apps'], ['name', '#/names'],
@@ -19,9 +22,28 @@ const sec = (n, title, body) => html`<section class="doc"><h2><span class="n">${
 const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
 const li = (prefix, n, vars) => html`<ul class="list">${Array.from({ length: n }, (_, i) => html`<li>${th(`${prefix}.${i + 1}`, vars)}</li>`)}</ul>`;
 
+// Usar un Ledger: qué es, qué hace falta, cómo se instala la app, cómo se firma y qué hacer si algo falla.
+async function ledgerHelp() {
+  const app = await installer.load().catch(() => null);
+  const os = environment().os;
+  return html`
+    ${docTabs('help')}
+    ${crumbs([[t('help.title'), '#/help'], [t('hw.help.title')]])}
+    <h1>${t('hw.help.title')}</h1><p class="lead">${t('hw.help.lead')}</p>
+    <div class="card tip">${deviceArt('nanosp')}<span>${t('hw.help.start')}</span><button class="primary" data-act="ledgerSetup">${icon('ledger')} ${t('hw.opt.use')}</button></div>
+    ${sec(1, t('hw.help.what'), ps('hw.help.what', 2))}
+    ${sec(2, t('hw.help.need'), li('hw.help.need', 4))}
+    ${sec(3, t('hw.help.install'), html`${ps('hw.help.install', 2)}<ul class="list">${['unofficial', 'warnings', 'keys', 'others', 'scope'].map((k) => html`<li><b>${t(`hw.what.${k}.t`)}</b> ${t(`hw.what.${k}.d`)}</li>`)}</ul>`)}
+    ${sec(4, t('hw.help.sign'), html`${li('hw.help.sign', 3)}<p>${t('hw.help.blind')}</p>`)}
+    ${sec(5, t('hw.help.limits'), li('hw.help.limits', 5, { max: num(16384) }))}
+    ${sec(6, t('hw.help.trouble'), li('hw.help.trouble', 4))}
+    ${sec(7, t('hw.help.remove'), html`<p>${t('hw.help.remove.1')}</p>${app ? html`<div class="hwcmd"><code>${uninstallCommand(os, app)}</code><button type="button" class="ghost small" data-act="copy" data-value="${uninstallCommand(os, app)}">${icon('copy')} ${t('common.copy')}</button></div>` : ''}`)}`;
+}
+
 export const views = {
-  async help() {
+  async help(topic) {
     const S = st.S;
+    if (topic === 'ledger') return ledgerHelp();
     return html`
       ${docTabs('help')}
       <h1>${t('help.title')}</h1><p class="lead">${t('help.lead')}</p>
@@ -34,6 +56,7 @@ export const views = {
         <a class="option" href="#/dev">${icon('grid')}<b>${t('dev.title')}</b><small>${t('help.more.dev')}</small></a>
         <a class="option" href="#/tech">${icon('gear')}<b>${t('tech.title')}</b><small>${t('help.more.tech')}</small></a>
         <a class="option" href="#/ledger">${icon('eye')}<b>${t('nav.ledger')}</b><small>${t('help.more.ledger')}</small></a>
+        <a class="option" href="#/help/ledger">${icon('ledger')}<b>${t('hw.help.title')}</b><small>${t('help.more.hw')}</small></a>
       </div>`)}`;
   },
 

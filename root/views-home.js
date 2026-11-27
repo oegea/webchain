@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { node, st, RE, sym, num, cred, money, pct, short, day, when, feeHint, th, who, labelOf, appLink, appIcon, manifests, feed, appCard, table, notFound, directory, crumbs, help } from './state.js';
+import { node, st, RE, sym, num, cred, money, pct, short, day, when, feeHint, th, who, labelOf, appLink, appIcon, manifests, feed, appCard, table, notFound, directory, crumbs, help, hwTag } from './state.js';
 
 const steps3 = (prefix, vars = {}) => html`<div class="steps3">${[1, 2, 3].map((n) => html`<div class="card"><span class="n">${n}</span><b>${t(`${prefix}.${n}.title`)}</b><p>${th(`${prefix}.${n}.text`, vars)}</p></div>`)}</div>`;
 
@@ -183,7 +183,7 @@ export const views = {
         <aside>
           <h2>${t('home.your_wallet')}</h2>
           ${me ? html`<div class="card balance">
-            <a class="person" href="#/wallets">${avatar(me.address)}<span>${me.label}</span></a>
+            <a class="person" href="#/wallets">${avatar(me.address)}<span>${me.label}</span>${hwTag(me.address)}</a>
             ${mineToo.card ? html`<p class="hint" id="summary">${t('hold.summary', { total: money(mineToo.total), free: money(acc.balance) })}</p><small>${t('hold.free')}</small>` : ''}
             <div class="big"><span data-count="${acc.balance}">${cred(acc.balance)}</span> <small>${sym()}</small></div>
             <div class="cta"><button class="primary" data-act="send">${icon('send')} ${t('common.send')}</button><button class="ghost" data-act="receive">${icon('receive')} ${t('common.receive')}</button></div>

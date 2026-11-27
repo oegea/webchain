@@ -7,6 +7,7 @@ import * as zip from './zip.js';
 import { t, getLocale } from './i18n.js';
 import { nodeList } from './views-home.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
+import { ledgerSign, ledgerWizard, ledgerCheck } from './ledger-ui.js';
 import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
@@ -46,6 +47,9 @@ export async function authorize(reason, step) {
 }
 
 async function unlock(address) {
+  // Una cuenta de Ledger no tiene nada cifrado aquí: se entra sin contraseña. La llave es el aparato, al firmar.
+  const hw = V.wallets().find((x) => x.address === address && x.origin === 'ledger');
+  if (hw) { activate(hw); return hw; }
   const { vault } = await authorize(t('pw.for.enter', { label: labelOf(address) }));
   const w = vault.wallets.find((x) => x.address === address);
   if (!w) throw new Error(t('wallets.gone'));
@@ -60,6 +64,21 @@ export async function ensureActive() {
   return unlock(list.some((x) => x.address === V.remembered()) ? V.remembered() : list[0].address);
 }
 
+/**
+ * La única puerta por la que se firma y se envía una operación, la pida la web o una app. Con una wallet del
+ * navegador firma aquí; con una de Ledger, el mismo mensaje se firma en el aparato. Devuelve lo que responde el nodo.
+ */
+export async function signAndSend(w, service, method, args = {}, blob, value) {
+  if (w.origin !== 'ledger') { note('busy', t('tx.confirming')); return node.call(w, service, method, args, blob, value); }
+  const signed = await ledgerSign(w, { service, method, args, value });
+  closeDialog();
+  note('busy', t('tx.confirming'));
+  if (blob) signed.blob = blob;
+  const res = await node.api('tx', { tx: signed });
+  if (res.pending) throw Object.assign(new Error('pending'), { code: 'pending' });
+  return res;
+}
+
 /** Firma con la wallet activa, envía y espera a que la red lo confirme. Devuelve el resultado de la operación. */
 export async function tx(service, method, args, blob) {
   const w = await ensureActive();
@@ -67,9 +86,8 @@ export async function tx(service, method, args, blob) {
   // pagar la comisión de una operación que se rechazaría.
   if (st.S.halt?.until > Date.now() && !(service === 'root' && ['propose', 'vote', 'close', 'report'].includes(method))) throw new Error(t('err.halted'));
   closeDialog();
-  note('busy', t('tx.confirming'));
   let res;
-  try { res = await node.call(w, service, method, args, blob); } catch (e) { note(null); throw new Error(errOf(e)); }
+  try { res = await signAndSend(w, service, method, args, blob); } catch (e) { note(null); throw e.message === 'cancel' ? e : new Error(errOf(e)); }
   if (!res.receipt.ok) throw new Error(t('tx.rejected', { reason: errOf(res.receipt) }));
   note('ok', t('tx.done', { fee: money(res.receipt.fee) }));
   V.saveSession(st.active);
@@ -182,6 +200,7 @@ async function showPhrase() {
 }
 
 async function showKey({ address }) {
+  if (V.wallets().find((x) => x.address === address)?.origin === 'ledger') throw new Error(t('hw.nokey'));
   const { vault } = await authorize(t('pw.for.key'));
   const w = vault.wallets.find((x) => x.address === address);
   await ask({
@@ -201,7 +220,7 @@ async function renameFlow({ address }) {
 
 async function removeFlow({ address }) {
   const w = V.wallets().find((x) => x.address === address);
-  if (!await ask({ title: t('remove.title', { label: w.label }), danger: true, ok: t('remove.ok'), text: t(w.origin === 'frase' ? 'remove.text_phrase' : 'remove.text_key') })) throw cancel();
+  if (!await ask({ title: t('remove.title', { label: w.label }), danger: true, ok: t('remove.ok'), text: t(w.origin === 'frase' ? 'remove.text_phrase' : w.origin === 'ledger' ? 'remove.text_ledger' : 'remove.text_key') })) throw cancel();
   const { password, vault } = await authorize(t('pw.for.confirm'));
   vault.wallets = vault.wallets.filter((x) => x.address !== address);
   await V.save(password, vault);
@@ -522,6 +541,10 @@ export const acts = {
   create: createFlow,
   restore: restoreFlow,
   importKey: importKeyFlow,
+  // Ledger: el asistente completo, añadir otra cuenta de un aparato ya preparado y ver su estado.
+  ledgerSetup: () => ledgerWizard({ authorize, activate }),
+  ledgerAdd: () => ledgerWizard({ startAt: 5, authorize, activate }),
+  ledgerCheck: async ({ address }) => { await ledgerCheck(V.wallets().find((x) => x.address === address)); throw keep(); },
   importBackup: importBackupFlow,
   exportBackup: exportFlow,
   showPhrase,
@@ -764,7 +787,7 @@ export const acts = {
   },
   copy: async ({ value, what }) => { await copyText(value, what ?? t('common.copied')); throw keep(); },
   async have() {
-    const v = await ask({ title: t('have.title'), ok: t('common.continue'), fields: [{ name: 'how', label: t('have.label'), type: 'select', value: 'restore', options: [['restore', t('have.phrase')], ['importKey', t('have.key')], ['importBackup', t('have.file')]] }] });
+    const v = await ask({ title: t('have.title'), ok: t('common.continue'), fields: [{ name: 'how', label: t('have.label'), type: 'select', value: 'restore', options: [['restore', t('have.phrase')], ['importKey', t('have.key')], ['importBackup', t('have.file')], ['ledgerSetup', t('have.ledger')]] }] });
     if (!v) throw cancel();
     await acts[v.how]();
   },

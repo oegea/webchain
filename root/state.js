@@ -52,6 +52,10 @@ export function setContact(address, label) {
   if (label) all[address] = label; else delete all[address];
   try { localStorage.setItem('wc.contacts', JSON.stringify(all)); } catch { /* sin almacenamiento */ }
 }
+/** ¿Es una cuenta de Ledger de este navegador? Su clave está en el aparato. */
+export const isLedger = (a) => V.wallets().some((w) => w.address === a && w.origin === 'ledger');
+/** Distintivo que acompaña al nombre de una cuenta de Ledger allí donde aparece. */
+export const hwTag = (a) => (isLedger(a) ? html` <span class="hwtag" title="${t('hw.tag.title')}">${icon('ledger')}</span>` : '');
 export const labelOf = (a) => V.wallets().find((w) => w.address === a)?.label ?? contacts()[a];
 // Ficha de presentación de cada app (título, descripción, icono, color), si la trae.
 export const manifests = new Map();
@@ -62,7 +66,7 @@ export function appIcon(id, cls = '') {
   if (m?.color) return html`<span class="av sq ${cls}" style="background:${m.color}"></span>`;
   return avatar(id, 'sq ' + cls);
 }
-export const who = (a) => (a ? html`<a class="person" href="#/address/${a}" title="${a}">${avatar(a)}<span>${labelOf(a) ?? short(a)}</span></a>` : '—');
+export const who = (a) => (a ? html`<a class="person" href="#/address/${a}" title="${a}">${avatar(a)}<span>${labelOf(a) ?? short(a)}</span>${hwTag(a)}</a>` : '—');
 export const appLink = (id, name) => html`<a class="person" href="#/app/${id}" title="${id}">${appIcon(id)}<span>${id === 'root' ? 'root' : name ?? manifests.get(id)?.title ?? short(id)}</span></a>`;
 /** Una cuenta del libro: una wallet, la emisión, la destrucción o el stake de un nodo. */
 export function acct(a) {

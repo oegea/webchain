@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openWalletFile } from '../src/keystore.js';
+import { ledgerTests } from './ledger-web.js';
 process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba'; // las claves en disco van cifradas
 
 const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -628,6 +629,9 @@ try {
   if ((await p.ev(`document.querySelectorAll('#legal-data h3').length`)) !== 7) throw new Error('al apartado sobre el RGPD le faltan partes');
   if (/legal\.gdpr\./.test(await p.text('#legal-data'))) throw new Error('el apartado sobre el RGPD muestra claves sin texto');
 
+  // 10e · Ledger: el asistente «Usar un Ledger» y la firma en el aparato, con un aparato simulado (test/ledger-web.js)
+  await ledgerTests({ p, attach, BASE, PW, log, api, cli, eventually, useWallet, principal });
+
   // 11 · Idioma y tema
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1')`, 'inicio');
   await p.click('#lang'); await p.until(`document.querySelectorAll('#langmenu [data-lang]').length >= 2`, 'lista de idiomas'); await p.shot('L11a-idiomas');
@@ -717,6 +721,11 @@ try {
     const bad = await p.ev(`[...document.querySelectorAll('.tile, .who, .eq, .big, .wallet, .record, .drop')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className)`);
     if (bad.length) small.push(route + ' → ' + bad.join(','));
   }
+  // El asistente del Ledger cabe en un móvil (aunque allí se detiene: un móvil no tiene WebHID).
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('[data-act=ledgerSetup]')`, 'wallets en móvil');
+  await p.click('[data-act=ledgerSetup]'); await p.until(`document.querySelector('#dialog form.wizard')`, 'asistente en móvil'); await p.shot('H20-asistente-movil');
+  if (await p.ev(`(() => { const d = document.querySelector('#dialog'); return d.scrollWidth > d.clientWidth + 1 || d.getBoundingClientRect().right > innerWidth; })()`)) small.push('asistente del Ledger');
+  await p.click('#dialog [data-cancel]');
   log('móvil, páginas o cajas desbordadas: ' + (small.length ? small.join(' ‖ ') : 'ninguna'));
   await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('.wallet')`, 'móvil'); await p.shot('L13-movil');
   log('móvil sin desbordar: ' + await p.ev(`document.documentElement.scrollWidth <= innerWidth`));

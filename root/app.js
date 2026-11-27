@@ -4,8 +4,8 @@
 import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
-import { when, node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon } from './state.js';
-import { forms, acts, publishFiles, filesFromDrop, filesFromInput } from './flows.js';
+import { when, node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
+import { forms, acts, signAndSend, publishFiles, filesFromDrop, filesFromInput } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
@@ -205,8 +205,8 @@ function paintChrome(view = paintChrome.view) {
   // Bloqueada: un clic la desbloquea. Sin wallets: lleva a crearla.
   if (!me && list.length) { el.dataset.act = 'use'; el.dataset.address = V.remembered() && list.some((w) => w.address === V.remembered()) ? V.remembered() : list[0].address; } else { delete el.dataset.act; }
   if (me) {
-    el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}</b></span>`);
-    node.account(me.address).then((acc) => { if (st.active === me) el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}</b><small>${cred(acc.balance)} ${sym()}</small></span>`); });
+    el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}${hwTag(me.address)}</b></span>`);
+    node.account(me.address).then((acc) => { if (st.active === me) el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}${hwTag(me.address)}</b><small>${cred(acc.balance)} ${sym()}</small></span>`); });
   } else {
     el.innerHTML = out(list.length ? html`${icon('lock')}<span>${t('chrome.unlock')}</span>` : html`${icon('wallet')}<span>${t('chrome.create')}</span>`);
   }
@@ -283,7 +283,7 @@ function signMode() {
     const chooser = html`<div class="choices">${list.map((w, i) => {
       const short_ = !identify && accounts[i].balance < need;
       return html`<label class="choice ${short_ ? 'off' : ''}"><input type="radio" name="address" value="${w.address}" ${i === first ? raw('checked') : ''} ${short_ ? raw('disabled') : ''} required>
-        ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}</b><small>${short(w.address)}</small></span>
+        ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}${hwTag(w.address)}</b><small>${short(w.address)}</small></span>
         <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint())) })}</small>`}</span></label>`;
     })}</div>`;
     const head = html`<div class="signhead">${appIcon(req.service, 'xl')}<div><small>${t('sign.app')}</small><b>${given ? `«${given}»` : appName}</b><code class="tiny" id="svcid">${req.service}</code>${given ? html`<small class="by">${t('sign.name_by')}</small>` : ''}</div></div>
@@ -303,27 +303,37 @@ function signMode() {
             <small>${t('sign.cost_max', { max: money(st.S.maxFee) })}</small></dd></dl></div>
         ${list.length ? html`<form id="sign"><h2>${t('sign.with')}</h2>${chooser}
           ${first < 0 ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.none_enough', { need: money(need) })}</span></div>` : html`
-          <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>`}
+          <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>
+          <p class="hint" id="hw-popup" hidden>${icon('ledger')} ${t('hw.sign.popup')}</p>`}
           <p class="err" hidden></p>
           <div class="actions"><button type="button" class="ghost" id="reject">${t('sign.no')}</button>${first < 0 ? '' : html`<button class="primary">${t(value ? 'sign.yes_pay' : 'sign.yes')}</button>`}</div></form>` : none}`);
     }
     if (!list.length) return;
     $('#reject').onclick = () => reply(ev, { ok: false, error: 'not_signed' });
+    // Con una cuenta de Ledger no se pide contraseña: la operación se firma en el aparato.
+    const isHw = () => list.find((x) => x.address === $('#sign').elements.address.value)?.origin === 'ledger';
+    const pwField = $('#sign [name=password]');
+    const sync = () => { if (!pwField) return; pwField.closest('label').hidden = isHw(); pwField.required = !isHw(); $('#hw-popup').hidden = !isHw(); };
+    $('#sign').onchange = sync;
+    sync();
     $('#sign').onsubmit = async (e) => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(e.target));
       if (identify) { V.remember(v.address); return reply(ev, { ok: true, address: v.address }); }
       const err = $('#sign .err');
       e.submitter.disabled = true;
-      let vault;
-      try { vault = await V.open(v.password); } catch { err.textContent = t('pw.wrong'); err.hidden = false; e.submitter.disabled = false; return; }
+      let wallet = list.find((x) => x.address === v.address);
+      if (wallet.origin !== 'ledger') {
+        try { wallet = (await V.open(v.password)).wallets.find((x) => x.address === v.address); } catch { err.textContent = t('pw.wrong'); err.hidden = false; e.submitter.disabled = false; return; }
+      }
       try {
-        note('busy', t('tx.confirming'));
-        const res = await node.call(vault.wallets.find((x) => x.address === v.address), req.service, req.method, req.args, undefined, req.value);
+        // La misma puerta que usa la web: con Ledger, el diálogo enseña qué debe verse en el aparato.
+        const res = await signAndSend(wallet, req.service, req.method, req.args, undefined, req.value);
         V.remember(v.address);
         reply(ev, { ok: true, receipt: res.receipt, from: v.address });
       } catch (e2) {
-        note('bad', errOf(e2));
+        closeDialog();
+        if (e2.message === 'cancel') note(null); else note('bad', errOf(e2));
         e.submitter.disabled = false;
       }
     };

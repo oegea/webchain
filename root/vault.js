@@ -1,5 +1,7 @@
 // Bóveda de wallets: vive cifrada en este navegador con la contraseña maestra (PBKDF2 + AES-GCM).
 // Contiene la frase de 24 palabras (de la que se derivan cuentas) y las wallets importadas con su clave.
+// Una wallet de Ledger (origin: 'ledger') solo tiene dirección, número de cuenta y etiqueta: su clave está en el
+// aparato y nunca pasa por aquí.
 import * as wc from '/_/client.js';
 import * as hd from './hd.js';
 
@@ -63,6 +65,13 @@ export async function deriveNext(v, label) {
   return entry;
 }
 
+/** Cuenta de un Ledger: se guarda su dirección y su número de cuenta (m/44'/7765'/index'/0'), sin clave. */
+export function addLedger(v, { label, address, index }) {
+  if (!ADDRESS.test(address) || !Number.isInteger(index) || index < 0 || index > 0x7fffffff) throw new Error('bad_ledger');
+  return add(v, { label, address, origin: 'ledger', index });
+}
+const ADDRESS = /^w[0-9a-f]{64}$/;
+
 /** Wallet suelta, a partir de su clave privada. */
 export async function addKey(v, label, secret) {
   return add(v, { label, ...(await wc.walletFromSecret(secret)), origin: 'clave' });
@@ -111,6 +120,12 @@ export async function merge(v, incoming) {
   if (samePhrase && incoming.phrase) { v.phrase = incoming.phrase; v.next = Math.max(v.next, incoming.next ?? 0); }
   let added = 0;
   for (const w of Array.isArray(incoming.wallets) ? incoming.wallets : []) {
+    // Una cuenta de Ledger no trae clave: entra como lo que es, una dirección y un número de cuenta. Si la copia
+    // mintiera, no se podría firmar con ella: antes de cada firma se comprueba que el aparato da esa misma dirección.
+    if (w?.origin === 'ledger') {
+      try { if (w.secret !== undefined) continue; addLedger(v, { label: String(w.label ?? '').slice(0, 30) || 'Ledger', address: w.address, index: w.index }); added += 1; } catch { /* repetida o mal formada */ }
+      continue;
+    }
     let real;
     try { real = await wc.walletFromSecret(w.secret); } catch { continue; }
     if (real.address !== w.address || v.wallets.some((x) => x.address === real.address)) continue;

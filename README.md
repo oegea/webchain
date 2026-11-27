@@ -434,6 +434,24 @@ existing data is migrated automatically, a few records per block.
 - Run the test suites (below) on the new version.
 - Try the upgrade on a throw-away copy of your network first.
 
+## Using a Ledger (unofficial app)
+
+The web can sign with a **Ledger Nano S Plus** instead of a key kept in the browser: *Wallets → Use a Ledger*. A
+step-by-step assistant checks your browser (Chrome, Edge or Brave on a computer), asks which model you have,
+explains what you are installing, guides the installation and makes you confirm your address on the device. With
+the same 24-word phrase, the Ledger gives the same addresses as the web. Before signing, the device shows the
+operation and the web tells you what you should be seeing.
+
+Read this first:
+
+- **The app is not official and has not been reviewed by Ledger.** It is installed by sideloading, and the device
+  warns about it. It has been tested on Ledger's emulator, **not yet on a physical device**.
+- Only the Nano S Plus is supported. The Nano X cannot install apps from outside Ledger's catalogue; Stax and Flex
+  are not supported yet.
+- The page must be served over HTTPS (or `localhost`): browsers only let secure pages talk to USB devices.
+
+The device app, its protocol and how to build and install it by hand are in [`ledger/`](ledger/README.md).
+
 ## Tests
 
 ```sh

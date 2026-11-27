@@ -14,6 +14,22 @@ la multa se aplique al fondo del nodo sin recorrer a quienes aportaron. Toca el 
 solo, con su ADR, sus pruebas y su propia ronda de ataque, y se despliega por versión de protocolo con migración,
 sin recrear la red. Mientras tanto, quien funda la red decide a quién da tokens, y eso limita el abuso.
 
+## Ledger (app no oficial para Nano S Plus) — lo que falta
+
+Hecho: la app del dispositivo (`ledger/`), y en la web el tipo de wallet «Ledger», la firma en el aparato y el
+asistente de seis pasos con instalación guiada. Probado en el emulador oficial y con un dispositivo simulado.
+
+- **Nada se ha ejecutado en un aparato físico.** Lo primero es instalarla en un Nano S Plus real: valida la app,
+  aclara qué firmware hace falta y confirma los avisos que el asistente describe.
+- **Instalar desde la propia web con un botón** (WebHID). Es viable (`ledger/INSTALL-RESEARCH.md`) pero no se puede
+  probar sin el aparato; los ocho puntos que faltan están al final de ese documento.
+- Los guiones de instalación de Windows y macOS no se han ejecutado hasta el final.
+- Stax y Flex (pantalla táctil) no están soportados; el Nano X no admite apps no oficiales.
+- La app y la integración web son código nuevo que maneja firmas: **merecen su propia ronda de ataque** antes de
+  usarse con claves que importen.
+- Tras cada compilación de la app hay que ejecutar `ledger/publish-web.sh` y actualizar el root para que la web
+  ofrezca esa versión.
+
 ## 1. Problemas de diseño conocidos
 
 Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, robar ni congelar fondos.
