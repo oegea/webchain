@@ -859,3 +859,27 @@ cambios de contraseña a la vez; 600.000 mensajes de fuzz entre aparato y web si
 **Lo que enseña.** La regla se cumple por tercera ronda seguida: el hallazgo grave es el arreglo anterior. Y las dos
 veces la raíz fue una afirmación sin prueba: «el número no se reutiliza» y «una propuesta no tiene efecto hasta que
 se vota».
+
+### Ronda 18 · actualización automática y botones de la web: sin fallos graves, esta vez ejecutando
+
+La ronda 17 había dejado la actualización automática «sin hallazgos» pero no confirmada, porque se hizo en buena
+parte por lectura. Esta se encargó con una condición: **lo que no se ejecute con procesos reales no cuenta**. Cubrió
+también lo añadido después: la versión publicada lleva dentro las reglas y la web, y la web ofrece proponerlas (y el
+protocolo) a quien tiene stake.
+
+**No se consiguió nada grave**, ejecutando:
+
+- **Red real de tres nodos** (lanzador e hijo cada uno), ocho versiones publicadas. Matar el nodo y, por separado, su
+  lanzador en cada fase de la instalación; dos versiones seguidas; cinco y ocho lanzadores a la vez sobre un
+  directorio. Siempre un solo nodo por directorio, el registro de firmas intacto, ninguna carpeta a medias vigente.
+- **La operación de publicar**, con 38 variantes mal formadas, en los tres nodos: todas rechazadas, sin divergencia.
+- **El botón de reglas y web, en navegador**: redirecciones, otro zip, bytes de más o de menos, una versión nueva
+  publicada con el diálogo abierto, una propuesta falsificada con la misma huella. El botón se niega y no se propone
+  nada. Sin inyección en la página.
+- **El gobierno**: sin stake no se propone ni se vota; nada se aplica sin sus votos, tampoco al caducar o al cerrar.
+
+**Lo que enseña.** Dos hipótesis que el auditor había sacado leyendo eran falsas y solo lo supo al ejecutarlas. Es
+el mismo argumento por el que la ronda 17 no se dio por buena: leer produce sospechas, no hallazgos ni garantías.
+
+**Sin probar:** un `npm` de verdad, disco lleno, otras máquinas; una red con reglas anteriores; los botones firmando
+con Ledger; la acción del repositorio (solo leída). Las observaciones menores están en `PENDIENTES.md`.

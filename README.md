@@ -643,7 +643,9 @@ signs. A sixteenth, aimed at those fixes, found that the new directory lock let 
 the lock was redesigned (numbered lock files that are created, never replaced) and is now tested with many
 processes at once. A seventeenth found no serious problem in the automatic updates (largely by reading the code,
 so it is not a confirmation), one more gap in that lock for a late starter, and a case where the Ledger showed a
-value with an effect in simplified form; both were fixed. What was found, why it
+value with an effect in simplified form; both were fixed. An eighteenth, this time attacking with real processes (killing
+nodes and launchers at every stage of an installation, tampering with what the node serves to the web), found
+nothing serious in the automatic updates or in the web's "propose the published rules" button. What was found, why it
 could be abused and how it could happen again is written down in
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in

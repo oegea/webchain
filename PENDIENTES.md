@@ -234,8 +234,18 @@ protocolo** y las de la red por actualización del root, con migración de datos
   *Segunda barrera pendiente:* no sustituirlo por renombrado al arrancar, o abrir el puerto antes de tocarlo.
 - `webchain password` a la vez que `webchain wallet new` puede dejar la wallet nueva bajo la contraseña anterior.
   No se pierde ninguna clave (cada una abre con una de las dos), pero la CLI no sabe salir de ahí sola.
-- La ronda 17 sobre la actualización automática fue sobre todo por lectura: los casos de red no se atacaron con
-  procesos reales por un auditor independiente. Merece otra pasada antes de que haya más operadores que el autor.
+- Observaciones menores de la ronda 18 (actualización automática), sin corregir:
+  - el listón de versión no se reinicia: si la cartera publicadora publica una versión con un número enorme, ya no
+    puede publicar más hasta que una votación cambie las reglas (solo puede hacérselo ella misma);
+  - tras reescribir la historia de la rama (push forzado), un commit distinto con el mismo número de commits no se
+    publica, y la orden termina sin error;
+  - lo que el armado de la versión excluye en silencio (carpetas llamadas `wallets`, ficheros `*.key`, enlaces
+    simbólicos, submódulos) no viaja ni cuenta como cambio;
+  - con varios `webchain start` a la vez y una versión instalada, uno de ellos puede dejar apuntada la versión
+    anterior; el siguiente arranque lo corrige solo. Con un cambio de protocolo entre ambas, no está probado;
+  - interrumpir el lanzador mientras prueba la versión anterior puede dejar una versión buena marcada como fallida;
+  - entre que la cartera sube el zip de la versión siguiente y la señala, el botón de reglas y web de la anterior se
+    niega (ventana corta).
 - `webchain stop` no para un nodo que está arrancando y aún no atiende su canal de control (recargando el libro):
   lo dice y hay que repetir.
 
