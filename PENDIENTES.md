@@ -115,6 +115,15 @@ protocolo** y las de la red por actualización del root, con migración de datos
     cuenta solo abona saldo, no ejecuta nada: no hay cadena ni bucle.
   - Empezar por lo declarativo; un script libre, solo si hace falta, y con su propia ronda de ataque.
   - Un `llms.txt` en inglés sobre cómo escribir apps es útil en cualquier caso.
+  - **Va en una app, no en el núcleo ni en las reglas de la red** (separación de responsabilidades): las apps ya
+    ejecutan su lógica cuando alguien las llama con un pago adjunto y ya pueden pagar a varias wallets
+    (`examples/club`). Lo que faltaría es comodidad, no mecanismo: una app de reparto de ejemplo, crearla desde la
+    web, y que «Enviar» sepa enviar a una app (llamando a un método acordado, p. ej. `receive`, con el pago). Un
+    «gancho» que se dispare cuando una app paga a otra NO: es la reentrada.
+- **Cifrar en disco las wallets que guarda la CLI.** `wallets/*.json` (incluida la fundadora) y `node.json` son
+  ficheros con la clave en claro, protegidos solo por permisos (`0600`). Arreglo: contraseña opcional para las de
+  `wallets/` (se pide al firmar). La de un nodo tiene que poder usarse sin nadie delante: ahí lo profesional es el
+  cifrado de disco del servidor o un almacén de claves externo, no una contraseña en el mismo servidor.
 
 - **Crear la red con el stake inicial ya bloqueado por tramos** (`webchain init --lock …`), o una operación para
   bloquear stake ya aportado sin tener que retirarlo y esperar. Hoy el fundador tiene que retirar una parte, esperar
