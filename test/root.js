@@ -1147,6 +1147,52 @@ export function fine() { return 'ok'; }`;
   ok('las apps dan el mismo resultado al proponer, votar y aplicar; cada operación estrena motor; la memoria total se mide');
 }
 
+// Ni el reloj ni la zona horaria de la máquina llegan a una app: «ahora» es la hora del bloque y la zona es UTC,
+// se pregunte como se pregunte. Y el código de error de un recibo tiene medida, como todo lo demás.
+{
+  const src = `export function clock() {
+  const Real = Object.getPrototypeOf(Date), d = new Date(), r = new Real();
+  return { now: Date.now(), real: Real.now(), fresh: r.getTime(), off: d.getTimezoneOffset(), offReal: r.getTimezoneOffset(), h: d.getHours(), hu: d.getUTCHours(),
+    text: String(d), loc: d.toLocaleString(), built: new Date(2030, 0, 2, 3, 4, 5).getTime(), parsed: new Date('2030-01-02T03:04:05').getTime(), n: (1234567.5).toLocaleString(), cmp: 'a'.localeCompare('B') };
+}
+export function longcode({ n }) { throw new Error('x'.repeat(n)); }`;
+  const zip = Buffer.from(zipSync({ 'logic.js': strToU8(src), 'index.html': strToU8('<!doctype html>x') }));
+  const out = [];
+  for (const tz of ['Asia/Tokyo', 'America/Los_Angeles']) {
+    process.env.TZ = tz;
+    const { k, founder, call, last } = net({ protocol: 3 });
+    const svc = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') }).result.service;
+    const r = call(founder, 'clock', {}, { service: svc });
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual([r.result.now, r.result.real, r.result.fresh, r.result.off, r.result.offReal, r.result.h], [k.time, k.time, k.time, 0, 0, r.result.hu], 'la hora es la del bloque y la zona, UTC: ' + JSON.stringify(r.result));
+    assert.deepEqual([r.result.built, r.result.parsed], [Date.UTC(2030, 0, 2, 3, 4, 5), Date.UTC(2030, 0, 2, 3, 4, 5)]);
+    out.push(JSON.stringify(r.result));
+    const e = call(founder, 'longcode', { n: 200_000 }, { service: svc });
+    assert.ok(e.ok === false && e.error.length <= 300 && JSON.stringify(last().fx).length < 5000, 'código de error recortado: ' + e.error.length);
+  }
+  delete process.env.TZ;
+  assert.equal(out[0], out[1], 'mismo resultado con la máquina en Tokio y en Los Ángeles');
+  ok('una app no ve ni el reloj ni la zona horaria de la máquina; el código de error de un recibo tiene medida');
+}
+
+// Denunciar una doble firma no puede depender de que quien denuncia tenga saldo (versión 3).
+{
+  const { k, founder, node, call, get } = net({ protocol: 3 });
+  const safe = newWallet(), poor = newWallet();
+  call(founder, 'stake', { node: safe.address, amount: 2000 * U });
+  const dv = (round, b) => { const x = { t: 'precommit', height: 2, round, block: b, from: node.address }; return { ...x, sig: sign(voteBody('test', x), node) }; };
+  const proof = (round) => ({ a: dv(round, 'a'.repeat(64)), b: dv(round, 'b'.repeat(64)) });
+  assert.equal(k.balance(poor.address), 0);
+  const before = get('validators')[node.address];
+  const r = call(poor, 'report', proof(0));
+  assert.deepEqual([r.ok, r.fee, get('validators')[node.address] < before, k.balance(poor.address) > 0], [true, 0, true, true], 'sin saldo, la denuncia entra, no paga y cobra su parte: ' + r.error);
+  const again = signTx('test', { service: 'root', method: 'report', args: proof(0), nonce: 2 }, newWallet());
+  assert.equal(k.build([again], node.address, k.time + 1000).exec.rejected.length, 1, 'la misma prueba otra vez ya no es gratis: sin saldo no entra');
+  const junk = signTx('test', { service: 'root', method: 'report', args: { a: dv(1, 'a'.repeat(64)), b: dv(1, 'a'.repeat(64)) }, nonce: 1 }, newWallet());
+  assert.equal(k.build([junk], node.address, k.time + 1000).exec.rejected.length, 1, 'ni una prueba que no lo es');
+  ok('una doble firma se puede denunciar sin saldo: la denuncia válida y nueva no paga comisión');
+}
+
 // A quién le toca proponer depende solo de lo que va dentro de los bloques (versión 3): dos nodos que ven decidirse
 // el mismo bloque con firmas de rondas distintas siguen de acuerdo.
 {

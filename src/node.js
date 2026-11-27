@@ -114,6 +114,18 @@ async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024)
 }
 
 export async function startNode({ dir, log = console.log }) {
+  // Un solo proceso por directorio de nodo: dos a la vez compartirían la identidad del validador y podrían firmar
+  // dos bloques distintos en la misma altura.
+  const lockFile = path.join(dir, 'lock');
+  try {
+    const pid = Number(fs.readFileSync(lockFile, 'utf8'));
+    let alive = false;
+    try { if (pid && pid !== process.pid) { process.kill(pid, 0); alive = true; } } catch (e) { alive = e.code === 'EPERM'; }
+    if (alive) throw new Error(`ya hay un nodo en marcha con este directorio (proceso ${pid}). Si no es así, borra ${lockFile}.`);
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  fs.writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
+  process.on('exit', () => { try { if (Number(fs.readFileSync(lockFile, 'utf8')) === process.pid) fs.unlinkSync(lockFile); } catch { /* ya no está */ } });
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
   const config = readJson(path.join(dir, 'config.json'));
   const wallet = readJson(path.join(dir, 'node.json'));
   const kernel = new Kernel(readJson(path.join(dir, 'genesis.json')));
@@ -356,7 +368,7 @@ export async function startNode({ dir, log = console.log }) {
     if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
-    if (kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
+    if (!kernel.freeReport(tx) && kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
     pool.set(hash, tx);
     return { hash, isNew: true };
@@ -392,10 +404,15 @@ export async function startNode({ dir, log = console.log }) {
           if (block.height !== next) break;
           if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return { why: `bloque ${block.height} sin firmas válidas` };
           k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
-          const line = JSON.stringify({ block, commit: cm, fx });
-          if (line.includes('"erased":true') || line.includes('"blobHash"') || line.includes('{"h":"')) {
+          if (holes(r)) {
+            // De un bloque con huecos se conserva solo lo que hace falta para buscar su orden de borrado (qué falta),
+            // no su contenido: guardar la línea entera hacía imposible sincronizar una red con mucho borrado.
+            const line = JSON.stringify({
+              block: { height: block.height, txs: block.txs.map((t) => ({ ...(t.erased ? { erased: true } : {}), ...(t.blobHash ? { blobHash: t.blobHash } : {}) })) },
+              fx: { writes: fx.writes.filter(([, v]) => v && typeof v === 'object').map(([key, v]) => [key, { h: v.h }]), receipts: fx.receipts.map((x, j) => (block.txs[j].erased || block.txs[j].blobHash ? { w: x.w, result: { service: x.result?.service } } : {})) },
+            });
             bytes += line.length;
-            if (bytes > VET_BYTES) return { why: 'demasiado contenido borrado para comprobarlo de una vez' };
+            if (bytes > VET_BYTES) return { why: 'demasiados huecos para comprobarlos de una vez', keep: true };
             kept.push(line);
           }
           last = next;
@@ -422,8 +439,8 @@ export async function startNode({ dir, log = console.log }) {
           // nodo y se comprueba entero sobre una copia aparte; si queda un hueco sin orden, se descarta y se deja de
           // sincronizar con él. (Sin esto, un nodo malicioso podía dejar a otro con una copia recortada.)
           if (holes(rec) && vetted < block.height) {
-            const { why, last } = await vetFrom(peer, block.height);
-            if (why) { peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
+            const { why, last, keep } = await vetFrom(peer, block.height);
+            if (why) { if (!keep) peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
             vetted = last;
           }
           if (blockHash(block) !== block.hash || !kernel.verifyCommit(block.hash, block.height, cm, kernel.validators)) throw new Error(`bloque ${block.height} sin firmas válidas`);
@@ -496,13 +513,22 @@ export async function startNode({ dir, log = console.log }) {
     lastBeat = Date.now();
     try { await beat(); } finally { beating = false; }
   }
+  const misses = new Map(); // par → latidos seguidos sin respuesta
+  const pinned = new Set(config.seeds ?? []); // pares fijados por el operador (config.seeds): no se retiran
   async function beat() {
     for (const p of [...peers]) {
       try {
         const r = await fetchJson(`${p}/_/p2p/hello`, { url: myUrl });
         for (const other of r.peers ?? []) verifyPeer(other);
+        misses.delete(p);
         if (r.height > kernel.height) await syncFrom(p);
-      } catch { /* par caído: se reintenta en el siguiente latido */ }
+      } catch {
+        // Par caído: se reintenta en el siguiente latido; si lleva muchos seguidos sin responder, deja su plaza (los
+        // que el operador puso a mano en la configuración se conservan).
+        const n = (misses.get(p) ?? 0) + 1;
+        misses.set(p, n);
+        if (n >= 30 && !pinned.has(p)) { peers.delete(p); misses.delete(p); try { writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2)); } catch { /* no es crítico */ } }
+      }
     }
     // Lo que siga pendiente se vuelve a anunciar: la entrega entre nodos no está garantizada, y una operación
     // recibida cuando aún no se conocía a nadie se quedaría esperando a que este nodo fuese proponente.
@@ -775,9 +801,12 @@ export async function startNode({ dir, log = console.log }) {
         const declared = Number(req.headers['content-length']);
         const cap = Number.isFinite(declared) && declared > 0 ? Math.min(declared, 32 * 1024 * 1024) : 256 * 1024;
         if (overBytes(req, cap)) return json(res, 429, { error: 'slow_down' });
+        // Quien envía muchas operaciones inválidas (comprobar cada firma cuesta) deja de ser atendido un rato.
+        const strikes = sourceKey(req) + 'bad';
+        if ((hits.get(strikes) ?? 0) > 200) return json(res, 429, { error: 'slow_down' });
         const msg = parseJson((await readBody(req, cap)).toString());
         if (msg?.t === 'tx') {
-          try { if (admit(msg.tx).isNew) { gossip({ t: 'tx', tx: cleanTx(msg.tx) }); consensus.onTx(); } } catch { /* operación inválida: se ignora */ }
+          try { if (admit(msg.tx).isNew) { gossip({ t: 'tx', tx: cleanTx(msg.tx) }); consensus.onTx(); } } catch { hits.set(strikes, (hits.get(strikes) ?? 0) + 1); /* operación inválida: se ignora, y cuenta */ }
         } else {
           let fresh = false;
           try { fresh = consensus.handle(msg); } catch { /* mensaje mal formado */ }

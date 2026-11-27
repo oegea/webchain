@@ -467,3 +467,37 @@ contenido con el nodo muerto a mitad, y sincronizar desde un nodo con bloques si
 caminos de código para «lo mismo» (aquí: ejecutar una operación): o hay uno solo, o hay una prueba que los compara.
 (3) Cualquier propiedad de un componente ajeno (un motor, una librería) que la seguridad da por supuesta —que
 aísla, que limita, que es determinista— necesita su propia prueba, escrita como ataque.
+
+### Ronda 9 · la zona horaria de cada máquina entraba en el resultado; y un campo hermano sin medida
+
+Dos agentes nuevos. El entorno de las apps rehecho en la ronda 8 aguantó (ni una divergencia por pila o memoria,
+con hilos matados), y por primera vez se probó en red real el consenso con un validador malicioso: los cuatro nodos
+convergieron.
+
+**El reloj y la zona horaria (crítico; estaba desde el primer día).** Una app que pregunta la hora local recibía
+la de cada máquina: un nodo en Tokio y otro en Madrid anotaban resultados distintos y se separaban. Sin mala
+intención y sin stake. Usado adrede, 0,003 tokens dejaban un bloque que ningún validador podía recargar.
+*Qué falló:* sustituí `Date` dentro del motor y di el tema por cerrado, sin preguntarme qué le pide el motor a la
+máquina que lo aloja. Ocho rondas buscando no determinismo en mis arreglos y nadie había mirado el más viejo.
+*Corrección:* en el hilo donde corren las apps, la máquina siempre responde lo mismo: hora del bloque, zona UTC.
+
+**El código de error (grave).** Limité el detalle del error (ronda 5) y el resultado, pero el «código» admitía
+700 KB. Cuatro nodos sin memoria con medio token. El ADR decía que estaba medido.
+*Qué falló:* otra vez arreglé el campo señalado y no «todo lo que sale por esta puerta». Y escribí en un documento
+una propiedad que no había comprobado.
+
+**Sincronizar una red con mucho contenido borrado (grave, consecuencia del arreglo de la ronda 8).** El tope que
+puse para no quedarme sin memoria contaba líneas enteras: una red legítima con 85 MB de bloques con algún hueco
+dejaba fuera para siempre a cualquier nodo nuevo. Ahora se conserva solo qué falta, no el contenido.
+
+**Doble firma impune si nadie tiene saldo (medio).** Denunciar costaba comisión. Desde la versión 3, una denuncia
+con prueba válida y nueva no paga.
+
+**Otros, corregidos:** los nodos que dejan de responder ya salen de la lista; quien envía muchas operaciones
+inválidas deja de ser atendido un rato; un solo proceso por directorio de nodo; si no se puede escribir en disco,
+el nodo se detiene con un mensaje claro.
+
+**Cómo puede repetirse.** (1) Un componente ajeno no solo recibe datos de quien lo llama: también *pregunta* a su
+entorno (hora, zona, idioma, azar, memoria). Cada una de esas preguntas es una entrada, y hay que listarlas todas.
+(2) Un tope puesto con prisa para cerrar un ataque es un fallo nuevo si no se prueba contra el uso legítimo más
+grande. (3) Lo que un documento afirma tiene que tener una prueba con su mismo enunciado.

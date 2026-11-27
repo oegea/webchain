@@ -74,6 +74,17 @@ Queda así:
 - **Un fallo del motor nunca es un resultado**: al proponer, la operación no entra; al votar, no se vota; al
   aplicar un bloque decidido, el nodo se detiene en vez de anotar algo que no puede garantizar.
 
+## Revisión (ronda 9 de ataque): el reloj y la zona horaria de la máquina
+
+El motor pide la hora y la zona horaria a quien lo aloja. La lógica de las apps sustituía `Date` por una versión
+con la hora del bloque, pero el original seguía alcanzable, y los métodos de hora local usaban la zona de cada
+máquina: un nodo en otra zona horaria se separaba del resto con una app que solo leía la hora. En el hilo del
+motor, `Date` es ahora uno fijo: «ahora» es la hora del bloque de la operación en curso y la zona es siempre UTC.
+Es la frontera que faltaba: todo lo que el motor pide a la máquina tiene que ser igual en todas.
+
+El «código» de error de un recibo, que la primera versión de este documento daba por medido, no lo estaba (hasta
+700 KB por operación). Ahora sí: 64 caracteres como código, 300 como texto, y además se recorta en la salida.
+
 ## Límite conocido
 
 - Un bloque ya decidido se aplica sin reloj. Lo que puede haber dentro está acotado por lo que aceptaron quienes lo

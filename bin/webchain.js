@@ -130,6 +130,8 @@ if (!cmd || flags.help) {
   if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
   const { startNode } = await import('../src/node.js');
   // Un fichero del nodo dañado (libro, configuración, registro de firmas) no arranca: se dice cuál y por qué.
+  // Si el nodo no puede guardar lo que firma o lo que decide (disco lleno, sin permiso), se detiene: es lo seguro.
+  process.on('uncaughtException', (e) => { if (process.env.WEBCHAIN_DEBUG) throw e; console.error(`NODO DETENIDO: ${e.message}`); process.exit(1); });
   try { await startNode({ dir }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
 } else if (cmd === 'statement') {
   // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.

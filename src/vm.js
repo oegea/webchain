@@ -61,7 +61,7 @@ const HARDEN = `(() => {
 // "codigo {json}" → { error, detail }. Un texto libre (una app que lanza su propio mensaje) se deja tal cual.
 function parseError(message) {
   const m = /^([a-z][a-z0-9_]*)(?: (\{.*\}))?$/s.exec(message);
-  if (!m) return { error: message.slice(0, 300) };
+  if (!m || m[1].length > 64) return { error: message.slice(0, 300) }; // un «código» es corto; lo demás es texto libre, recortado
   if (m[2] && m[2].length > K.MAX_RESULT) return { error: m[1] }; // un detalle desmedido no llega al recibo
   try { return m[2] ? { error: m[1], detail: JSON.parse(m[2]) } : { error: m[1] }; } catch { return { error: m[1] }; }
 }
@@ -79,6 +79,7 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
   // pasaba la validación y tumbaba a todos los nodos al guardar el bloque.
   const done = (ok, extra, gas) => {
     if (tooDeep([extra.result, extra.detail], K.MAX_DEPTH + 1)) { ok = false; extra = { error: 'value_too_big' }; }
+    if (extra.error !== undefined) extra = { ...extra, error: String(extra.error).slice(0, 300) }; // TODO lo que sale lleva medida: también el código
     return { ok, ...extra, gas: Math.min(gas, gasLimit), writes: ok ? writes : new Map(), events: ok ? events : [] };
   };
   const exported = exportsOf(code);

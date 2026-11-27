@@ -263,6 +263,14 @@ export class Kernel {
 
   // ── Ejecución ─────────────────────────────────────────────────────────────
 
+  #freeReport(tx, read = (k) => this.kv.get(k)) {
+    if (tx.service !== ROOT || tx.method !== 'report' || !this.#checkEvidence(tx.args)) return false;
+    const a = tx.args.a;
+    return read(`${ROOT}/slashed:${a.from}:${a.height}:${a.round}:${a.t}`) === undefined;
+  }
+  /** ¿Es una denuncia de doble firma que no paga comisión? (para la cola del nodo) */
+  freeReport(tx) { try { return this.protocolAt() >= 3 && this.#freeReport(tx); } catch { return false; } }
+
   #call(read, { service, method, args, ctx, gasLimit, system, list, hard, budgetMs }) {
     const none = (error) => ({ ok: false, error, gas: 0, writes: new Map(), events: [] });
     const raw = read(`${ROOT}/svc:${service}`);
@@ -420,7 +428,11 @@ export class Kernel {
         if (!this.sigOk.has(hash) && !verifyTx(this.chain, tx)) throw invalid('bad_signature');
         const nonce = getJ(`k/nonce:${tx.from}`) ?? 0;
         if (tx.nonce !== nonce + 1) throw invalid('bad_nonce', { expected: nonce + 1 });
-        const maxFee = this.maxFee(p, tx.service, tx.method, protocol);
+        // Desde la versión 3, denunciar una doble firma con una prueba válida y aún no presentada no paga comisión:
+        // si no, bastaba que ningún nodo honrado tuviera saldo libre para que la trampa quedase impune. No se puede
+        // abusar: la prueba son dos firmas reales de un validador, y cada una se denuncia una sola vez.
+        const freeReport = protocol >= 3 && this.#freeReport(tx, read);
+        const maxFee = freeReport ? 0 : this.maxFee(p, tx.service, tx.method, protocol);
         if (bal(tx.from) < maxFee) throw invalid('cannot_pay_fee', { need: maxFee });
 
         // A partir de aquí la operación entra en el bloque y paga, tenga éxito o no.
@@ -484,7 +496,7 @@ export class Kernel {
         }
 
         // Comisión: una parte se destruye y el resto va a quien propone el bloque.
-        const fee = p.baseFee + r.gas * p.gasPrice;
+        const fee = freeReport ? 0 : p.baseFee + r.gas * p.gasPrice;
         const burned = Math.floor((fee * p.burnPct) / 100);
         addBal(tx.from, maxFee - fee);
         addBal(block.proposer, fee - burned);
