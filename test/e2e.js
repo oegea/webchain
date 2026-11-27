@@ -381,16 +381,23 @@ async function main() {
   assert.equal(fs.existsSync(ciDir), false, 'no deja nada en disco');
   ok('con solo la clave en una variable se publica una versión nueva; una clave ajena no puede');
 
-  step('Cesión con condiciones: tokens que no se pueden mover hasta una fecha');
+  step('Cesión con condiciones: tokens que no se pueden transferir, u obligados a stake, hasta una fecha');
   {
     const carol = await wc.newWallet();
     const nodeB = (await status(B)).node;
-    root('grant', carol.address, JSON.stringify([{ amount: '5' }, { amount: '300', lockDays: 30 }, { amount: '400', lockDays: 60, stakeDays: 30, node: nodeB }]));
+    root('transfer', carol.address, '5');
+    root('grant', carol.address, '300', '--days', '30');
+    await converged(all, 'oferta');
+    assert.equal((await api(C, 'store/root/locks:' + carol.address)).value, null, 'una oferta no le impone nada a quien la recibe');
+    assert.equal((await viaC.call(carol, 'root', 'grant_accept', { from: founderAddress })).receipt.ok, true);
+    root('grant', carol.address, '400', '--days', '60', '--stake', '--on', nodeB);
+    assert.equal((await viaC.call(carol, 'root', 'grant_accept', { from: founderAddress })).receipt.ok, true);
     await converged(all, 'cesión');
     for (const n of all) {
       const acc = await api(n, 'account/' + carol.address);
       const locks = (await api(n, 'store/root/locks:' + carol.address)).value;
-      assert.deepEqual([acc.balance, acc.staked, locks.bal, locks.staked, locks.grants.length], [5 * U, 400 * U, 300 * U, 400 * U, 2]);
+      assert.ok(acc.balance > 4.9 * U && acc.balance <= 5 * U);
+      assert.deepEqual([acc.staked, locks.bal, locks.at[nodeB], locks.grants.length], [400 * U, 300 * U, 400 * U, 2]);
     }
     const tryOut = await viaC.call(carol, 'root', 'transfer', { to: bob.address, amount: 10 * U });
     assert.equal(tryOut.receipt.error, 'insufficient_funds', 'lo bloqueado no está en el saldo que se puede gastar');
@@ -399,7 +406,7 @@ async function main() {
     assert.equal((await viaC.call(carol, 'root', 'stake_locked', { node: nodeB, amount: 300 * U })).receipt.ok, true);
     await converged(all, 'stake desde lo bloqueado');
     assert.equal((await api(D, 'account/' + carol.address)).staked, 700 * U);
-    ok('una cesión por tramos queda igual en los 4 nodos: lo bloqueado no se gasta ni sale del stake antes de tiempo, pero sí puede aportarse y rinde');
+    ok('las cesiones quedan igual en los 4 nodos: lo bloqueado no se gasta ni sale del stake antes de tiempo, pero sí puede aportarse y rinde');
   }
 
   step('Rendimiento del stake: para quien lo puso');

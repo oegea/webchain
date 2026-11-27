@@ -4,10 +4,10 @@ import * as wc from '/_/client.js';
 import * as hd from './hd.js';
 import * as V from './vault.js';
 import * as zip from './zip.js';
-import { t } from './i18n.js';
+import { t, getLocale } from './i18n.js';
 import { nodeList } from './views-home.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
-import { appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -689,47 +689,50 @@ export const acts = {
     }
     govNote(await tx('root', 'vote', { id: Number(id), yes: yes === '1' }));
   },
-  // Ceder tokens con condiciones, por tramos: libres, sin transferir hasta una fecha, u obligados a stake.
+  // Ceder tokens con UNA condición: que no se puedan transferir, o que estén obligados a stake, durante unos días.
   async grant() {
     await ensureActive();
     const vals = await node.get('validators', 'root');
     const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
-    const days = (x) => (x.trim() === '' ? 0 : Number(x));
-    const amt = (x) => (x.trim() === '' ? 0 : parseAmount(x, true));
-    const build = (x) => {
-      const out = [];
-      if (amt(x.free) > 0) out.push({ amount: amt(x.free) });
-      if (amt(x.hold) > 0) out.push({ amount: amt(x.hold), lockDays: days(x.holdDays) });
-      if (amt(x.stake) > 0) out.push({ amount: amt(x.stake), lockDays: Math.max(days(x.stakeLock), days(x.stakeDays)), stakeDays: days(x.stakeDays), node: x.node });
-      return out;
-    };
+    const read = (x) => ({ to: x.to.trim(), amount: parseAmount(x.amount, true), days: Number(x.days), ...(x.kind === 'stake' ? { stake: true, node: x.node } : {}) });
     const v = await ask({ title: t('grant.title'), text: t('grant.text'), ok: t('common.continue'),
       fields: [
         { name: 'to', label: t('grant.to'), placeholder: 'w…', hint: t('grant.to.hint') },
-        { name: 'free', label: t('grant.free'), optional: true, hint: t('grant.free.hint') },
-        { name: 'hold', label: t('grant.hold'), optional: true }, { name: 'holdDays', label: t('grant.holdDays'), type: 'number', value: '365', optional: true },
-        { name: 'stake', label: t('grant.stake'), optional: true }, { name: 'stakeDays', label: t('grant.stakeDays'), type: 'number', value: '365', optional: true },
-        { name: 'stakeLock', label: t('grant.stakeLock'), type: 'number', value: '365', optional: true },
-        { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes },
+        { name: 'amount', label: t('col.amount') },
+        { name: 'kind', label: t('grant.kind'), type: 'select', value: 'hold', options: [['hold', t('grant.kind.hold')], ['stake', t('grant.kind.stake')]], hint: t('grant.kind.hint') },
+        { name: 'days', label: t('grant.days'), type: 'number', value: '365' },
+        { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes, hint: t('grant.node.hint') },
       ],
       validate: (x) => {
         if (!RE.wallet.test(x.to.trim())) return t('err.bad_recipient');
-        let tr; try { tr = build(x); } catch { return t('err.bad_amount'); }
-        if (!tr.length) return t('err.bad_amount');
-        if (tr.some((g) => (g.lockDays ?? 0) > 0 && g.amount < 100 * UNIT)) return t('err.grant_too_small', { min: money(100 * UNIT) });
-        if (tr.some((g) => !Number.isInteger(g.lockDays ?? 0) || (g.lockDays ?? 0) < 0 || (g.lockDays ?? 0) > 3650 || !Number.isInteger(g.stakeDays ?? 0) || (g.stakeDays ?? 0) < 0)) return t('err.bad_grant');
-        if (tr.some((g) => 'lockDays' in g && g.lockDays === 0)) return t('err.bad_grant');
+        let g; try { g = read(x); } catch { return t('err.bad_amount'); }
+        if (!(g.amount > 0)) return t('err.bad_amount');
+        if (g.amount < 100 * UNIT) return t('err.grant_too_small', { min: money(100 * UNIT) });
+        if (!Number.isInteger(g.days) || g.days < 1 || g.days > 3650) return t('err.bad_grant');
         return null;
       } });
     if (!v) throw cancel();
-    const tranches = build(v);
-    const line = (g) => (g.stakeDays ? t('grant.sum.stake', { amount: money(g.amount), stake: g.stakeDays, lock: g.lockDays }) : g.lockDays ? t('grant.sum.hold', { amount: money(g.amount), lock: g.lockDays }) : t('grant.sum.free', { amount: money(g.amount) }));
-    const sure = await ask({ title: t('grant.review'), danger: true, ok: t('grant.ok'), text: t('grant.review.text'),
-      body: html`<div class="addr">${avatar(v.to.trim())}<code>${v.to.trim()}</code></div><ul class="list">${tranches.map((g) => html`<li>${line(g)}</li>`)}</ul>` });
+    const g = read(v);
+    const until = new Date(Date.now() + g.days * 86400000).toLocaleDateString(getLocale(), { dateStyle: 'long' });
+    const sure = await ask({ title: t('grant.review'), danger: true, ok: t('grant.ok'), text: t(g.to === st.active.address ? 'grant.review.text' : 'grant.review.offer'),
+      body: html`<div class="addr">${avatar(g.to)}<code>${g.to}</code></div><ul class="list"><li>${g.stake ? th('grant.sum.stake', { amount: money(g.amount), days: g.days, date: until, node: who(g.node) }) : t('grant.sum.hold', { amount: money(g.amount), days: g.days, date: until })}</li></ul>` });
     if (!sure) throw cancel();
-    await tx('root', 'grant', { to: v.to.trim(), tranches });
+    await tx('root', 'grant', g);
   },
   async unlock() { await ensureActive(); await tx('root', 'unlock', {}); },
+  // Una cesión con condiciones es una oferta: quien la recibe la acepta o la rechaza; quien la hizo puede retirarla.
+  async grantAccept({ from }) {
+    await ensureActive();
+    const o = await node.get(`offer:${st.active.address}:${from}`, 'root');
+    if (!o) throw new Error(t('err.no_offer'));
+    const until = new Date(Date.now() + o.days * 86400000).toLocaleDateString(getLocale(), { dateStyle: 'long' });
+    const ok = await ask({ title: t('offers.accept.title'), ok: t('offers.accept'), text: t('offers.accept.text'),
+      body: html`<ul class="list"><li>${o.stake ? th('grant.sum.stake', { amount: money(o.amount), days: o.days, date: until, node: who(o.node) }) : t('grant.sum.hold', { amount: money(o.amount), days: o.days, date: until })}</li></ul>` });
+    if (!ok) throw cancel();
+    await tx('root', 'grant_accept', { from });
+  },
+  async grantDecline({ from }) { await ensureActive(); await tx('root', 'grant_decline', { from }); },
+  async grantCancel({ to }) { await ensureActive(); await tx('root', 'grant_cancel', { to }); },
   async stakeLocked({ max }) {
     await ensureActive();
     const vals = await node.get('validators', 'root');

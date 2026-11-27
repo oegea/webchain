@@ -26,10 +26,12 @@ export const K = {
   // cómputo, qué firma cada bloque, cómo se reparte el rendimiento) no puede cambiar sin más: una red en marcha
   // dejaría de poder recalcular su libro. Cada cambio de ese tipo se numera aquí y solo entra en vigor a partir del
   // bloque que la red vote (ver «Versión de protocolo» en src/kernel.js y root/logic/governance.js).
-  //   2 · el proponente de cada bloque ya no depende del bloque anterior (no se puede amañar); la red lleva la
+  //   2 · el proponente sale de un turno rotatorio ponderado, no de un sorteo (no se puede amañar); la red lleva la
   //       cuenta de qué nodos no firman; tope ajustable al rendimiento acumulado; la versión entra en vigor por
   //       altura Y por hora.
   PROTOCOL: 2,
+  MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)
+  LATE_SIG_MS: 10_000, // margen para sumar a un bloque las firmas que llegan después de confirmarlo
   GAS_CALL: 5, // por cada acceso al almacén
   // Límite de cómputo de una operación dirigida al root. Su lógica la fija la red por votación, no quien firma, y
   // algunas operaciones leen listas largas (los validadores, quienes respaldan un nodo): con el límite general,

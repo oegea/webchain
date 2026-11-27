@@ -79,3 +79,17 @@ uno fijo. No hay bloques vacíos, así que en una red tranquila pueden pasar dí
 - **Apartado automático por bloques y horas.** Demostrado abusable.
 - **Multa por inactividad.** Castiga con dinero una prueba que no es fiable.
 - **Reasignar el stake.** Equivalente para el consenso y peor para sus dueños.
+
+## Revisión: el proponente va por turno rotatorio, no por sorteo
+
+La semilla «origen:altura:ronda» que aquí se describe también resultó manipulable. Era pública y el resultado se
+tomaba módulo el stake total, así que bastaba aportar un token y unas unidades, calculadas fuera de la red, para
+barajar el sorteo a favor propio: en una red real de cuatro nodos, un validador con el 10 % propuso 14 de 14
+bloques. Se sustituyó, antes de publicarse, por un **turno rotatorio ponderado** (el de Tendermint): cada validador
+acumula en cada turno una prioridad igual a su stake, propone el de mayor prioridad y se le descuenta el total. No
+hay azar que forzar: cada uno propone en proporción exacta a su stake, retocar el stake no da turnos de más, y un
+validador nuevo empieza al final de la cola. El orden es público.
+
+Otras dos correcciones de la misma revisión: un bloque propuesto no puede llevar una hora más de dos minutos
+atrasada (fechándolo justo tras el anterior, después de días sin actividad, se dejaba sin rendimiento a quienes
+firmaron antes del hueco); y las firmas tardías solo se admiten durante diez segundos tras confirmar el bloque.

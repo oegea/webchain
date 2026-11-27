@@ -53,7 +53,7 @@ const needRecord = () => Object.assign(new Error('falta contenido para volver a 
 export class Kernel {
   constructor(genesis, from = null) {
     // Copia de un núcleo en marcha (ver fork): comparte lo inmutable y duplica el estado.
-    if (from) { Object.assign(this, from); this.kv = new Map(from.kv); this.blobs = new Map(from.blobs); return; }
+    if (from) { Object.assign(this, from); this.kv = new Map(from.kv); this.blobs = new Map(from.blobs); this.prio = new Map(from.prio); return; }
     this.sigOk = new Set(); // huellas de operaciones cuya firma ya se comprobó (la huella incluye la firma)
     this.genesis = genesis;
     this.chain = genesis.chain;
@@ -87,6 +87,7 @@ export class Kernel {
     this.genesisEvents = r.events; // los movimientos con los que nace la red
     this.validators = this.#validators();
     this.prevValidators = this.validators;
+    this.prio = new Map(); // prioridad acumulada de cada validador para el turno de proponer (versión 2)
   }
 
   /** Una copia independiente del estado actual, para comprobar bloques sin comprometerse a ellos. */
@@ -143,18 +144,43 @@ export class Kernel {
 
   get totalStake() { let t = 0; for (const s of this.validators.values()) t += s; return t; }
 
-  /** Proponente de una ronda: sorteo determinista ponderado por stake. */
+  /**
+   * A quién le toca proponer en una ronda.
+   *
+   * Versión 1: sorteo ponderado por stake cuya semilla era la huella del bloque anterior. Quien proponía ese bloque
+   * elegía su hora y, con ella, la huella: podía repetirse el turno indefinidamente.
+   *
+   * Versión 2: no hay sorteo. Es un turno rotatorio ponderado (el de Tendermint): cada validador acumula en cada
+   * turno una prioridad igual a su stake; propone el de mayor prioridad, y al proponer se le descuenta el stake
+   * total. A la larga cada uno propone en proporción exacta a su stake, y no hay nada que amañar: ni la hora del
+   * bloque, ni unas unidades de stake de más o de menos, ni una dirección elegida a propósito cambian el reparto.
+   * Un validador nuevo empieza al final de la cola. El orden es público, que es el precio de que no sea manipulable.
+   */
   proposer(round) {
-    // Hasta la versión 1 el sorteo salía de la huella del bloque anterior, y quien proponía ese bloque podía probar
-    // horas hasta dar con una huella que le diese también el turno siguiente: con muy poco stake se quedaba de
-    // proponente indefinidamente, y podía dejar fuera las operaciones y las firmas que quisiera. Desde la versión 2
-    // sale de datos que nadie elige: el origen de la red, la altura y la ronda.
-    const seed = this.protocolAt() >= 2 ? `${this.genesisHash}:${this.height + 1}:${round}` : `${this.lastHash}:${round}`;
-    let x = BigInt('0x' + sha256(seed)) % BigInt(this.totalStake);
-    for (const [addr, s] of this.validators) {
-      if (x < BigInt(s)) return addr;
-      x -= BigInt(s);
+    if (this.protocolAt(this.height + 1, undefined, this.time) < 2) {
+      let x = BigInt('0x' + sha256(`${this.lastHash}:${round}`)) % BigInt(this.totalStake);
+      for (const [addr, s] of this.validators) {
+        if (x < BigInt(s)) return addr;
+        x -= BigInt(s);
+      }
     }
+    const prio = new Map(this.prio);
+    let who;
+    for (let i = 0; i <= round; i++) who = Kernel.turn(prio, this.validators);
+    return who;
+  }
+
+  /** Un turno: todos suman su stake; propone el de mayor prioridad (a igualdad, la dirección menor) y se le descuenta el total. */
+  static turn(prio, validators) {
+    let total = 0, best = null;
+    for (const [a, s] of validators) {
+      total += s;
+      const p = (prio.get(a) ?? 0) + s;
+      prio.set(a, p);
+      if (best === null || p > prio.get(best) || (p === prio.get(best) && a < best)) best = a;
+    }
+    prio.set(best, prio.get(best) - total);
+    return best;
   }
 
   /** ¿Firman este bloque validadores con más de 2/3 del stake? */
@@ -423,6 +449,9 @@ export class Kernel {
     if (block.height !== this.height + 1 || block.prev !== this.lastHash) throw new Error('el bloque no encadena');
     if (!Number.isSafeInteger(block.time) || block.time <= this.time) throw new Error('hora de bloque inválida');
     if (checkTime && block.time > Date.now() + K.MAX_CLOCK_DRIFT) throw new Error('bloque con hora futura');
+    // Ni atrasada: fechar un bloque justo después del anterior, tras días sin actividad, dejaría sin rendimiento a
+    // quienes firmaron antes del hueco y se lo daría entero a quienes firmen este.
+    if (checkTime && block.time < Date.now() - K.MAX_BLOCK_AGE) throw new Error('bloque con hora atrasada');
     if (!this.validators.has(block.proposer)) throw new Error('el proponente no es validador');
     if (!Array.isArray(block.txs) || block.txs.length > K.MAX_BLOCK_TXS) throw new Error('lista de operaciones inválida');
     if (block.height === 1 ? block.lastCommit !== null : !this.verifyCommit(this.lastHash, this.height, block.lastCommit, this.prevValidators)) {
@@ -450,7 +479,19 @@ export class Kernel {
     this.lastHash = block.hash;
     this.results = exec.results;
     this.lastCommit = commit;
+    // El turno de proponer avanza tantos pasos como rondas hicieron falta para este bloque, con el conjunto que
+    // validaba; después se ajusta al conjunto nuevo: quien sale pierde su sitio y quien entra empieza al final.
+    for (let i = 0; i <= (commit?.round ?? 0); i++) Kernel.turn(this.prio, this.validators);
     this.prevValidators = this.validators;
     this.validators = this.#validators();
+    let total = 0;
+    for (const v of this.validators.values()) total += v;
+    for (const a of [...this.prio.keys()]) if (!this.validators.has(a)) this.prio.delete(a);
+    for (const a of this.validators.keys()) if (!this.prio.has(a)) this.prio.set(a, -total);
+    // Se centran en torno a cero para que no crezcan sin límite.
+    let sum = 0;
+    for (const v of this.prio.values()) sum += v;
+    const shift = this.prio.size ? Math.trunc(sum / this.prio.size) : 0;
+    if (shift) for (const [a, v] of this.prio) this.prio.set(a, v - shift);
   }
 }

@@ -196,6 +196,11 @@ export const views = {
     // Aviso de nodo que no rinde: lleva idleBlocks bloques seguidos sin figurar entre las firmas, durante idleHours.
     const idle = (n) => { const m = misses[n]; return m && m.n >= (p.idleBlocks ?? 20) && Date.now() - m.since >= (p.idleHours ?? 2) * 3600000 ? m : null; };
     const locks = me ? await node.get('locks:' + me, 'root') : null; // tokens recibidos con condiciones
+    const lockedStaked = locks ? Object.values(locks.at ?? {}).reduce((a, b) => a + b, 0) : 0;
+    // Ofertas de cesión pendientes: las que me han hecho (puedo aceptarlas o rechazarlas) y las que he hecho yo.
+    const offersIn = me ? (await node.list(`offer:${me}:`, 'root', 50)).map((x) => ({ from: x.key.slice(x.key.lastIndexOf(':') + 1), ...x.value })) : [];
+    const offersOut = me ? await Promise.all((await node.list(`offered:${me}:`, 'root', 50)).map(async (x) => { const to = x.key.slice(x.key.lastIndexOf(':') + 1); return { to, ...(await node.get(`offer:${to}:${me}`, 'root')) }; })) : [];
+    const terms = (o) => (o.stake ? th('offers.terms.stake', { amount: money(o.amount), days: num(o.days), node: who(o.node) }) : t('offers.terms.hold', { amount: money(o.amount), days: num(o.days) }));
     const backers = {};
     for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
     const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
@@ -213,8 +218,12 @@ export const views = {
       ${mine.some(([n]) => idle(n)) ? html`<div class="card tip warn">${icon('shield')}<span>${t('validators.idle.alert')}</span></div>` : ''}
       ${me ? html`<div class="card locks" id="locks">
         <div class="row"><b>${t('locks.title')}</b><span class="grow"></span><button class="ghost small" data-act="grant">${t('locks.grant')}</button></div>
-        ${locks ? html`<div class="facts3 fixed"><div><small>${t('locks.bal')}</small><b>${cred(locks.bal)} <small>${sym()}</small></b></div><div><small>${t('locks.staked')}</small><b>${cred(locks.staked)} <small>${sym()}</small></b></div><div><small>${t('locks.unbonding')}</small><b>${cred(locks.unbonding)} <small>${sym()}</small></b></div></div>
+        ${offersIn.map((o) => html`<div class="card tip warn offer"><span>${th('offers.in', { from: who(o.from) })} ${terms(o)} ${t('offers.in.help')}</span>
+          <button class="primary small" data-act="grantAccept" data-from="${o.from}">${t('offers.accept')}</button><button class="ghost small" data-act="grantDecline" data-from="${o.from}">${t('offers.decline')}</button></div>`)}
+        ${offersOut.filter((o) => o.amount).map((o) => html`<div class="card tip offer"><span>${th('offers.out', { to: who(o.to) })} ${terms(o)}</span><button class="ghost small" data-act="grantCancel" data-to="${o.to}">${t('offers.cancel')}</button></div>`)}
+        ${locks ? html`<p class="hint">${t('locks.help')}</p><div class="facts3 fixed"><div><small>${t('locks.bal')}</small><b>${cred(locks.bal)} <small>${sym()}</small></b></div><div><small>${t('locks.staked')}</small><b>${cred(lockedStaked)} <small>${sym()}</small></b></div><div><small>${t('locks.unbonding')}</small><b>${cred(locks.unbonding)} <small>${sym()}</small></b></div></div>
           <ul class="list rules">${locks.grants.filter((g) => g.until > Date.now()).map((g) => html`<li>${th(g.stakeUntil > Date.now() ? 'locks.row.stake' : 'locks.row.hold', { amount: money(g.amount), until: day(g.until), stake: day(g.stakeUntil), from: who(g.from) })}</li>`)}</ul>
+          <p class="hint">${t('locks.rules')}</p>
           <div class="cta">${locks.bal > 0 ? html`<button class="primary small" data-act="stakeLocked" data-max="${locks.bal}">${t('locks.stake')}</button>` : ''}<button class="ghost small" data-act="unlock">${t('locks.unlock')}</button></div>`
         : html`<p class="hint">${t('locks.none')}</p>`}</div>` : ''}
       <h2>${t('validators.nodes')}</h2>
@@ -225,7 +234,7 @@ export const views = {
         ${out ? html`<small class="hint neg">${t(own ? 'validators.idle.yours' : 'validators.idle.help', { n: num(out.n), date: day(out.since) })}</small>` : ''}
         ${active ? '' : html`<div class="meter" title="${t('validators.min')}"><i style="width:${Math.min(100, (s / p.minStake) * 100)}%"></i></div><small class="hint">${t('stake.missing', { amount: money(p.minStake - s) })}</small>`}
         <details><summary>${t('stake.backers', { n: (backers[n] ?? []).length })}</summary><div class="people">${(backers[n] ?? []).map(([staker, v]) => html`<span>${who(staker)} <small>${cred(v)}</small></span>`)}</div></details>
-        <div class="cta"><button class="primary small" data-act="stakeAdd" data-node="${n}">${icon('plus')} ${t('stake.add.ok')}</button>${own ? html`<button class="ghost small" data-act="stakeOut" data-node="${n}" data-mine="${own}">${t('validators.unstake')}</button>` : ''}${out && own ? html`<button class="primary small" data-act="restake" data-node="${n}" data-mine="${own}">${t('validators.restake')}</button>` : ''}</div>
+        <div class="cta"><button class="primary small" data-act="stakeAdd" data-node="${n}">${icon('plus')} ${t('stake.add.ok')}</button>${own ? html`<button class="ghost small" data-act="stakeOut" data-node="${n}" data-mine="${own}">${t('validators.unstake')}</button>` : ''}${own ? html`<button class="${out ? 'primary' : 'ghost'} small" data-act="restake" data-node="${n}" data-mine="${own}">${t('validators.restake')}</button>` : ''}</div>
       </div>`; })}</div>
       <p class="hint">${t('validators.backers.help')} <a href="#/ledger/moves">${t('ledger.tab.moves')}</a> · <a href="#/network" data-act="stakeAdd">${t('stake.other_node')}</a></p>
       <p class="hint">${t('validators.form.help', { days: p.unstakeDays ?? 3, pct: p.slashPct ?? 5 })}</p>

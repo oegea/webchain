@@ -221,10 +221,20 @@ http:// {
   console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
   if (cmd === 'unstake' && r.receipt.result.available > Date.now()) say('cli.unbonding', { date: new Date(r.receipt.result.available).toLocaleString(locale()) });
 } else if (cmd === 'grant') {
-  // Cede tokens con condiciones: webchain grant <wallet> '[{"amount":"100"},{"amount":"1000","lockDays":730},{"amount":"2000","lockDays":1095,"stakeDays":365,"node":"w…"}]'
-  const tranches = JSON.parse(need(rest[0], 'json')).map((g) => ({ ...g, amount: units(String(g.amount)), ...(g.node ? { node: toAddress(g.node) } : {}) }));
-  const { receipt } = await send('root', 'grant', { to: toAddress(need(sub, 'recipient')), tranches });
-  say('cli.granted', { free: cred(receipt.result.free), locked: cred(receipt.result.locked), staked: cred(receipt.result.staked) });
+  // Cede tokens con una condición: webchain grant <wallet> <cantidad> --days N [--stake --on <nodo>]
+  //   sin --stake: no se pueden transferir durante N días.   con --stake: nacen en stake en ese nodo, obligados N días.
+  const args = { to: toAddress(need(sub, 'recipient')), amount: units(need(rest[0], 'amount')), days: int(need(typeof flags.days === 'string' ? flags.days : undefined, 'days'), 'days') };
+  if (flags.stake) Object.assign(args, { stake: true, node: toAddress(need(typeof flags.on === 'string' ? flags.on : undefined, 'node')) }); // --on, no --node: ese ya indica a qué nodo conectarse
+  const { receipt } = await send('root', 'grant', args);
+  if (!receipt.result.accepted) say('cli.offered', { amount: cred(receipt.result.amount) });
+  else say(flags.stake ? 'cli.granted.stake' : 'cli.granted', { amount: cred(receipt.result.amount), date: new Date(receipt.result.until).toLocaleDateString(locale()) });
+} else if (cmd === 'grant-accept' || cmd === 'grant-decline') {
+  // Aceptar o rechazar una cesión que te han ofrecido: webchain grant-accept <de quién>
+  const { receipt } = await send('root', cmd === 'grant-accept' ? 'grant_accept' : 'grant_decline', { from: toAddress(need(sub, 'recipient')) });
+  say(cmd === 'grant-accept' ? 'cli.grant_accepted' : 'cli.grant_back', { amount: cred(receipt.result.amount) });
+} else if (cmd === 'grant-cancel') {
+  const { receipt } = await send('root', 'grant_cancel', { to: toAddress(need(sub, 'recipient')) });
+  say('cli.grant_back', { amount: cred(receipt.result.amount) });
 } else if (cmd === 'unlock') {
   const { receipt } = await send('root', 'unlock', {});
   say('cli.unlocked', { amount: cred(receipt.result.unlocked) });

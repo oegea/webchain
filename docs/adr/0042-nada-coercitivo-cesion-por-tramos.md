@@ -70,3 +70,40 @@ núcleo), la web enseña antes de firmar qué porcentaje quedaría a favor y que
 - Quien traslada su stake asume el riesgo del nodo de destino además del que deja, durante el plazo de retirada.
 - Una wallet con solo tokens bloqueados no puede pagar comisiones: conviene ceder también una parte libre.
 - Un plazo no se puede corregir: una cesión equivocada lo es hasta su fecha.
+
+## Revisión tras dos ataques independientes
+
+Antes de publicarse, dos revisiones atacaron lo anterior. Lo que cambió:
+
+**La cesión lleva una sola condición, y es una oferta.**
+- A petición del autor, una cesión tiene una condición: «sin transferir» u «obligado a stake», con un plazo en
+  días. Quien quiera repartir con plazos distintos hace varias. Un envío sin condiciones es una transferencia.
+- El stake obligado nace en el nodo que indica quien cede; quien lo recibe puede llevarlo a otro cuando quiera.
+- Vencido el plazo, lo que se retira del stake va directo al saldo.
+- **Nadie puede imponer condiciones a la wallet de otro.** Los ataques demostraron que una cesión no solicitada
+  servía para hacer daño: llenar la lista de cesiones de la víctima hasta agotar el cómputo de sus operaciones, o
+  cederle stake obligado en un nodo propio, penalizarlo adrede y congelar así su stake libre durante años. Ahora
+  una cesión a otra wallet es una oferta (`offer:<para>:<de>`): los tokens quedan apartados hasta que se acepta
+  (`grant_accept`, y entonces empieza el plazo), se rechaza (`grant_decline`) o quien la hizo la retira
+  (`grant_cancel`). Cederse a uno mismo es directo.
+- Lo bloqueado en stake se lleva **nodo a nodo** (`locks.at`): una penalización en un nodo solo reduce lo bloqueado
+  en ese nodo.
+- `unlock` ya no puede dejar libre un stake que otra cesión aún obliga a mantener.
+- Quien denuncia una doble firma cobra como mucho un token: con el 10 % sin tope, penalizarse a uno mismo con un
+  cómplice sacaba al saldo libre parte de un stake bloqueado.
+
+**Llevar el stake a otro nodo.**
+- Se puede siempre, no solo cuando el nodo no firma. La seguridad no depende de ese aviso.
+- Lo trasladado queda **en tránsito** durante el plazo de retirada (`moved:<wallet>`): está en el nodo nuevo, rinde
+  y vota, pero no puede retirarse ni volver a moverse, y responde de las penalizaciones del nodo que dejó. Se
+  liquida antes de cualquier operación de esa wallet con su stake.
+- La primera versión guardaba los traslados en una lista común por nodo. Con unos veinte traslados, denunciar una
+  doble firma agotaba su cómputo y no se penalizaba a nadie; y moviendo y retirando se esquivaba la multa.
+
+## Límites que quedan
+
+- La penalización de un stake en tránsito se cobra cuando su dueño hace la siguiente operación con su stake; hasta
+  entonces su peso al votar está ligeramente sobrestimado.
+- El orden de proponentes es público: un ataque de saturación puede apuntar al siguiente.
+- Un proponente puede dejar fuera firmas ajenas; con el turno rotatorio no puede hacerlo de forma sostenida.
+- En la web, «1.000» se lee como 1 (el punto es decimal). La pantalla de revisión muestra la cifra antes de firmar.

@@ -352,18 +352,27 @@ try {
   await p.until(`location.hash === '#/network/gov' && document.querySelector('.prop')`, 'propuesta visible');
   const st = await api('status');
   log(`propuesta de costes aprobada (${(await p.text('#note')).trim()}) y aplicada en otro nodo: rendimiento ${st.params.rewardBps / 100} % · comisión base ${st.params.baseFee / 1e6}`);
-  // Cesión con condiciones, desde la web: una parte libre y otra que no se puede transferir en 30 días.
+  // Cesión con una condición, desde la web: la fundadora aparta 150 que no podrá transferir en 30 días.
   await p.go(BASE + '/#/network'); await p.until(`!!document.querySelector('#locks [data-act=grant]')`, 'tarjeta de tokens con condiciones');
-  await p.click('#locks [data-act=grant]'); await p.dlgTitle('Ceder tokens con condiciones'); await p.shot('U01-ceder');
-  await p.dlg({ to: principal.address, free: '1', hold: '5', holdDays: '30', stake: '' });
-  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('al menos')`, 'un tramo con condiciones tiene un mínimo');
-  await p.dlg({ to: principal.address, free: '1', hold: '150', holdDays: '30', stake: '' });
+  await p.click('#locks [data-act=grant]'); await p.dlgTitle('Ceder tokens con una condición'); await p.shot('U01-ceder');
+  await p.dlg({ to: founder, amount: '5', kind: 'hold', days: '30' });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('al menos')`, 'una cesión con condiciones tiene un mínimo');
+  await p.dlg({ to: founder, amount: '150', kind: 'hold', days: '30' });
   await p.dlgTitle('Revisa la cesión'); await p.shot('U02-revisar-cesion');
   log('cesión, antes de firmar: ' + (await p.ev(`[...document.querySelectorAll('#dialog ul.list li')].map((li) => li.innerText).join(' ‖ ')`)));
   await p.dlg({}); await p.noteHas('Hecho');
-  const lk = (await api('store/root/locks:' + principal.address)).value;
+  const lk = (await api('store/root/locks:' + founder)).value; // se lo cede a sí misma: no hace falta aceptación
   if (!(lk.bal === 150e6 && lk.grants.length === 1)) throw new Error('la cesión no quedó como se pidió: ' + JSON.stringify(lk));
   log('cesión hecha: ' + lk.bal / 1e6 + ' bloqueados hasta ' + new Date(lk.grants[0].until).toISOString().slice(0, 10));
+  // Y una oferta a otra wallet: queda pendiente, a la vista de quien la hizo, que puede retirarla.
+  await p.go(BASE + '/#/network'); await p.until(`!!document.querySelector('#locks [data-act=grant]')`, 'tarjeta de nuevo');
+  await p.click('#locks [data-act=grant]'); await p.dlgTitle('Ceder tokens con una condición');
+  await p.dlg({ to: principal.address, amount: '200', kind: 'hold', days: '10' }); await p.dlgTitle('Revisa la cesión'); await p.dlg({}); await p.noteHas('Hecho');
+  if ((await api('store/root/locks:' + principal.address)).value) throw new Error('una oferta sin aceptar ha impuesto condiciones a quien la recibe');
+  await p.until(`!!document.querySelector('#locks .offer [data-act=grantCancel]')`, 'oferta pendiente a la vista'); await p.shot('U03-oferta');
+  log('oferta pendiente: ' + (await p.ev(`document.querySelector('#locks .offer').innerText.replace(/\\s+/g, ' ').slice(0, 160)`)));
+  await p.click('#locks .offer [data-act=grantCancel]'); await p.noteHas('Hecho');
+  if ((await api('store/root/offer:' + principal.address + ':' + founder)).value) throw new Error('la oferta retirada sigue ahí');
   await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('.prop')`, 'de vuelta en gobierno');
   await p.click('[data-act=proposeToken]'); await p.dlgTitle('Proponer otro nombre'); await p.dlg({ name: 'Libre', symbol: 'lib' }); await p.noteHas('aprobada');
   await p.until(`document.querySelector('#who').innerText.includes('LIB')`, 'símbolo nuevo en la cabecera');

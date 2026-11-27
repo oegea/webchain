@@ -39,6 +39,7 @@ export class Consensus {
 
   /** Empieza la altura siguiente a la última confirmada. */
   reset() {
+    this.resetAt = Date.now(); // cuándo se confirmó el último bloque
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
     this.armed = new Set();
@@ -137,6 +138,7 @@ export class Consensus {
     // instante. Las de los nodos más lentos llegan un momento después. Se añaden a las firmas del bloque recién
     // confirmado (que viajan en el siguiente): así quien firmó cobra su rendimiento y no consta como ausente.
     if (msg && msg.t === 'precommit' && msg.height === this.kernel.height && this.kernel.lastCommit) {
+      if (Date.now() - (this.resetAt ?? 0) > K.LATE_SIG_MS) return false; // solo las que llegan enseguida: no vale firmar a toro pasado
       const lc = this.kernel.lastCommit;
       if (msg.block !== this.kernel.lastHash || msg.round !== lc.round || typeof msg.sig !== 'string') return false;
       if (!this.kernel.prevValidators.has(msg.from) || lc.sigs.some((s) => s.from === msg.from)) return false;
