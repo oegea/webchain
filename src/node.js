@@ -802,11 +802,14 @@ export async function startNode({ dir, log = console.log }) {
         const cap = Number.isFinite(declared) && declared > 0 ? Math.min(declared, 32 * 1024 * 1024) : 256 * 1024;
         if (overBytes(req, cap)) return json(res, 429, { error: 'slow_down' });
         // Quien envía muchas operaciones inválidas (comprobar cada firma cuesta) deja de ser atendido un rato.
+        // Solo cuentan las mal formadas o mal firmadas (un nodo honrado nunca las reenvía; una que aquí no cabe por
+        // saldo o por orden sí puede venir de uno honrado), y solo se dejan de atender sus operaciones: los mensajes
+        // de consenso de ese origen siguen entrando, para que esto no sirva para aislar a un nodo.
         const strikes = sourceKey(req) + 'bad';
-        if ((hits.get(strikes) ?? 0) > 200) return json(res, 429, { error: 'slow_down' });
         const msg = parseJson((await readBody(req, cap)).toString());
         if (msg?.t === 'tx') {
-          try { if (admit(msg.tx).isNew) { gossip({ t: 'tx', tx: cleanTx(msg.tx) }); consensus.onTx(); } } catch { hits.set(strikes, (hits.get(strikes) ?? 0) + 1); /* operación inválida: se ignora, y cuenta */ }
+          if ((hits.get(strikes) ?? 0) > 200) return json(res, 429, { error: 'slow_down' });
+          try { if (admit(msg.tx).isNew) { gossip({ t: 'tx', tx: cleanTx(msg.tx) }); consensus.onTx(); } } catch (e) { if (['bad_tx', 'bad_signature', 'tx_too_big', 'blob_too_big'].includes(e?.code)) hits.set(strikes, (hits.get(strikes) ?? 0) + 1); }
         } else {
           let fresh = false;
           try { fresh = consensus.handle(msg); } catch { /* mensaje mal formado */ }
