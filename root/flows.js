@@ -6,6 +6,7 @@ import * as V from './vault.js';
 import * as zip from './zip.js';
 import { t, getLocale } from './i18n.js';
 import { nodeList } from './views-home.js';
+import { rootOffer, releaseRootBytes } from './offers.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
 import { ledgerSign, ledgerWizard, ledgerCheck } from './ledger-ui.js';
 import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
@@ -497,6 +498,32 @@ async function proposeUpgrade() {
   await propose('upgrade', z.args, z.blob);
 }
 
+// Proponer las reglas y la web que trae la última versión publicada del software (docs/adr/0047). La cartera
+// publicadora solo anotó su huella; aquí una wallet con stake las propone como cualquier `upgrade`. El zip se baja de
+// este nodo y SOLO se propone si su tamaño y su SHA-256 son los que dice el estado de la red (root/offers.js): si el
+// nodo, o lo que haya por medio, sirve otros bytes, no se propone nada.
+async function proposeReleaseRoot() {
+  await ensureActive();
+  // Con el estado de ahora, no con el de cuando se pintó la página: solo cuenta la última publicación.
+  const [S, props] = await Promise.all([node.status(), node.list('prop:', 'root', 500)]);
+  const offer = rootOffer(S, props.map((x) => x.value));
+  if (!offer) throw new Error(t('gov.release_root.gone'));
+  if (offer.protocolFirst) throw new Error(t('gov.release_root.protocol_first', { version: offer.protocolFirst }));
+  const ok = await ask({ title: t('gov.release_root.button'), text: t('gov.release_root.ask', { version: offer.version }), ok: t('gov.propose'),
+    body: html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${offer.codeHash}</code></li><li>${num(offer.size)} bytes</li></ul>` });
+  if (!ok) throw cancel();
+  let bytes;
+  try {
+    bytes = await releaseRootBytes(offer, async (path) => {
+      const res = await fetch(wc.rootOrigin + path, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return new Uint8Array(await res.arrayBuffer());
+    }, wc.sha256);
+  } catch (e) { throw new Error(t(e.code === 'mismatch' ? 'gov.release_root.mismatch' : 'gov.release_root.unavailable')); }
+  // Lo que se firma es la huella anotada en el estado; los bytes ya se ha comprobado que son los suyos.
+  await propose('upgrade', { codeHash: offer.codeHash, size: offer.size }, wc.toBase64(bytes));
+}
+
 // Los nodos responden a una comprobación de dominio en unos segundos: la página se vuelve a pintar para mostrarlo.
 function watchCheck() {
   for (const ms of [3000, 7000, 14000, 25000]) setTimeout(() => { if (/^#\/(names|domain)/.test(location.hash) && !document.querySelector('#dialog')?.open) window.dispatchEvent(new HashChangeEvent('hashchange')); }, ms);
@@ -575,6 +602,7 @@ export const acts = {
   publish: () => { location.hash = '#/apps'; throw keep(); },
   proposeToken,
   proposeUpgrade,
+  proposeReleaseRoot,
   proposeProtocol,
   proposeProtocolCancel,
   proposePublisher,

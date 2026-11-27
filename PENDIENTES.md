@@ -21,6 +21,37 @@ atrás, `webchain release`, la acción de publicación y la web (`test/actualiza
 ataque**: es la pieza más sensible del proyecto y la necesita antes de usarse en una red con más operadores que el
 autor (regla 5 de `CLAUDE.md`). Los riesgos que el autor asume están en el ADR; esto es lo detectado además:
 
+- **Reglas y web de la versión publicada, y aviso de protocolo (añadido después de la ronda 17; sin ronda de ataque).**
+  `release` anota `tree` (huella del contenido) y `root: { codeHash, size }`; el zip de reglas y web viaja dentro del
+  zip de la versión (`root.zip`); la web ofrece proponerlo a quien tiene stake (`root/offers.js`). Proponer sigue
+  exigiendo stake a todos. Lo que queda:
+  - **Las huellas las declara la cartera publicadora; las reglas solo comprueban su forma** (no pueden leer el zip).
+    Una cartera publicadora maliciosa puede anotar una huella que no es la del `root.zip` que publica (el botón se
+    niega: no pasa nada) o un `tree` falso (solo afecta a su propia decisión de publicar o no). No da ningún poder
+    nuevo: ya ejecuta código en los nodos.
+  - **El navegador se fía de su nodo para el estado.** La comprobación del botón protege de unos bytes que no son
+    los anotados (un proxy, una caché, un fallo del nodo). Un nodo que mienta a la vez sobre el estado y sobre los
+    bytes puede hacer que se proponga otro zip; lo que se firma es esa huella, que se enseña en el diálogo (y en el
+    Ledger), y la propuesta sigue necesitando 2/3. Es el mismo límite que tiene toda la web respecto a su nodo.
+  - **El nodo no comprueba `root.zip` contra `release.root`**: sirve el fichero tal como está en el zip de la app
+    (ese zip sí está comprobado contra su huella). La comprobación está en quien propone. *Fondo, si se quiere:* una
+    ruta del nodo que sirva el zip de reglas solo si su huella es la anotada.
+  - **El botón de reglas se bloquea mientras el software entienda un protocolo mayor que el vigente** (el mismo
+    orden que impone `webchain propose upgrade`), aunque esas reglas no lo necesiten: la versión no anota qué
+    protocolo exigen sus reglas. Sigue quedando la propuesta manual con el zip. *Fondo:* anotarlo en `release`.
+  - **Lista de propuestas truncada.** La página de gobierno lee hasta 500 propuestas en orden de clave (ya era así):
+    con más, el botón puede ofrecerse aunque ya haya una propuesta abierta igual. El resultado sería una propuesta
+    duplicada, sin otro efecto.
+  - **Una red con reglas anteriores** acepta `release` pero no anota `root` ni `tree`: no hay botón y cada commit
+    se publica (no se puede comparar el contenido) hasta que se proponga a mano, una vez, el root nuevo
+    (`webchain release` lo avisa). No probado contra una red real con las reglas antiguas: solo por lectura.
+  - **`root.zip` duplica las reglas y la web dentro de cada versión** (ya iban como ficheros sueltos, porque el nodo
+    los necesita para crear una red): unos 1,2 MB más por versión en el registro, y otro tanto de coste de
+    alojamiento para la cartera publicadora.
+  - **No probado en navegador:** el aviso de protocolo visible (la red de `test/browser.js` no tiene software con un
+    protocolo mayor; se prueba la función y, con nodos reales, en `test/actualizacion.js`); el botón con un Ledger
+    (la forma de la operación es la de cualquier `upgrade`, que la tabla ya cubre); el botón deshabilitado por
+    falta de stake o por protocolo pendiente.
 - **La vuelta atrás solo cubre «no arranca».** Tres muertes seguidas en el primer minuto. Una versión que arranca y
   se comporta mal, o que muere pasado el minuto, no vuelve atrás: el lanzador termina con su código y, con systemd,
   se relanza la misma una y otra vez. *Fondo:* que el nodo le diga al lanzador «estoy sano» (he cargado el libro,

@@ -127,3 +127,35 @@ clave de la cartera publicadora solo donde se publica; poner un plazo en cuanto 
 - La versión del software (`package.json`) pasa a tener significado: decide qué es «más nuevo».
 - Es la pieza más sensible del proyecto: lleva su propia ronda de ataque antes de usarse en una red con más
   operadores que el autor.
+
+## Revisión · La cartera publicadora solo publica; reglas, web y protocolo los propone quien tiene stake
+
+Cada versión lleva dentro, como `root.zip`, el zip de reglas y web de su commit —el mismo, byte a byte, que arma
+`webchain propose upgrade root`— y la operación `release` anota dos huellas más, que la cartera declara y las reglas
+solo validan de forma: `tree` (contenido del software sin el sello de versión) y `root: { codeHash, size }`.
+
+- **Anotarlas no propone ni aplica nada.** Proponer sigue exigiendo stake a todo el mundo, sin excepción para la
+  cartera publicadora, y las reglas de gobierno y de votación no cambian.
+- **La web ofrece a quien tiene stake dos acciones**, cada una solo cuando hay algo distinto de lo ya aplicado:
+  proponer las reglas y la web de la **última** versión publicada (solo si la firmó la cartera autorizada hoy y bajo
+  la autorización vigente, su huella no es la del root que rige y no hay ya una propuesta abierta con ella), y
+  proponer el paso al protocolo que el software del nodo ya entiende.
+- **Antes de proponer, el navegador descarga `root.zip` del nodo y solo sigue si su tamaño y su SHA-256 son
+  exactamente los anotados en el estado.** El núcleo vuelve a comprobar el zip contra la huella firmada.
+- **Las tres piezas son independientes**: puede cambiar solo el software, solo las reglas y la web, o solo el
+  protocolo. Solo cuenta la última publicación.
+- **`webchain release` no publica cuando nada ha cambiado** (`tree` y la huella de reglas coinciden con la última
+  publicación vigente: un commit que solo toca documentación o pruebas). La versión sube con cada commit, y
+  publicarla reiniciaría todos los nodos sin nada nuevo.
+
+Descartado: que la cartera publicadora propusiera sola, con o sin retirada automática de sus propuestas anteriores.
+Abría una excepción en quién puede proponer y un estado nuevo de propuesta para ahorrar una pulsación; el autor
+prefirió no tocar el consenso ni las votaciones. También se descartó publicar el zip de reglas como app aparte:
+sería una app con esa lógica, invocable por cualquiera.
+
+Límites conocidos: la huella la declara la cartera (las reglas no pueden leer el zip) y el navegador se fía de su
+nodo para el estado, así que un nodo de entrada que mienta a la vez sobre el estado y sobre los bytes puede hacer
+proponer otro zip (se firma la huella mostrada y sigue haciendo falta 2/3); una red con reglas anteriores necesita
+una propuesta manual del root antes de que esto funcione; las reglas y la web viajan duplicadas en cada versión; los
+nodos reinstalan y reinician también cuando solo cambian reglas o web, porque el zip de la versión cambia. La cartera
+publicadora se entiende como un mecanismo temporal, para la fase de red pequeña.

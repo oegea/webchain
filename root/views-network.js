@@ -2,6 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
+import { rootOffer, protocolOffer } from './offers.js';
 import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
@@ -113,8 +114,15 @@ export const views = {
       // Stake mínimo para proponer: un porcentaje de lo que tiene un staker "típico" (ver governance.js).
       const need = S.supply.staked && (p.proposeShare ?? 10) ? Number((BigInt(p.proposeShare ?? 10) * BigInt(sq ?? '0')) / (100n * BigInt(S.supply.staked))) : 0;
       const can = power > 0 && power >= need;
+      // Lo que trae el software publicado y aún no rige: reglas y web nuevas, o un protocolo que los nodos ya
+      // entienden. La cartera publicadora no lo propone: lo propone, desde aquí, quien tiene stake (root/offers.js).
+      const ro = rootOffer(S, list), po = protocolOffer(S, list);
       return html`${head('gov')}
         <div class="card tip">${icon('users')}<span>${power > 0 ? th('gov.power', { amount: amt(power), pct: pct(power, S.supply.staked) }) : t(me ? 'gov.no_power' : 'gov.no_wallet')}</span></div>
+        ${po ? html`<div class="card" id="protocol-offer"><div class="row">${icon('gear')}<span class="grow">${t('gov.protocol_offer.text', { supported: po.supported, current: po.current })}</span>
+          <button class="ghost" data-act="proposeProtocol" ${can ? '' : raw('disabled')}>${t('gov.protocol_offer.button', { version: po.version })}</button></div></div>` : ''}
+        ${ro ? html`<div class="card" id="root-offer"><div class="row">${icon('up')}<span class="grow">${t('gov.release_root.text', { version: ro.version })}<br><small class="hint">${t('app.code')}: <code class="tiny">${ro.codeHash}</code>${ro.protocolFirst ? html`<br>${t('gov.release_root.protocol_first', { version: ro.protocolFirst })}` : ''}</small></span>
+          <button class="ghost" data-act="proposeReleaseRoot" ${can && !ro.protocolFirst ? '' : raw('disabled')}>${t('gov.release_root.button')}</button></div></div>` : ''}
         <h2>${t('gov.list')}</h2>
         ${(await loadVotes(list, me), proposalList(list, meta, me, power, t('gov.none')))}
         <h2>${t('halt.title')}</h2>
@@ -159,8 +167,9 @@ export const views = {
           <dt>${t('software.publisher')}</dt><dd>${S.publisher ? who(S.publisher.wallet) : t('software.publisher.none')}</dd>
           ${S.publisher ? html`<dt>${t('software.delay')}</dt><dd>${t('gov.publisher.hours', { hours: S.publisher.delayHours })}</dd>` : ''}
           <dt>${t('software.release')}</dt><dd>${S.release ? html`<b>${S.release.version}</b> · ${when(S.release.time)}` : t('software.release.none')}</dd>
-          ${S.release ? html`<dt>${t('app.code')}</dt><dd class="mono tiny">${S.release.codeHash}</dd>` : ''}</dl>
-          <p class="hint">${t('software.help')}</p></div>`;
+          ${S.release ? html`<dt>${t('app.code')}</dt><dd class="mono tiny">${S.release.codeHash}</dd>` : ''}
+          ${S.release?.root ? html`<dt>${t('software.root')}</dt><dd><span class="mono tiny">${S.release.root.codeHash}</span> <span class="tag ${S.release.root.codeHash === S.root.codeHash ? 'ok' : ''}">${t(S.release.root.codeHash === S.root.codeHash ? 'software.root.same' : 'software.root.new')}</span></dd>` : ''}</dl>
+          <p class="hint">${t('software.help')}</p><p class="hint">${t('software.help.root')}</p></div>`;
     }
 
     // Retirada de contenido: lo que se ha pedido retirar, lo que se ha decidido y lo que ya no se sirve.

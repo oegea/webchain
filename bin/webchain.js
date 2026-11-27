@@ -384,22 +384,34 @@ http:// {
       say('cli.autoupdate.version', { version: s.software ?? '?' });
       say(s.publisher ? 'cli.autoupdate.publisher' : 'cli.autoupdate.no_publisher', { wallet: s.publisher?.wallet, hours: s.publisher?.delayHours });
       say(s.release ? 'cli.autoupdate.release' : 'cli.autoupdate.no_release', { version: s.release?.version, date: s.release ? new Date(s.release.time).toLocaleString(locale()) : '', hash: s.release?.codeHash });
+      // Las reglas y la web que trae esa versión: su huella, y si son ya las vigentes. (Una versión publicada con
+      // reglas anteriores no la lleva anotada.)
+      if (s.release) say(!s.release.root ? 'cli.autoupdate.root_none' : s.release.root.codeHash === s.root?.codeHash ? 'cli.autoupdate.root_same' : 'cli.autoupdate.root_new', { hash: s.release.root?.codeHash, current: s.root?.codeHash });
     }
   } else die(t('cli.need', { what: 'on | off | status' }));
 } else if (cmd === 'release') {
   // Publica como versión del software el commit en el que está esta copia de git (docs/adr/0047): arma el zip
   // (src/release.js), lo publica como app de la cartera que firma y lo señala con `release`. Solo puede hacerlo la
-  // cartera que el stake ha autorizado. Si ya está publicada esa versión o una mayor, no hace nada.
+  // cartera que el stake ha autorizado. Si ya está publicada esa versión o una mayor, no hace nada. Tampoco si el
+  // contenido es el mismo que el de la última publicación vigente (un commit que solo toca documentación o pruebas):
+  // la versión siempre sube, y publicarla haría reinstalar y reiniciar a todos los nodos sin nada nuevo.
+  // Con la versión viaja el zip de reglas y web del commit (`root.zip`, dentro del zip) y se anota su huella: esta
+  // orden NO lo propone. Lo propone, si quiere, quien tiene stake (la web lo ofrece), y el stake lo vota.
   const { buildRelease } = await import('../src/release.js');
   let rel;
   try { rel = buildRelease(); } catch (e) { die(e.key ? t(e.key, e.vars) : e.message); }
   const s = await status();
   const prev = (await api('store/root/release')).value;
   if (prev && !isNewer(rel.version, prev.version)) { say('cli.release.nothing', { version: rel.version, current: prev.version }); process.exit(0); }
+  const publisher = (await api('store/root/publisher')).value;
+  // «Vigente» es lo mismo que mira cada nodo antes de instalar (src/update.js): la publicó la cartera autorizada hoy,
+  // bajo la autorización de hoy. Con lo publicado por otra cartera, o antes, no se compara: hay que publicar.
+  const inForce = prev && publisher && prev.by === publisher.wallet && Number.isSafeInteger(publisher.since) && prev.time >= publisher.since;
+  if (inForce && prev.tree === rel.tree && prev.root?.codeHash === rel.root.codeHash) { say('cli.release.unchanged', { version: rel.version, current: prev.version }); process.exit(0); }
   if (rel.dirty) console.error(t('cli.release.dirty'));
   const wallet = await signer();
   // Antes de pagar por publicar el zip: si esta cartera no es la autorizada, `release` iba a fallar después.
-  if ((await api('store/root/publisher')).value?.wallet !== wallet.address) die(t('err.not_publisher'));
+  if (publisher?.wallet !== wallet.address) die(t('err.not_publisher'));
   if (rel.files > K.MAX_FILES || rel.zip.length > s.params.maxZipKb * 1024) die(t('cli.release.too_big', { files: rel.files, maxFiles: K.MAX_FILES, kb: Math.ceil(rel.zip.length / 1024), maxKb: s.params.maxZipKb }));
   // La app que lleva las versiones: la que se diga, o la que esta cartera ya usó la última vez; si no, una nueva.
   const mine = async (id) => { const svc = RE.service.test(id) ? (await api('store/root/' + encodeURIComponent('svc:' + id))).value : null; return svc && svc.owner === wallet.address && !svc.erased ? svc : null; };
@@ -410,8 +422,10 @@ http:// {
     const { receipt } = await send('root', 'deploy', { codeHash: rel.codeHash, size: rel.zip.length, ...(service ? { service } : {}) }, rel.zip.toString('base64'));
     service = receipt.result.service;
   }
-  await send('root', 'release', { service, version: rel.version });
+  const { receipt: noted } = await send('root', 'release', { service, version: rel.version, tree: rel.tree, root: { codeHash: rel.root.codeHash, size: rel.root.size } });
   say('cli.release.done', { version: rel.version, hash: rel.codeHash, service });
+  // Unas reglas anteriores a esto aceptan la operación pero no anotan la huella: la web no podrá ofrecerlas.
+  say(noted.result.root?.codeHash === rel.root.codeHash ? (rel.root.codeHash === s.root?.codeHash ? 'cli.release.root_same' : 'cli.release.root') : 'cli.release.root_old_rules', { hash: rel.root.codeHash });
 } else if (cmd === 'password') {
   // Pone contraseña a las claves de este directorio que aún estén en claro, o la cambia si ya la tienen.
   const files = walletFiles();

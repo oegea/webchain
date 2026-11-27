@@ -33,7 +33,10 @@ export function parseBlob(buf) {
 }
 
 /** Empaqueta un directorio de forma reproducible (mismo contenido → mismo hash). */
-export function zipDir(dir) {
+export function zipDir(dir) { return zipFiles(dirEntries(dir), false); }
+
+/** Los ficheros que `zipDir` mete en el zip de una carpeta, en su orden: { ruta: bytes }. */
+export function dirEntries(dir) {
   const entries = {};
   const walk = (rel) => {
     for (const name of fs.readdirSync(path.join(dir, rel)).sort()) {
@@ -44,7 +47,7 @@ export function zipDir(dir) {
     }
   };
   walk('');
-  return zipFiles(entries, false);
+  return entries;
 }
 
 /**

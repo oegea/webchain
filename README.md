@@ -275,6 +275,14 @@ GitHub. The decision and its risks are in
   version, and `package-lock.json`; no dependencies, tests, docs or Ledger app), publishes it as an app of its own
   and signs `release`. The version is `major.minor.N`, where `N` is the number of commits: nobody numbers versions
   by hand, and the rules only accept a version strictly higher than the last one.
+- **Nothing is published when nothing changed.** The version number goes up with every commit, so `webchain
+  release` compares *contents*, not numbers: it records with each release a fingerprint of what the zip carries
+  (`tree`, independent of the version stamp) and, if a commit only touched files that do not travel (docs, tests),
+  it says so, publishes nothing and ends well. No node reinstalls or restarts for that commit.
+- **The publishing wallet only publishes. It proposes nothing and applies nothing.** Each release also carries the
+  network rules and web of that commit — the very zip `webchain propose upgrade root` would build, as `root.zip`
+  inside the release zip — and records its fingerprint (`release.root`). Whether those rules ever apply is still a
+  vote of the stake, proposed by someone who has stake (see *The whole flow* below).
 - **Each node decides for itself.** A node with the setting on installs a version when, according to the state it
   has validated itself: there is a release; whoever signed it is *still* the authorised wallet; it is higher than
   the version the node runs; the delay has passed (measured with block times); and the node has not marked it as
@@ -282,6 +290,7 @@ GitHub. The decision and its risks are in
 
   ```sh
   webchain autoupdate status     # the setting, the running version, the authorised wallet, the latest release
+                                 # and whether the rules and web it carries are the ones in force
   webchain autoupdate off        # this node is updated by hand from now on (no restart needed)
   webchain autoupdate on
   ```
@@ -312,6 +321,37 @@ needs two repository settings, and does nothing (successfully) if either is miss
 
 To do the same from any other machine: `WEBCHAIN_IMPORT_KEY=… webchain wallet import <alias>` (the key is read
 from that variable or from standard input, never from an argument) and `webchain release --from <alias> --node <url>`.
+`webchain release` must run from a clean checkout: it refuses to publish if the `root/` folder is not exactly the
+one in the commit.
+
+**The whole flow, from a change in `main` to the network using it.** Software, rules-and-web and protocol are three
+independent pieces; only the *latest* release counts.
+
+1. **A change enters `main`.** The action runs `webchain release`. If the contents are the same as the last release
+   (only docs or tests changed), nothing is published and nothing else happens.
+2. **The version is published**: the zip of the program (with `root.zip` inside) and the `release` operation, with
+   the fingerprints of the contents and of the rules and web.
+3. **Nodes install it** by themselves after the delay and restart. This happens for any change in the zip — also
+   when only the rules or the web changed, because they travel inside it. A change that is *only* software ends
+   here: the web offers nothing to propose.
+4. **If the rules or the web changed**, *Network → Governance* shows **“Propose the rules and web of the published
+   version”** to wallets with stake (the same notice appears in `webchain autoupdate status`). The button appears
+   only if the release was signed by the wallet authorised *today*, under today's authorisation, its rules are not
+   the ones in force, and there is no open proposal with them already. Pressing it makes the browser download
+   `root.zip` from the node, compute its SHA-256 and go on **only if it is exactly the fingerprint recorded in the
+   state**; then it sends an ordinary `upgrade` proposal signed by the active wallet (a Ledger works). If the node,
+   or anything in between, serves other bytes, nothing is proposed. Two releases in a row without applying the
+   first: the button offers the last one, never the first.
+5. **If the software understands a newer protocol** than the network uses, the same page says so (“this node's
+   software understands protocol N and the network uses M”) and offers **“Propose the move to protocol N”**, which
+   opens the usual protocol form. Propose it once the nodes have updated: a node that does not understand the new
+   protocol stops when it activates. While that notice is there, the rules button waits: the new rules may need
+   the new protocol (the same order the CLI enforces).
+6. **Whoever has stake votes**, as always: more than 2/3. Proposing still requires stake, for everyone — the
+   publishing wallet included.
+
+A network whose rules predate this (they do not record `release.root`) needs one manual
+`webchain propose upgrade root`; `webchain release` warns when that is the case.
 
 **What this means — read it before leaving it on.**
 
@@ -514,6 +554,9 @@ New software always understands the older protocol versions, so updated and non-
 together until the new version is activated. A node that has **not** been updated when a new protocol version
 activates stops by itself instead of diverging.
 
+With automatic updates, steps 2 and 3 are also offered as buttons in *Network → Governance* to anyone with stake
+(see [the whole flow](#automatic-updates)); the commands below do the same by hand.
+
 ### Step 2 — If the release brings a new protocol version, vote it
 
 `webchain status` shows the version in force and the one the software supports.
@@ -536,8 +579,9 @@ webchain propose upgrade root          # packages ./root and proposes it
 webchain vote <id> yes
 ```
 
-The CLI refuses this step while the network is still on an older protocol version than the software needs: the
-new rules may depend on it. When the proposal passes, every node switches to the new rules at the same block;
+This builds the same zip, byte for byte, that `webchain release` records for that commit, so proposing by hand
+and with the web button are the same proposal. The CLI refuses this step while the network is still on an older
+protocol version than the software needs: the new rules may depend on it. When the proposal passes, every node switches to the new rules at the same block;
 existing data is migrated automatically, a few records per block.
 
 ### Before upgrading a real network

@@ -10,6 +10,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openWalletFile } from '../src/keystore.js';
 import { ledgerTests } from './ledger-web.js';
+import { zipSync, unzipSync, strToU8 } from 'fflate';
+import { zipDir } from '../src/blobs.js';
+import { sha256 } from '../src/crypto.js';
+import * as wc from '../src/client.js';
 process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba'; // las claves en disco van cifradas
 
 const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -45,7 +49,8 @@ async function attach(match) {
       const ws = new WebSocket(t.webSocketDebuggerUrl);
       await new Promise((r) => { ws.onopen = r; });
       let id = 0; const pending = new Map();
-      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pending.get(d.id)?.(d); pending.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text); else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push(d.params.entry.text + ' ' + (d.params.entry.url ?? '')); };
+      const hooks = {}; // avisos del navegador que atiende la prueba (p. ej. una petición detenida para sustituir su respuesta)
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pending.get(d.id)?.(d); pending.delete(d.id); } else if (hooks[d.method]) hooks[d.method](d.params); else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text); else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push(d.params.entry.text + ' ' + (d.params.entry.url ?? '')); };
       const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
       await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('DOM.enable');
       const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, userGesture: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'eval'); return r.result.result.value; };
@@ -58,7 +63,7 @@ async function attach(match) {
       const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText`);
       const noteHas = (t) => until(`document.querySelector('#note').classList.contains('show') && document.querySelector('#note').innerText.includes(${JSON.stringify(t)})`, 'aviso ' + t);
       const setFile = async (sel, file) => { const files = Array.isArray(file) ? file : [file]; const { result: { root } } = await send('DOM.getDocument'); const { result: { nodeId } } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: sel }); await send('DOM.setFileInputFiles', { nodeId, files }); await ev(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new Event('change', { bubbles: true }))`); };
-      return { send, ev, until, shot, go, dlg, dlgTitle, click, text, noteHas, setFile };
+      return { send, ev, until, shot, go, dlg, dlgTitle, click, text, noteHas, setFile, on: (method, fn) => { if (fn) hooks[method] = fn; else delete hooks[method]; } };
     }
     await sleep(200);
   }
@@ -507,6 +512,59 @@ try {
   await eventually(async () => (await api('status')).protocol.next === null, 'versión pendiente anulada');
   await p.until(`!!document.querySelector('[data-act=proposeProtocol]:not([disabled])')`, 'anulada: se puede volver a proponer');
   log('versión pendiente anulada por votación: la red sigue con la ' + (await api('status')).protocol.version);
+
+  // Reglas y web de la versión publicada (docs/adr/0047): la cartera publicadora solo anota su huella; quien tiene
+  // stake las propone con un botón, y el navegador solo propone los bytes que tienen exactamente esa huella.
+  {
+    const via = wc.connect(BASE);
+    const pubW = await wc.newWallet();
+    cli('a', 'transfer', pubW.address, '1000');
+    const rootNow = (await api('status')).root.codeHash;
+    await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('[data-act=proposeProtocol]')`, 'gobierno, antes de publicar nada');
+    if (await p.ev(`!!document.querySelector('#root-offer') || !!document.querySelector('#protocol-offer')`)) throw new Error('sin versión publicada ni protocolo nuevo, la web ofrece proponer algo');
+    // Una «versión» con reglas y web distintas: las de verdad más un fichero. Viajan dentro del zip, como root.zip.
+    const newRoot = Buffer.from(zipSync({ ...unzipSync(new Uint8Array(zipDir(path.join(REPO, 'root')))), 'nota-web.txt': strToU8('reglas y web nuevas, propuestas con el botón\n') }, { level: 6 }));
+    const appZip = Buffer.from(zipSync({ 'index.html': strToU8('<p>versión de prueba</p>'), 'root.zip': new Uint8Array(newRoot) }, { level: 0 }));
+    const dep = await via.call(pubW, 'root', 'deploy', { codeHash: sha256(appZip), size: appZip.length }, appZip.toString('base64'));
+    if (!dep.receipt.ok) throw new Error('no se pudo publicar el zip de la versión: ' + dep.receipt.error);
+    const noted = { service: dep.receipt.result.service, version: '9000.0.1', tree: 'ab'.repeat(32), root: { codeHash: sha256(newRoot), size: newRoot.length } };
+    // Publicada por una cartera que NO es la autorizada no hay versión; y con la cartera autorizada después de publicar, tampoco se ofrece.
+    if ((await via.call(pubW, 'root', 'release', noted)).receipt.error !== 'not_publisher') throw new Error('una cartera sin autorizar ha publicado una versión');
+    cli('a', 'propose', 'publisher', pubW.address, '--delay-hours', '720'); // con plazo: los nodos de esta prueba no intentan instalarla
+    const rel = await via.call(pubW, 'root', 'release', noted);
+    if (!rel.receipt.ok) throw new Error('release: ' + rel.receipt.error);
+    await eventually(async () => (await api('status')).release?.root?.codeHash === noted.root.codeHash, 'versión publicada con su huella de reglas y web');
+    await p.go(BASE + '/#/network'); await p.go(BASE + '/#/network/gov');
+    await p.until(`!!document.querySelector('#root-offer [data-act=proposeReleaseRoot]:not([disabled])')`, 'botón de proponer las reglas y la web de la versión publicada'); await p.shot('W03-reglas-de-la-version');
+    if (await p.ev(`!!document.querySelector('#protocol-offer')`)) throw new Error('se ofrece un protocolo que el software no trae');
+    log('versión publicada con reglas y web distintas · la web ofrece: «' + (await p.text('#root-offer button')) + '» · huella: ' + (await p.ev(`document.querySelector('#root-offer code').innerText`)).slice(0, 16) + '… · aviso de protocolo: no');
+    // Un nodo (o un proxy) que sirve OTROS bytes: se intercepta la respuesta y el botón se niega.
+    const propsNow = async () => (await api('store/root?prefix=prop:&limit=1000')).items.length;
+    const before = await propsNow();
+    const tampered = Buffer.from(newRoot); tampered[tampered.length >> 1] ^= 1; // mismo tamaño, un bit distinto
+    for (const [what, body] of [['un bit cambiado', tampered], ['otro zip válido (el root vigente)', zipDir(path.join(REPO, 'root'))]]) {
+      let seen = 0;
+      p.on('Fetch.requestPaused', (e) => { seen += 1; p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/zip' }], body: body.toString('base64') }); });
+      await p.send('Fetch.enable', { patterns: [{ urlPattern: '*/root.zip' }] });
+      await p.click('[data-act=proposeReleaseRoot]'); await p.dlgTitle('Proponer las reglas y la web de la versión publicada');
+      if (!(await p.ev(`document.querySelector('#dialog').innerText.includes(${JSON.stringify(noted.root.codeHash)})`))) throw new Error('el diálogo no enseña la huella que se va a proponer');
+      await p.dlg({}); await p.noteHas('no es el que anotó la wallet publicadora');
+      await p.send('Fetch.disable'); p.on('Fetch.requestPaused', null);
+      if (seen !== 1) throw new Error(`la respuesta interceptada no se ha usado (${what}): ${seen}`);
+      if ((await propsNow()) !== before || (await api('status')).root.codeHash !== rootNow) throw new Error(`con ${what} se ha propuesto algo`);
+      await sleep(4000); // que se vaya el aviso
+    }
+    log('un nodo o proxy que sirve otros bytes (un bit cambiado; otro zip válido): el botón se niega, «' + 'no es el que anotó la wallet publicadora' + '», y no se propone nada');
+    // Con los bytes de verdad: se propone con la wallet activa (que tiene stake) y, aprobada, rige en la red.
+    await p.click('[data-act=proposeReleaseRoot]'); await p.dlgTitle('Proponer las reglas y la web de la versión publicada'); await p.dlg({}); await p.noteHas('aprobada');
+    await eventually(async () => (await api('status')).root.codeHash === noted.root.codeHash, 'reglas y web nuevas en otro nodo');
+    for (const port of [PORT, PORT + 1, PORT + 2]) { const r = await fetch(`http://localhost:${port}/nota-web.txt`); if (r.status !== 200 || !(await r.text()).includes('propuestas con el botón')) throw new Error('el nodo ' + port + ' no sirve la web nueva'); }
+    await p.go(BASE + '/#/network'); await p.go(BASE + '/#/network/gov');
+    await p.until(`!!document.querySelector('[data-act=proposeProtocol]') && !document.querySelector('#root-offer')`, 'aplicadas las reglas, el botón desaparece');
+    await p.ev(`document.querySelector('#software').scrollIntoView()`); await p.shot('W04-software-de-los-nodos');
+    log('con los bytes de verdad: propuesta con el botón, aprobada, y las reglas y la web nuevas rigen en los tres nodos · el botón desaparece · bloque «Software de los nodos»: ' + (await p.ev(`document.querySelector('#software').innerText.replace(/\\s+/g, ' ').slice(0, 260)`)));
+    await sleep(4000);
+  }
   await p.go(BASE + '/' + founder); await p.until(`location.hash.startsWith('#/address/') && document.querySelector('table.moves')`, 'ficha de wallet'); await p.shot('L10-wallet');
   log('wallet fundadora, sus movimientos: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1, 5).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
 

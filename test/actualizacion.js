@@ -30,6 +30,7 @@ import { chooseVersion, rollBack, runLauncher, EXIT_REPAIR } from '../src/launch
 import { writeCurrent } from '../src/update.js';
 import { buildRelease, excluded } from '../src/release.js';
 import * as wc from '../src/client.js';
+import { releaseInForce, rootOffer, protocolOffer, releaseRootBytes, releaseRootPath } from '../root/offers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const BIN = path.join(REPO, 'bin', 'webchain.js');
@@ -38,6 +39,9 @@ const PORT = Number(process.env.ACT_PORT ?? 9500);
 const PW = 'contraseña-de-prueba';
 const U = 1_000_000, HOUR = 3_600_000;
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+// Lo que toda versión anota además de su número: la huella de su contenido y la de su zip de reglas y web.
+const NOTED = { tree: 'ab'.repeat(32), root: { codeHash: 'cd'.repeat(32), size: 4096 } };
+const sha256Hex = async (bytes) => crypto.createHash('sha256').update(bytes).digest('hex'); // la que usa el navegador (wc.sha256), aquí con Node
 let n = 0;
 const step = (s) => console.log(`\n▸ ${s}`);
 const ok = (s) => { n += 1; console.log(`  ✓ ${s}`); };
@@ -155,7 +159,7 @@ try {
     const app = deploy(pub, v1.zip).result.service, otherApp = deploy(other, fakeVersion('1.0.9').zip).result.service;
     const verdict = (running = '1.0.0', bad = []) => updateVerdict({ release: k.get('root', 'release'), publisher: k.get('root', 'publisher'), running, blockTime: k.time, bad });
 
-    assert.equal(call(pub, 'release', { service: app, version: '1.0.1' }).error, 'not_publisher');
+    assert.equal(call(pub, 'release', { ...NOTED, service: app, version: '1.0.1' }).error, 'not_publisher');
     assert.equal(k.get('root', 'release'), undefined); assert.match(verdict(), /no hay ninguna versión/);
     ok('sin cartera autorizada, `release` falla (not_publisher) y no hay nada que instalar');
 
@@ -172,19 +176,47 @@ try {
     assert.deepEqual(k.get('root', 'prop:' + p1.result.id).before, { wallet: null, delayHours: 0 });
     ok('aprobada por más de 2/3, queda `publisher = { wallet, delayHours: 0, since }` (el plazo es 0 si no se dice) y la propuesta recuerda lo que había');
 
-    assert.equal(call(other, 'release', { service: otherApp, version: '1.0.1' }).error, 'not_publisher');
-    assert.equal(call(pub, 'release', { service: otherApp, version: '1.0.1' }).error, 'not_app_owner');
-    for (const service of ['root', 'svc:' + app, app.slice(1), [app], undefined, 's' + '0'.repeat(24)]) assert.ok(['bad_release', 'not_app_owner'].includes(call(pub, 'release', { service, version: '1.0.1' }).error), String(service));
-    for (const version of ['1.0', '1.0.1.0', '01.0.1', '1.0.01', 'v1.0.1', '1.0.1-rc', '1.0.x', '10000.0.1', '1.0.1234567890', '', 101, ['1.0.1'], null, undefined]) assert.equal(call(pub, 'release', { service: app, version }).error, 'bad_version', String(version));
+    assert.equal(call(other, 'release', { ...NOTED, service: otherApp, version: '1.0.1' }).error, 'not_publisher');
+    assert.equal(call(pub, 'release', { ...NOTED, service: otherApp, version: '1.0.1' }).error, 'not_app_owner');
+    for (const service of ['root', 'svc:' + app, app.slice(1), [app], undefined, 's' + '0'.repeat(24)]) assert.ok(['bad_release', 'not_app_owner'].includes(call(pub, 'release', { ...NOTED, service, version: '1.0.1' }).error), String(service));
+    for (const version of ['1.0', '1.0.1.0', '01.0.1', '1.0.01', 'v1.0.1', '1.0.1-rc', '1.0.x', '10000.0.1', '1.0.1234567890', '', 101, ['1.0.1'], null, undefined]) assert.equal(call(pub, 'release', { ...NOTED, service: app, version }).error, 'bad_version', String(version));
     ok('una cartera sin autorizar no publica; la autorizada solo señala una app SUYA y una versión con forma mayor.menor.N');
 
-    const r1 = call(pub, 'release', { service: app, version: '1.0.1' });
+    const r1 = call(pub, 'release', { ...NOTED, service: app, version: '1.0.1' });
     assert.equal(r1.ok, true, r1.error);
-    assert.deepEqual(k.get('root', 'release'), { codeHash: v1.codeHash, size: v1.zip.length, version: '1.0.1', by: pub.address, service: app, time: k.time, n: 1 });
+    assert.deepEqual(k.get('root', 'release'), { codeHash: v1.codeHash, size: v1.zip.length, version: '1.0.1', by: pub.address, service: app, time: k.time, n: 1, ...NOTED });
+    assert.deepEqual(r1.result.root, NOTED.root);
     assert.equal(verdict(), null);
-    ok('la cartera autorizada publica: `release = { codeHash, size, version, by, service, time, n }`, y un nodo en la 1.0.0 la instalaría');
+    ok('la cartera autorizada publica: `release = { codeHash, size, version, by, service, time, n, tree, root: { codeHash, size } }`, y un nodo en la 1.0.0 la instalaría');
 
-    for (const version of ['1.0.1', '1.0.0', '0.9.9', '0.99.99']) { const r = call(pub, 'release', { service: app, version }); assert.equal(r.error, 'version_not_newer', version); assert.deepEqual(r.detail, { current: '1.0.1' }); }
+    // Las dos huellas que se anotan se validan enteras: son lo que después se compara con unos bytes.
+    const H = 'ab'.repeat(32), maxZip = k.params().maxZipKb * 1024;
+    for (const tree of [undefined, null, '', 'AB'.repeat(32), H.slice(1), H + 'a', 'g'.repeat(64), 5, [H], { H }]) assert.equal(call(pub, 'release', { service: app, version: '1.0.2', root: NOTED.root, tree }).error, 'bad_release_content', 'tree ' + JSON.stringify(tree));
+    for (const root of [undefined, null, H, [], [H, 4096], {}, { codeHash: H }, { size: 4096 }, { codeHash: H, size: 4096, extra: 1 }, { codeHash: H.toUpperCase(), size: 4096 }, { codeHash: H.slice(2), size: 4096 }, { codeHash: [H], size: 4096 },
+      { codeHash: H, size: 0 }, { codeHash: H, size: -1 }, { codeHash: H, size: 1.5 }, { codeHash: H, size: '4096' }, { codeHash: H, size: maxZip + 1 }, { codeHash: H, size: null }]) {
+      assert.equal(call(pub, 'release', { service: app, version: '1.0.2', tree: H, root }).error, 'bad_release_content', 'root ' + JSON.stringify(root));
+    }
+    assert.equal(k.get('root', 'release').n, 1);
+    ok('`release` exige la huella del contenido (`tree`) y la del zip de reglas y web (`root: { codeHash, size }`): hex de 64, tamaño entero entre 1 y el máximo de un zip, ni un campo de más (bad_release_content)');
+
+    // Anotar la huella de unas reglas NO las propone ni las aplica, y publicar no da ningún derecho a proponer.
+    const rootBefore = k.get('root', 'svc:root');
+    assert.equal(k.get('root', 'gov:next'), p1.result.id + 1);
+    assert.equal(k.get('root', 'staked:' + pub.address), undefined);
+    const reason = 'Motivo desarrollado para que la propuesta sea válida: se describe qué ocurre, a qué afecta y qué se pretende hacer con ello.';
+    const rootZip = zipDir(path.join(REPO, 'root'));
+    for (const w of [pub, other]) {
+      for (const [kind, data] of [['params', { baseFee: 300 }], ['token', { name: 'Libre', symbol: 'LIB' }], ['publisher', { wallet: w.address }], ['publisher', { wallet: null }], ['protocol', { version: 2, height: k.height + 500 }], ['protocol', { cancel: true }],
+        ['halt', { category: 'other', reason }], ['halt_extend', { reason }], ['erase', { targets: [{ kind: 'service', id: app }], category: 'other', reason }], ['otra', {}]]) {
+        assert.equal(call(w, 'propose', { kind, data }).error, 'not_staker', `${w === pub ? 'publicadora' : 'otra'}: ${kind}`);
+      }
+      assert.equal(call(w, 'propose', { kind: 'upgrade', data: { codeHash: sha256(rootZip), size: rootZip.length } }, { blob: rootZip.toString('base64') }).error, 'not_staker');
+      assert.equal(call(w, 'vote', { id: p1.result.id, yes: true }).error, 'proposal_closed');
+    }
+    assert.deepEqual([k.get('root', 'gov:next'), k.get('root', 'svc:root')], [p1.result.id + 1, rootBefore]);
+    ok('una cartera sin stake, sea la publicadora o no, NO puede proponer nada (ajustes, token, publicadora, protocolo, anulación, parada, prórroga, borrado, reglas y web): `not_staker`; publicar una versión no propone ni aplica nada');
+
+    for (const version of ['1.0.1', '1.0.0', '0.9.9', '0.99.99']) { const r = call(pub, 'release', { ...NOTED, service: app, version }); assert.equal(r.error, 'version_not_newer', version); assert.deepEqual(r.detail, { current: '1.0.1' }); }
     assert.equal(k.get('root', 'release').n, 1);
     assert.match(verdict('1.0.1'), /no es más nueva/); assert.match(verdict('1.0.2'), /no es más nueva/); assert.match(verdict('2.0.0'), /no es más nueva/);
     assert.match(updateVerdict({ release: { ...k.get('root', 'release'), version: '0.0.9' }, publisher: k.get('root', 'publisher'), running: '1.0.0', blockTime: k.time, bad: [] }), /no es más nueva/);
@@ -193,7 +225,7 @@ try {
     // Plazo: con la hora de los bloques, no con el reloj de la máquina.
     assert.equal(call(founder, 'propose', { kind: 'publisher', data: { wallet: pub.address, delayHours: 2 } }).result.status, 'passed');
     assert.equal(call(pub, 'deploy', { codeHash: v2.codeHash, size: v2.zip.length, service: app }, { blob: v2.zip.toString('base64') }).ok, true);
-    assert.equal(call(pub, 'release', { service: app, version: '1.0.2' }).ok, true);
+    assert.equal(call(pub, 'release', { ...NOTED, service: app, version: '1.0.2' }).ok, true);
     const published = k.get('root', 'release').time;
     assert.match(verdict('1.0.1'), /plazo/);
     call(founder, 'transfer', { to: other.address, amount: 1 }, { after: 2 * HOUR - 5000 });
@@ -218,7 +250,7 @@ try {
     assert.equal(none.result.status, 'passed'); assert.equal(k.get('root', 'publisher'), undefined);
     assert.deepEqual(k.get('root', 'prop:' + none.result.id).before, { wallet: other.address, delayHours: 0 });
     assert.match(verdict('1.0.1'), /no es hoy la cartera autorizada/);
-    assert.equal(call(pub, 'release', { service: app, version: '1.0.3' }).error, 'not_publisher');
+    assert.equal(call(pub, 'release', { ...NOTED, service: app, version: '1.0.3' }).error, 'not_publisher');
     ok('retirar la autorización (wallet: null), o dársela a otra cartera, cancela la versión publicada y aún no instalada');
 
     // Un zip con rutas que se salen ni siquiera llega al registro: el núcleo no lo admite como app.
@@ -386,6 +418,84 @@ try {
     assert.equal(JSON.parse(Buffer.from(unzipSync(new Uint8Array(rel1.zip))['package.json']).toString()).version, V1);
     assert.ok(rel1.files <= K.MAX_FILES && rel1.zip.length <= DEFAULT_PARAMS.maxZipKb * 1024);
     ok('lleva el programa, package.json con la versión sellada y package-lock.json; no lleva pruebas, documentación, la app del Ledger, ficheros con punto ni claves; y cabe en una app');
+
+    // Las reglas y la web del commit viajan dentro, como `root.zip`: el mismo zip que propone `webchain propose upgrade root`.
+    const inner = Buffer.from(unzipSync(new Uint8Array(rel1.zip))['root.zip']);
+    const byHand = zipDir(path.join(PUB, 'root')); // lo que arma `webchain propose upgrade root` (bin/webchain.js: packed → zipDir)
+    assert.ok(inner.equals(byHand) && inner.equals(rel1.root.zip));
+    assert.deepEqual([rel1.root.codeHash, rel1.root.size], [sha256(byHand), byHand.length]);
+    assert.deepEqual([again.root.codeHash, fromClone.root.codeHash, again.tree, fromClone.tree], [rel1.root.codeHash, rel1.root.codeHash, rel1.tree, rel1.tree]);
+    assert.ok(byHand.length <= DEFAULT_PARAMS.maxZipKb * 1024 && /^[0-9a-f]{64}$/.test(rel1.tree));
+    ok(`la versión lleva dentro \`root.zip\`, y su huella (${rel1.root.codeHash.slice(0, 12)}…) es la del zip que da \`webchain propose upgrade root\` sobre el mismo commit: mismos bytes, desde esta copia y desde otra`);
+    // La carpeta root/ tiene que ser la del commit: si no, la huella anotada no sería la de ningún commit.
+    fs.appendFileSync(path.join(PUB, 'root', 'index.html'), '\n<!-- sin confirmar -->\n');
+    assert.throws(() => buildRelease(PUB), (e) => e.key === 'cli.release.root_differs' && e.vars.file === 'root/index.html');
+    git(PUB, 'checkout', '-q', '--', 'root/index.html');
+    fs.writeFileSync(path.join(PUB, 'root', 'de-mas.js'), '// sin seguimiento\n');
+    assert.throws(() => buildRelease(PUB), (e) => e.key === 'cli.release.root_differs' && e.vars.file === 'root/de-mas.js');
+    fs.rmSync(path.join(PUB, 'root', 'de-mas.js'));
+    assert.equal(buildRelease(PUB).codeHash, rel1.codeHash);
+    ok('si la carpeta root/ no es exactamente la del commit (un cambio sin confirmar, un fichero de más), no se arma ninguna versión');
+    // La huella del contenido no depende del sello de versión ni de lo que no viaja.
+    const docs = path.join(TMP, 'solo-docs'); git(TMP, 'clone', '-q', PUB, docs);
+    for (const [k2, v] of [['user.name', 'prueba'], ['user.email', 'prueba@localhost'], ['commit.gpgsign', 'false']]) git(docs, 'config', k2, v);
+    fs.writeFileSync(path.join(docs, 'NOTAS.md'), '# notas\n'); fs.mkdirSync(path.join(docs, 'test'), { recursive: true }); fs.writeFileSync(path.join(docs, 'test', 'nueva.js'), '// una prueba\n');
+    git(docs, 'add', '-A'); git(docs, 'commit', '-q', '-m', 'solo documentación y pruebas');
+    const relDocs = buildRelease(docs);
+    assert.ok(relDocs.version !== rel1.version && relDocs.codeHash !== rel1.codeHash && relDocs.tree === rel1.tree && relDocs.root.codeHash === rel1.root.codeHash);
+    fs.appendFileSync(path.join(docs, 'src', 'version.js'), '\n// un cambio de verdad\n'); git(docs, 'add', '-A'); git(docs, 'commit', '-q', '-m', 'cambia el programa');
+    const relSrc = buildRelease(docs);
+    assert.ok(relSrc.tree !== rel1.tree && relSrc.root.codeHash === rel1.root.codeHash);
+    fs.appendFileSync(path.join(docs, 'root', 'style.css'), '\n/* un cambio en la web */\n'); git(docs, 'add', '-A'); git(docs, 'commit', '-q', '-m', 'cambia la web');
+    const relRoot = buildRelease(docs);
+    assert.ok(relRoot.tree !== relSrc.tree && relRoot.root.codeHash !== rel1.root.codeHash);
+    ok('la huella del contenido (`tree`) es la misma tras un commit que solo toca un .md o un fichero de test/ (aunque la versión suba), y cambia si cambia un fichero de src/ o de root/');
+  }
+
+  step('Lo que la web ofrece proponer (root/offers.js), con estados construidos');
+  {
+    const W = 'w' + '1'.repeat(64), X = 'w' + '2'.repeat(64), svc = 's' + '0'.repeat(24), now = 1_900_000_000_000;
+    const hNew = 'aa'.repeat(32), hCur = 'bb'.repeat(32);
+    const base = () => ({ publisher: { wallet: W, delayHours: 0, since: 1000 }, release: { codeHash: 'cc'.repeat(32), version: '1.0.5', by: W, service: svc, time: 2000, n: 3, tree: 'dd'.repeat(32), root: { codeHash: hNew, size: 10 } },
+      root: { codeHash: hCur, size: 9, version: 4 }, protocol: { version: 3, supported: 3, next: null } });
+    const tweak = (f) => { const S = base(); f(S); return S; };
+    const prop = (kind, data, more = {}) => ({ id: 7, kind, data, status: 'open', expires: now + 1000, ...more });
+    assert.deepEqual(rootOffer(base(), [], now), { codeHash: hNew, size: 10, service: svc, version: '1.0.5', protocolFirst: null });
+    assert.equal(protocolOffer(base(), [], now), null);
+    // (iv) Solo la versión VIGENTE: publicada por la cartera autorizada hoy y bajo la autorización de hoy.
+    for (const [what, f] of [['sin cartera autorizada', (S) => { S.publisher = null; }], ['publicada por una cartera que ya no es la autorizada', (S) => { S.publisher.wallet = X; }],
+      ['publicada antes de la autorización vigente', (S) => { S.publisher.since = 2001; }], ['autorización sin fecha', (S) => { delete S.publisher.since; }], ['sin versión publicada', (S) => { S.release = null; }],
+      ['versión antigua, sin huella de reglas', (S) => { delete S.release.root; }], ['huella con mala forma', (S) => { S.release.root.codeHash = 'zz'; }], ['tamaño con mala forma', (S) => { S.release.root.size = '10'; }],
+      ['servicio con mala forma', (S) => { S.release.service = '../x'; }], ['las reglas publicadas ya son las vigentes', (S) => { S.root.codeHash = hNew; }]]) {
+      assert.equal(rootOffer(tweak(f), [], now), null, what);
+    }
+    assert.equal(releaseInForce(tweak((S) => { S.publisher.since = 2000; })).version, '1.0.5'); // publicada en el mismo instante de la autorización: vale (como en src/update.js)
+    assert.equal(rootOffer(base(), [prop('upgrade', { codeHash: hNew, size: 10 })], now), null);
+    assert.notEqual(rootOffer(base(), [prop('upgrade', { codeHash: hCur, size: 9 }), prop('upgrade', { codeHash: hNew, size: 10 }, { status: 'expired' }), prop('upgrade', { codeHash: hNew, size: 10 }, { status: 'rejected' }),
+      prop('upgrade', { codeHash: hNew, size: 10 }, { expires: now - 1 }), prop('protocol', { version: 4, height: 9 })], now), null);
+    ok('reglas y web: se ofrecen solo si la última versión es de la cartera autorizada hoy y posterior a su autorización, anota la huella, es distinta de la vigente y no hay ya una propuesta abierta con ella (una cerrada o caducada no cuenta)');
+    // (vi) Protocolo: solo cuando el software entiende uno mayor que el vigente y que el ya programado.
+    const P = (protocol) => tweak((S) => { S.protocol = protocol; });
+    assert.deepEqual(protocolOffer(P({ version: 3, supported: 4, next: null }), [], now), { version: 4, supported: 4, current: 3 });
+    assert.deepEqual(protocolOffer(P({ version: 3, supported: 6, next: null }), [], now), { version: 4, supported: 6, current: 3 }); // de una en una
+    for (const protocol of [{ version: 3, supported: 3, next: null }, { version: 4, supported: 3, next: null }, { version: 3, supported: 4, next: { version: 4, height: 99 } }, { version: 3, supported: 5, next: { version: 4, height: 99 } }, undefined, { version: 3 }]) assert.equal(protocolOffer(P(protocol), [], now), null, JSON.stringify(protocol));
+    assert.equal(protocolOffer(P({ version: 3, supported: 4, next: null }), [prop('protocol', { version: 4, height: 500 })], now), null);
+    assert.notEqual(protocolOffer(P({ version: 3, supported: 4, next: null }), [prop('protocol', { cancel: true, version: 4 }), prop('protocol', { version: 4, height: 500 }, { status: 'expired' }), prop('protocol', { version: 4, height: 500 }, { expires: now - 1 }), prop('upgrade', { codeHash: hNew })], now), null);
+    assert.equal(rootOffer(P({ version: 3, supported: 4, next: null }), [], now).protocolFirst, 4);
+    ok('protocolo: se ofrece proponer la versión siguiente solo si el software del nodo entiende una mayor que la vigente, no hay una aprobada pendiente y no hay ya una propuesta abierta para ella; y entonces las reglas esperan al protocolo');
+    // (iii) Los bytes: solo valen los que tienen exactamente el tamaño y la huella anotados.
+    const good = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const offer = { ...rootOffer(base(), [], now), codeHash: await sha256Hex(good), size: good.length };
+    const asked = [];
+    assert.deepEqual([...await releaseRootBytes(offer, async (p) => { asked.push(p); return good; }, sha256Hex)], [...good]);
+    assert.deepEqual(asked, [`/${svc}/root.zip`]); assert.equal(releaseRootPath(offer), `/${svc}/root.zip`);
+    const flipped = Uint8Array.from(good); flipped[3] ^= 1;
+    for (const [bytes, code] of [[flipped, 'mismatch'], [good.subarray(0, 9), 'mismatch'], [new Uint8Array([...good, 0]), 'mismatch'], [new Uint8Array(0), 'unavailable'], ['no son bytes', 'unavailable'], [null, 'unavailable']]) {
+      await assert.rejects(releaseRootBytes(offer, async () => bytes, sha256Hex), (e) => e.code === code, `${code}: ${bytes?.length}`);
+    }
+    await assert.rejects(releaseRootBytes(offer, async () => { throw new Error('HTTP 451'); }, sha256Hex), (e) => e.code === 'unavailable');
+    await assert.rejects(releaseRootBytes({ ...offer, size: 11 }, async () => good, sha256Hex), (e) => e.code === 'mismatch'); // la huella coincide pero el tamaño anotado no
+    ok('los bytes de las reglas solo se aceptan si su tamaño y su SHA-256 son los anotados en el estado: un byte cambiado, uno de más o de menos, o nada, y no hay nada que proponer');
   }
 
   // ══ Red de 3 nodos ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -451,7 +561,7 @@ fs.cpSync(${JSON.stringify(fs.realpathSync(path.join(REPO, 'node_modules')))}, p
     const dep = await via.call(pub, 'root', 'deploy', { codeHash: rel1.codeHash, size: rel1.zip.length }, rel1.zip.toString('base64'));
     assert.equal(dep.receipt.ok, true, dep.receipt.error);
     nodes.app = dep.receipt.result.service;
-    assert.equal((await via.call(pub, 'root', 'release', { service: nodes.app, version: V1 })).receipt.error, 'not_publisher');
+    assert.equal((await via.call(pub, 'root', 'release', { ...NOTED, service: nodes.app, version: V1 })).receipt.error, 'not_publisher');
     const r = cliTry(A, ['release', '--from', 'pub', '--node', A.url], { bin: path.join(PUB, 'bin', 'webchain.js') });
     assert.ok(r.status !== 0 && /no está autorizada a publicar/.test(r.out), r.out);
     await sleep(6500); // más de una vuelta del temporizador de cada nodo
@@ -471,8 +581,8 @@ fs.cpSync(${JSON.stringify(fs.realpathSync(path.join(REPO, 'node_modules')))}, p
     assert.deepEqual([s[2].publisher.wallet, s[2].publisher.delayHours], [pub.address, 0]);
     assert.match(cli(A, 'autoupdate', 'status'), new RegExp(`encendida[^]*${RUNNING}[^]*${pub.address}[^]*ninguna`));
     const dep = await via.call(otra, 'root', 'deploy', { codeHash: rel1.codeHash, size: rel1.zip.length }, rel1.zip.toString('base64'));
-    assert.equal((await via.call(otra, 'root', 'release', { service: dep.receipt.result.service, version: V1 })).receipt.error, 'not_publisher');
-    assert.equal((await via.call(otra, 'root', 'release', { service: nodes.app, version: V1 })).receipt.error, 'not_publisher');
+    assert.equal((await via.call(otra, 'root', 'release', { ...NOTED, service: dep.receipt.result.service, version: V1 })).receipt.error, 'not_publisher');
+    assert.equal((await via.call(otra, 'root', 'release', { ...NOTED, service: nodes.app, version: V1 })).receipt.error, 'not_publisher');
     const r = cliTry(A, ['release', '--from', 'otra', '--node', A.url], { bin: path.join(PUB, 'bin', 'webchain.js') });
     assert.ok(r.status !== 0 && /no está autorizada a publicar/.test(r.out), r.out);
     assert.equal((await status(A)).release, null);
@@ -548,7 +658,7 @@ fs.cpSync(${JSON.stringify(fs.realpathSync(path.join(REPO, 'node_modules')))}, p
 
   step('5 · Versión igual o menor: se rechaza; y publicar dos veces el mismo commit no hace nada (prueba 12)');
   {
-    for (const version of [V1, '9000.0.0', '0.1.999999']) assert.equal((await via.call(pub, 'root', 'release', { service: nodes.app, version })).receipt.error, 'version_not_newer', version);
+    for (const version of [V1, '9000.0.0', '0.1.999999']) assert.equal((await via.call(pub, 'root', 'release', { ...NOTED, service: nodes.app, version })).receipt.error, 'version_not_newer', version);
     const h = (await status(A)).height;
     const again = cliTry(A, ['release', '--from', 'pub', '--node', A.url], { bin: path.join(PUB, 'bin', 'webchain.js') });
     assert.equal(again.status, 0, again.out); assert.match(again.out, /no se publica nada/);
@@ -584,6 +694,121 @@ fs.cpSync(${JSON.stringify(fs.realpathSync(path.join(REPO, 'node_modules')))}, p
     }
     assert.ok(count(A.log, /se reintenta en/g) >= 1);
     ok(`cuando npm responde, se reintenta (con espera creciente) y se instala: A y B en la ${V2}, recordando la anterior`);
+  }
+
+  // ── Lo que trae cada versión: software, reglas y web, protocolo. Tres piezas independientes ─────────────────────
+  const release = (...extra) => cliTry(A, ['release', '--from', 'pub', '--node', A.url, ...extra], { bin: path.join(PUB, 'bin', 'webchain.js') });
+  // Lo que la página de gobierno ofrecería proponer, visto desde un nodo: las mismas funciones que usa la web.
+  const offers = async (nd) => { const [S, props] = await Promise.all([status(nd), wc.connect(nd.url).list('prop:', 'root', 500)]); const list = props.map((x) => x.value); return { S, root: rootOffer(S, list), protocol: protocolOffer(S, list) }; };
+  const installs = (nd) => count(nd.log, /instalando la versión/g);
+  const fromNode = (nd) => async (p) => { const res = await fetch(nd.url + p, { signal: AbortSignal.timeout(8000) }); if (!res.ok) throw new Error('HTTP ' + res.status); return new Uint8Array(await res.arrayBuffer()); };
+  const installed = (v, what) => until(async () => (await softwareOf(A)) === v && (await softwareOf(B)) === v, what, 120_000);
+  const founder = openWalletFile(path.join(A.dir, 'wallets', 'founder.json'), PW);
+
+  step('Un commit que solo cambia documentación o pruebas no publica versión, y ningún nodo reinicia');
+  {
+    const before = { st: await status(A), installs: [installs(A), installs(B)], pids: [lockPid(A), lockPid(B)] };
+    fs.writeFileSync(path.join(PUB, 'NOTAS.md'), '# notas\n'); fs.mkdirSync(path.join(PUB, 'test'), { recursive: true }); fs.writeFileSync(path.join(PUB, 'test', 'nueva.js'), '// una prueba\n');
+    const Vdoc = commitPub('solo documentación y pruebas');
+    assert.ok(isNewer(Vdoc, V2));
+    const out = release();
+    assert.equal(out.status, 0, out.out); assert.match(out.out, new RegExp(`El contenido de la versión ${Vdoc.replace(/\./g, '\\.')} es el mismo que el de la última publicada \\(${V2.replace(/\./g, '\\.')}\\): no se publica nada`));
+    await sleep(6500); // más de una vuelta del temporizador de cada nodo
+    s = await converged(all, 'tras un commit que no cambia nada');
+    assert.deepEqual([s[0].height, s[0].release.n, s[0].release.version], [before.st.height, before.st.release.n, V2]);
+    assert.deepEqual(s.map((x) => x.software), [V2, V2, RUNNING]);
+    assert.deepEqual([[installs(A), installs(B)], [lockPid(A), lockPid(B)]], [before.installs, before.pids]);
+    ok(`la versión subiría a ${Vdoc}, pero el contenido es el de la ${V2}: \`webchain release\` no publica nada (ni una operación), termina bien, y A y B siguen con los mismos procesos`);
+  }
+
+  step('(a) Cambia solo el software del nodo: los nodos se actualizan y no se ofrece proponer nada');
+  let Va;
+  {
+    fs.appendFileSync(path.join(PUB, 'src', 'version.js'), '\n// solo cambia el programa\n');
+    Va = commitPub('cambia solo el software');
+    const rela = buildRelease(PUB);
+    const out = release();
+    assert.equal(out.status, 0, out.out); assert.match(out.out, new RegExp(`Versión ${Va.replace(/\./g, '\\.')} publicada[^]*Reglas y web de esta versión: huella ${rela.root.codeHash}\\. Son las vigentes en la red`));
+    await installed(Va, 'A y B instalan la versión que solo cambia el software');
+    s = await converged(all, 'solo software');
+    assert.deepEqual([s[0].release.tree, s[0].release.root, s[0].root.codeHash], [rela.tree, { codeHash: rela.root.codeHash, size: rela.root.size }, rela.root.codeHash]);
+    for (const nd of all) { const o = await offers(nd); assert.deepEqual([o.root, o.protocol], [null, null], nd.name); }
+    assert.match(cli(A, 'autoupdate', 'status'), new RegExp(`Reglas y web publicadas con esa versión: huella ${rela.root.codeHash} · son las vigentes`));
+    ok(`${Va}: \`release\` anota la huella del contenido y la de reglas y web; es la vigente, así que en ningún nodo se ofrece proponer reglas ni protocolo`);
+  }
+
+  step('(b) Cambia solo reglas y web: se ofrece proponerlas (y nada más); tras dos publicaciones, la última');
+  let relc, Vc;
+  {
+    fs.writeFileSync(path.join(PUB, 'root', 'nota-b.txt'), 'reglas y web B\n');
+    const Vb = commitPub('cambian las reglas y la web (B)'), relb = buildRelease(PUB);
+    let out = release();
+    assert.equal(out.status, 0, out.out); assert.match(out.out, new RegExp(`huella ${relb.root.codeHash}\\. Son distintas de las vigentes[^]*no las propone`));
+    await installed(Vb, 'A y B instalan la versión con reglas nuevas (el zip cambia)');
+    s = await converged(all, 'reglas B publicadas');
+    assert.equal(relb.root.codeHash, sha256(zipDir(path.join(PUB, 'root')))); // la que daría `webchain propose upgrade root` en ese commit
+    assert.notEqual(s[0].root.codeHash, relb.root.codeHash); // publicar no las ha aplicado
+    for (const nd of all) {
+      const o = await offers(nd);
+      assert.deepEqual([o.root, o.protocol], [{ codeHash: relb.root.codeHash, size: relb.root.size, service: nodes.app, version: Vb, protocolFirst: null }, null], nd.name);
+      const served = await fromNode(nd)(releaseRootPath(o.root));
+      assert.deepEqual([served.length, await sha256Hex(served)], [relb.root.size, relb.root.codeHash], nd.name);
+    }
+    assert.match(cli(A, 'autoupdate', 'status'), /Reglas y web publicadas con esa versión[^\n]*distintas de las vigentes/);
+    assert.equal((await via.list('prop:', 'root', 500)).filter((x) => x.value.status === 'open').length, 0);
+    ok(`${Vb}: los nodos se actualizan (el zip cambia), nadie ha propuesto nada, y los tres ofrecen proponer esas reglas y solo eso; cada nodo sirve \`root.zip\` con la huella anotada (${relb.root.codeHash.slice(0, 12)}…)`);
+
+    // Otra publicación (C) sin haber aplicado B: solo cuenta la última.
+    fs.writeFileSync(path.join(PUB, 'root', 'nota-c.txt'), 'reglas y web C\n');
+    Vc = commitPub('cambian otra vez (C)'); relc = buildRelease(PUB);
+    out = release();
+    assert.equal(out.status, 0, out.out);
+    await installed(Vc, 'A y B instalan la versión C');
+    s = await converged(all, 'reglas C publicadas');
+    const offer = (await offers(A)).root;
+    assert.deepEqual([offer.codeHash, offer.version], [relc.root.codeHash, Vc]); assert.notEqual(offer.codeHash, relb.root.codeHash);
+    ok(`publicadas B y después C sin aplicar B: se ofrece C (${relc.root.codeHash.slice(0, 12)}…), nunca B`);
+
+    // Lo que hace el botón, con su misma función. Si lo servido no es lo anotado (aquí, el zip de B), se niega.
+    await assert.rejects(releaseRootBytes(offer, async () => new Uint8Array(relb.root.zip), sha256Hex), (e) => e.code === 'mismatch');
+    await assert.rejects(releaseRootBytes({ ...offer, service: 's' + '0'.repeat(24) }, fromNode(A), sha256Hex), (e) => e.code === 'mismatch' || e.code === 'unavailable');
+    const bytes = await releaseRootBytes(offer, fromNode(B), sha256Hex);
+    const ask = (w) => via.call(w, 'root', 'propose', { kind: 'upgrade', data: { codeHash: offer.codeHash, size: offer.size } }, wc.toBase64(bytes));
+    // Sin stake no se propone, ni siquiera siendo la cartera publicadora y con los bytes buenos.
+    for (const w of [pub, otra]) assert.equal((await ask(w)).receipt.error, 'not_staker');
+    assert.notEqual((await status(A)).root.codeHash, relc.root.codeHash);
+    const done = await ask(founder); // el fundador tiene todo el stake: al proponer, aprueba
+    assert.deepEqual([done.receipt.ok, done.receipt.result.status], [true, 'passed'], done.receipt.error);
+    s = await converged(all, 'reglas C aplicadas');
+    assert.ok(s.every((x) => x.root.codeHash === relc.root.codeHash));
+    for (const nd of all) {
+      const page = await fetch(`${nd.url}/nota-c.txt`);
+      assert.deepEqual([page.status, await page.text(), page.headers.get('x-webchain-code')], [200, 'reglas y web C\n', relc.root.codeHash], nd.name);
+      const o = await offers(nd); assert.deepEqual([o.root, o.protocol], [null, null], nd.name);
+    }
+    await signedByAll('con las reglas nuevas');
+    ok('con la función del botón: un zip que no es el anotado se rechaza; sin stake no se propone (ni la publicadora); una wallet con stake lo propone, se aprueba, y las reglas y la web nuevas rigen en los tres nodos, que dejan de ofrecerlo');
+  }
+
+  step('(c) Cambia solo el protocolo que entiende el software: tras actualizarse, se ofrece proponer el paso (y nada más)');
+  {
+    const paramsJs = path.join(PUB, 'src', 'params.js'), src = fs.readFileSync(paramsJs, 'utf8');
+    assert.equal(src.split(`PROTOCOL: ${K.PROTOCOL},`).length, 2);
+    fs.writeFileSync(paramsJs, src.replace(`PROTOCOL: ${K.PROTOCOL},`, `PROTOCOL: ${K.PROTOCOL + 1},`));
+    const Vp = commitPub('el software entiende un protocolo más'), relp = buildRelease(PUB);
+    assert.equal(relp.root.codeHash, relc.root.codeHash);
+    for (const nd of all) assert.equal((await offers(nd)).protocol, null, nd.name); // antes de publicarla, nadie lo ofrece
+    const out = release();
+    assert.equal(out.status, 0, out.out); assert.match(out.out, /Son las vigentes en la red/);
+    assert.equal((await offers(A)).protocol, null); // publicada pero aún sin instalar: el nodo todavía no lo entiende
+    await installed(Vp, 'A y B instalan la versión que entiende el protocolo nuevo');
+    s = await converged(all, 'protocolo nuevo entendido');
+    for (const nd of [A, B]) { const o = await offers(nd); assert.deepEqual([o.root, o.protocol], [null, { version: K.PROTOCOL + 1, supported: K.PROTOCOL + 1, current: K.PROTOCOL }], nd.name); }
+    const oc = await offers(C); // C no se actualiza solo: su software no entiende el nuevo, y no lo ofrece
+    assert.deepEqual([oc.root, oc.protocol, oc.S.protocol.supported, oc.S.protocol.version], [null, null, K.PROTOCOL, K.PROTOCOL]);
+    await signedByAll('con software que entiende un protocolo más');
+    ok(`los nodos actualizados entienden el protocolo ${K.PROTOCOL + 1} y la red usa el ${K.PROTOCOL}: ofrecen proponer el paso, y no reglas; el nodo sin actualizar no ofrece nada; la red sigue con los tres`);
+    V2 = Vp; rel2 = relp; // la versión buena en marcha, para lo que sigue
   }
 
   step('8 · Vuelta atrás: una versión que no arranca');
@@ -634,7 +859,7 @@ fs.cpSync(${JSON.stringify(fs.realpathSync(path.join(REPO, 'node_modules')))}, p
     ok(`con plazo de 1 hora, la ${V4} publicada no se instala antes de tiempo (la hora es la de los bloques)`);
     assert.match(cli(A, 'propose', 'publisher', 'none'), /aprobada/);
     await until(() => [A, B].every((nd) => /no se instala: quien la publicó no es hoy la cartera autorizada/.test(nd.log)), 'A y B dan la versión por cancelada');
-    assert.equal((await via.call(pub, 'root', 'release', { service: nodes.app, version: '9000.0.99' })).receipt.error, 'not_publisher');
+    assert.equal((await via.call(pub, 'root', 'release', { ...NOTED, service: nodes.app, version: '9000.0.99' })).receipt.error, 'not_publisher');
     await sleep(6500);
     s = await converged(all, 'autorización retirada');
     assert.equal(s[0].publisher, null); assert.deepEqual(s.map((x) => x.software), [V2, V2, RUNNING]);

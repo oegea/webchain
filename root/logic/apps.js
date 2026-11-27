@@ -40,7 +40,7 @@ export function store_create({ services }) {
 }
 
 // ── Versiones del software del nodo (docs/adr/0047) ─────────────────────────
-//   release   { codeHash, size, version, by, service, time, n }     la última versión publicada
+//   release   { codeHash, size, version, by, service, time, n, tree, root: { codeHash, size } }   la última publicada
 //
 // Una versión es un zip que ya está en el registro (una app de la cartera publicadora, publicada con `deploy`: el
 // núcleo comprobó su huella y su tamaño) más esta operación, que lo señala. Solo la firma la cartera que el stake ha
@@ -50,13 +50,21 @@ export function store_create({ services }) {
 // La versión es `mayor.menor.N`, tres números sin ceros a la izquierda (una sola forma de escribir cada versión:
 // el nodo compara este texto con el que dice el programa instalado), y tiene que ser ESTRICTAMENTE mayor que la
 // anterior, comparando número a número: las reglas no dejan volver atrás.
+//
+// Con la versión se anotan dos huellas más, que la cartera declara y las reglas solo comprueban de forma (no pueden
+// leer el zip): `tree`, la del contenido del software sin el sello de versión (para no volver a publicar lo que no
+// ha cambiado), y `root`, la del zip de reglas y web de ese commit, que viaja dentro del zip de la versión como
+// `root.zip`. Anotarla NO propone ni aplica nada: quien tiene stake puede proponer ese zip, como cualquier `upgrade`,
+// y quien lo proponga comprueba antes que los bytes tienen esa huella (el núcleo lo vuelve a comprobar con la suya).
+// Una versión anotada antes de existir estos campos no los tiene: quien la lee debe contar con ello.
+const HEX64 = /^[0-9a-f]{64}$/;
 const SOFT_VERSION = /^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,8})$/;
 function versionAfter(a, b) {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
   return false;
 }
-export function release({ service, version }) {
+export function release({ service, version, tree, root }) {
   const pub = db.get('publisher');
   if (!pub || pub.wallet !== ctx.sender) fail('not_publisher');
   if (!/^s[0-9a-f]{24}$/.test(service)) fail('bad_release');
@@ -64,9 +72,13 @@ export function release({ service, version }) {
   if (!svc || svc.owner !== ctx.sender) fail('not_app_owner');
   if (svc.erased) fail('erased');
   if (!SOFT_VERSION.test(version)) fail('bad_version');
+  // Ni un campo de más, ni un tipo distinto: lo que queda anotado es lo que después se compara con unos bytes.
+  if (typeof tree !== 'string' || !HEX64.test(tree)) fail('bad_release_content');
+  if (!root || typeof root !== 'object' || Array.isArray(root) || Object.keys(root).length !== 2 || typeof root.codeHash !== 'string' || !HEX64.test(root.codeHash)
+    || !Number.isSafeInteger(root.size) || root.size < 1 || root.size > params().maxZipKb * 1024) fail('bad_release_content');
   const prev = db.get('release');
   if (prev && !versionAfter(version, prev.version)) fail('version_not_newer', { current: prev.version });
   const n = (prev ? prev.n : 0) + 1;
-  db.set('release', { codeHash: svc.codeHash, size: svc.size, version, by: ctx.sender, service, time: ctx.time, n });
-  return { version, codeHash: svc.codeHash, service, n };
+  db.set('release', { codeHash: svc.codeHash, size: svc.size, version, by: ctx.sender, service, time: ctx.time, n, tree, root: { codeHash: root.codeHash, size: root.size } });
+  return { version, codeHash: svc.codeHash, service, n, tree, root: { codeHash: root.codeHash, size: root.size } };
 }

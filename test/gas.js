@@ -130,8 +130,8 @@ for (let part = 1; part <= 8; part++) must(call(node, 'statement', { text: 'Decl
 must(call(node, 'statement', { text: null }), 'statement');
 // La cartera publicadora del software señala una versión: la propuesta que la autoriza y la operación `release`.
 must(call(founder, 'propose', { kind: 'publisher', data: { wallet: ana.address, delayHours: 720 } }), 'propose');
-must(call(ana, 'release', { service: app.service, version: '9999.9999.999999998' }), 'release');
-must(call(ana, 'release', { service: app.service, version: '9999.9999.999999999' }), 'release');
+must(call(ana, 'release', { tree: 'f'.repeat(64), root: { codeHash: 'e'.repeat(64), size: 10_240 * 1024 }, service: app.service, version: '9999.9999.999999998' }), 'release');
+must(call(ana, 'release', { tree: 'f'.repeat(64), root: { codeHash: 'e'.repeat(64), size: 10_240 * 1024 }, service: app.service, version: '9999.9999.999999999' }), 'release');
 const allParams = Object.fromEntries(Object.entries(k.params()).filter(([key]) => !['minStake', 'maxValidators'].includes(key)));
 must(call(founder, 'propose', { kind: 'params', data: allParams }), 'propose'); // todos los ajustes a la vez, y se aplica
 must(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
