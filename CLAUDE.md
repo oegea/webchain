@@ -58,6 +58,7 @@ Patrones que ya han fallado aquí y no se repiten:
 | Consenso | `src/consensus.js` |
 | Nodo: HTTP, red entre nodos, sincronización, índices | `src/node.js` |
 | Libro y zips en disco | `src/book.js`, `src/blobs.js` |
+| Versión del software, actualización automática, lanzador (`webchain start`) y empaquetado de versiones | `src/version.js`, `src/update.js`, `src/launcher.js`, `src/release.js`, `.github/workflows/publish.yml` |
 | Firma, huellas, lectura de JSON externo | `src/crypto.js` |
 | Operar el nodo: claves cifradas, escritura de una vez, canal de control (parar sin matar por PID) | `src/keystore.js`, `src/files.js`, `src/control.js` |
 | Ledger: app del aparato; en la web, protocolo, USB, instalador y asistente | `ledger/`; `root/ledger*.js`, `root/secp256k1.js` |

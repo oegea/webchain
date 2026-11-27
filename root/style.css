@@ -743,6 +743,8 @@ dialog.hwwide { width: min(680px, calc(100vw - 28px)); }
 .hwsteps i .i { width: 15px; height: 15px; }
 .hwsteps li.on i { border-color: var(--accent); color: var(--accent); }
 .hwsteps li.done i { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+/* El paso hecho lleva la clase «done», la misma que el dibujo final de «listo» (.done svg, en verde): aquí la marca va del color del texto del círculo. */
+.hwsteps li.done i svg { stroke: currentColor; stroke-width: 2.4; }
 .hwsteps li.on span { color: var(--fg); font-weight: 600; }
 .hwsteps span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .hwpane { min-height: 220px; }

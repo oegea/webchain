@@ -241,24 +241,109 @@ Use either systemd or `--detach` for a given directory, not both: only one proce
 
 ### Updating a node
 
+By default a node updates **by itself** (next section). To update it by hand:
+
 ```sh
-git pull && npm install
+git pull && npm ci
 webchain restart                 # or: sudo systemctl restart webchain
 ```
 
 Update one node at a time so the network keeps running. Whether the release also needs a vote is explained in
-[Upgrading to a new version](#upgrading-to-a-new-version).
+[Upgrading to a new version](#upgrading-to-a-new-version). Use a full clone, not a shallow one (`--depth`): the
+version of a git checkout is `major.minor` from `package.json` plus the number of commits, and a shallow clone
+counts too few.
+
+### Automatic updates
+
+The node software (kernel, consensus, networking) can update itself **from the network's own ledger**, not from
+GitHub. The decision and its risks are in
+[docs/adr/0047](docs/adr/0047-actualizacion-automatica-del-software.md). In short:
+
+- **The stake authorises one publishing wallet; it does not vote each version.** A governance proposal, approved
+  by more than 2/3 like any rule change, names the wallet and how many hours nodes wait before installing:
+
+  ```sh
+  webchain propose publisher <wallet> [--delay-hours N]    # N from 0 to 720; 0 if omitted
+  webchain propose publisher none                          # withdraw the authorisation
+  ```
+
+  It can also be proposed from the web (Network → Governance), and signed with a Ledger. With no authorised wallet
+  there are no automatic updates: nobody can publish. The publishing wallet needs no stake, only balance to pay
+  for what it publishes.
+- **A version is a zip in the ledger plus one operation that points at it.** The publishing wallet runs
+  `webchain release` from a git checkout: it packs the commit (the program, `package.json` stamped with the
+  version, and `package-lock.json`; no dependencies, tests, docs or Ledger app), publishes it as an app of its own
+  and signs `release`. The version is `major.minor.N`, where `N` is the number of commits: nobody numbers versions
+  by hand, and the rules only accept a version strictly higher than the last one.
+- **Each node decides for itself.** A node with the setting on installs a version when, according to the state it
+  has validated itself: there is a release; whoever signed it is *still* the authorised wallet; it is higher than
+  the version the node runs; the delay has passed (measured with block times); and the node has not marked it as
+  failed.
+
+  ```sh
+  webchain autoupdate status     # the setting, the running version, the authorised wallet, the latest release
+  webchain autoupdate off        # this node is updated by hand from now on (no restart needed)
+  webchain autoupdate on
+  ```
+
+  `init` and `join` leave it **on**. `/_/api/status` shows `software` (the version that node runs).
+- **Installing never touches the running program or your checkout.** Each version goes to its own folder,
+  `<dir>/software/<fingerprint>/`: the zip is read from the node's own store and checked against the fingerprint in
+  the state, unpacked (any path leaving the folder is refused), given its dependencies (copied from the running
+  version when `package-lock.json` is identical; otherwise `npm ci --omit=dev --ignore-scripts`, which needs `npm`
+  and the package registry), and asked for its `--version`. Only then is it noted as current and the node
+  restarts, after a random wait so that not all nodes restart at once. The current version and the previous one
+  are kept; older ones are deleted.
+- **`webchain start` is a small launcher**, not the node. It starts the newest of *the installed version* and
+  *the program it was launched from* as a child process, hands it the password through a pipe, and starts it again
+  when it asks to (new version installed, or a branch repair). **Rollback:** if an installed version dies three
+  times in a row within a minute of starting, the launcher marks it as failed (`<dir>/software/bad.json`), goes
+  back to the previous one and carries on; that node will not install it again. The launcher itself is the one
+  piece that only changes when you update by hand. It is still not a supervisor: use systemd as above (the unit
+  does not change).
+
+**Publishing on every push.** `.github/workflows/publish.yml` publishes each change to `main` as a version. It
+needs two repository settings, and does nothing (successfully) if either is missing, so forks do not publish:
+
+| Setting | Kind | What |
+| --- | --- | --- |
+| `MAINNET_ENTRY_POINT` | Actions variable | URL of a node of the network |
+| `PUBLISH_WALLET_PRIVATE_KEY` | Actions secret | Private key of the authorised publishing wallet |
+
+To do the same from any other machine: `WEBCHAIN_IMPORT_KEY=… webchain wallet import <alias>` (the key is read
+from that variable or from standard input, never from an argument) and `webchain release --from <alias> --node <url>`.
+
+**What this means — read it before leaving it on.**
+
+- **Whoever controls the publishing wallet runs code on every node that updates itself**, with the permissions of
+  the user running the node, and can therefore read that node's key. Until now 2/3 of the stake could break the
+  network but could not run anything on an operator's machine. It is the greatest power in the project and it
+  fits in a secret of an external service.
+- **Everything that reaches `main` runs on those nodes within minutes**, with no review in between: one version
+  per push, and a delay of **0 by default**. A mistake, or a malicious change that reaches that branch, is a
+  version. Withdrawing the authorisation does not undo what is already installed; with a delay greater than
+  zero, withdrawing it in time cancels a version.
+- Dependencies do not travel in the zip: their content is pinned by hash, but installing them needs the external
+  package registry.
+- All nodes run the same version at once. Rollback covers "does not start"; it does not cover "starts and
+  misbehaves".
+
+What the software cannot enforce and you should do: **run the node as a dedicated system user**; keep the
+publishing key only where versions are published; set a delay as soon as there are more operators than the
+author; and turn automatic updates off on any node whose operator would rather review each version.
 
 ### Command summary
 
 | | |
 | --- | --- |
 | `webchain init` · `webchain join <node-url>` | Create a network · join an existing one |
-| `webchain start [--detach]` · `stop` · `restart` · `logs` | Run the node |
+| `webchain start [--detach]` · `stop` · `restart` · `logs` | Run the node (`start` is the launcher) |
+| `webchain autoupdate on\|off\|status` · `webchain --version` | Automatic updates on this node · the program's version |
+| `webchain release [--service <id>]` | Publish this checkout's commit as a software version (authorised wallet only) |
 | `webchain status` · `webchain proposals` | Look at the network |
 | `webchain https <name> [more names…] [--proxy]` | The node's own names and HTTPS |
 | `webchain password` | Change the password of this directory's keys |
-| `webchain wallet list` · `new <alias>` · `export <alias\|node>` | Wallets kept in this directory |
+| `webchain wallet list` · `new <alias>` · `import <alias>` · `export <alias\|node>` | Wallets kept in this directory |
 | `webchain transfer` · `stake` · `unstake` · `withdraw` · `restake` · `claim` | Tokens and stake |
 | `webchain grant` · `grant-accept` · `grant-decline` · `grant-cancel` · `unlock` | Transfers with a restriction |
 | `webchain propose …` · `webchain vote <id> yes\|no` | Governance |
@@ -410,16 +495,19 @@ There are three different things that can change, and the order matters.
 
 | What | Where it lives | How it changes |
 | --- | --- | --- |
-| **Node software** | Each machine | Each operator updates and restarts. |
+| **Node software** | Each machine | Nodes with [automatic updates](#automatic-updates) install what the authorised wallet publishes; the rest are updated by hand and restarted. |
 | **Protocol version** (kernel rules: what makes a block valid) | Agreed on-chain | Stakers vote the block from which the new version applies. |
 | **Network rules and web** (the *root* service) | On-chain | Stakers vote the new package. |
 
 ### Step 1 — Update the software on every node
 
+Nodes with [automatic updates](#automatic-updates) on do this by themselves once the version is published (after
+the delay the stake has set, each at a slightly different moment). By hand:
+
 ```sh
-git pull && npm install
+git pull && npm ci
 # restart the node (one node at a time, so the network keeps running)
-webchain start
+webchain restart
 ```
 
 New software always understands the older protocol versions, so updated and non-updated nodes keep working
@@ -474,9 +562,10 @@ Ledger's official tool for a terminal. The network never asks you to run a scrip
 Read this first:
 
 - **The app is not official and has not been reviewed by Ledger.** It is installed by sideloading, and the device
-  warns about it. It has been tested on Ledger's emulator and against a simulated device, **not yet on a physical
-  one**. The web installer in particular has only talked to a model of the device (the same model Ledger's official
-  loader was checked against).
+  warns about it. It is tested on Ledger's emulator and against a simulated device, and it has been used on **one
+  physical Nano S Plus**: installed with the button from the web (no developer mode needed), an account added and a
+  transfer signed and accepted by the network. The less common paths (text shown simplified, rejecting on the
+  device, removing the app, the terminal alternative) and other firmware versions have not been tried on hardware.
 - **Compare the identifier.** The device shows the app's identifier before installing. The assistant shows the one
   it expects, and it is also published in [`ledger/README.md`](ledger/README.md): compare it there if you do not
   want to rely on the node you are connected to.
@@ -496,7 +585,7 @@ The device app, its protocol and how to build and install it by hand are in [`le
 ## Tests
 
 ```sh
-npm test            # unit, Ledger installer, operator commands, rules, worst-case compute, languages and a real 4-node network
+npm test            # unit, Ledger installer, operator commands, rules, worst-case compute, languages, automatic updates and a real 4-node network
 npm run test:web    # the web interface in a real browser (do not run both at once)
 ```
 
@@ -524,6 +613,7 @@ small network whose tokens have no monetary value, not for real money yet.
 | App sandbox and its host thread | `src/vm.js`, `src/vmhost.js`, `src/vmworker.js` |
 | Consensus | `src/consensus.js` |
 | Node: HTTP, peer network, sync | `src/node.js` |
+| Software version, self-update, launcher, release packaging | `src/version.js`, `src/update.js`, `src/launcher.js`, `src/release.js` |
 | Network rules (root service) | `root/logic/` |
 | Web interface and translations | `root/`, `root/i18n/` |
 | CLI | `bin/webchain.js` |

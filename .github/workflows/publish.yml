@@ -1,0 +1,74 @@
+# Publica en la red, como versión del software del nodo, cada cambio que entra en la rama principal
+# (docs/adr/0047-actualizacion-automatica-del-software.md).
+#
+# Solo publica si el repositorio tiene los dos ajustes:
+#   · variable  MAINNET_ENTRY_POINT          la dirección de un nodo de la red (p. ej. https://nodo.ejemplo.org)
+#   · secreto   PUBLISH_WALLET_PRIVATE_KEY   la clave privada de la cartera que el stake ha autorizado a publicar
+# Si falta cualquiera de los dos (un fork, un repositorio sin configurar), avisa y termina bien: ni publica ni falla.
+#
+# La clave y la contraseña con que se guarda no pasan nunca por un argumento ni se escriben en el registro: la clave
+# llega por el entorno, desde el secreto, y la contraseña se genera al azar en el propio trabajo.
+name: Publicar versión
+
+on:
+  push:
+    branches: [main]
+
+# Dos publicaciones a la vez se pisarían (la misma cartera, el mismo contador de operaciones): van de una en una.
+concurrency:
+  group: publicar-version
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Un secreto no se puede consultar en el `if:` de un trabajo: se lee aquí, en el entorno de un paso, y lo que
+      # sale de este paso es solo «sí» o «no».
+      - name: ¿Está configurada la publicación?
+        id: ajustes
+        env:
+          ENTRY_POINT: ${{ vars.MAINNET_ENTRY_POINT }}
+          WALLET_KEY: ${{ secrets.PUBLISH_WALLET_PRIVATE_KEY }}
+        run: |
+          if [ -z "$ENTRY_POINT" ] || [ -z "$WALLET_KEY" ]; then
+            echo "::notice::Falta la variable MAINNET_ENTRY_POINT o el secreto PUBLISH_WALLET_PRIVATE_KEY: no se publica ninguna versión."
+            echo "publicar=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "publicar=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Código, con todo su historial (la versión es el número de commits)
+        if: steps.ajustes.outputs.publicar == 'si'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Node 22
+        if: steps.ajustes.outputs.publicar == 'si'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dependencias (las que fija package-lock.json, sin guiones de instalación)
+        if: steps.ajustes.outputs.publicar == 'si'
+        run: npm ci --omit=dev --ignore-scripts
+
+      - name: Publicar la versión
+        if: steps.ajustes.outputs.publicar == 'si'
+        env:
+          MAINNET_ENTRY_POINT: ${{ vars.MAINNET_ENTRY_POINT }}
+          WEBCHAIN_IMPORT_KEY: ${{ secrets.PUBLISH_WALLET_PRIVATE_KEY }}
+        run: |
+          set -eu
+          WEBCHAIN_PASSWORD="$(openssl rand -hex 32)"
+          export WEBCHAIN_PASSWORD
+          dir="$RUNNER_TEMP/webchain-publicar"
+          node bin/webchain.js wallet import publicadora --dir "$dir"
+          unset WEBCHAIN_IMPORT_KEY
+          node bin/webchain.js release --node "$MAINNET_ENTRY_POINT" --from publicadora --dir "$dir"

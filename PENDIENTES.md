@@ -14,21 +14,69 @@ la multa se aplique al fondo del nodo sin recorrer a quienes aportaron. Toca el 
 solo, con su ADR, sus pruebas y su propia ronda de ataque, y se despliega por versión de protocolo con migración,
 sin recrear la red. Mientras tanto, quien funda la red decide a quién da tokens, y eso limita el abuso.
 
+## Actualización automática del software (ADR 0047) — lo que falta
+
+Hecho: propuesta `publisher`, operación `release`, instalación en `<dir>/software/<huella>/`, lanzador con vuelta
+atrás, `webchain release`, la acción de publicación y la web (`test/actualizacion.js`). **No ha pasado su ronda de
+ataque**: es la pieza más sensible del proyecto y la necesita antes de usarse en una red con más operadores que el
+autor (regla 5 de `CLAUDE.md`). Los riesgos que el autor asume están en el ADR; esto es lo detectado además:
+
+- **La vuelta atrás solo cubre «no arranca».** Tres muertes seguidas en el primer minuto. Una versión que arranca y
+  se comporta mal, o que muere pasado el minuto, no vuelve atrás: el lanzador termina con su código y, con systemd,
+  se relanza la misma una y otra vez. *Fondo:* que el nodo le diga al lanzador «estoy sano» (he cargado el libro,
+  sigo a la red) y que la falta de esa señal cuente como fallo.
+- **La comprobación mínima no carga el nodo.** `--version` no ejecuta `src/node.js`: una versión con un error ahí
+  pasa la comprobación, tumba el nodo unos segundos (tres intentos) y la para la vuelta atrás (probado). *Fondo:*
+  una orden de autocomprobación que cargue el núcleo y reejecute el último bloque sin tocar el directorio.
+- **«Muere al arrancar» se atribuye a la versión comparándola con la anterior.** Si la anterior arranca, la nueva
+  queda marcada; si tampoco arranca, se retira la marca (probado). Queda un caso: un fallo del entorno que dure
+  justo lo que tardan los tres intentos de la nueva y desaparezca antes de probar la anterior marca una versión
+  buena. Se arregla a mano quitando su huella de `<dir>/software/bad.json`; no hay orden de la CLI para eso.
+- **`stop` no ve al lanzador.** Entre dos arranques (un segundo), o mientras reintenta una versión que no arranca,
+  no hay nodo que atienda el canal: `stop` dice «no hay ningún nodo» y el lanzador sigue y arranca otro. *Fondo:* que
+  el canal de control sea del lanzador, o que el lanzador tome él el directorio.
+- **Un lanzador muerto deja al nodo huérfano.** Si al lanzador lo matan (SIGKILL), el nodo sigue: instala la versión
+  nueva pero no se reinicia (lo dice en el registro); hay que hacer `webchain restart`.
+- **`start --detach` da por arrancado un nodo que solo ha tomado el directorio** (ya era así): si después no puede
+  abrir su puerto, ya se dijo «en marcha». *Fondo:* que el nodo avise por el mismo canal cuando ya atiende.
+- **`config.json` lo escriben el nodo (sus pares) y la CLI (los ajustes del operador), los dos leyendo y
+  reescribiendo.** El nodo ya no reescribe su copia de memoria (pisaba `autoupdate off`), pero entre leer y escribir
+  queda una ventana mínima en la que un cambio de la CLI puede perderse. `webchain autoupdate status` enseña lo que
+  hay. *Fondo:* pares y ajustes en ficheros distintos, cada uno con un solo escritor.
+- **Dependencias reutilizadas por comparación del fichero que las fija.** Si el `package-lock.json` es idéntico se
+  copia el `node_modules` de la versión en marcha, dando por hecho que corresponde a ese fichero. En una copia de
+  git instalada con `pnpm` (el repositorio tiene también `pnpm-lock.yaml`) nadie lo garantiza. *Fondo:* un solo
+  gestor y un solo fichero de dependencias en el repositorio.
+- **El camino de `npm ci` de verdad no está en la batería** (necesita Internet): ahí hay un `npm` falso. Se probó a
+  mano una vez (`npm ci --omit=dev --ignore-scripts` con el `package.json` sellado: instala, arranca y produce
+  bloques).
+- **La acción de GitHub (`.github/workflows/publish.yml`) no se ha ejecutado nunca**: está revisada, no probada.
+- **La web nueva (proponer `publisher`, bloque «Software de los nodos») no tiene prueba en navegador** en
+  `test/browser.js`. La forma de la operación sí está en `test/ledger-tabla.js`; no se ha firmado con un aparato.
+- **La versión de una copia de git depende de su historial.** Un clon superficial (`--depth`) cuenta menos commits y
+  parece más antiguo; una rama con más commits que la principal parece más nueva y no se actualiza sola.
+- **El plazo corre con la hora de los bloques**: en una red en reposo (sin operaciones no hay bloques) no avanza.
+- **Las órdenes de la CLI son las del programa instalado a mano**, aunque el nodo ejecute una versión más nueva
+  instalada sola: una orden nueva de esa versión no está en la CLI hasta actualizar a mano.
+- **Las redes ya creadas** no tienen `publisher` ni `release` hasta aprobar un `propose upgrade root` con estas reglas.
+- `bad.json` solo crece (una huella por versión fallida).
+
 ## Ledger (app no oficial para Nano S Plus) — lo que falta
 
 Hecho: la app del dispositivo (`ledger/`), el tipo de wallet «Ledger» en la web, la firma en el aparato, el asistente
 de seis pasos y **la instalación desde la propia web con un botón** (WebHID; `root/ledger-loader.js`). Pasó la ronda
-15 (`docs/seguridad-lecciones.md`). Probado en el emulador oficial, con un aparato simulado y con un panel simulado
-al que también se conecta la herramienta oficial de Ledger.
+15 (`docs/seguridad-lecciones.md`). Probado en el emulador oficial, con un aparato simulado, con un panel simulado
+al que también se conecta la herramienta oficial de Ledger, y en un aparato físico (abajo).
 
-- **Nada se ha ejecutado en un aparato físico.** Es lo primero. Qué hay que mirar al probarlo:
-  - si el instalador de la web llega al final, y en qué momento exacto pregunta el aparato cada cosa (la web anuncia
-    «permitir instalador» al enviar el certificado y «confirma la app / PIN» cuando una orden tarda más de 1,5 s);
-  - si el firmware del aparato es el del nivel de API con que se compiló la app (si no: error `511F`). Hoy se publica
-    **una sola compilación**; hará falta una por firmware en uso y que la web elija (`E0 01` da el firmware);
-  - si la orden de abrir la app (`E0 D8`) pregunta en el aparato; si no, el usuario la abre a mano (la web lo dice);
-  - si el navegador vuelve a pedir permiso cuando el aparato cambia de app;
-  - que el Nano S Plus real da las mismas direcciones que el emulador para la misma frase.
+- **Probado en un Nano S Plus físico (el del autor, 27-11-2026, app 0.1.3, red local):** instalación con el botón
+  de la web, sin modo desarrollador; alta de la cuenta; una transferencia firmada y aceptada. Sin apuntar: versión de
+  firmware. **Sin probar aún en hardware:**
+  - texto con tildes (pantalla «Simplified»), rechazar en el aparato, firma a ciegas de una app de terceros;
+  - quitar la app y reinstalarla; instalar encima de una versión anterior;
+  - otro firmware que el de ese aparato (si no es el del nivel de API de la compilación: error `511F`; hoy se publica
+    **una sola compilación** y hará falta una por firmware en uso);
+  - la alternativa por terminal;
+  - que el aparato real y el emulador dan las mismas direcciones para la misma frase.
 - El instalador **no comprueba que el aparato sea un Ledger auténtico** (la herramienta oficial tampoco). Se podría
   verificar el certificado del aparato contra la clave pública de Ledger; no se ha hecho por no poder probarlo.
 - La alternativa por terminal para Windows no se ha ejecutado nunca.

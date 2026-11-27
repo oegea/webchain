@@ -663,6 +663,13 @@ Governance (Änderungen beschließen die Staker, mit mehr als 2/3 des Stakes)
   webchain propose params '<json>'  |  token <name> <symbol>  |  upgrade <ordner|zip>
   webchain vote <nr> yes|no         ·   webchain proposals
 
+Knoten-Software (aktualisiert sich selbst, aus dem Netz)
+  webchain autoupdate on|off|status                            Schaltet die automatische Aktualisierung auf diesem Knoten ein oder aus
+  webchain propose publisher <wallet|none> [--delay-hours N]   Schlägt das Wallet vor, das Versionen veröffentlicht (oder keines)
+  webchain wallet import <alias>                               Speichert einen privaten Schlüssel (aus WEBCHAIN_IMPORT_KEY oder der Standardeingabe)
+  webchain release [--service <id>]                            Veröffentlicht den Commit dieser Git-Arbeitskopie als Version
+  webchain --version                                           Version dieses Programms
+
 Kontobuch
   webchain ledger [alias|adresse|mint|burn]     Token-Bewegungen
 
@@ -2153,4 +2160,59 @@ Alles außer dem Starten von Knoten geht auch über die Website des Knotens.`,
   'hw.help.trouble.4': 'Bei jedem Ledger-Konto auf der Seite "Deine Wallets" gibt es die Schaltfläche "Meinen Ledger prüfen", die dir sagt, was fehlt.',
   'hw.help.remove': 'Die App entfernen',
   'hw.help.remove.1': 'Führe diesen Befehl in einem Terminal aus, während der Ledger entsperrt auf seinem Startbildschirm ist, und bestätige auf dem Gerät. Das Entfernen der App löscht keinen Schlüssel.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'dieses Wallet darf keine Software-Versionen veröffentlichen (der Stake erlaubt es per Vorschlag)',
+  'err.bad_publisher': 'gib das veröffentlichende Wallet (oder keines) und eine Frist von 0 bis 720 Stunden an, sonst nichts',
+  'err.bad_release': 'gib die App an, die die Version enthält (ihre Kennung, s…)',
+  'err.bad_version': 'die Version muss die Form Haupt.Neben.N haben, mit Zahlen ohne führende Nullen',
+  'err.version_not_newer': 'diese Version ist nicht höher als die zuletzt veröffentlichte ({current})',
+  'gov.kind.publisher': 'festlegen, welches Wallet die Software veröffentlicht, die Knoten von selbst installieren',
+  'gov.title.publisher': 'Ein Wallet ermächtigen, die Knoten-Software zu veröffentlichen',
+  'gov.title.publisher_none': 'Die Ermächtigung zum Veröffentlichen der Knoten-Software zurückziehen',
+  'gov.new.publisher': 'Wer die Knoten-Software veröffentlicht',
+  'gov.new.publisher.help': 'Ermächtigt ein Wallet, die Versionen zu veröffentlichen, die Knoten von selbst installieren, oder zieht die Ermächtigung zurück. Derzeit: {now}.',
+  'gov.publisher.ask.title': 'Vorschlagen, wer die Knoten-Software veröffentlicht',
+  'gov.publisher.ask.text': 'Knoten mit eingeschalteter automatischer Aktualisierung installieren und starten jede Programmversion, die dieses Wallet veröffentlicht, ohne dass jemand anderes sie prüft. Wer seinen Schlüssel kontrolliert, führt auf diesen Knoten Code aus, mit den Rechten des Benutzers, unter dem sie laufen, und kann daher den Schlüssel jedes Knotens lesen. Es ist die größte Macht, die der Stake vergeben kann. Jeder Betreiber kann sie auf seinem Knoten mit „webchain autoupdate off“ abschalten. Bleibt das Wallet leer, wird die Ermächtigung zurückgezogen: Niemand kann veröffentlichen, jeder Knoten wird von Hand aktualisiert, und was veröffentlicht, aber noch nicht installiert ist, gilt nicht mehr.',
+  'gov.publisher.ask.wallet': 'Veröffentlichendes Wallet',
+  'gov.publisher.ask.wallet.hint': 'Seine Adresse (w…). Leer: keines.',
+  'gov.publisher.ask.delay': 'Installationsfrist in Stunden',
+  'gov.publisher.ask.delay.hint': 'So lange wartet jeder Knoten zwischen der Veröffentlichung einer Version und ihrer Installation (0 bis 720). Bei 0 installiert er sie, sobald er sie sieht. Mit einer Frist hebt ein rechtzeitiger Entzug der Ermächtigung eine Version auf.',
+  'gov.publisher.ask.bad': 'Gib eine gültige Wallet-Adresse an (oder lass sie leer) und eine Frist von 0 bis 720 Stunden.',
+  'gov.publisher.none': 'keines',
+  'gov.publisher.hours': '{hours} Std.',
+  'gov.publisher.help': 'Knoten mit eingeschalteter automatischer Aktualisierung installieren und starten die Programmversionen, die dieses Wallet veröffentlicht. Wer seinen Schlüssel kontrolliert, führt auf diesen Knoten Code aus.',
+  'gov.publisher.help_none': 'Ohne ermächtigtes Wallet kann niemand Versionen veröffentlichen: Jeder Knoten wird von Hand aktualisiert. Was veröffentlicht, aber noch nicht installiert ist, gilt nicht mehr.',
+  'software.title': 'Knoten-Software',
+  'software.node': 'Version dieses Knotens',
+  'software.auto_on': 'aktualisiert sich selbst',
+  'software.auto_off': 'wird von Hand aktualisiert',
+  'software.publisher': 'Zum Veröffentlichen ermächtigtes Wallet',
+  'software.publisher.none': 'keines: jeder Knoten wird von Hand aktualisiert',
+  'software.delay': 'Installationsfrist',
+  'software.release': 'Zuletzt veröffentlichte Version',
+  'software.release.none': 'noch keine',
+  'software.help': 'Das Programm jedes Knotens wird aus dem Netz selbst aktualisiert: Das vom Stake ermächtigte Wallet veröffentlicht die Versionen, und jeder Knoten installiert sie nach Ablauf der Frist von selbst, sofern sein Betreiber das nicht abgeschaltet hat. Wer dieses Wallet kontrolliert, führt auf diesen Knoten Code aus; der Stake kann ihm die Ermächtigung jederzeit entziehen.',
+  'cli.autoupdate.default': 'Automatische Software-Aktualisierung: an. Dieser Knoten installiert von selbst die Versionen, die das vom Stake ermächtigte Wallet veröffentlicht. Abschalten: webchain autoupdate off',
+  'cli.autoupdate.on': 'Automatische Aktualisierung auf diesem Knoten eingeschaltet. Gilt ab sofort, ohne Neustart.',
+  'cli.autoupdate.off': 'Automatische Aktualisierung auf diesem Knoten abgeschaltet: Er wird von Hand aktualisiert. Gilt ab sofort, ohne Neustart.',
+  'cli.autoupdate.is_on': 'Automatische Aktualisierung: an',
+  'cli.autoupdate.is_off': 'Automatische Aktualisierung: aus (dieser Knoten wird von Hand aktualisiert)',
+  'cli.autoupdate.no_node': 'Der Knoten antwortet nicht. Version dieses Programms: {version}',
+  'cli.autoupdate.version': 'Laufende Version: {version}',
+  'cli.autoupdate.publisher': 'Zum Veröffentlichen ermächtigtes Wallet: {wallet} (Installationsfrist: {hours} Std.)',
+  'cli.autoupdate.no_publisher': 'Zum Veröffentlichen ermächtigtes Wallet: keines (jeder Knoten wird von Hand aktualisiert)',
+  'cli.autoupdate.release': 'Zuletzt veröffentlichte Version: {version} · {date} · Hash {hash}',
+  'cli.autoupdate.no_release': 'Zuletzt veröffentlichte Version: keine',
+  'cli.import.no_arg': 'der private Schlüssel wird nicht als Argument übergeben: Lege ihn in die Variable WEBCHAIN_IMPORT_KEY oder sende ihn über die Standardeingabe',
+  'cli.import.ask': 'Privater Schlüssel:',
+  'cli.release.not_git': 'dieser Befehl läuft aus einer Git-Arbeitskopie des Programms mit vollständigem Verlauf',
+  'cli.release.no_lock': 'dem Commit fehlt package-lock.json: Ohne sie sind die Abhängigkeiten der Version nicht festgelegt',
+  'cli.release.bad_version': 'die Version {version} hat nicht die Form Haupt.Neben.N',
+  'cli.release.logic': 'das Repository hat eine logic.js oder einen Ordner logic/ im Wurzelverzeichnis: Das Zip würde als App mit Logik veröffentlicht',
+  'cli.release.dirty': 'Hinweis: Diese Arbeitskopie enthält nicht eingecheckte Änderungen. Veröffentlicht wird der Commit, nicht diese Änderungen.',
+  'cli.release.nothing': 'Version {version} ist nicht höher als die bereits veröffentlichte ({current}): Es wird nichts veröffentlicht.',
+  'cli.release.too_big': 'die Version passt nicht in eine App: {files} Dateien (höchstens {maxFiles}), {kb} KB (höchstens {maxKb})',
+  'cli.release.done': 'Version {version} veröffentlicht. Hash: {hash}. Dienst: {service}',
+  'cli.what.publisher': 'das veröffentlichende Wallet (oder none)',
+  'cli.what.hours': 'die Frist in Stunden (--delay-hours, 0 bis 720)',
 };

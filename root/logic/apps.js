@@ -38,3 +38,35 @@ export function store_create({ services }) {
   list.forEach((s, i) => db.set('svc:' + s, { ...recs[i], stores: [...recs[i].stores, store] }));
   return { store };
 }
+
+// ── Versiones del software del nodo (docs/adr/0047) ─────────────────────────
+//   release   { codeHash, size, version, by, service, time, n }     la última versión publicada
+//
+// Una versión es un zip que ya está en el registro (una app de la cartera publicadora, publicada con `deploy`: el
+// núcleo comprobó su huella y su tamaño) más esta operación, que lo señala. Solo la firma la cartera que el stake ha
+// autorizado (propuesta `publisher`, en governance.js). Cada nodo decide por su cuenta si la instala
+// (src/update.js): aquí solo queda anotado qué se publicó, quién y cuándo.
+//
+// La versión es `mayor.menor.N`, tres números sin ceros a la izquierda (una sola forma de escribir cada versión:
+// el nodo compara este texto con el que dice el programa instalado), y tiene que ser ESTRICTAMENTE mayor que la
+// anterior, comparando número a número: las reglas no dejan volver atrás.
+const SOFT_VERSION = /^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,8})$/;
+function versionAfter(a, b) {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+export function release({ service, version }) {
+  const pub = db.get('publisher');
+  if (!pub || pub.wallet !== ctx.sender) fail('not_publisher');
+  if (!/^s[0-9a-f]{24}$/.test(service)) fail('bad_release');
+  const svc = db.get('svc:' + service);
+  if (!svc || svc.owner !== ctx.sender) fail('not_app_owner');
+  if (svc.erased) fail('erased');
+  if (!SOFT_VERSION.test(version)) fail('bad_version');
+  const prev = db.get('release');
+  if (prev && !versionAfter(version, prev.version)) fail('version_not_newer', { current: prev.version });
+  const n = (prev ? prev.n : 0) + 1;
+  db.set('release', { codeHash: svc.codeHash, size: svc.size, version, by: ctx.sender, service, time: ctx.time, n });
+  return { version, codeHash: svc.codeHash, service, n };
+}

@@ -11,10 +11,14 @@ const showParam = (m, v) => (m.kind === 'token' ? money(v) : m.kind === 'bps' ? 
 // A qué se refiere una petición de retirada, con enlace a su ficha.
 const targetItem = (x) => html`<li><span class="tag">${t('mod.kind.' + x.kind)}</span> ${x.kind === 'service' ? html`<a class="mono" href="#/app/${x.id}">${x.id}</a>` : x.kind === 'tx' ? html`<a class="mono" href="#/tx/${x.id}">${x.id.slice(0, 16)}…</a>` : x.kind === 'record' ? html`<a class="mono" href="#/store/${x.id}">${x.key}</a>` : x.kind === 'store' ? html`<a class="mono" href="#/store/${x.id}">${x.id}</a>` : html`<a href="#/find/${x.id}"><b>${x.id}</b></a>`}</li>`;
 
+// La wallet que publica el software de los nodos, o «ninguna».
+const publisherName = (w) => (w ? who(w) : t('gov.publisher.none'));
+
 // Qué se propone, en una frase.
 const caseTitle = (p) => (p.kind === 'params' ? t('gov.title.params', { n: Object.keys(p.data).length })
   : p.kind === 'token' ? t('gov.title.token', { name: p.data.name, symbol: p.data.symbol })
     : p.kind === 'upgrade' ? t('gov.title.upgrade')
+    : p.kind === 'publisher' ? t(p.data.wallet ? 'gov.title.publisher' : 'gov.title.publisher_none')
     : p.kind === 'protocol' ? t(p.data.cancel ? 'gov.title.protocol_cancel' : 'gov.title.protocol', { version: p.data.version })
       : t('gov.title.' + p.kind, { n: p.data.targets?.length }));
 
@@ -37,6 +41,7 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
       : p.kind === 'protocol' && p.data.cancel ? html`<p class="hint">${t('gov.protocol.cancel.help', { version: p.data.version })}</p>`
       : p.kind === 'protocol' ? html`<ul class="changes"><li>${t('gov.protocol.change', { version: p.data.version, height: num(p.data.height) })}</li>${p.data.urgent ? html`<li><span class="tag burn">${t('gov.protocol.urgent')}</span></li>` : ''}</ul><p class="hint">${t('gov.protocol.help')}</p>`
+      : p.kind === 'publisher' ? html`<ul class="changes"><li>${t('gov.publisher.ask.wallet')}: ${p.before ? html`<s>${publisherName(p.before.wallet)}</s> → ` : ''}<b>${publisherName(p.data.wallet)}</b></li>${p.data.wallet ? html`<li>${t('software.delay')}: ${p.before ? html`<s>${t('gov.publisher.hours', { hours: p.before.delayHours })}</s> → ` : ''}<b>${t('gov.publisher.hours', { hours: p.data.delayHours })}</b></li>` : ''}</ul><p class="hint">${t(p.data.wallet ? 'gov.publisher.help' : 'gov.publisher.help_none')}</p>`
       : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`
         : p.kind === 'halt' || p.kind === 'halt_extend' ? html`<p class="reason">${p.data.category ? html`<span class="tag">${t('mod.cat.' + p.data.category)}</span> ` : ''}«${p.data.reason}»</p><p class="hint">${t(p.kind === 'halt' ? 'halt.card.halt' : 'halt.card.extend', { hours: st.S.params.haltHours ?? 2, extend: st.S.params.haltExtendHours ?? 24 })}</p>`
         : html`${p.kind === 'erase' ? html`<p class="hint">${t('erase.card')}</p>` : ''}<ul class="changes">${p.data.targets.map(targetItem)}</ul><p class="reason"><span class="tag">${t('mod.cat.' + p.data.category)}</span> «${p.data.reason}»</p>`;
@@ -133,6 +138,7 @@ export const views = {
           <button class="option" data-act="proposeToken" ${can ? '' : raw('disabled')}>${icon('tag')}<b>${t('gov.new.token')}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></button>
           <button class="option" data-act="proposeErase" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('erase.propose')}</b><small>${t('erase.rule')}</small></button>
           <button class="option" data-act="proposeUpgrade" ${can ? '' : raw('disabled')}>${icon('up')}<b>${t('gov.new.upgrade')}</b><small>${t('gov.new.upgrade.help', { n: S.root.version })}</small></button>
+          <button class="option" data-act="proposePublisher" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('gov.new.publisher')}</b><small>${t('gov.new.publisher.help', { now: S.publisher ? S.publisher.wallet.slice(0, 10) + '…' : t('gov.publisher.none') })}</small></button>
           ${S.protocol?.next
     ? html`<button class="option" data-act="proposeProtocolCancel" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('gov.new.protocol_cancel', { version: S.protocol.next.version })}</b><small>${t('gov.new.protocol_cancel.help', { version: S.protocol.next.version, height: num(S.protocol.next.height) })}</small></button>`
     : html`<button class="option" data-act="proposeProtocol" ${can ? '' : raw('disabled')}>${icon('gear')}<b>${t('gov.new.protocol')}</b><small>${t('gov.new.protocol.help', { now: S.protocol?.version ?? 1, supported: S.protocol?.supported ?? 1 })}</small></button>`}
@@ -147,7 +153,14 @@ export const views = {
         <h2>${t('gov.root')}</h2>
         <div class="card"><dl class="kv"><dt>${t('block.network')}</dt><dd>${S.chain}</dd><dt>${t('gov.token')}</dt><dd>${S.token.name} (${S.token.symbol})</dd>
           <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('gov.protocol')}</dt><dd>${S.protocol?.version ?? 1}${S.protocol?.next ? html` · <span class="tag ${S.protocol.next.version > S.protocol.supported ? 'burn' : ''}">${t(S.protocol.next.version > S.protocol.supported ? 'gov.protocol.outdated' : 'gov.protocol.next', { version: S.protocol.next.version, height: num(S.protocol.next.height) })}</span>` : ''}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
-          <p class="hint">${t('gov.root.help')}</p></div>`;
+          <p class="hint">${t('gov.root.help')}</p></div>
+        <h2>${t('software.title')}</h2>
+        <div class="card" id="software"><dl class="kv"><dt>${t('software.node')}</dt><dd>${S.software ?? '—'} · ${t(S.autoUpdate ? 'software.auto_on' : 'software.auto_off')}</dd>
+          <dt>${t('software.publisher')}</dt><dd>${S.publisher ? who(S.publisher.wallet) : t('software.publisher.none')}</dd>
+          ${S.publisher ? html`<dt>${t('software.delay')}</dt><dd>${t('gov.publisher.hours', { hours: S.publisher.delayHours })}</dd>` : ''}
+          <dt>${t('software.release')}</dt><dd>${S.release ? html`<b>${S.release.version}</b> · ${when(S.release.time)}` : t('software.release.none')}</dd>
+          ${S.release ? html`<dt>${t('app.code')}</dt><dd class="mono tiny">${S.release.codeHash}</dd>` : ''}</dl>
+          <p class="hint">${t('software.help')}</p></div>`;
     }
 
     // Retirada de contenido: lo que se ha pedido retirar, lo que se ha decidido y lo que ya no se sirve.

@@ -663,6 +663,13 @@ export default {
   webchain propose params '<json>'  |  token <名前> <シンボル>  |  upgrade <dir|zip>
   webchain vote <番号> yes|no         ·   webchain proposals
 
+ノードのソフトウェア（ネットワークそのものから自動で更新されます）
+  webchain autoupdate on|off|status                            このノードの自動更新を有効または無効にします
+  webchain propose publisher <wallet|none> [--delay-hours N]   バージョンを公開するウォレット（またはなし）を提案します
+  webchain wallet import <alias>                               秘密鍵を保存します（WEBCHAIN_IMPORT_KEY または標準入力から）
+  webchain release [--service <id>]                            この git コピーのコミットをバージョンとして公開します
+  webchain --version                                           このプログラムのバージョン
+
 台帳
   webchain ledger [エイリアス|アドレス|mint|burn]   トークンの移動
 
@@ -2153,4 +2160,59 @@ export default {
   'hw.help.trouble.4': '「ウォレット」ページの Ledger アカウントには、それぞれ「Ledger を確認」ボタンがあり、何が足りないかを教えてくれます。',
   'hw.help.remove': 'アプリを削除する',
   'hw.help.remove.1': 'Ledger のロックを解除してホーム画面にした状態で、ターミナルでこのコマンドを実行し、デバイスで承認してください。アプリを削除しても、鍵は消えません。',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'このウォレットにはソフトウェアのバージョンを公開する権限がありません（ステークが提案で許可します）',
+  'err.bad_publisher': '公開用ウォレット（またはなし）と 0〜720 時間の猶予だけを指定してください',
+  'err.bad_release': 'バージョンを収めたアプリ（その識別子 s…）を指定してください',
+  'err.bad_version': 'バージョンは メジャー.マイナー.N の形式で、数字の先頭にゼロを付けないでください',
+  'err.version_not_newer': 'そのバージョンは最後に公開されたもの（{current}）より新しくありません',
+  'gov.kind.publisher': 'ノードが自動でインストールするソフトウェアを、どのウォレットが公開するかを決める',
+  'gov.title.publisher': 'ノードのソフトウェアを公開する権限をウォレットに与える',
+  'gov.title.publisher_none': 'ノードのソフトウェアを公開する権限を取り消す',
+  'gov.new.publisher': 'ノードのソフトウェアの公開者',
+  'gov.new.publisher.help': 'ノードが自動でインストールするバージョンを公開する権限をウォレットに与える、または取り消します。現在: {now}。',
+  'gov.publisher.ask.title': 'ノードのソフトウェアの公開者を提案する',
+  'gov.publisher.ask.text': '自動更新を有効にしているノードは、このウォレットが公開するプログラムの各バージョンを、ほかの誰の確認もなくインストールして実行します。その鍵を握る人は、ノードを動かしているユーザーの権限でそれらのノード上のコードを実行でき、したがって各ノードの鍵を読めます。ステークが与えられる最も大きな権限です。各運営者は「webchain autoupdate off」で自分のノードの自動更新を切れます。ウォレットを空欄にすると権限は取り消されます。誰も公開できなくなり、各ノードは手動で更新し、公開済みでまだインストールされていないものは無効になります。',
+  'gov.publisher.ask.wallet': '公開用ウォレット',
+  'gov.publisher.ask.wallet.hint': 'そのアドレス（w…）。空欄: なし。',
+  'gov.publisher.ask.delay': 'インストールまでの猶予（時間）',
+  'gov.publisher.ask.delay.hint': 'バージョンが公開されてから各ノードがインストールするまで待つ時間（0〜720）。0 なら見つけ次第インストールします。猶予があれば、間に合ううちに権限を取り消すことでバージョンを取り消せます。',
+  'gov.publisher.ask.bad': '有効なウォレットアドレス（または空欄）と 0〜720 時間の猶予を指定してください。',
+  'gov.publisher.none': 'なし',
+  'gov.publisher.hours': '{hours} 時間',
+  'gov.publisher.help': '自動更新を有効にしているノードは、このウォレットが公開するプログラムのバージョンをインストールして実行します。その鍵を握る人は、それらのノード上でコードを実行できます。',
+  'gov.publisher.help_none': '権限のあるウォレットがなければ、誰もバージョンを公開できません。各ノードは手動で更新します。公開済みでまだインストールされていないものは無効になります。',
+  'software.title': 'ノードのソフトウェア',
+  'software.node': 'このノードのバージョン',
+  'software.auto_on': '自動で更新',
+  'software.auto_off': '手動で更新',
+  'software.publisher': '公開する権限のあるウォレット',
+  'software.publisher.none': 'なし: 各ノードは手動で更新します',
+  'software.delay': 'インストールまでの猶予',
+  'software.release': '最後に公開されたバージョン',
+  'software.release.none': 'まだありません',
+  'software.help': '各ノードのプログラムはネットワークそのものから更新されます。ステークが許可したウォレットがバージョンを公開し、各ノードは運営者が切っていないかぎり、猶予が過ぎると自動でインストールします。そのウォレットを握る人は、それらのノード上でコードを実行できます。ステークはいつでも権限を取り消せます。',
+  'cli.autoupdate.default': 'ソフトウェアの自動更新: 有効。このノードは、ステークが許可したウォレットの公開するバージョンを自動でインストールします。無効にするには: webchain autoupdate off',
+  'cli.autoupdate.on': 'このノードの自動更新を有効にしました。再起動なしですぐに反映されます。',
+  'cli.autoupdate.off': 'このノードの自動更新を無効にしました。手動で更新します。再起動なしですぐに反映されます。',
+  'cli.autoupdate.is_on': '自動更新: 有効',
+  'cli.autoupdate.is_off': '自動更新: 無効（このノードは手動で更新します）',
+  'cli.autoupdate.no_node': 'ノードが応答しません。このプログラムのバージョン: {version}',
+  'cli.autoupdate.version': '実行中のバージョン: {version}',
+  'cli.autoupdate.publisher': '公開する権限のあるウォレット: {wallet}（インストールまでの猶予: {hours} 時間）',
+  'cli.autoupdate.no_publisher': '公開する権限のあるウォレット: なし（各ノードは手動で更新します）',
+  'cli.autoupdate.release': '最後に公開されたバージョン: {version} · {date} · ハッシュ {hash}',
+  'cli.autoupdate.no_release': '最後に公開されたバージョン: なし',
+  'cli.import.no_arg': '秘密鍵は引数では渡しません。変数 WEBCHAIN_IMPORT_KEY に入れるか、標準入力で渡してください',
+  'cli.import.ask': '秘密鍵:',
+  'cli.release.not_git': 'このコマンドは、完全な履歴を持つプログラムの git コピーから実行します',
+  'cli.release.no_lock': 'コミットに package-lock.json がありません。これがないと、バージョンの依存関係が固定されません',
+  'cli.release.bad_version': 'バージョン {version} は メジャー.マイナー.N の形式ではありません',
+  'cli.release.logic': 'リポジトリのルートに logic.js または logic/ フォルダーがあります。zip がロジック付きのアプリとして公開されてしまいます',
+  'cli.release.dirty': '注意: このコピーにはコミットされていない変更があります。公開されるのはコミットであり、その変更ではありません。',
+  'cli.release.nothing': 'バージョン {version} は公開済みのもの（{current}）より新しくありません。何も公開しません。',
+  'cli.release.too_big': 'バージョンがアプリに収まりません: {files} ファイル（最大 {maxFiles}）、{kb} KB（最大 {maxKb}）',
+  'cli.release.done': 'バージョン {version} を公開しました。ハッシュ: {hash}。サービス: {service}',
+  'cli.what.publisher': '公開用ウォレット（または none）',
+  'cli.what.hours': '猶予の時間数（--delay-hours、0〜720）',
 };

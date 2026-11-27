@@ -664,6 +664,13 @@ export default {
   webchain propose params '<json>'  |  token <名称> <符号>  |  upgrade <dir|zip>
   webchain vote <编号> yes|no       ·   webchain proposals
 
+节点软件（由网络本身自动更新）
+  webchain autoupdate on|off|status                            开启或关闭本节点的自动更新
+  webchain propose publisher <wallet|none> [--delay-hours N]   提议发布版本的钱包（或无）
+  webchain wallet import <alias>                               保存一个私钥（来自 WEBCHAIN_IMPORT_KEY 或标准输入）
+  webchain release [--service <id>]                            把此 git 副本的提交作为版本发布
+  webchain --version                                           本程序的版本
+
 账本
   webchain ledger [别名|地址|mint|burn]         代币流水
 
@@ -2154,4 +2161,59 @@ export default {
   'hw.help.trouble.4': '在“钱包”页面中，每个 Ledger 账户都有一个“检查我的 Ledger”按钮，它会告诉你还缺什么。',
   'hw.help.remove': '移除应用',
   'hw.help.remove.1': '让 Ledger 保持解锁并停留在主屏幕，在终端中执行这条命令，然后在设备上确认。移除应用不会删除任何密钥。',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': '该钱包无权发布软件版本（由质押通过提案授权）',
+  'err.bad_publisher': '请指定发布钱包（或无）以及 0 到 720 小时的期限，不要附带其他数据',
+  'err.bad_release': '请指定包含该版本的应用（其标识符，s…）',
+  'err.bad_version': '版本必须是 主.次.N 的形式，数字不能以零开头',
+  'err.version_not_newer': '该版本不高于最近发布的版本（{current}）',
+  'gov.kind.publisher': '决定由哪个钱包发布节点自动安装的软件',
+  'gov.title.publisher': '授权一个钱包发布节点软件',
+  'gov.title.publisher_none': '撤销发布节点软件的授权',
+  'gov.new.publisher': '由谁发布节点软件',
+  'gov.new.publisher.help': '授权一个钱包发布节点自动安装的版本，或撤销授权。当前：{now}。',
+  'gov.publisher.ask.title': '提议由谁发布节点软件',
+  'gov.publisher.ask.text': '开启了自动更新的节点会安装并运行该钱包发布的每一个程序版本，期间没有其他人审查。掌握其密钥的人可以在这些节点上以运行节点的用户权限执行代码，因而能读取每个节点的密钥。这是质押所能授予的最大权力。每位运营者都可以用“webchain autoupdate off”在自己的节点上关闭它。如果钱包留空，则撤销授权：任何人都不能发布，每个节点手动更新，已发布但尚未安装的版本不再有效。',
+  'gov.publisher.ask.wallet': '发布钱包',
+  'gov.publisher.ask.wallet.hint': '它的地址（w…）。留空：无。',
+  'gov.publisher.ask.delay': '安装期限（小时）',
+  'gov.publisher.ask.delay.hint': '每个节点从版本发布到安装之间等待的时间（0 到 720）。为 0 时一看到就安装。设有期限时，及时撤销授权可以取消某个版本。',
+  'gov.publisher.ask.bad': '请填写有效的钱包地址（或留空）以及 0 到 720 小时的期限。',
+  'gov.publisher.none': '无',
+  'gov.publisher.hours': '{hours} 小时',
+  'gov.publisher.help': '开启了自动更新的节点会安装并运行该钱包发布的程序版本。掌握其密钥的人可以在这些节点上执行代码。',
+  'gov.publisher.help_none': '没有获授权的钱包时，任何人都不能发布版本：每个节点手动更新。已发布但尚未安装的版本不再有效。',
+  'software.title': '节点软件',
+  'software.node': '本节点的版本',
+  'software.auto_on': '自动更新',
+  'software.auto_off': '手动更新',
+  'software.publisher': '获授权发布的钱包',
+  'software.publisher.none': '无：每个节点手动更新',
+  'software.delay': '安装期限',
+  'software.release': '最近发布的版本',
+  'software.release.none': '尚无',
+  'software.help': '每个节点的程序由网络本身更新：质押授权的钱包发布版本，各节点在期限过后自行安装（除非运营者已将其关闭）。掌握该钱包的人可以在这些节点上执行代码；质押可以随时撤销其授权。',
+  'cli.autoupdate.default': '软件自动更新：已开启。本节点会自行安装由质押授权的钱包发布的版本。关闭方法：webchain autoupdate off',
+  'cli.autoupdate.on': '已在本节点开启自动更新。立即生效，无需重启。',
+  'cli.autoupdate.off': '已在本节点关闭自动更新：改为手动更新。立即生效，无需重启。',
+  'cli.autoupdate.is_on': '自动更新：已开启',
+  'cli.autoupdate.is_off': '自动更新：已关闭（本节点手动更新）',
+  'cli.autoupdate.no_node': '节点没有响应。本程序的版本：{version}',
+  'cli.autoupdate.version': '运行中的版本：{version}',
+  'cli.autoupdate.publisher': '获授权发布的钱包：{wallet}（安装期限：{hours} 小时）',
+  'cli.autoupdate.no_publisher': '获授权发布的钱包：无（每个节点手动更新）',
+  'cli.autoupdate.release': '最近发布的版本：{version} · {date} · 哈希 {hash}',
+  'cli.autoupdate.no_release': '最近发布的版本：无',
+  'cli.import.no_arg': '私钥不能作为参数传入：请放在 WEBCHAIN_IMPORT_KEY 变量中，或通过标准输入传入',
+  'cli.import.ask': '私钥：',
+  'cli.release.not_git': '此命令需要在程序的 git 副本中运行，并带有完整的历史记录',
+  'cli.release.no_lock': '该提交缺少 package-lock.json：没有它，版本的依赖就没有固定',
+  'cli.release.bad_version': '版本 {version} 不是 主.次.N 的形式',
+  'cli.release.logic': '仓库根目录下有 logic.js 或 logic/ 文件夹：这个 zip 会被当作带逻辑的应用发布',
+  'cli.release.dirty': '注意：此副本中有未提交的更改。发布的是提交，而不是这些更改。',
+  'cli.release.nothing': '版本 {version} 不高于已发布的版本（{current}）：不发布任何内容。',
+  'cli.release.too_big': '该版本放不进一个应用：{files} 个文件（最多 {maxFiles}），{kb} KB（最多 {maxKb}）',
+  'cli.release.done': '版本 {version} 已发布。哈希：{hash}。服务：{service}',
+  'cli.what.publisher': '发布钱包（或 none）',
+  'cli.what.hours': '期限小时数（--delay-hours，0 到 720）',
 };

@@ -663,6 +663,13 @@ Govern (els canvis els aproven els stakers, amb més de 2/3 de l’stake)
   webchain propose params '<json>'  |  token <nom> <símbol>  |  upgrade <dir|zip>
   webchain vote <núm> yes|no        ·   webchain proposals
 
+Programari del node (s’actualitza sol, des de la mateixa xarxa)
+  webchain autoupdate on|off|status                            Encén o apaga l’actualització automàtica en aquest node
+  webchain propose publisher <wallet|none> [--delay-hours N]   Proposa la wallet que publica les versions (o cap)
+  webchain wallet import <alias>                               Desa una clau privada (de WEBCHAIN_IMPORT_KEY o l’entrada estàndard)
+  webchain release [--service <id>]                            Publica com a versió el commit d’aquesta còpia de git
+  webchain --version                                           Versió d’aquest programa
+
 Llibre
   webchain ledger [àlies|adreça|mint|burn]      Moviments de tokens
 
@@ -2153,4 +2160,59 @@ Tot, tret d’engegar nodes, també es pot fer des de la web del node.`,
   'hw.help.trouble.4': 'A cada compte de Ledger de la pàgina Wallets hi ha un botó «Comprova el meu Ledger» que diu què falta.',
   'hw.help.remove': 'Treure l’app',
   'hw.help.remove.1': 'Amb el Ledger desbloquejat a la pantalla principal, executa aquesta ordre en un terminal i accepta a l’aparell. Treure l’app no esborra cap clau.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'aquesta wallet no està autoritzada a publicar versions del programari (l’autoritza l’stake amb una proposta)',
+  'err.bad_publisher': 'indica la wallet publicadora (o cap) i un termini de 0 a 720 hores, sense més dades',
+  'err.bad_release': 'indica l’app que conté la versió (el seu identificador, s…)',
+  'err.bad_version': 'la versió ha de tenir la forma major.menor.N, amb nombres sense zeros a l’esquerra',
+  'err.version_not_newer': 'aquesta versió no és més gran que l’última publicada ({current})',
+  'gov.kind.publisher': 'decidir quina wallet publica el programari que els nodes instal·len sols',
+  'gov.title.publisher': 'Autoritzar una wallet a publicar el programari dels nodes',
+  'gov.title.publisher_none': 'Retirar l’autorització per publicar el programari dels nodes',
+  'gov.new.publisher': 'Qui publica el programari dels nodes',
+  'gov.new.publisher.help': 'Autoritza una wallet a publicar les versions que els nodes instal·len sols, o retira l’autorització. Ara: {now}.',
+  'gov.publisher.ask.title': 'Proposar qui publica el programari dels nodes',
+  'gov.publisher.ask.text': 'Els nodes que tenen encesa l’actualització automàtica instal·len i executen, sense que ningú més ho revisi, cada versió del programa que publiqui aquesta wallet. Qui en controli la clau executa codi en aquests nodes, amb els permisos de l’usuari que els executa, i per tant pot llegir la clau de cada node. És el poder més gran que l’stake pot donar. Cada operador el pot apagar al seu node amb «webchain autoupdate off». Si deixes la wallet en blanc es retira l’autorització: ningú pot publicar, cada node s’actualitza a mà i el que s’hagi publicat i encara no s’hagi instal·lat deixa de valer.',
+  'gov.publisher.ask.wallet': 'Wallet publicadora',
+  'gov.publisher.ask.wallet.hint': 'La seva adreça (w…). En blanc: cap.',
+  'gov.publisher.ask.delay': 'Termini d’instal·lació, en hores',
+  'gov.publisher.ask.delay.hint': 'El que espera cada node des que es publica una versió fins que la instal·la (de 0 a 720). Amb 0 la instal·la així que la veu. Amb un termini, retirar l’autorització a temps cancel·la una versió.',
+  'gov.publisher.ask.bad': 'Indica una adreça de wallet vàlida (o deixa-la en blanc) i un termini de 0 a 720 hores.',
+  'gov.publisher.none': 'cap',
+  'gov.publisher.hours': '{hours} h',
+  'gov.publisher.help': 'Els nodes amb l’actualització automàtica encesa instal·len i executen les versions del programa que publiqui aquesta wallet. Qui en controli la clau executa codi en aquests nodes.',
+  'gov.publisher.help_none': 'Sense wallet autoritzada ningú pot publicar versions: cada node s’actualitza a mà. El que s’hagi publicat i encara no s’hagi instal·lat deixa de valer.',
+  'software.title': 'Programari dels nodes',
+  'software.node': 'Versió d’aquest node',
+  'software.auto_on': 's’actualitza sol',
+  'software.auto_off': 's’actualitza a mà',
+  'software.publisher': 'Wallet autoritzada a publicar',
+  'software.publisher.none': 'cap: cada node s’actualitza a mà',
+  'software.delay': 'Termini d’instal·lació',
+  'software.release': 'Última versió publicada',
+  'software.release.none': 'cap encara',
+  'software.help': 'El programa de cada node s’actualitza des de la mateixa xarxa: la wallet que autoritzi l’stake publica les versions i cada node, si el seu operador no ho ha apagat, les instal·la sol quan passa el termini. Qui controli aquesta wallet executa codi en aquests nodes; l’stake li pot retirar l’autorització quan vulgui.',
+  'cli.autoupdate.default': 'Actualització automàtica del programari: encesa. Aquest node instal·larà sol les versions que publiqui la wallet que autoritzi l’stake. Per apagar-la: webchain autoupdate off',
+  'cli.autoupdate.on': 'Actualització automàtica encesa en aquest node. Val des d’ara, sense reiniciar-lo.',
+  'cli.autoupdate.off': 'Actualització automàtica apagada en aquest node: s’actualitza a mà. Val des d’ara, sense reiniciar-lo.',
+  'cli.autoupdate.is_on': 'Actualització automàtica: encesa',
+  'cli.autoupdate.is_off': 'Actualització automàtica: apagada (aquest node s’actualitza a mà)',
+  'cli.autoupdate.no_node': 'El node no respon. Versió d’aquest programa: {version}',
+  'cli.autoupdate.version': 'Versió en marxa: {version}',
+  'cli.autoupdate.publisher': 'Wallet autoritzada a publicar: {wallet} (termini d’instal·lació: {hours} h)',
+  'cli.autoupdate.no_publisher': 'Wallet autoritzada a publicar: cap (cada node s’actualitza a mà)',
+  'cli.autoupdate.release': 'Última versió publicada: {version} · {date} · empremta {hash}',
+  'cli.autoupdate.no_release': 'Última versió publicada: cap',
+  'cli.import.no_arg': 'la clau privada no es passa com a argument: posa-la a la variable WEBCHAIN_IMPORT_KEY o envia-la per l’entrada estàndard',
+  'cli.import.ask': 'Clau privada:',
+  'cli.release.not_git': 'aquesta ordre s’executa des d’una còpia de git del programa, amb l’historial complet',
+  'cli.release.no_lock': 'al commit li falta package-lock.json: sense ell, les dependències de la versió no estan fixades',
+  'cli.release.bad_version': 'la versió {version} no té la forma major.menor.N',
+  'cli.release.logic': 'el repositori té un logic.js o una carpeta logic/ a l’arrel: el zip es publicaria com una app amb lògica',
+  'cli.release.dirty': 'Avís: hi ha canvis sense confirmar en aquesta còpia. Es publica el commit, no aquests canvis.',
+  'cli.release.nothing': 'La versió {version} no és més gran que la ja publicada ({current}): no es publica res.',
+  'cli.release.too_big': 'la versió no cap en una app: {files} fitxers (màxim {maxFiles}), {kb} KB (màxim {maxKb})',
+  'cli.release.done': 'Versió {version} publicada. Empremta: {hash}. Servei: {service}',
+  'cli.what.publisher': 'la wallet publicadora (o none)',
+  'cli.what.hours': 'el termini en hores (--delay-hours, de 0 a 720)',
 };

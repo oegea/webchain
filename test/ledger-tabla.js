@@ -19,6 +19,7 @@ const ok = (s) => { n += 1; console.log('  ✓ ' + s); };
 const NOT_SIGNABLE = {
   report: 'lo firma el nodo con su propia clave al ver una prueba de doble firma (src/node.js); el núcleo solo lo admite con esa prueba',
   domain_attest: 'lo firma el nodo con su propia clave al comprobar un dominio en el DNS; las reglas solo lo admiten de un nodo activo',
+  release: 'lo firma la cartera publicadora desde un sistema automático (webchain release, en integración continua): señala como versión del software un zip ya publicado; no es algo que una persona firme desde la web',
   _genesis: 'interno: lo ejecuta el núcleo al crear la red, no es una operación que se firme',
   _tick: 'interno: lo ejecuta el núcleo en cada bloque, no es una operación que se firme',
 };
@@ -29,6 +30,11 @@ console.log('Lista cerrada de operaciones de la red');
   const exported = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).flatMap((f) => [...fs.readFileSync(dir + f, 'utf8').matchAll(/^export (?:async )?function ([A-Za-z0-9_$]+)/gm)].map((m) => m[1])).sort();
   assert.ok(exported.length > 20, 'no se han leído las reglas');
   assert.equal(new Set(exported).size, exported.length, 'un método exportado dos veces');
+  // Los ficheros de las reglas se unen en uno solo: dos funciones con el mismo nombre no dan error, gana la última.
+  // Así, al añadir el método `release`, una función interna que ya se llamaba igual (en locks.js) lo sustituía sin
+  // avisar: la operación firmada ejecutaba esa otra función. Ningún nombre de primer nivel se declara dos veces.
+  const declared = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).flatMap((f) => [...fs.readFileSync(dir + f, 'utf8').matchAll(/^(?:export )?(?:async )?function\*? ?([A-Za-z0-9_$]+)|^(?:const|let|var) ([A-Za-z0-9_$]+)/gm)].map((m) => m[1] ?? m[2])).sort();
+  assert.deepEqual(declared.filter((name, i) => declared[i - 1] === name), [], 'nombres declarados dos veces en root/logic: al unirse los ficheros, uno sustituye al otro');
   const undecided = exported.filter((m) => !Object.hasOwn(OPS, m) && !Object.hasOwn(NOT_SIGNABLE, m));
   assert.deepEqual(undecided, [], 'métodos de las reglas que no están ni en la tabla del Ledger ni en la lista de no firmables: decide dónde van');
   assert.deepEqual(Object.keys(OPS).filter((m) => !exported.includes(m)), [], 'la tabla tiene operaciones que las reglas no exportan');
@@ -172,6 +178,7 @@ console.log('Lo que construye la web encaja en la tabla');
     ['propose', { kind: 'unhide', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'entrada/año' }], category: 'other', reason } }],
     ['propose', { kind: 'upgrade', data: { codeHash: 'ab'.repeat(32), size: 2048 } }],
     ['propose', { kind: 'protocol', data: { version: 2, height: 1000, urgent: true } }], ['propose', { kind: 'protocol', data: { cancel: true } }],
+    ['propose', { kind: 'publisher', data: { wallet: w, delayHours: 24 } }], ['propose', { kind: 'publisher', data: { wallet: null, delayHours: 0 } }],
     ['propose', { kind: 'halt', data: { category: 'other', reason } }], ['propose', { kind: 'halt_extend', data: { reason } }],
     ['propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'entrada-1' }], category: 'illegal', reason } }],
     ['propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'visitas' }], category: 'fraud', reason } }],

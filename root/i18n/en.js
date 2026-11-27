@@ -663,6 +663,13 @@ Governance (changes are approved by the stakers, with more than 2/3 of the stake
   webchain propose params '<json>'  |  token <name> <symbol>  |  upgrade <dir|zip>
   webchain vote <no.> yes|no        ·   webchain proposals
 
+Node software (it updates by itself, from the network)
+  webchain autoupdate on|off|status                            Turns automatic updates on or off for this node
+  webchain propose publisher <wallet|none> [--delay-hours N]   Proposes the wallet that publishes versions (or none)
+  webchain wallet import <alias>                               Stores a private key (from WEBCHAIN_IMPORT_KEY or standard input)
+  webchain release [--service <id>]                            Publishes this git checkout’s commit as a version
+  webchain --version                                           Version of this program
+
 Ledger
   webchain ledger [alias|address|mint|burn]   Token movements
 
@@ -2154,4 +2161,59 @@ Everything except starting nodes can also be done from the node's web page.`,
   'hw.help.trouble.4': 'Each Ledger account on the "Your wallets" page has a "Check my Ledger" button that tells you what is missing.',
   'hw.help.remove': 'Removing the app',
   'hw.help.remove.1': 'With the Ledger unlocked on its home screen, run this command in a terminal and accept on the device. Removing the app does not delete any key.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'this wallet is not authorised to publish software versions (the stake authorises it with a proposal)',
+  'err.bad_publisher': 'give the publishing wallet (or none) and a delay of 0 to 720 hours, and nothing else',
+  'err.bad_release': 'give the app that holds the version (its identifier, s…)',
+  'err.bad_version': 'the version must look like major.minor.N, with numbers without leading zeros',
+  'err.version_not_newer': 'that version is not higher than the last one published ({current})',
+  'gov.kind.publisher': 'decide which wallet publishes the software that nodes install by themselves',
+  'gov.title.publisher': 'Authorise a wallet to publish the node software',
+  'gov.title.publisher_none': 'Withdraw the authorisation to publish the node software',
+  'gov.new.publisher': 'Who publishes the node software',
+  'gov.new.publisher.help': 'Authorise a wallet to publish the versions that nodes install by themselves, or withdraw the authorisation. Now: {now}.',
+  'gov.publisher.ask.title': 'Propose who publishes the node software',
+  'gov.publisher.ask.text': 'Nodes with automatic updates turned on install and run, with nobody else reviewing it, every version of the program that this wallet publishes. Whoever controls its key runs code on those nodes, with the permissions of the user running them, and can therefore read each node’s key. It is the greatest power the stake can grant. Each operator can turn it off on their node with “webchain autoupdate off”. If you leave the wallet blank the authorisation is withdrawn: nobody can publish, each node is updated by hand, and anything published but not yet installed stops being valid.',
+  'gov.publisher.ask.wallet': 'Publishing wallet',
+  'gov.publisher.ask.wallet.hint': 'Its address (w…). Blank: none.',
+  'gov.publisher.ask.delay': 'Installation delay, in hours',
+  'gov.publisher.ask.delay.hint': 'How long each node waits between a version being published and installing it (0 to 720). With 0 it installs it as soon as it sees it. With a delay, withdrawing the authorisation in time cancels a version.',
+  'gov.publisher.ask.bad': 'Give a valid wallet address (or leave it blank) and a delay of 0 to 720 hours.',
+  'gov.publisher.none': 'none',
+  'gov.publisher.hours': '{hours} h',
+  'gov.publisher.help': 'Nodes with automatic updates turned on install and run the program versions this wallet publishes. Whoever controls its key runs code on those nodes.',
+  'gov.publisher.help_none': 'With no authorised wallet nobody can publish versions: each node is updated by hand. Anything published but not yet installed stops being valid.',
+  'software.title': 'Node software',
+  'software.node': 'This node’s version',
+  'software.auto_on': 'updates by itself',
+  'software.auto_off': 'updated by hand',
+  'software.publisher': 'Wallet authorised to publish',
+  'software.publisher.none': 'none: each node is updated by hand',
+  'software.delay': 'Installation delay',
+  'software.release': 'Latest published version',
+  'software.release.none': 'none yet',
+  'software.help': 'Each node’s program is updated from the network itself: the wallet the stake authorises publishes the versions and each node, unless its operator has turned it off, installs them by itself once the delay has passed. Whoever controls that wallet runs code on those nodes; the stake can withdraw its authorisation at any time.',
+  'cli.autoupdate.default': 'Automatic software updates: on. This node will install by itself the versions published by the wallet the stake authorises. To turn it off: webchain autoupdate off',
+  'cli.autoupdate.on': 'Automatic updates turned on for this node. It applies from now, with no restart.',
+  'cli.autoupdate.off': 'Automatic updates turned off for this node: it is updated by hand. It applies from now, with no restart.',
+  'cli.autoupdate.is_on': 'Automatic updates: on',
+  'cli.autoupdate.is_off': 'Automatic updates: off (this node is updated by hand)',
+  'cli.autoupdate.no_node': 'The node is not responding. Version of this program: {version}',
+  'cli.autoupdate.version': 'Running version: {version}',
+  'cli.autoupdate.publisher': 'Wallet authorised to publish: {wallet} (installation delay: {hours} h)',
+  'cli.autoupdate.no_publisher': 'Wallet authorised to publish: none (each node is updated by hand)',
+  'cli.autoupdate.release': 'Latest published version: {version} · {date} · fingerprint {hash}',
+  'cli.autoupdate.no_release': 'Latest published version: none',
+  'cli.import.no_arg': 'the private key is never passed as an argument: put it in the WEBCHAIN_IMPORT_KEY variable or send it on standard input',
+  'cli.import.ask': 'Private key:',
+  'cli.release.not_git': 'this command runs from a git checkout of the program, with its full history',
+  'cli.release.no_lock': 'the commit has no package-lock.json: without it the version’s dependencies are not pinned',
+  'cli.release.bad_version': 'version {version} does not look like major.minor.N',
+  'cli.release.logic': 'the repository has a logic.js or a logic/ folder at its root: the zip would be published as an app with logic',
+  'cli.release.dirty': 'Warning: this checkout has uncommitted changes. The commit is published, not those changes.',
+  'cli.release.nothing': 'Version {version} is not higher than the one already published ({current}): nothing is published.',
+  'cli.release.too_big': 'the version does not fit in an app: {files} files (maximum {maxFiles}), {kb} KB (maximum {maxKb})',
+  'cli.release.done': 'Version {version} published. Fingerprint: {hash}. Service: {service}',
+  'cli.what.publisher': 'the publishing wallet (or none)',
+  'cli.what.hours': 'the delay in hours (--delay-hours, 0 to 720)',
 };

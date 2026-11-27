@@ -10,6 +10,8 @@
 //              "unhide"  { targets, category, reason }  — volver a mostrarlo
 //              "halt"        { category, reason }  — parada de emergencia de toda la red
 //              "halt_extend" { reason }            — prorrogar, una sola vez, la parada en curso
+//              "publisher"   { wallet, delayHours } — autorizar (o retirar, con wallet: null) la cartera que publica
+//                                                    las versiones del software del nodo (ver más abajo)
 //
 // Parada de emergencia. Ante una incidencia técnica o de seguridad (un fallo que se está explotando, un ataque en
 // curso), el stake puede detener la actividad de la red: mientras dura, el núcleo rechaza toda operación que no
@@ -194,6 +196,22 @@ function checkHalt(d, withCategory) {
   return withCategory ? { category: d.category, reason: d.reason.trim() } : { reason: d.reason.trim() };
 }
 
+// Cartera publicadora del software del nodo (docs/adr/0047). El stake no vota cada versión: autoriza a UNA cartera
+// a publicarlas (`release`, en apps.js) y fija cuántas horas esperan los nodos antes de instalar una. Con
+// `wallet: null` se retira la autorización, y lo publicado y aún no instalado deja de valer.
+//   publisher   { wallet, delayHours, since }     la cartera autorizada (si falta, nadie puede publicar)
+// Es el mayor poder que el stake puede dar: quien controle esa cartera ejecuta código en los nodos que se
+// actualizan solos. Por eso los datos se validan enteros: ni un campo de más, ni un tipo distinto.
+const MAX_DELAY_HOURS = 720;
+function checkPublisher(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) fail('bad_publisher');
+  for (const key of Object.keys(d)) if (key !== 'wallet' && key !== 'delayHours') fail('bad_publisher');
+  if (d.wallet !== null && !WALLET.test(d.wallet)) fail('bad_publisher'); // hay que decirlo: una cartera o null, nunca «lo que falte»
+  const delayHours = d.delayHours === undefined ? 0 : d.delayHours;
+  if (!Number.isSafeInteger(delayHours) || delayHours < 0 || delayHours > MAX_DELAY_HOURS) fail('bad_publisher');
+  return { wallet: d.wallet, delayHours };
+}
+
 const protocolNow = () => (db.get('protocol') ?? { version: 1 }).version;
 const PROTOCOL_MARGIN = 20; // bloques de margen, como mínimo, entre la propuesta y la entrada en vigor
 function checkProtocol(d) {
@@ -262,6 +280,10 @@ function apply(p) {
     if (Object.hasOwn(p.data, 'minStake')) db.set('valok', validatingWith(next.minStake)); // el mínimo para validar ha cambiado
   }
   if (p.kind === 'token') db.set('token', { ...db.get('token'), ...p.data });
+  if (p.kind === 'publisher') {
+    if (p.data.wallet === null) db.del('publisher');
+    else db.set('publisher', { wallet: p.data.wallet, delayHours: p.data.delayHours, since: ctx.time });
+  }
   if (p.kind === 'upgrade') {
     const svc = db.get('svc:root');
     db.set('svc:root', { ...svc, codeHash: p.data.codeHash, size: p.data.size, version: svc.version + 1, updated: ctx.time });
@@ -336,6 +358,7 @@ export function propose({ kind, data }) {
   else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
   else if (kind === 'erase') data = checkErase(data);
   else if (kind === 'protocol') data = checkProtocol(data);
+  else if (kind === 'publisher') { data = checkPublisher(data); const cur = db.get('publisher'); before = { wallet: cur ? cur.wallet : null, delayHours: cur ? cur.delayHours : 0 }; }
 
   else if (kind === 'halt_extend') {
     const cur = db.get('halt');

@@ -40,6 +40,8 @@ del estado que él mismo ha validado (no de lo que le diga otro nodo):
 
 - hay `release`, y quien la firmó (`by`) sigue siendo hoy la cartera autorizada (retirar la autorización cancela lo
   publicado y aún no instalado);
+- se publicó bajo la autorización vigente, no antes (volver a autorizar a la misma cartera no resucita lo que publicó
+  antes; cambiar el plazo también cancela lo pendiente, y se vuelve a publicar);
 - su versión es mayor que la que el nodo ejecuta (no se retrocede);
 - ha pasado el plazo `delayHours` desde que se publicó, medido con la hora de los bloques;
 - el nodo no la ha marcado ya como fallida.

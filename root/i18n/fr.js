@@ -663,6 +663,13 @@ Gouvernance (les changements sont approuvés par les stakers, avec plus de 2/3 d
   webchain propose params '<json>'  |  token <nom> <symbole>  |  upgrade <dir|zip>
   webchain vote <nº> yes|no         ·   webchain proposals
 
+Logiciel du nœud (il se met à jour seul, depuis le réseau)
+  webchain autoupdate on|off|status                            Active ou désactive la mise à jour automatique sur ce nœud
+  webchain propose publisher <wallet|none> [--delay-hours N]   Propose le portefeuille qui publie les versions (ou aucun)
+  webchain wallet import <alias>                               Enregistre une clé privée (de WEBCHAIN_IMPORT_KEY ou de l’entrée standard)
+  webchain release [--service <id>]                            Publie comme version le commit de cette copie git
+  webchain --version                                           Version de ce programme
+
 Registre
   webchain ledger [alias|adresse|mint|burn]     Mouvements de jetons
 
@@ -2153,4 +2160,59 @@ Tout, sauf démarrer des nœuds, peut aussi se faire depuis le site du nœud.`,
   'hw.help.trouble.4': 'Sur la page « Tes portefeuilles », chaque compte Ledger a un bouton « Vérifier mon Ledger » qui indique ce qui manque.',
   'hw.help.remove': 'Retirer l’app',
   'hw.help.remove.1': 'Avec le Ledger déverrouillé sur son écran principal, exécute cette commande dans un terminal et accepte sur l’appareil. Retirer l’app n’efface aucune clé.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'ce portefeuille n’est pas autorisé à publier des versions du logiciel (c’est le stake qui l’autorise, par une proposition)',
+  'err.bad_publisher': 'indique le portefeuille de publication (ou aucun) et un délai de 0 à 720 heures, sans autre donnée',
+  'err.bad_release': 'indique l’app qui contient la version (son identifiant, s…)',
+  'err.bad_version': 'la version doit avoir la forme majeur.mineur.N, avec des nombres sans zéros initiaux',
+  'err.version_not_newer': 'cette version n’est pas supérieure à la dernière publiée ({current})',
+  'gov.kind.publisher': 'décider quel portefeuille publie le logiciel que les nœuds installent seuls',
+  'gov.title.publisher': 'Autoriser un portefeuille à publier le logiciel des nœuds',
+  'gov.title.publisher_none': 'Retirer l’autorisation de publier le logiciel des nœuds',
+  'gov.new.publisher': 'Qui publie le logiciel des nœuds',
+  'gov.new.publisher.help': 'Autorise un portefeuille à publier les versions que les nœuds installent seuls, ou retire l’autorisation. Actuellement : {now}.',
+  'gov.publisher.ask.title': 'Proposer qui publie le logiciel des nœuds',
+  'gov.publisher.ask.text': 'Les nœuds dont la mise à jour automatique est activée installent et exécutent, sans que personne d’autre ne la relise, chaque version du programme publiée par ce portefeuille. Quiconque contrôle sa clé exécute du code sur ces nœuds, avec les droits de l’utilisateur qui les fait tourner, et peut donc lire la clé de chaque nœud. C’est le plus grand pouvoir que le stake puisse accorder. Chaque opérateur peut la désactiver sur son nœud avec « webchain autoupdate off ». Si tu laisses le portefeuille vide, l’autorisation est retirée : personne ne peut publier, chaque nœud se met à jour à la main et ce qui a été publié sans être encore installé cesse de valoir.',
+  'gov.publisher.ask.wallet': 'Portefeuille de publication',
+  'gov.publisher.ask.wallet.hint': 'Son adresse (w…). Vide : aucun.',
+  'gov.publisher.ask.delay': 'Délai d’installation, en heures',
+  'gov.publisher.ask.delay.hint': 'Ce que chaque nœud attend entre la publication d’une version et son installation (de 0 à 720). Avec 0, il l’installe dès qu’il la voit. Avec un délai, retirer l’autorisation à temps annule une version.',
+  'gov.publisher.ask.bad': 'Indique une adresse de portefeuille valide (ou laisse vide) et un délai de 0 à 720 heures.',
+  'gov.publisher.none': 'aucun',
+  'gov.publisher.hours': '{hours} h',
+  'gov.publisher.help': 'Les nœuds dont la mise à jour automatique est activée installent et exécutent les versions du programme publiées par ce portefeuille. Quiconque contrôle sa clé exécute du code sur ces nœuds.',
+  'gov.publisher.help_none': 'Sans portefeuille autorisé, personne ne peut publier de versions : chaque nœud se met à jour à la main. Ce qui a été publié sans être encore installé cesse de valoir.',
+  'software.title': 'Logiciel des nœuds',
+  'software.node': 'Version de ce nœud',
+  'software.auto_on': 'se met à jour seul',
+  'software.auto_off': 'se met à jour à la main',
+  'software.publisher': 'Portefeuille autorisé à publier',
+  'software.publisher.none': 'aucun : chaque nœud se met à jour à la main',
+  'software.delay': 'Délai d’installation',
+  'software.release': 'Dernière version publiée',
+  'software.release.none': 'aucune pour l’instant',
+  'software.help': 'Le programme de chaque nœud se met à jour depuis le réseau lui-même : le portefeuille autorisé par le stake publie les versions et chaque nœud, si son opérateur ne l’a pas désactivé, les installe seul une fois le délai passé. Quiconque contrôle ce portefeuille exécute du code sur ces nœuds ; le stake peut lui retirer l’autorisation à tout moment.',
+  'cli.autoupdate.default': 'Mise à jour automatique du logiciel : activée. Ce nœud installera seul les versions publiées par le portefeuille que le stake autorise. Pour la désactiver : webchain autoupdate off',
+  'cli.autoupdate.on': 'Mise à jour automatique activée sur ce nœud. Effet immédiat, sans redémarrage.',
+  'cli.autoupdate.off': 'Mise à jour automatique désactivée sur ce nœud : il se met à jour à la main. Effet immédiat, sans redémarrage.',
+  'cli.autoupdate.is_on': 'Mise à jour automatique : activée',
+  'cli.autoupdate.is_off': 'Mise à jour automatique : désactivée (ce nœud se met à jour à la main)',
+  'cli.autoupdate.no_node': 'Le nœud ne répond pas. Version de ce programme : {version}',
+  'cli.autoupdate.version': 'Version en cours d’exécution : {version}',
+  'cli.autoupdate.publisher': 'Portefeuille autorisé à publier : {wallet} (délai d’installation : {hours} h)',
+  'cli.autoupdate.no_publisher': 'Portefeuille autorisé à publier : aucun (chaque nœud se met à jour à la main)',
+  'cli.autoupdate.release': 'Dernière version publiée : {version} · {date} · empreinte {hash}',
+  'cli.autoupdate.no_release': 'Dernière version publiée : aucune',
+  'cli.import.no_arg': 'la clé privée ne se passe pas en argument : mets-la dans la variable WEBCHAIN_IMPORT_KEY ou envoie-la sur l’entrée standard',
+  'cli.import.ask': 'Clé privée :',
+  'cli.release.not_git': 'cette commande s’exécute depuis une copie git du programme, avec son historique complet',
+  'cli.release.no_lock': 'il manque package-lock.json au commit : sans lui, les dépendances de la version ne sont pas figées',
+  'cli.release.bad_version': 'la version {version} n’a pas la forme majeur.mineur.N',
+  'cli.release.logic': 'le dépôt contient un logic.js ou un dossier logic/ à sa racine : le zip serait publié comme une app avec logique',
+  'cli.release.dirty': 'Attention : cette copie contient des modifications non validées. C’est le commit qui est publié, pas ces modifications.',
+  'cli.release.nothing': 'La version {version} n’est pas supérieure à celle déjà publiée ({current}) : rien n’est publié.',
+  'cli.release.too_big': 'la version ne tient pas dans une app : {files} fichiers (maximum {maxFiles}), {kb} Ko (maximum {maxKb})',
+  'cli.release.done': 'Version {version} publiée. Empreinte : {hash}. Service : {service}',
+  'cli.what.publisher': 'le portefeuille de publication (ou none)',
+  'cli.what.hours': 'le délai en heures (--delay-hours, de 0 à 720)',
 };

@@ -44,5 +44,14 @@ export function zipDir(dir) {
     }
   };
   walk('');
-  return Buffer.from(zipSync(entries, { level: 9, mtime: new Date(2020, 0, 1, 12, 0, 0) }));
+  return zipFiles(entries, false);
+}
+
+/**
+ * Empaqueta ficheros dados como { ruta: bytes } de forma reproducible: mismos ficheros → mismos bytes, se den en el
+ * orden que se den (`sorted`; `zipDir` conserva el suyo, que es el de siempre, para no cambiar ninguna huella).
+ */
+export function zipFiles(entries, sorted = true) {
+  const input = sorted ? Object.fromEntries(Object.keys(entries).sort().map((k) => [k, new Uint8Array(entries[k])])) : entries;
+  return Buffer.from(zipSync(input, { level: 9, mtime: new Date(2020, 0, 1, 12, 0, 0) }));
 }

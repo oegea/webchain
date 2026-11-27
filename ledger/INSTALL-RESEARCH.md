@@ -409,7 +409,9 @@ programas que lo tienen abierto). La versión de Windows (PowerShell) no se ha e
 
 ### Lo que falta
 
-1. **Un Nano S Plus físico.** Todo lo anterior, en el aparato.
+1. **Más pruebas en aparato físico.** El 27-11-2026 el autor instaló la app 0.1.3 en su Nano S Plus con el botón de
+   la web (sin modo desarrollador), añadió una cuenta y firmó una transferencia: el canal seguro y el envío del guion
+   funcionan contra el firmware real. Faltan los casos de error y otros firmwares.
 2. **Elegir la compilación por firmware**: hoy se publica una (un nivel de API). Si el aparato tiene otro firmware
    responde `511F` y la web lo explica, pero no puede ofrecer otra.
 3. Verificar el certificado del aparato contra la clave de Ledger (hoy no se comprueba que sea auténtico; la

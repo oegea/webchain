@@ -454,6 +454,24 @@ async function proposeProtocolCancel() {
   await propose('protocol', { cancel: true });
 }
 
+// Quién publica el software de los nodos (docs/adr/0047): una wallet, o ninguna, y las horas que espera cada nodo
+// antes de instalar una versión. El diálogo dice sin rodeos qué se autoriza: ejecutar código en los nodos que se
+// actualizan solos.
+async function proposePublisher() {
+  await ensureActive();
+  const cur = st.S.publisher;
+  const v = await ask({
+    title: t('gov.publisher.ask.title'), text: t('gov.publisher.ask.text'), ok: t('gov.propose'), danger: true,
+    fields: [
+      { name: 'wallet', label: t('gov.publisher.ask.wallet'), value: cur?.wallet ?? '', optional: true, hint: t('gov.publisher.ask.wallet.hint') },
+      { name: 'delay', label: t('gov.publisher.ask.delay'), type: 'number', value: String(cur?.delayHours ?? 0), hint: t('gov.publisher.ask.delay.hint') },
+    ],
+    validate: (x) => ((x.wallet.trim() === '' || /^w[0-9a-f]{64}$/.test(x.wallet.trim())) && /^\d{1,3}$/.test(String(x.delay).trim()) && Number(x.delay) <= 720 ? null : t('gov.publisher.ask.bad')),
+  });
+  if (!v) throw cancel();
+  await propose('publisher', { wallet: v.wallet.trim() || null, delayHours: Number(v.delay) });
+}
+
 // Almacén de datos adicional, para quien publica apps: separa datos o los comparte entre varias apps del mismo titular.
 async function storeCreate({ service }) {
   await ensureActive();
@@ -559,6 +577,7 @@ export const acts = {
   proposeUpgrade,
   proposeProtocol,
   proposeProtocolCancel,
+  proposePublisher,
   storeCreate,
   // Parada de emergencia: detener la red unas horas. Exige un motivo desarrollado: es una medida excepcional.
   // Elegir a qué app lleva un nombre o un dominio: se ven las apps propias, con su icono, su título y su dirección.
@@ -809,7 +828,7 @@ export const acts = {
     const after = ((prop?.yes ?? 0) + (yes === '1' ? acc.staked ?? 0 : 0)) / total;
     const need = prop?.kind === 'halt' ? 0.5 : prop?.kind === 'erase' || (prop?.kind === 'protocol' && prop.data.urgent) ? 0.8 : 2 / 3;
     const decisive = yes === '1' && after >= need;
-    const serious = ['erase', 'halt', 'halt_extend', 'upgrade', 'protocol'].includes(prop?.kind);
+    const serious = ['erase', 'halt', 'halt_extend', 'upgrade', 'protocol', 'publisher'].includes(prop?.kind);
     if (decisive || serious) {
       const ok = await ask({ title: t(yes === '1' ? 'vote.confirm.yes' : 'vote.confirm.no', { id }), danger: decisive && serious, ok: t('vote.confirm.ok'),
         text: `${t('gov.kind.' + prop.kind)}. ${t(decisive ? 'vote.confirm.decisive' : 'vote.confirm.counts', { pct: (after * 100).toFixed(1) })}${decisive && prop.kind === 'erase' ? ' ' + t('vote.confirm.erase') : ''}` });

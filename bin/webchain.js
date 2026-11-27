@@ -10,8 +10,12 @@ import { zipDir } from '../src/blobs.js';
 import { seal, unseal, isSealed, prepareRekey, finishRekey } from '../src/keystore.js';
 import { writeJson } from '../src/files.js';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
+import { softwareVersion, isNewer } from '../src/version.js';
 
 const argv = process.argv.slice(2);
+// La versión del programa, y nada más: es lo que comprueba el nodo antes de dar por buena una versión recién
+// instalada (src/update.js). No lee ningún directorio ni pide nada.
+if (argv.length === 1 && argv[0] === '--version') { console.log(softwareVersion()); process.exit(0); }
 const flags = {};
 const args = [];
 for (let i = 0; i < argv.length; i++) {
@@ -136,9 +140,11 @@ async function status() {
 }
 
 /** Firma con una wallet local, envía y espera a que la red confirme. Sale con error si la red lo rechaza. */
+// La wallet que firma: en automatizaciones (CI) la clave puede llegar por la variable WEBCHAIN_KEY, sin ficheros en disco.
+let signing;
+const signer = async () => (signing ??= process.env.WEBCHAIN_KEY && !flags.from ? await walletFromSecret(process.env.WEBCHAIN_KEY).catch(() => die(t('cli.bad_key'))) : await loadWallet(flags.from ?? 'founder'));
 async function send(service, method, callArgs, blob) {
-  // En automatizaciones (CI) la clave llega por la variable WEBCHAIN_KEY, sin ficheros en disco.
-  const wallet = process.env.WEBCHAIN_KEY && !flags.from ? await walletFromSecret(process.env.WEBCHAIN_KEY).catch(() => die(t('cli.bad_key'))) : await loadWallet(flags.from ?? 'founder');
+  const wallet = await signer();
   const { chain } = await status();
   const { next } = await api('account/' + wallet.address);
   const out = await api('tx', { tx: signTx(chain, { service, method, args: callArgs, nonce: next, blob }, wallet) });
@@ -169,7 +175,7 @@ if (!cmd || flags.help) {
   if (units(SUPPLY) <= units(STAKE)) die(t('cli.bad_value', { what: '--supply', value: SUPPLY }));
   await saveWallet(file('node.json'), node);
   await saveWallet(file('wallets', 'founder.json'), founder);
-  saveJson(file('config.json'), { ...config(), peers: [] });
+  saveJson(file('config.json'), { ...config(), peers: [], autoUpdate: true });
   saveJson(file('genesis.json'), {
     chain: 'webchain-' + crypto.randomBytes(3).toString('hex'), time: Date.now(), founder: founder.address,
     token: { ...(typeof flags.token === 'string' ? { name: flags.token } : {}), ...(symbolFlag ? { symbol: symbolFlag } : {}) },
@@ -183,6 +189,7 @@ if (!cmd || flags.help) {
   });
   say('cli.created', { dir });
   say('cli.founder', { address: founder.address });
+  say('cli.autoupdate.default');
   say('cli.next_start');
 } else if (cmd === 'join') {
   if (hasNode()) die(t('cli.net_exists', { dir }));
@@ -192,14 +199,17 @@ if (!cmd || flags.help) {
   const node = keep(file('node.json'), newWallet);
   await saveWallet(file('node.json'), node);
   saveJson(file('genesis.json'), genesis);
-  saveJson(file('config.json'), { ...config(), peers: [peer] });
+  saveJson(file('config.json'), { ...config(), peers: [peer], autoUpdate: true });
   say('cli.join_ready', { chain: genesis.chain });
   say('cli.node_address', { address: node.address });
+  say('cli.autoupdate.default');
   say('cli.join_next');
 } else if (cmd === 'stop' || cmd === 'restart' || (cmd === 'start' && flags.detach) || cmd === 'logs') {
   // El nodo en segundo plano. No es un supervisor: si el proceso muere o la máquina se reinicia, no vuelve solo
   // (para eso, systemd o similar; ver README). La contraseña se pide aquí y pasa al proceso en memoria: no se
   // escribe en disco.
+  // Lo que se lanza es el LANZADOR (src/launcher.js), y el nodo es su proceso hijo: quien toma el directorio y
+  // atiende el canal de control es el nodo. `stop` se lo pide al nodo; el nodo termina con 0 y el lanzador con él.
   if (!hasNode()) die(t('cli.not_here'));
   const logFile = file('node.log');
   const { nodeState, requestStop, readLock } = await import('../src/control.js');
@@ -230,28 +240,46 @@ if (!cmd || flags.help) {
       if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
       const { spawn } = await import('node:child_process');
       const out = fs.openSync(logFile, 'a', 0o600);
-      // La contraseña pasa al nodo por una tubería (descriptor 3), no por su entorno.
-      const { WEBCHAIN_PASSWORD: _env, WEBCHAIN_NEW_PASSWORD: _new, ...env } = process.env;
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'start', '--dir', dir], { detached: true, stdio: ['ignore', out, out, 'pipe'], env: { ...env, ...(cachedPassword !== null ? { WEBCHAIN_PASSWORD_FD: '3' } : {}) } });
+      // La contraseña pasa al lanzador por una tubería (descriptor 3), no por su entorno; y él, igual, al nodo.
+      // Por otra tubería (descriptor 4) el lanzador dice el número de proceso de cada nodo que arranca: es la única
+      // forma de saber cuál es EL NUESTRO sin fiarse de un fichero (otro arranque a la vez tendría su propio nodo).
+      const { WEBCHAIN_PASSWORD: _env, WEBCHAIN_NEW_PASSWORD: _new, WEBCHAIN_PASSWORD_FD: _fd, ...env } = process.env;
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'start', '--dir', dir, ...(typeof flags.lang === 'string' ? ['--lang', flags.lang] : [])], { detached: true, stdio: ['ignore', out, out, 'pipe', 'pipe'], env: { ...env, WEBCHAIN_LAUNCHER_FD: '4', ...(cachedPassword !== null ? { WEBCHAIN_PASSWORD_FD: '3' } : {}) } });
       child.stdio[3].on('error', () => {});
       child.stdio[3].end(cachedPassword ?? '');
+      let told = '', nodePid = null;
+      child.stdio[4].on('error', () => {});
+      child.stdio[4].on('data', (c) => { told = (told + c).slice(-64); const last = told.split('\n').filter((x) => /^\d{1,15}$/.test(x)).pop(); if (told.endsWith('\n') && last) nodePid = Number(last); });
       child.unref();
-      // Ha arrancado cuando el fichero `lock` es el suyo (lo escribe al abrir su canal de control).
-      for (let i = 0; i < 150 && readLock(dir)?.pid !== child.pid; i++) await sleep(100);
-      if (readLock(dir)?.pid !== child.pid) die(t('cli.bg.failed', { log: logFile }));
+      // Ha arrancado cuando el bloqueo vigente del directorio es el del nodo que ha lanzado NUESTRO lanzador (lo
+      // crea el nodo al abrir su canal de control) y no está liberado.
+      const ours = () => { const l = readLock(dir); return nodePid !== null && l?.pid === nodePid && !l.released; };
+      for (let i = 0; i < 300 && !ours() && child.exitCode === null; i++) await sleep(100);
+      if (!ours()) die(t('cli.bg.failed', { log: logFile }));
       child.stdio[3].destroy();
-      say('cli.bg.started', { pid: child.pid, log: logFile });
+      child.stdio[4].destroy();
+      say('cli.bg.started', { pid: nodePid, log: logFile });
     }
   }
 } else if (cmd === 'start') {
   if (!hasNode()) die(t('cli.not_here'));
   if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
+  if (!flags.child) {
+    // `webchain start` es el lanzador (src/launcher.js): arranca el nodo como proceso hijo —la versión instalada
+    // vigente, si es más nueva que este programa— y lo relanza cuando termina pidiéndolo. La contraseña se
+    // comprueba aquí, antes de lanzar nada, y pasa al nodo por una tubería en cada arranque.
+    await loadWallet('node');
+    const { runLauncher } = await import('../src/launcher.js');
+    const report = Number(process.env.WEBCHAIN_LAUNCHER_FD);
+    process.exit(await runLauncher({ dir, password: cachedPassword, args: typeof flags.lang === 'string' ? ['--lang', flags.lang] : [], reportFd: Number.isInteger(report) && report > 2 ? report : null }));
+  }
+  // `start --child`: el nodo, tal cual. Lo ejecuta el lanzador; a mano no se relanza ni se actualiza solo.
   const { startNode } = await import('../src/node.js');
   // Un fichero del nodo dañado (libro, configuración, registro de firmas) no arranca: se dice cuál y por qué.
   // Si el nodo no puede guardar lo que firma o lo que decide (disco lleno, sin permiso), se detiene: es lo seguro.
   process.on('uncaughtException', (e) => { if (process.env.WEBCHAIN_DEBUG) throw e; console.error(`NODO DETENIDO: ${e.message}`); process.exit(1); });
   const nodeWallet = await loadWallet('node'); // la clave del nodo se abre aquí y solo vive en memoria
-  try { await startNode({ dir, wallet: nodeWallet }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
+  try { await startNode({ dir, wallet: nodeWallet, supervised: true }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
 } else if (cmd === 'statement') {
   // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.
   if (!hasNode()) die(t('cli.https.no_node'));
@@ -327,6 +355,63 @@ http:// {
   const w = newWallet();
   await saveWallet(file('wallets', alias + '.json'), w);
   console.log(`${alias}: ${w.address}`);
+} else if (cmd === 'wallet' && sub === 'import') {
+  // Guarda en este directorio, cifrada como las demás, una clave privada que ya existe (p. ej. la de la cartera
+  // publicadora, en un sistema de integración continua). La clave se lee de la variable WEBCHAIN_IMPORT_KEY o de la
+  // entrada estándar; NUNCA de un argumento, que quedaría a la vista en la lista de procesos y en el historial.
+  const alias = need(rest[0], 'alias');
+  if (!/^[a-z0-9_-]+$/i.test(alias)) die(t('cli.bad_value', { what: t('cli.what.alias'), value: alias }));
+  if (rest.length > 1) die(t('cli.import.no_arg'));
+  if (fs.existsSync(file('wallets', alias + '.json'))) die(t('cli.wallet_exists', { alias }));
+  const secret = process.env.WEBCHAIN_IMPORT_KEY ?? (process.stdin.isTTY ? await ask(t('cli.import.ask')) : fs.readFileSync(0, 'utf8'));
+  const w = await walletFromSecret(String(secret ?? '')).catch(() => die(t('cli.bad_key')));
+  await saveWallet(file('wallets', alias + '.json'), w);
+  console.log(`${alias}: ${w.address}`);
+} else if (cmd === 'autoupdate') {
+  // La actualización automática del software en ESTE nodo (docs/adr/0047). Es un ajuste local: vale al momento,
+  // también con el nodo en marcha, y no hay que reiniciarlo.
+  if (!hasNode()) die(t('cli.not_here'));
+  const conf = readJson(file('config.json'));
+  if (sub === 'on' || sub === 'off') {
+    saveJson(file('config.json'), { ...conf, autoUpdate: sub === 'on' });
+    say('cli.autoupdate.' + sub);
+  } else if (!sub || sub === 'status') {
+    say(conf.autoUpdate !== false ? 'cli.autoupdate.is_on' : 'cli.autoupdate.is_off');
+    let s = null;
+    try { const res = await fetch(`${nodeUrl()}/_/api/status`); if (res.ok) s = await res.json(); } catch { /* el nodo no está en marcha */ }
+    if (!s) say('cli.autoupdate.no_node', { version: softwareVersion() });
+    else {
+      say('cli.autoupdate.version', { version: s.software ?? '?' });
+      say(s.publisher ? 'cli.autoupdate.publisher' : 'cli.autoupdate.no_publisher', { wallet: s.publisher?.wallet, hours: s.publisher?.delayHours });
+      say(s.release ? 'cli.autoupdate.release' : 'cli.autoupdate.no_release', { version: s.release?.version, date: s.release ? new Date(s.release.time).toLocaleString(locale()) : '', hash: s.release?.codeHash });
+    }
+  } else die(t('cli.need', { what: 'on | off | status' }));
+} else if (cmd === 'release') {
+  // Publica como versión del software el commit en el que está esta copia de git (docs/adr/0047): arma el zip
+  // (src/release.js), lo publica como app de la cartera que firma y lo señala con `release`. Solo puede hacerlo la
+  // cartera que el stake ha autorizado. Si ya está publicada esa versión o una mayor, no hace nada.
+  const { buildRelease } = await import('../src/release.js');
+  let rel;
+  try { rel = buildRelease(); } catch (e) { die(e.key ? t(e.key, e.vars) : e.message); }
+  const s = await status();
+  const prev = (await api('store/root/release')).value;
+  if (prev && !isNewer(rel.version, prev.version)) { say('cli.release.nothing', { version: rel.version, current: prev.version }); process.exit(0); }
+  if (rel.dirty) console.error(t('cli.release.dirty'));
+  const wallet = await signer();
+  // Antes de pagar por publicar el zip: si esta cartera no es la autorizada, `release` iba a fallar después.
+  if ((await api('store/root/publisher')).value?.wallet !== wallet.address) die(t('err.not_publisher'));
+  if (rel.files > K.MAX_FILES || rel.zip.length > s.params.maxZipKb * 1024) die(t('cli.release.too_big', { files: rel.files, maxFiles: K.MAX_FILES, kb: Math.ceil(rel.zip.length / 1024), maxKb: s.params.maxZipKb }));
+  // La app que lleva las versiones: la que se diga, o la que esta cartera ya usó la última vez; si no, una nueva.
+  const mine = async (id) => { const svc = RE.service.test(id) ? (await api('store/root/' + encodeURIComponent('svc:' + id))).value : null; return svc && svc.owner === wallet.address && !svc.erased ? svc : null; };
+  let service = typeof flags.service === 'string' ? flags.service : prev?.by === wallet.address ? prev.service : undefined;
+  let svc = service ? await mine(service) : null;
+  if (service && !svc) { if (typeof flags.service === 'string') die(t('err.not_app_owner')); service = undefined; }
+  if (!svc || svc.codeHash !== rel.codeHash) {
+    const { receipt } = await send('root', 'deploy', { codeHash: rel.codeHash, size: rel.zip.length, ...(service ? { service } : {}) }, rel.zip.toString('base64'));
+    service = receipt.result.service;
+  }
+  await send('root', 'release', { service, version: rel.version });
+  say('cli.release.done', { version: rel.version, hash: rel.codeHash, service });
 } else if (cmd === 'password') {
   // Pone contraseña a las claves de este directorio que aún estén en claro, o la cambia si ya la tienen.
   const files = walletFiles();
@@ -441,8 +526,15 @@ http:// {
     const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
   else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: rest[0] === 'cancel' ? { cancel: true } : { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height'), ...(flags.urgent ? { urgent: true } : {}) } }); // nueva versión de las reglas del núcleo, desde un bloque
   else if (['halt', 'halt_extend', 'erase'].includes(sub)) out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // parada de emergencia y borrado
+  else if (sub === 'publisher') {
+    // Autoriza a una cartera a publicar las versiones del software del nodo, o retira la autorización (none).
+    const who = need(rest[0], 'publisher');
+    const hours = flags['delay-hours'] === undefined ? 0 : Number(flags['delay-hours']);
+    if (flags['delay-hours'] === true || !Number.isSafeInteger(hours) || hours < 0 || hours > 720) die(t('cli.bad_value', { what: t('cli.what.hours'), value: String(flags['delay-hours']) }));
+    out = await send('root', 'propose', { kind: 'publisher', data: { wallet: who === 'none' ? null : toAddress(who), delayHours: hours } });
+  }
   else if (sub === 'hide' || sub === 'unhide') out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // retirar o volver a mostrar contenido
-  else die(t('cli.need', { what: 'params | token | upgrade | protocol | hide | unhide | halt | halt_extend | erase' }));
+  else die(t('cli.need', { what: 'params | token | upgrade | protocol | publisher | hide | unhide | halt | halt_extend | erase' }));
   showProposal(out.receipt.result);
 } else if (cmd === 'vote') {
   const { receipt } = await send('root', 'vote', { id: int(need(sub, 'proposal'), 'proposal'), yes: /^(yes|si|sí|y|s)$/i.test(need(rest[0], 'vote')) });

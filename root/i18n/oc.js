@@ -663,6 +663,13 @@ Govèrn (es cambis les apròven es stakers, damb mès de 2/3 der stake)
   webchain propose params '<json>'  |  token <nòm> <simbèu>  |  upgrade <dir|zip>
   webchain vote <num.> yes|no       ·   webchain proposals
 
+Logiciau deth nòde (s’actualize solet, des deth pròpri hilat)
+  webchain autoupdate on|off|status                            Alugue o amòrte era actualizacion automatica en aguest nòde
+  webchain propose publisher <wallet|none> [--delay-hours N]   Prepause era wallet que publique es versions (o cap)
+  webchain wallet import <alias>                               Sauve ua clau privada (de WEBCHAIN_IMPORT_KEY o era entrada estandard)
+  webchain release [--service <id>]                            Publique coma version eth commit d’aguesta còpia de git
+  webchain --version                                           Version d’aguest programa
+
 Libre
   webchain ledger [alias|adreça|mint|burn]      Movements de tokens
 
@@ -2153,4 +2160,59 @@ Tot, exceptat alugar nòdes, se pòt hèr tanben des dera web deth nòde.`,
   'hw.help.trouble.4': 'En cada compde de Ledger dera pagina Wallets i a un boton «Comprovar eth mèn Ledger» que ditz qué manque.',
   'hw.help.remove': 'Trèir era app',
   'hw.help.remove.1': 'Damb eth Ledger desblocat ena sua pantalha principau, executa aguesta comanda en ua terminau e accèpta en aparelh. Trèir era app non esface cap de clau.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'aguesta wallet non ei autorizada a publicar versions deth logiciau (l’autorize er stake damb ua proposicion)',
+  'err.bad_publisher': 'indica era wallet publicadora (o cap) e un tèrme de 0 a 720 ores, sense mès donades',
+  'err.bad_release': 'indica era app que conten era version (eth sòn identificador, s…)',
+  'err.bad_version': 'era version a d’auer era forma major.menor.N, damb nombres sense zèros ara quèrra',
+  'err.version_not_newer': 'aguesta version non ei mès grana qu’era darrèra publicada ({current})',
+  'gov.kind.publisher': 'decidir quina wallet publique eth logiciau qu’es nòdes installen solets',
+  'gov.title.publisher': 'Autorizar ua wallet a publicar eth logiciau des nòdes',
+  'gov.title.publisher_none': 'Retirar era autorizacion entà publicar eth logiciau des nòdes',
+  'gov.new.publisher': 'Qui publique eth logiciau des nòdes',
+  'gov.new.publisher.help': 'Autoriza ua wallet a publicar es versions qu’es nòdes installen solets, o retira era autorizacion. Ara: {now}.',
+  'gov.publisher.ask.title': 'Prepausar qui publique eth logiciau des nòdes',
+  'gov.publisher.ask.text': 'Es nòdes qu’an alugada era actualizacion automatica installen e executen, sense que arrés mès ac revise, cada version deth programa que publique aguesta wallet. Qui ne contròle era clau execute còdi en aqueri nòdes, damb es permisi der usatgèr que les execute, e per tant pòt liéger era clau de cada nòde. Ei eth poder mès gran qu’er stake pòt balhar. Cada operador lo pòt amortar en sòn nòde damb «webchain autoupdate off». Se dèishes era wallet en blanc se retire era autorizacion: arrés pòt publicar, cada nòde s’actualize a man e çò publicat qu’encara non s’age installat dèishe de valer.',
+  'gov.publisher.ask.wallet': 'Wallet publicadora',
+  'gov.publisher.ask.wallet.hint': 'Era sua adreça (w…). En blanc: cap.',
+  'gov.publisher.ask.delay': 'Tèrme d’installacion, en ores',
+  'gov.publisher.ask.delay.hint': 'Çò qu’espère cada nòde des que se publique ua version enquia installar-la (de 0 a 720). Damb 0 la installe tanlèu la ve. Damb un tèrme, retirar era autorizacion a temps anulle ua version.',
+  'gov.publisher.ask.bad': 'Indica ua adreça de wallet valida (o dèisha-la en blanc) e un tèrme de 0 a 720 ores.',
+  'gov.publisher.none': 'cap',
+  'gov.publisher.hours': '{hours} h',
+  'gov.publisher.help': 'Es nòdes damb era actualizacion automatica alugada installen e executen es versions deth programa que publique aguesta wallet. Qui ne contròle era clau execute còdi en aqueri nòdes.',
+  'gov.publisher.help_none': 'Sense wallet autorizada arrés pòt publicar versions: cada nòde s’actualize a man. Çò publicat qu’encara non s’age installat dèishe de valer.',
+  'software.title': 'Logiciau des nòdes',
+  'software.node': 'Version d’aguest nòde',
+  'software.auto_on': 's’actualize solet',
+  'software.auto_off': 's’actualize a man',
+  'software.publisher': 'Wallet autorizada a publicar',
+  'software.publisher.none': 'cap: cada nòde s’actualize a man',
+  'software.delay': 'Tèrme d’installacion',
+  'software.release': 'Darrèra version publicada',
+  'software.release.none': 'cap encara',
+  'software.help': 'Eth programa de cada nòde s’actualize des deth pròpri hilat: era wallet qu’autorize er stake publique es versions e cada nòde, s’eth sòn operador non ac a amortat, les installe solet quan passe eth tèrme. Qui contròle aquera wallet execute còdi en aqueri nòdes; er stake li pòt retirar era autorizacion quan volgue.',
+  'cli.autoupdate.default': 'Actualizacion automatica deth logiciau: alugada. Aguest nòde installarà solet es versions que publique era wallet qu’autorize er stake. Entà amortar-la: webchain autoupdate off',
+  'cli.autoupdate.on': 'Actualizacion automatica alugada en aguest nòde. Vau des d’ara, sense reiniciar-lo.',
+  'cli.autoupdate.off': 'Actualizacion automatica amortada en aguest nòde: s’actualize a man. Vau des d’ara, sense reiniciar-lo.',
+  'cli.autoupdate.is_on': 'Actualizacion automatica: alugada',
+  'cli.autoupdate.is_off': 'Actualizacion automatica: amortada (aguest nòde s’actualize a man)',
+  'cli.autoupdate.no_node': 'Eth nòde non respon. Version d’aguest programa: {version}',
+  'cli.autoupdate.version': 'Version en marcha: {version}',
+  'cli.autoupdate.publisher': 'Wallet autorizada a publicar: {wallet} (tèrme d’installacion: {hours} h)',
+  'cli.autoupdate.no_publisher': 'Wallet autorizada a publicar: cap (cada nòde s’actualize a man)',
+  'cli.autoupdate.release': 'Darrèra version publicada: {version} · {date} · emprenta {hash}',
+  'cli.autoupdate.no_release': 'Darrèra version publicada: cap',
+  'cli.import.no_arg': 'era clau privada non se passe coma argument: met-la ena variabla WEBCHAIN_IMPORT_KEY o envia-la pera entrada estandard',
+  'cli.import.ask': 'Clau privada:',
+  'cli.release.not_git': 'aguesta ordre s’execute des d’ua còpia de git deth programa, damb er istoriau complet',
+  'cli.release.no_lock': 'ath commit li manque package-lock.json: sense eth, es dependéncies dera version non son fixades',
+  'cli.release.bad_version': 'era version {version} non a era forma major.menor.N',
+  'cli.release.logic': 'eth repositòri a un logic.js o ua carpeta logic/ ena sua arraïtz: eth zip se publicarie coma ua app damb logica',
+  'cli.release.dirty': 'Avís: i a cambis sense confirmar en aguesta còpia. Se publique eth commit, non aqueri cambis.',
+  'cli.release.nothing': 'Era version {version} non ei mès grana qu’era ja publicada ({current}): non se publique arren.',
+  'cli.release.too_big': 'era version non cap en ua app: {files} fichèrs (maxim {maxFiles}), {kb} KB (maxim {maxKb})',
+  'cli.release.done': 'Version {version} publicada. Emprenta: {hash}. Servici: {service}',
+  'cli.what.publisher': 'era wallet publicadora (o none)',
+  'cli.what.hours': 'eth tèrme en ores (--delay-hours, de 0 a 720)',
 };

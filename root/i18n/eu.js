@@ -663,6 +663,13 @@ Gobernua (aldaketak stakerrek onartzen dituzte, stake-aren 2/3 baino gehiagoreki
   webchain propose params '<json>'  |  token <izena> <ikurra>  |  upgrade <dir|zip>
   webchain vote <zk.> yes|no        ·   webchain proposals
 
+Nodoaren softwarea (bere kabuz eguneratzen da, saretik bertatik)
+  webchain autoupdate on|off|status                            Eguneratze automatikoa piztu edo itzaltzen du nodo honetan
+  webchain propose publisher <wallet|none> [--delay-hours N]   Bertsioak argitaratzen dituen zorroa proposatzen du (edo bat ere ez)
+  webchain wallet import <alias>                               Gako pribatu bat gordetzen du (WEBCHAIN_IMPORT_KEY edo sarrera estandarretik)
+  webchain release [--service <id>]                            git kopia honen commit-a bertsio gisa argitaratzen du
+  webchain --version                                           Programa honen bertsioa
+
 Liburua
   webchain ledger [ezizena|helbidea|mint|burn]   Token-mugimenduak
 
@@ -2153,4 +2160,59 @@ Dena, nodoak abiaraztea izan ezik, nodoaren webetik ere egin daiteke.`,
   'hw.help.trouble.4': 'Zorroen orriko Ledger-eko kontu bakoitzean «Egiaztatu nire Ledger-a» botoia dago, zer falta den esaten duena.',
   'hw.help.remove': 'Appa kendu',
   'hw.help.remove.1': 'Ledger-a desblokeatuta eta pantaila nagusian dagoela, exekutatu komando hau terminal batean eta onartu gailuan. Appa kentzeak ez du gakorik ezabatzen.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'zorro honek ez du softwarearen bertsioak argitaratzeko baimenik (stake-ak ematen du, proposamen baten bidez)',
+  'err.bad_publisher': 'adierazi zorro argitaratzailea (edo bat ere ez) eta 0 eta 720 ordu arteko epea, beste daturik gabe',
+  'err.bad_release': 'adierazi bertsioa duen app-a (haren identifikatzailea, s…)',
+  'err.bad_version': 'bertsioak nagusia.txikia.N forma izan behar du, ezkerreko zerorik gabeko zenbakiekin',
+  'err.version_not_newer': 'bertsio hori ez da argitaratutako azkena ({current}) baino handiagoa',
+  'gov.kind.publisher': 'nodoek beren kabuz instalatzen duten softwarea zein zorrok argitaratzen duen erabakitzea',
+  'gov.title.publisher': 'Zorro bati nodoen softwarea argitaratzeko baimena ematea',
+  'gov.title.publisher_none': 'Nodoen softwarea argitaratzeko baimena kentzea',
+  'gov.new.publisher': 'Nork argitaratzen du nodoen softwarea',
+  'gov.new.publisher.help': 'Eman zorro bati nodoek beren kabuz instalatzen dituzten bertsioak argitaratzeko baimena, edo kendu. Orain: {now}.',
+  'gov.publisher.ask.title': 'Proposatu nork argitaratzen duen nodoen softwarea',
+  'gov.publisher.ask.text': 'Eguneratze automatikoa piztuta duten nodoek zorro honek argitaratzen duen programaren bertsio bakoitza instalatu eta exekutatzen dute, beste inork berrikusi gabe. Haren gakoa kontrolatzen duenak kodea exekutatzen du nodo horietan, nodoa exekutatzen duen erabiltzailearen baimenekin, eta beraz nodo bakoitzaren gakoa irakur dezake. Stake-ak eman dezakeen botererik handiena da. Operadore bakoitzak bere nodoan itzal dezake «webchain autoupdate off» aginduarekin. Zorroa hutsik uzten baduzu baimena kentzen da: inork ezin du argitaratu, nodo bakoitza eskuz eguneratzen da eta argitaratuta egon arren oraindik instalatu ez denak balioa galtzen du.',
+  'gov.publisher.ask.wallet': 'Zorro argitaratzailea',
+  'gov.publisher.ask.wallet.hint': 'Haren helbidea (w…). Hutsik: bat ere ez.',
+  'gov.publisher.ask.delay': 'Instalatzeko epea, ordutan',
+  'gov.publisher.ask.delay.hint': 'Nodo bakoitzak bertsio bat argitaratzen denetik instalatu arte itxaroten duena (0tik 720ra). 0rekin ikusi bezain laster instalatzen du. Epe batekin, baimena garaiz kentzeak bertsio bat bertan behera uzten du.',
+  'gov.publisher.ask.bad': 'Adierazi baliozko zorro-helbide bat (edo utzi hutsik) eta 0 eta 720 ordu arteko epea.',
+  'gov.publisher.none': 'bat ere ez',
+  'gov.publisher.hours': '{hours} h',
+  'gov.publisher.help': 'Eguneratze automatikoa piztuta duten nodoek zorro honek argitaratzen dituen programaren bertsioak instalatu eta exekutatzen dituzte. Haren gakoa kontrolatzen duenak kodea exekutatzen du nodo horietan.',
+  'gov.publisher.help_none': 'Baimendutako zorrorik gabe inork ezin du bertsiorik argitaratu: nodo bakoitza eskuz eguneratzen da. Argitaratuta egon arren oraindik instalatu ez denak balioa galtzen du.',
+  'software.title': 'Nodoen softwarea',
+  'software.node': 'Nodo honen bertsioa',
+  'software.auto_on': 'bere kabuz eguneratzen da',
+  'software.auto_off': 'eskuz eguneratzen da',
+  'software.publisher': 'Argitaratzeko baimena duen zorroa',
+  'software.publisher.none': 'bat ere ez: nodo bakoitza eskuz eguneratzen da',
+  'software.delay': 'Instalatzeko epea',
+  'software.release': 'Argitaratutako azken bertsioa',
+  'software.release.none': 'bat ere ez oraindik',
+  'software.help': 'Nodo bakoitzaren programa saretik bertatik eguneratzen da: stake-ak baimentzen duen zorroak bertsioak argitaratzen ditu eta nodo bakoitzak, operadoreak itzali ez badu, bere kabuz instalatzen ditu epea igarotakoan. Zorro hori kontrolatzen duenak kodea exekutatzen du nodo horietan; stake-ak nahi duenean ken diezaioke baimena.',
+  'cli.autoupdate.default': 'Softwarearen eguneratze automatikoa: piztuta. Nodo honek bere kabuz instalatuko ditu stake-ak baimentzen duen zorroak argitaratzen dituen bertsioak. Itzaltzeko: webchain autoupdate off',
+  'cli.autoupdate.on': 'Eguneratze automatikoa piztuta nodo honetan. Oraintxetik balio du, berrabiarazi gabe.',
+  'cli.autoupdate.off': 'Eguneratze automatikoa itzalita nodo honetan: eskuz eguneratzen da. Oraintxetik balio du, berrabiarazi gabe.',
+  'cli.autoupdate.is_on': 'Eguneratze automatikoa: piztuta',
+  'cli.autoupdate.is_off': 'Eguneratze automatikoa: itzalita (nodo hau eskuz eguneratzen da)',
+  'cli.autoupdate.no_node': 'Nodoak ez du erantzuten. Programa honen bertsioa: {version}',
+  'cli.autoupdate.version': 'Martxan dagoen bertsioa: {version}',
+  'cli.autoupdate.publisher': 'Argitaratzeko baimena duen zorroa: {wallet} (instalatzeko epea: {hours} h)',
+  'cli.autoupdate.no_publisher': 'Argitaratzeko baimena duen zorroa: bat ere ez (nodo bakoitza eskuz eguneratzen da)',
+  'cli.autoupdate.release': 'Argitaratutako azken bertsioa: {version} · {date} · hatz-marka {hash}',
+  'cli.autoupdate.no_release': 'Argitaratutako azken bertsioa: bat ere ez',
+  'cli.import.no_arg': 'gako pribatua ez da argumentu gisa ematen: jarri WEBCHAIN_IMPORT_KEY aldagaian edo bidali sarrera estandarretik',
+  'cli.import.ask': 'Gako pribatua:',
+  'cli.release.not_git': 'agindu hau programaren git kopia batetik exekutatzen da, historia osoarekin',
+  'cli.release.no_lock': 'commit-ari package-lock.json falta zaio: hori gabe, bertsioaren mendekotasunak ez daude finkatuta',
+  'cli.release.bad_version': '{version} bertsioak ez du nagusia.txikia.N forma',
+  'cli.release.logic': 'biltegiak logic.js bat edo logic/ karpeta bat du erroan: zip-a logika duen app gisa argitaratuko litzateke',
+  'cli.release.dirty': 'Oharra: kopia honetan berretsi gabeko aldaketak daude. Commit-a argitaratzen da, ez aldaketa horiek.',
+  'cli.release.nothing': '{version} bertsioa ez da dagoeneko argitaratutakoa ({current}) baino handiagoa: ez da ezer argitaratzen.',
+  'cli.release.too_big': 'bertsioa ez da app batean sartzen: {files} fitxategi (gehienez {maxFiles}), {kb} KB (gehienez {maxKb})',
+  'cli.release.done': '{version} bertsioa argitaratuta. Hatz-marka: {hash}. Zerbitzua: {service}',
+  'cli.what.publisher': 'zorro argitaratzailea (edo none)',
+  'cli.what.hours': 'epea ordutan (--delay-hours, 0tik 720ra)',
 };

@@ -25,9 +25,11 @@ async function until(fn, what, ms = 40_000) {
   while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch { /* aún no */ } await sleep(200); }
   throw new Error('tiempo agotado esperando: ' + what);
 }
-function start(n) {
+// `webchain start` es el lanzador (docs/adr/0047): si el nodo termina con 75 («me he reparado»), lo relanza él solo.
+// Con `bare`, se arranca el nodo sin lanzador (`start --child`), para ver que se detiene y con qué código.
+function start(n, bare = false) {
   n.log = '';
-  n.proc = spawn('node', [BIN, 'start', '--dir', n.dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+  n.proc = spawn('node', [BIN, 'start', '--dir', n.dir, ...(bare ? ['--child'] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
   n.proc.stdout.on('data', (c) => { n.log += c; });
   n.proc.stderr.on('data', (c) => { n.log += c; });
   n.exited = new Promise((r) => n.proc.once('exit', (code) => { n.proc = null; r(code); }));
@@ -71,7 +73,8 @@ try {
   assert.equal(net.height, X.height + 1);
 
   // D arranca con X, ve que la red va por otra rama con firmas y continuación, lo anota y se detiene.
-  start(D);
+  // (El nodo, sin su lanzador: con él no llegaría a verse parado, porque lo relanza al momento.)
+  start(D, true);
   const code = await Promise.race([D.exited, sleep(40_000).then(() => 'sigue vivo')]);
   assert.equal(code, 75, 'D debía detenerse para repararse. Registro:\n' + D.log);
   assert.match(D.log, /NODO DETENIDO PARA REPARARSE/);

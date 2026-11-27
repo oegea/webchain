@@ -123,7 +123,7 @@ export function grant_cancel({ to }) {
 // Lo que ya no está sujeto a ningún plazo deja de ser «bloqueado»: lo parado pasa al saldo, y lo que sigue en
 // stake pasa a ser stake corriente (pero nunca por debajo de lo que alguna cesión aún obliga a tener en stake).
 // Devuelve cuánto ha pasado al saldo.
-function release(wallet, l) {
+function freeExpired(wallet, l) {
   const staked = lockedStake(l);
   const free = l.bal + staked + l.unbonding - mustHold(l);
   if (free <= 0) return 0;
@@ -144,7 +144,7 @@ function release(wallet, l) {
 export function unlock() {
   const l = locksOf(ctx.sender);
   const before = lockedStake(l);
-  const spare = release(ctx.sender, l);
+  const spare = freeExpired(ctx.sender, l);
   saveLocks(ctx.sender, l);
   if (spare <= 0 && lockedStake(l) === before) fail('nothing_to_unlock');
   return { unlocked: spare, bal: l.bal, staked: lockedStake(l) };
@@ -202,6 +202,6 @@ function settleLocked(staker, lockedPart, lostPart) {
   const l = locksOf(staker);
   l.unbonding = Math.max(0, l.unbonding - lockedPart);
   l.bal += Math.max(0, lockedPart - lostPart);
-  release(staker, l);
+  freeExpired(staker, l);
   saveLocks(staker, l);
 }

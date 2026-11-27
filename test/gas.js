@@ -128,6 +128,10 @@ must(call(founder, 'transfer', { to: node.address, amount: 10 * U }), 'transfer'
 must(call(node, 'domain_attest', { domain: host, wallet: ana.address, ok: true, seen: Array.from({ length: 8 }, () => 'w'.repeat(200)) }), 'domain_attest');
 for (let part = 1; part <= 8; part++) must(call(node, 'statement', { text: 'Declaración. ' + 'x'.repeat(3480), part, parts: 8 }), 'statement');
 must(call(node, 'statement', { text: null }), 'statement');
+// La cartera publicadora del software señala una versión: la propuesta que la autoriza y la operación `release`.
+must(call(founder, 'propose', { kind: 'publisher', data: { wallet: ana.address, delayHours: 720 } }), 'propose');
+must(call(ana, 'release', { service: app.service, version: '9999.9999.999999998' }), 'release');
+must(call(ana, 'release', { service: app.service, version: '9999.9999.999999999' }), 'release');
 const allParams = Object.fromEntries(Object.entries(k.params()).filter(([key]) => !['minStake', 'maxValidators'].includes(key)));
 must(call(founder, 'propose', { kind: 'params', data: allParams }), 'propose'); // todos los ajustes a la vez, y se aplica
 must(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
@@ -142,6 +146,6 @@ for (const [m, g] of rows) console.log(`  ${m.padEnd(15)} ${String(g).padStart(7
 const tight = rows.filter(([m, g]) => g > limit(m) * 0.7);
 assert.deepEqual(tight.map(([m, g]) => `${m} (${g})`), [], 'operaciones a menos de un 30 % de quedarse sin cómputo en el peor caso');
 const seen = Object.keys(worst).sort();
-const all = ['claim', 'close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'name_auto', 'name_point', 'name_rent', 'propose', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
+const all = ['claim', 'close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'name_auto', 'name_point', 'name_rent', 'propose', 'release', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
 assert.deepEqual(seen, all, 'esta prueba debe cubrir todas las operaciones del root: si se añade una, hay que medirla aquí');
 console.log(`  ✓ las ${seen.length} operaciones caben en su límite con las listas al máximo, todas con más de un 30 % de margen`);

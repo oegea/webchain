@@ -1,5 +1,7 @@
 // Lo que hace quien opera un nodo desde la CLI, con procesos de verdad: claves en disco, cambio de contraseña y
 // nodo en segundo plano (start --detach, stop, restart). Regresiones de la ronda 15 (docs/seguridad-lecciones.md).
+// Desde el ADR 0047, `webchain start` es el lanzador y el nodo es su proceso hijo: quien toma el directorio (y sale
+// en `lock`) es el nodo. Donde estas pruebas miraban «el proceso arrancado», miran ahora los dos.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seal, unseal, prepareRekey, finishRekey } from '../src/keystore.js';
 import { writeAtomic } from '../src/files.js';
-import { readLock, nodeState } from '../src/control.js';
+import { readLock, nodeState, requestStop } from '../src/control.js';
 
 const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
 const S = fs.mkdtempSync(path.join(os.tmpdir(), 'webchain-op-'));
@@ -28,6 +30,9 @@ const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 const opens = (f, pw) => { try { unseal(read(f), pw); return true; } catch { return false; } };
 const mode = (f) => (fs.statSync(path.join(dir, f)).mode & 0o777).toString(8);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const parentOf = (pid) => Number(spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim());
+// Los procesos que son UN NODO de este directorio (no su lanzador): `… start --dir <dir> --child`.
+const nodeProcs = () => spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes(`--dir ${dir} --child`)).map((l) => Number(l.trim().split(/\s+/)[0]));
 let n = 0;
 const ok = (name) => { n += 1; console.log('  ✓ ' + name); };
 const mine = []; // procesos lanzados aquí, para no dejar ninguno
@@ -128,7 +133,12 @@ try {
   assert.equal((await nodeState(dir)).state, 'running'); ok('arranca y contesta por su canal de control');
   {
     const env = spawnSync('ps', ['eww', '-o', 'command=', '-p', String(lock.pid)], { encoding: 'utf8' }).stdout;
-    assert.ok(env.includes('webchain.js') && !env.includes(PW), 'la contraseña se ve en el entorno del proceso'); ok('la contraseña no queda en el entorno ni en los argumentos del proceso');
+    assert.ok(env.includes('webchain.js') && !env.includes(PW), 'la contraseña se ve en el entorno del proceso');
+    // …ni en los de su lanzador, que es quien se la pasa por una tubería.
+    const launcher = parentOf(lock.pid); mine.push(launcher);
+    const envL = spawnSync('ps', ['eww', '-o', 'command=', '-p', String(launcher)], { encoding: 'utf8' }).stdout;
+    assert.ok(envL.includes('webchain.js') && !envL.includes('--child') && env.includes('--child') && !envL.includes(PW), 'la contraseña se ve en el entorno del lanzador');
+    ok('la contraseña no queda en el entorno ni en los argumentos del proceso');
     assert.ok(!fs.readFileSync(path.join(dir, 'node.log'), 'utf8').includes(PW)); ok('ni en el registro');
   }
   assert.ok(/ya hay un nodo/.test(cli(['start', '--detach']).out)); assert.equal(readLock(dir).pid, lock.pid); ok('un segundo arranque se niega');
@@ -208,15 +218,18 @@ try {
     const starts = Array.from({ length: 4 }, (_, i) => { const p = spawn('node', [BIN, '--dir', dir, '--lang', 'es', 'start'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, WEBCHAIN_PASSWORD: PW } }); errs[i] = ''; p.stderr.on('data', (x) => { errs[i] += x; }); return p; });
     for (const p of starts) mine.push(p.pid);
     await sleep(6000);
+    // Cada «webchain start» es un lanzador con su nodo como hijo: queda UN lanzador y UN nodo, que es su hijo y el dueño del bloqueo.
     const up = starts.filter((p) => p.exitCode === null && alive(p.pid));
-    assert.equal(up.length, 1, `quedan ${up.length} nodos vivos con la misma clave`);
-    assert.equal(readLock(dir).pid, up[0].pid); assert.equal((await nodeState(dir)).state, 'running');
+    assert.equal(up.length, 1, `quedan ${up.length} lanzadores vivos`);
+    const running = nodeProcs();
+    assert.equal(running.length, 1, `quedan ${running.length} nodos vivos con la misma clave`);
+    assert.equal(readLock(dir).pid, running[0]); assert.equal(parentOf(running[0]), up[0].pid); assert.equal((await nodeState(dir)).state, 'running');
     // Los demás se han quedado en la puerta: ninguno ha llegado a tocar el registro de firmas, el libro ni el puerto.
     starts.forEach((p, i) => { if (p !== up[0]) assert.match(errs[i], /ya hay un nodo en marcha|podría ser un nodo/, 'un arranque de más ha pasado de la puerta: ' + errs[i]); });
     ok('4 «webchain start» a la vez: un solo nodo vivo, con su bloqueo; los otros tres no pasan de la puerta');
     good(['stop']);
-    for (let i = 0; i < 50 && alive(up[0].pid); i++) await sleep(100);
-    assert.ok(!alive(up[0].pid));
+    for (let i = 0; i < 50 && (alive(up[0].pid) || alive(running[0])); i++) await sleep(100);
+    assert.ok(!alive(up[0].pid) && !alive(running[0]) && nodeProcs().length === 0);
   }
 
   console.log('Nombres del nodo');
@@ -226,6 +239,7 @@ try {
   assert.deepEqual(read('config.json').aliases, ['ejemplo.com']); ok('webchain https solo admite nombres de máquina bien formados');
   console.log(`\noperador: ${n} comprobaciones, TODO CORRECTO`);
 } finally {
+  try { await requestStop(dir); } catch { /* no hay nodo */ } // si algo falló a medias: al nodo se le pide que pare, por su canal
   for (const pid of mine) try { process.kill(pid, 'SIGKILL'); } catch { /* ya no está */ }
   fs.rmSync(S, { recursive: true, force: true });
 }

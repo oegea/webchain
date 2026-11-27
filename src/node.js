@@ -16,6 +16,8 @@ import { writeAtomic } from './files.js';
 import { holdDirectory } from './control.js';
 import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
+import { createUpdater } from './update.js';
+import { softwareVersion } from './version.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
 
@@ -109,7 +111,9 @@ async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024)
   return parseJson(buf.toString('utf8'));
 }
 
-export async function startNode({ dir, log = console.log, wallet: opened }) {
+// `supervised`: a este nodo lo ha arrancado el lanzador (src/launcher.js), que lo relanzará si termina pidiendo la
+// versión nueva. Solo entonces se actualiza solo: sin lanzador, terminar sería quedarse parado.
+export async function startNode({ dir, log = console.log, wallet: opened, supervised = false }) {
   // Un solo proceso por directorio de nodo: dos a la vez compartirían la identidad del validador y podrían firmar
   // dos bloques distintos en la misma altura.
   // (src/control.js: quién es «el nodo de este directorio» y cómo se le pide que pare, sin fiarse de un número de proceso.)
@@ -151,6 +155,7 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
   const waiters = new Map();
   const pool = new Map(); // cola de operaciones pendientes
   let consensus;
+  let updater = null; // instala las versiones nuevas del software, si a este nodo lo lleva un lanzador
 
   // Anota un movimiento en el libro. Cuentas: wallet, "mint" (emisión), "burn" (destrucción), "stake:<nodo>".
   function post(height, time, tx, { from, to, amount, why, node }) {
@@ -319,6 +324,9 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
     if (persist) log(`bloque #${block.height} · ${block.txs.length} op · ronda ${cm.round} · ${cm.sigs.length}/${kernel.prevValidators.size} firmas`);
+    // ¿Hay una versión del software que instalar? Solo en vivo: ni al cargar el libro ni mientras se pone al día
+    // (ahí el estado es antiguo; al terminar lo mira el temporizador). La comprobación no bloquea ni lanza.
+    if (persist && !syncing) updater?.check();
   }
 
   {
@@ -512,7 +520,9 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
       if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64 && !peers.has(clean) && roomFor(u)) {
         peers.add(clean);
         // Se recuerdan entre reinicios: un nodo que vuelve a arrancar no debe esperar a que lo encuentren.
-        try { writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2)); } catch { /* no es crítico */ }
+        // Sobre lo que hay AHORA en disco, cambiando solo los pares: el operador puede haber tocado otro ajuste con la
+        // CLI mientras el nodo corre (`webchain autoupdate off`), y reescribir la copia de memoria se lo deshacía.
+        try { writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ...readJson(path.join(dir, 'config.json')), peers: [...peers] }, null, 2)); } catch { /* no es crítico */ }
       }
     } catch { /* URL inválida */ }
   }
@@ -619,6 +629,17 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
   );
   votes.mute = repair.floor; // en una altura que tuvo que reparar ya firmó otro bloque: ahí no vuelve a firmar
   consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
+
+  // ── Actualización automática del software (src/update.js, docs/adr/0047) ──
+  // El ajuste `autoUpdate` se lee del disco cada vez (como mucho una vez por segundo): `webchain autoupdate off`
+  // vale para un nodo en marcha, sin reiniciarlo. Si no se puede leer, no se actualiza.
+  let updateConf = { at: 0, value: config };
+  const liveConfig = () => {
+    if (Date.now() - updateConf.at > 1000) { let value = null; try { value = readJson(path.join(dir, 'config.json')); } catch { /* a medio escribir o dañado */ } updateConf = { at: Date.now(), value }; }
+    return updateConf.value;
+  };
+  updater = supervised ? createUpdater({ dir, kernel, blobStore, log, enabled: () => { const c = liveConfig(); return !!c && c.autoUpdate !== false; }, settings: () => liveConfig() ?? {} }) : null;
+  if (updater) setInterval(() => { if (!syncing) updater.check(); }, 5000).unref();
 
   // ── HTTP ──────────────────────────────────────────────────────────────────
   const json = (res, code, v) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(v)); };
@@ -900,6 +921,9 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
         node: wallet.address, url: myUrl, https: !!config.https, peers: [...peers], pending: pool.size,
         validators: [...kernel.validators].map(([address, stake]) => ({ address, stake })), totalStake: kernel.totalStake,
         protocol: { version: kernel.protocolAt(), supported: K.PROTOCOL, next: kernel.get(K.ROOT, 'protocol_next') ?? null },
+        // El programa de este nodo y lo que la red dice de sus versiones (docs/adr/0047).
+        software: softwareVersion(), autoUpdate: !!updater && liveConfig()?.autoUpdate !== false,
+        publisher: kernel.get(K.ROOT, 'publisher') ?? null, release: kernel.get(K.ROOT, 'release') ?? null,
         halt: kernel.get(K.ROOT, 'halt') ?? null, supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
       });
     }

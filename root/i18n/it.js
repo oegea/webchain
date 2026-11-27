@@ -663,6 +663,13 @@ Governance (le modifiche le approvano gli staker, con più di 2/3 dello stake)
   webchain propose params '<json>'  |  token <nome> <simbolo>  |  upgrade <dir|zip>
   webchain vote <n.> yes|no         ·   webchain proposals
 
+Software del nodo (si aggiorna da solo, dalla rete stessa)
+  webchain autoupdate on|off|status                            Accende o spegne l’aggiornamento automatico su questo nodo
+  webchain propose publisher <wallet|none> [--delay-hours N]   Propone il wallet che pubblica le versioni (o nessuno)
+  webchain wallet import <alias>                               Salva una chiave privata (da WEBCHAIN_IMPORT_KEY o dallo standard input)
+  webchain release [--service <id>]                            Pubblica come versione il commit di questa copia git
+  webchain --version                                           Versione di questo programma
+
 Registro
   webchain ledger [alias|indirizzo|mint|burn]   Movimenti di token
 
@@ -2153,4 +2160,59 @@ Tutto, tranne avviare i nodi, si può fare anche dal sito del nodo.`,
   'hw.help.trouble.4': 'Nella pagina dei wallet, ogni account Ledger ha un pulsante «Controlla il mio Ledger» che dice cosa manca.',
   'hw.help.remove': 'Rimuovere l’app',
   'hw.help.remove.1': 'Con il Ledger sbloccato sulla schermata principale, esegui questo comando in un terminale e accetta sul dispositivo. Rimuovere l’app non cancella nessuna chiave.',
+  // ── Actualización automática del software del nodo (docs/adr/0047) ──
+  'err.not_publisher': 'questo wallet non è autorizzato a pubblicare versioni del software (lo autorizza lo stake con una proposta)',
+  'err.bad_publisher': 'indica il wallet che pubblica (o nessuno) e un termine da 0 a 720 ore, senza altri dati',
+  'err.bad_release': 'indica l’app che contiene la versione (il suo identificativo, s…)',
+  'err.bad_version': 'la versione deve avere la forma maggiore.minore.N, con numeri senza zeri iniziali',
+  'err.version_not_newer': 'quella versione non è superiore all’ultima pubblicata ({current})',
+  'gov.kind.publisher': 'decidere quale wallet pubblica il software che i nodi installano da soli',
+  'gov.title.publisher': 'Autorizzare un wallet a pubblicare il software dei nodi',
+  'gov.title.publisher_none': 'Ritirare l’autorizzazione a pubblicare il software dei nodi',
+  'gov.new.publisher': 'Chi pubblica il software dei nodi',
+  'gov.new.publisher.help': 'Autorizza un wallet a pubblicare le versioni che i nodi installano da soli, o ritira l’autorizzazione. Ora: {now}.',
+  'gov.publisher.ask.title': 'Proporre chi pubblica il software dei nodi',
+  'gov.publisher.ask.text': 'I nodi con l’aggiornamento automatico acceso installano ed eseguono, senza che nessun altro la riveda, ogni versione del programma pubblicata da questo wallet. Chi ne controlla la chiave esegue codice su quei nodi, con i permessi dell’utente che li esegue, e quindi può leggere la chiave di ogni nodo. È il potere più grande che lo stake possa dare. Ogni operatore può spegnerlo sul proprio nodo con «webchain autoupdate off». Se lasci il wallet vuoto l’autorizzazione viene ritirata: nessuno può pubblicare, ogni nodo si aggiorna a mano e quanto pubblicato e non ancora installato smette di valere.',
+  'gov.publisher.ask.wallet': 'Wallet che pubblica',
+  'gov.publisher.ask.wallet.hint': 'Il suo indirizzo (w…). Vuoto: nessuno.',
+  'gov.publisher.ask.delay': 'Termine di installazione, in ore',
+  'gov.publisher.ask.delay.hint': 'Quanto aspetta ogni nodo da quando una versione viene pubblicata a quando la installa (da 0 a 720). Con 0 la installa appena la vede. Con un termine, ritirare in tempo l’autorizzazione annulla una versione.',
+  'gov.publisher.ask.bad': 'Indica un indirizzo di wallet valido (o lascialo vuoto) e un termine da 0 a 720 ore.',
+  'gov.publisher.none': 'nessuno',
+  'gov.publisher.hours': '{hours} h',
+  'gov.publisher.help': 'I nodi con l’aggiornamento automatico acceso installano ed eseguono le versioni del programma pubblicate da questo wallet. Chi ne controlla la chiave esegue codice su quei nodi.',
+  'gov.publisher.help_none': 'Senza un wallet autorizzato nessuno può pubblicare versioni: ogni nodo si aggiorna a mano. Quanto pubblicato e non ancora installato smette di valere.',
+  'software.title': 'Software dei nodi',
+  'software.node': 'Versione di questo nodo',
+  'software.auto_on': 'si aggiorna da solo',
+  'software.auto_off': 'si aggiorna a mano',
+  'software.publisher': 'Wallet autorizzato a pubblicare',
+  'software.publisher.none': 'nessuno: ogni nodo si aggiorna a mano',
+  'software.delay': 'Termine di installazione',
+  'software.release': 'Ultima versione pubblicata',
+  'software.release.none': 'ancora nessuna',
+  'software.help': 'Il programma di ogni nodo si aggiorna dalla rete stessa: il wallet autorizzato dallo stake pubblica le versioni e ogni nodo, se il suo operatore non l’ha spento, le installa da solo quando passa il termine. Chi controlla quel wallet esegue codice su quei nodi; lo stake può ritirargli l’autorizzazione quando vuole.',
+  'cli.autoupdate.default': 'Aggiornamento automatico del software: acceso. Questo nodo installerà da solo le versioni pubblicate dal wallet autorizzato dallo stake. Per spegnerlo: webchain autoupdate off',
+  'cli.autoupdate.on': 'Aggiornamento automatico acceso su questo nodo. Vale da subito, senza riavviarlo.',
+  'cli.autoupdate.off': 'Aggiornamento automatico spento su questo nodo: si aggiorna a mano. Vale da subito, senza riavviarlo.',
+  'cli.autoupdate.is_on': 'Aggiornamento automatico: acceso',
+  'cli.autoupdate.is_off': 'Aggiornamento automatico: spento (questo nodo si aggiorna a mano)',
+  'cli.autoupdate.no_node': 'Il nodo non risponde. Versione di questo programma: {version}',
+  'cli.autoupdate.version': 'Versione in esecuzione: {version}',
+  'cli.autoupdate.publisher': 'Wallet autorizzato a pubblicare: {wallet} (termine di installazione: {hours} h)',
+  'cli.autoupdate.no_publisher': 'Wallet autorizzato a pubblicare: nessuno (ogni nodo si aggiorna a mano)',
+  'cli.autoupdate.release': 'Ultima versione pubblicata: {version} · {date} · impronta {hash}',
+  'cli.autoupdate.no_release': 'Ultima versione pubblicata: nessuna',
+  'cli.import.no_arg': 'la chiave privata non si passa come argomento: mettila nella variabile WEBCHAIN_IMPORT_KEY o inviala sullo standard input',
+  'cli.import.ask': 'Chiave privata:',
+  'cli.release.not_git': 'questo comando si esegue da una copia git del programma, con la cronologia completa',
+  'cli.release.no_lock': 'al commit manca package-lock.json: senza, le dipendenze della versione non sono fissate',
+  'cli.release.bad_version': 'la versione {version} non ha la forma maggiore.minore.N',
+  'cli.release.logic': 'il repository ha un logic.js o una cartella logic/ nella radice: lo zip verrebbe pubblicato come un’app con logica',
+  'cli.release.dirty': 'Avviso: in questa copia ci sono modifiche non confermate. Viene pubblicato il commit, non quelle modifiche.',
+  'cli.release.nothing': 'La versione {version} non è superiore a quella già pubblicata ({current}): non viene pubblicato nulla.',
+  'cli.release.too_big': 'la versione non entra in un’app: {files} file (massimo {maxFiles}), {kb} KB (massimo {maxKb})',
+  'cli.release.done': 'Versione {version} pubblicata. Impronta: {hash}. Servizio: {service}',
+  'cli.what.publisher': 'il wallet che pubblica (o none)',
+  'cli.what.hours': 'il termine in ore (--delay-hours, da 0 a 720)',
 };
