@@ -77,6 +77,9 @@ webchain transfer <node-address> 100       # a small balance so the node can pay
 ```
 
 In production, always start each node with its public address (`--url https://node.example.com`).
+Run it under a process supervisor (systemd, pm2, a container restart policy) so it comes back by itself: a node
+stops on purpose in a few situations — it cannot write to disk, the network moved to a protocol version it does
+not know, or it found itself alone on a branch and needs to restart to repair it.
 
 ### 3. HTTPS
 

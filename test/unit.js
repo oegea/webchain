@@ -246,3 +246,39 @@ console.log('\n▸ Lo que no depende de la máquina');
   ok('el zip de una app no depende de la zona horaria; las reglas del root no usan reloj, zona, idioma ni azar de la máquina');
 }
 
+console.log('\n▸ Reparar un nodo que se quedó solo en una rama');
+{
+  const { repairVerdict, readRepair, writeRepair } = await import('../src/repair.js');
+  const os = await import('node:os'); const fsx = await import('node:fs'); const px = await import('node:path');
+  const hashOf = (b) => 'h:' + b.id;
+  const blk = (id, height, prev) => ({ id, height, prev, hash: 'h:' + id });
+  const mine = blk('X', 100, 'h:99');
+  const Y = { block: blk('Y', 100, 'h:99'), commit: 'ok' }, Z = { block: blk('Z', 101, 'h:Y'), commit: 'ok' };
+  const signed = (hash, height, cm) => cm === 'ok';
+  const ask = (over = {}) => repairVerdict({ mine, tip: 100, floor: 0, a: Y, b: Z, hashOf, signed, ...over });
+  assert.equal(ask(), null, 'alternativa firmada, con continuación firmada, para el último bloque: se repara');
+  // Cada condición, quitada de una en una, lo impide.
+  assert.match(ask({ b: undefined }), /siguiente/, 'sin un bloque encima es un empate: no se toca');
+  assert.match(ask({ a: { ...Y, commit: 'no' } }), /firmas/, 'sin 2/3 de firmas');
+  assert.match(ask({ b: { ...Z, commit: 'no' } }), /continuación/, 'la continuación también tiene que estar firmada');
+  assert.match(ask({ a: { block: blk('Y', 100, 'h:98'), commit: 'ok' } }), /mismo bloque anterior/, 'no parte de donde parte el nuestro');
+  assert.match(ask({ b: { block: blk('Z', 101, 'h:OTRO'), commit: 'ok' } }), /no continúa/);
+  assert.match(ask({ a: { block: { ...Y.block, hash: 'h:FALSA' }, commit: 'ok' } }), /alterados/);
+  assert.match(ask({ a: { block: blk('X', 100, 'h:99'), commit: 'ok' } }), /mismo bloque/);
+  assert.match(ask({ a: { block: blk('Y', 99, 'h:98'), commit: 'ok' }, b: { block: blk('Z', 100, 'h:Y'), commit: 'ok' } }), /alturas/, 'solo el último bloque, no uno anterior');
+  // El tope: tras reparar la altura 100, ni esa ni ninguna anterior se vuelve a quitar (no se encadenan hacia atrás).
+  assert.match(ask({ floor: 100 }), /ya se reparó/);
+  const mine99 = blk('W', 99, 'h:98');
+  assert.match(repairVerdict({ mine: mine99, tip: 99, floor: 100, a: { block: blk('V', 99, 'h:98'), commit: 'ok' }, b: { block: blk('U', 100, 'h:V'), commit: 'ok' }, hashOf, signed }), /ya se reparó/, 'tras quitar el 100, el 99 no se quita aunque traigan firmas');
+  assert.equal(repairVerdict({ mine: blk('P', 105, 'h:104'), tip: 105, floor: 100, a: { block: blk('Q', 105, 'h:104'), commit: 'ok' }, b: { block: blk('R', 106, 'h:Q'), commit: 'ok' }, hashOf, signed }), null, 'más adelante sí puede repararse otra altura');
+  // Y el tope se conserva en disco; si el fichero no se puede leer, no se arranca sin él.
+  const d = fsx.mkdtempSync(px.join(os.tmpdir(), 'webchain-repair-'));
+  assert.deepEqual(readRepair(d), { floor: 0 });
+  writeRepair(d, { floor: 100, drop: 100, hash: 'h:X' });
+  assert.deepEqual(readRepair(d), { floor: 100, drop: 100, hash: 'h:X' });
+  fsx.writeFileSync(px.join(d, 'repair.json'), '{"floor":');
+  assert.throws(() => readRepair(d));
+  fsx.rmSync(d, { recursive: true });
+  ok('solo el último bloque, con 2/3 de firmas y continuación firmada; nunca por debajo de una reparación anterior');
+}
+

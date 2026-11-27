@@ -18,7 +18,7 @@ Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, roba
 | **Arrancar vuelve a ejecutar todo el libro** (del orden de minutos por cada 10.000 bloques). Sincronizar desde cero, igual. | Con una cadena larga. | Instantáneas de estado firmadas. |
 | **El contador de cómputo cuenta instrucciones, no tiempo.** Un bloque ya decidido no tiene cota exacta de tiempo; lo acota lo que aceptaron quienes lo votaron (4 s por bloque en sus máquinas). Quien paga comisiones puede llenar cada bloque con operaciones «al borde». | Máquinas muy lentas sincronizando; un validador malicioso (pierde su turno). | Un motor de apps que mida su propio trabajo (instrucciones ponderadas por tamaño de operandos). Es compilar un motor propio. |
 
-| **Apagón simultáneo de todos los validadores** justo al confirmar un bloque: al reiniciar olvidan con qué bloque estaban comprometidos, la mayoría puede decidir otro, y el nodo que guardó el primero queda separado (hay que borrarle el libro a mano). | Varios validadores en la misma máquina o el mismo centro de datos. | Dos piezas. Prevenir: registro en disco de todos los mensajes de consenso de la altura en curso (compromisos **y** los votos que los justifican; guardar solo el compromiso pararía la red tras el reinicio). Reparar: que un nodo que ve a la red avanzar por otra rama, con firmas de 2/3, retroceda al último bloque común y vuelva a sincronizar. |
+| **Apagón simultáneo de todos los validadores** justo al confirmar un bloque: al reiniciar olvidan con qué bloque estaban comprometidos y la mayoría puede decidir otro. El nodo que guardó el primero **ya se repara solo** (ADR 0045), pero la bifurcación sigue pudiendo ocurrir. | Varios validadores en la misma máquina o el mismo centro de datos. | Prevenirla: registro en disco de todos los mensajes de consenso de la altura en curso (compromisos **y** los votos que los justifican). |
 | **Un root nuevo que no compila** deja todas las operaciones del root fallando, incluidas proponer y votar su arreglo. Requiere que la mayoría lo apruebe por error. | Una actualización de reglas mal probada. | Que el núcleo cargue y pruebe la lógica nueva antes de aplicarla, y vuelva a la anterior si falla. |
 | **Una operación no fija la versión de la app** a la que va: la dueña puede cambiar el código en el mismo bloque. | Apps que cobran. | Que la operación pueda llevar la huella del código que espera. |
 
@@ -36,6 +36,13 @@ protocolo** y las de la red por actualización del root, con migración de datos
 | Cupos por origen en `src/node.js` (`hits`, tope de operaciones inválidas, cupo de bytes entre nodos) | Limitan por dirección de origen. | Detrás de un proxy con `proxy: true`, alguien con acceso local al servidor puede hacer que se dejen de atender las operaciones de otro cliente. Arreglo: que el nodo escuche solo en local cuando hay proxy y tome la dirección real de forma verificable. |
 
 ## 3. Observaciones menores sin corregir
+
+- **Claves de texto sin uso** tras mover la cartera (`locks.grant`, `grant.title`, `grant.text`, `grant.to*`,
+  `home.staked*`, `sign.root_warning`, `validators.idle.alert`, `locks.none`): limpiar.
+- **Las traducciones al aranés y al euskera** de los textos nuevos conviene que las repase un hablante.
+- **`wc.request` de `src/client.js`** sigue aceptando pedir firma para cualquier servicio; el rechazo está en la
+  ventana de la wallet, que es la frontera.
+- **Al importar una copia de wallets** se comprueban las claves, no la frase de 24 palabras que trae.
 
 - **Se pueden abrir muchas conexiones desde muchas direcciones distintas.** El límite por origen y el total acotan a un
   atacante con pocas direcciones; con muchas, llena el total y deja fuera a clientes legítimos (el nodo sigue
@@ -66,10 +73,9 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - Particiones 2+2, mensajes duplicados o reordenados.
 - Dos nodos mintiendo a la vez al verificar un dominio, en red de varios nodos.
 - Disco lleno de verdad; emisión real de certificados (ACME).
-- El botón «Cobrar» de la web no tiene prueba propia en navegador (la operación sí, en reglas y en red de 4 nodos).
 
 
 ## 5. Aplazado por el freeze
 
 - **Velocidad:** no recompilar la lógica en cada operación; guardar las firmas una sola vez; difundir por huellas.
-- **Interfaz:** botón para crear un almacén; `webchain block`; ayuda de la CLI.
+- **Interfaz:** `webchain block`; ayuda de la CLI.

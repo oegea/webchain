@@ -73,6 +73,16 @@ export class Book {
     this.size += buf.length;
   }
 
+  /** Quita la última línea del fichero (tras haberlo recorrido con load). */
+  dropLast() {
+    if (!this.off.length) return;
+    if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
+    if (this.wfd != null) { fs.closeSync(this.wfd); this.wfd = null; }
+    fs.truncateSync(this.file, this.off.at(-1));
+    this.size = this.off.pop();
+    this.len.pop();
+  }
+
   get(i) {
     if (i < 0 || i >= this.off.length) return undefined;
     if (this.fd === null) this.fd = fs.openSync(this.file, 'r');

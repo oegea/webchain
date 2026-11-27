@@ -13,6 +13,7 @@ import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
 import { Book, BlobStore } from './book.js';
+import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
 
@@ -149,6 +150,7 @@ export async function startNode({ dir, log = console.log }) {
     if (present) { if (!domokIndex.has(host)) domokIndex.set(host, new Set()); domokIndex.get(host).add(who); }
     else { domokIndex.get(host)?.delete(who); if (domokIndex.get(host)?.size === 0) domokIndex.delete(host); }
   }
+  let repair = readRepair(dir); // { floor } y, si la hay, una reparación pendiente
   const lines = new Book(blocksFile); // bloque + firmas + acta, una línea por altura: en disco, no en memoria
   const blobStore = new BlobStore(path.join(dir, 'blobs')); // los zips de las apps, por su huella
   const index = {
@@ -336,6 +338,21 @@ export async function startNode({ dir, log = console.log }) {
   {
     const rootZip = Buffer.from(kernel.genesis.rootBlob, 'base64');
     blobStore.offload(kernel.blobs.get(sha256(rootZip)), sha256(rootZip), () => rootZip);
+    // Reparación anotada antes de apagarse (ver repair.js): se quita del libro el último bloque, si sigue siendo
+    // ese, antes de cargar nada. El tope (`floor`) se conserva para siempre.
+    if (repair.drop) {
+      const probe = new Book(blocksFile);
+      let lastLine = null;
+      probe.load((text) => { lastLine = text; });
+      let last = null;
+      try { last = JSON.parse(lastLine).block; } catch { /* libro vacío o ilegible: lo dirá la carga normal */ }
+      if (last && last.height === repair.drop && last.hash === repair.hash) {
+        probe.dropLast();
+        log(`reparación: descartado el bloque ${repair.drop} de este nodo, que la red no siguió; se vuelve a sincronizar`);
+      }
+      repair = { floor: repair.floor };
+      writeRepair(dir, repair);
+    }
     loading = true;
     let lineNo = 0;
     lines.load((text) => {
@@ -437,6 +454,23 @@ export async function startNode({ dir, log = console.log }) {
       return { why: unjustified(k, (function* all() { yield* lines; yield* kept; })()), last };
     } catch (e) { return { why: e.message }; }
   }
+  // El otro nodo va por una rama que no continúa el último bloque de este. Si cumple las condiciones de repair.js,
+  // se anota la reparación y el nodo se detiene: al arrancar quitará ese bloque y seguirá a la red.
+  async function considerRepair(peer) {
+    const tip = kernel.height;
+    if (tip < 1) return;
+    const recs = await fetchJson(`${peer}/_/p2p/blocks?from=${tip}`, null, 15_000);
+    const at = (h) => (Array.isArray(recs) ? recs.find((r) => r?.block?.height === h) : undefined);
+    const mine = JSON.parse(lines.get(tip - 1)).block;
+    // Quién validaba la altura del último bloque: el conjunto con que este nodo aceptó el suyo.
+    const signed = (hash, height, cm) => { try { return kernel.verifyCommit(hash, height, cm, kernel.prevValidators); } catch { return false; } };
+    const why = repairVerdict({ mine, tip, floor: repair.floor, a: at(tip), b: at(tip + 1), hashOf: blockHash, signed });
+    if (why) { log(`el nodo ${peer} va por otra rama y no se le sigue: ${why}`); return; }
+    repair = { floor: tip, drop: tip, hash: mine.hash, at: Date.now() };
+    writeRepair(dir, repair);
+    log(`NODO DETENIDO PARA REPARARSE: su bloque ${tip} no es el que siguió la red (hay otro con firmas de más de 2/3 y un bloque encima). Al arrancar de nuevo lo descartará y volverá a sincronizar.`);
+    process.exit(75);
+  }
   async function syncFrom(peer) {
     if (syncing) return;
     syncing = true;
@@ -448,6 +482,7 @@ export async function startNode({ dir, log = console.log }) {
         for (const rec of batch) {
           const { block, commit: cm, fx } = rec;
           if (block.height !== kernel.height + 1) continue;
+          if (block.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${block.height} no continúa el último de este nodo`); }
           // A un bloque le falta contenido. Solo es legítimo si más adelante hay una orden de borrado que lo ampare,
           // y eso no se sabe hasta ver el resto. Así que antes de guardar nada se descarga todo lo que ofrece ese
           // nodo y se comprueba entero sobre una copia aparte; si queda un hueco sin orden, se descarta y se deja de
@@ -596,6 +631,7 @@ export async function startNode({ dir, log = console.log }) {
     // quede un descriptor libre (ver Book.append). Lo vigente es la última línea completa.
     (state) => { fs.writeSync(votesFd, JSON.stringify(state) + '\n'); fs.fsyncSync(votesFd); },
   );
+  votes.mute = repair.floor; // en una altura que tuvo que reparar ya firmó otro bloque: ahí no vuelve a firmar
   consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
 
   // ── HTTP ──────────────────────────────────────────────────────────────────

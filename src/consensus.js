@@ -24,6 +24,8 @@ export class VoteLog {
     this.save(this.state);
     return block;
   }
+  /** Alturas en las que este nodo no firma nada: las que tuvo que reparar (ya firmó en ellas otro bloque). */
+  muted(height) { return height <= (this.mute ?? 0); }
   has(height, t, round) { return this.state.height === height && `${t}:${round}` in this.state.signed; }
 }
 
@@ -74,7 +76,7 @@ export class Consensus {
   #active() { return this.mempool.size > 0 || this.seen || this.round > 0; }
 
   #tryPropose() {
-    if (this.step !== 'propose' || this.proposals.has(this.round) || !this.kernel.validators.has(this.me)) return;
+    if (this.step !== 'propose' || this.proposals.has(this.round) || !this.kernel.validators.has(this.me) || this.votes.muted(this.h)) return;
     if (this.kernel.proposer(this.round) !== this.me) return;
     if (this.votes.has(this.h, 'proposal', this.round)) return; // ya propuse en esta ronda antes de un reinicio
     let block = this.valid;
@@ -99,7 +101,7 @@ export class Consensus {
   }
 
   #vote(t, block) {
-    if (!this.kernel.validators.has(this.me)) return;
+    if (!this.kernel.validators.has(this.me) || this.votes.muted(this.h)) return;
     if (this.ballots.get(`${t}:${this.round}`)?.has(this.me)) return;
     block = this.votes.guard(this.h, t, this.round, block); // nunca dos votos distintos en la misma ronda
     const msg = { t, height: this.h, round: this.round, block, from: this.me };

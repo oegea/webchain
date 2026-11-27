@@ -52,6 +52,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0042](0042-nada-coercitivo-cesion-por-tramos.md) | Nada coercitivo: avisos y traslado por el usuario; cesión por tramos; firmas tardías; versión urgente | Vigente |
 | [0043](0043-un-registro-por-aportacion-de-stake.md) | Un registro por aportación de stake; rendimiento por acumulador (versión 3 del protocolo) | Vigente |
 | [0044](0044-fronteras-y-tiempo-de-computo.md) | Fronteras de datos con medida de forma; el tiempo real como defensa de cada nodo | Vigente |
+| [0045](0045-adjuntos-conexiones-hora-y-reparacion.md) | Lo que viaja con una operación; conexiones; la hora de un bloque; reparación de un nodo en otra rama | Vigente |
 
 ## Cómo añadir uno
 
