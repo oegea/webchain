@@ -1968,4 +1968,10 @@ export default {
   'cli.pw.needed': '鍵のパスワードが必要です。求められたら入力するか、変数 WEBCHAIN_PASSWORD または --password-file <ファイル> で渡してください（無人起動用）',
   'cli.pw.changed': '完了：このディレクトリの鍵 {n} 個を新しいパスワードで暗号化しました。パスワードがなければ復元できません。',
   'cli.pw.plain': '警告：この鍵は暗号化されずにディスクに保存されています。「webchain password」でパスワードを設定してください。',
+  'cli.bg.started': 'ノードをバックグラウンドで起動しました（プロセス {pid}）。ログ：{log}。停止：webchain stop',
+  'cli.bg.stopped': 'ノードを停止しました（プロセス {pid}）。',
+  'cli.bg.not_running': 'このディレクトリで動作中のノードはありません',
+  'cli.bg.already': 'このディレクトリではすでにノードが動作しています（プロセス {pid}）',
+  'cli.bg.still': 'ノード（プロセス {pid}）が停止しませんでした',
+  'cli.bg.failed': 'ノードを起動できませんでした。ログを確認してください：{log}',
 };

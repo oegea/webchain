@@ -8,7 +8,6 @@ import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { walletFromSecret } from '../src/client.js';
 import { zipDir } from '../src/blobs.js';
 import { seal, unseal, isSealed } from '../src/keystore.js';
-import readline from 'node:readline';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 
 const argv = process.argv.slice(2);
@@ -36,10 +35,23 @@ const need = (v, what) => v ?? die(t('cli.need', { what: t('cli.what.' + what) }
 // es la de donde se guarde esa contraseña.
 const ask = (text) => new Promise((resolve) => {
   if (!process.stdin.isTTY) return resolve(null);
-  const rl = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
+  // Se lee tecla a tecla, sin eco: la pregunta queda escrita y lo que se teclea no se ve. (Con `readline` la
+  // pregunta se borraba de la pantalla al empezar a esperar la respuesta.)
   process.stderr.write(text + ' ');
-  rl._writeToOutput = () => {}; // lo que se escribe no se muestra
-  rl.question('', (answer) => { rl.close(); process.stderr.write('\n'); resolve(answer); });
+  const input = process.stdin;
+  let typed = '';
+  const done = (value) => { input.setRawMode(false); input.pause(); input.off('data', onData); process.stderr.write('\n'); resolve(value); };
+  const onData = (chunk) => {
+    for (const ch of chunk.toString('utf8')) {
+      if (ch === '\r' || ch === '\n') return done(typed);
+      if (ch === '\u0003') { input.setRawMode(false); process.stderr.write('\n'); process.exit(130); } // Ctrl+C
+      if (ch === '\u007f' || ch === '\b') typed = typed.slice(0, -1);
+      else if (ch >= ' ') typed += ch;
+    }
+  };
+  input.setRawMode(true);
+  input.resume();
+  input.on('data', onData);
 });
 const given = () => (typeof flags['password-file'] === 'string' ? fs.readFileSync(flags['password-file'], 'utf8').replace(/\r?\n$/, '') : process.env.WEBCHAIN_PASSWORD);
 let cachedPassword = null;
@@ -170,6 +182,40 @@ if (!cmd || flags.help) {
   say('cli.join_ready', { chain: genesis.chain });
   say('cli.node_address', { address: node.address });
   say('cli.join_next');
+} else if (cmd === 'stop' || cmd === 'restart' || (cmd === 'start' && flags.detach) || cmd === 'logs') {
+  // El nodo en segundo plano. No es un supervisor: si el proceso muere o la máquina se reinicia, no vuelve solo
+  // (para eso, systemd o similar; ver README). La contraseña se pide aquí y pasa al proceso en memoria: no se
+  // escribe en disco.
+  if (!hasNode()) die(t('cli.not_here'));
+  const logFile = file('node.log');
+  const running = () => { try { const pid = Number(fs.readFileSync(file('lock'), 'utf8')); process.kill(pid, 0); return pid; } catch { return 0; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (cmd === 'logs') {
+    console.log(fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').slice(-(flags.lines ? int(flags.lines, 'amount') : 40)).join('\n') : '');
+  } else {
+    if (cmd !== 'start') {
+      const pid = running();
+      if (!pid && cmd === 'stop') die(t('cli.bg.not_running'));
+      if (pid) {
+        process.kill(pid, 'SIGTERM');
+        for (let i = 0; i < 100 && running(); i++) await sleep(100);
+        if (running()) die(t('cli.bg.still', { pid }));
+        say('cli.bg.stopped', { pid });
+      }
+    }
+    if (cmd !== 'stop') {
+      if (running()) die(t('cli.bg.already', { pid: running() }));
+      if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
+      await loadWallet('node'); // comprueba la contraseña antes de lanzar nada
+      const { spawn } = await import('node:child_process');
+      const out = fs.openSync(logFile, 'a', 0o600);
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'start', '--dir', dir], { detached: true, stdio: ['ignore', out, out], env: { ...process.env, ...(cachedPassword !== null ? { WEBCHAIN_PASSWORD: cachedPassword } : {}) } });
+      child.unref();
+      for (let i = 0; i < 100 && running() !== child.pid; i++) await sleep(100);
+      if (running() !== child.pid) die(t('cli.bg.failed', { log: logFile }));
+      say('cli.bg.started', { pid: child.pid, log: logFile });
+    }
+  }
 } else if (cmd === 'start') {
   if (!hasNode()) die(t('cli.not_here'));
   if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
@@ -206,8 +252,11 @@ if (!cmd || flags.help) {
   // Activa HTTPS en este nodo. Por defecto lo hace el propio nodo: pide los certificados a Let's Encrypt y los
   // renueva solo. Con --proxy, en cambio, deja preparada la configuración de un proxy (Caddy) que se pone delante.
   if (!hasNode()) die(t('cli.https.no_node'));
-  const host = need(sub, 'domain').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  const conf = readJson(file('config.json'));
+  const clean = (h) => h.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const host = clean(need(sub, 'domain'));
+  // Más nombres para el mismo nodo (p. ej. el dominio sin «www»): webchain https www.ejemplo.com ejemplo.com
+  const aliases = [...new Set(rest.map(clean).filter((h) => h && h !== host))];
+  const conf = { ...readJson(file('config.json')), aliases };
   const email = typeof flags.email === 'string' ? flags.email : conf.email;
   if (flags.proxy) {
     const caddyfile = `# Generado por "webchain https ${host} --proxy". Ejecuta:  caddy run --config ${file('Caddyfile')}

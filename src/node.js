@@ -666,7 +666,10 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
   const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
   const base = new URL(myUrl);
   const dnsCache = new Map(); // dominio → { at, wallets }
-  const isCustomHost = (host) => host !== base.hostname && host !== 'localhost' && !net.isIP(host) && HOST.test(host);
+  // Los nombres propios del nodo: el de su dirección y los adicionales de su configuración (p. ej. con y sin «www»).
+  // Para todos ellos sirve la web de la red y pide certificado.
+  const ownHosts = new Set([base.hostname, ...(Array.isArray(config.aliases) ? config.aliases : []).map((h) => String(h).toLowerCase())]);
+  const isCustomHost = (host) => !ownHosts.has(host) && host !== 'localhost' && !net.isIP(host) && HOST.test(host);
 
   // Lo que publica el DNS de un dominio sobre quién lo reclama: los registros TXT de _webchain.<dominio>.
   // Solo se consulta cuando la red lo pide con una comprobación pagada (ver más abajo): nunca a petición de un
@@ -963,7 +966,7 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
     if (a === 'nodes') return json(res, 200, { nodes: await knownNodes() });
     if (a === 'tls') {
       const asked = String(url.searchParams.get('domain') ?? '').toLowerCase();
-      return asked === base.hostname || (await domainService(asked)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
+      return ownHosts.has(asked) || (await domainService(asked)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not_found' });
     }
     if (a === 'resolve') {
       const service = resolveService(b ?? '');
@@ -1129,7 +1132,7 @@ export async function startNode({ dir, log = console.log, wallet: opened }) {
   // HTTPS automático: el nodo pide y renueva sus certificados. Solo para su propio nombre y para los dominios
   // verificados que apuntan a una app (la misma regla que /_/api/tls).
   if (config.https && !config.proxy) {
-    secure = startHttps({ dir, config, log, handler: onRequest, allowed: async (h) => h === base.hostname || !!(await domainService(h)) });
+    secure = startHttps({ dir, config, log, handler: onRequest, allowed: async (h) => ownHosts.has(h) || !!(await domainService(h)) });
     bound(secure.server);
     await secure.listen(config.httpsPort ?? 443);
     log(`HTTPS: puerto ${config.httpsPort ?? 443}, certificados automáticos`);

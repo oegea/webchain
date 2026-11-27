@@ -120,20 +120,73 @@ webchain stake <node-address> 1000000
 webchain transfer <node-address> 100       # a small balance so the node can pay its own fees
 ```
 
-In production, always start each node with its public address (`--url https://node.example.com`).
-Run it under a process supervisor (systemd, pm2, a container restart policy) so it comes back by itself: a node
-stops on purpose in a few situations — it cannot write to disk, the network moved to a protocol version it does
-not know, or it found itself alone on a branch and needs to restart to repair it.
+In production, always start each node with its public address (`--url https://node.example.com`, or
+`webchain https`, below) and under a supervisor (see *Running the node*).
 
-### 3. HTTPS
+### 3. Give the node its address: port, domain and HTTPS
+
+A node listens on **port 8080** unless told otherwise: ports below 1024 need administrator rights on most systems,
+so the default is one that always works. For a public node you normally want the standard web ports and a domain:
 
 ```sh
-webchain https node.example.com     # once; the node will use ports 80 and 443
+webchain https node.example.com     # once: the node will serve https://node.example.com on ports 80 and 443
 webchain start
 ```
 
-The node requests and renews its own certificates, and those of every verified domain pointing to an app. Use
-`--proxy` instead to generate the configuration for a reverse proxy (Caddy) in front of it.
+If the node should answer under several names (typically with and without `www`), list them all; the first one
+is its main address:
+
+```sh
+webchain https www.example.com example.com
+```
+
+Point the DNS of every name to the server first. The node requests and renews its own certificates (Let's Encrypt), and
+also those of every verified domain that points to an app. The domain is part of this node's configuration, not of
+the network: each node has its own address, and all of them serve the same web.
+
+Other options:
+
+```sh
+webchain start --port 80 --url http://node.example.com    # plain HTTP on another port or address (remembered)
+webchain https node.example.com --proxy                   # keep the node on 8080 behind a reverse proxy (Caddy)
+```
+
+### Running the node: background, stop, restart
+
+```sh
+webchain start               # in the foreground: stops when you close the terminal or press Ctrl+C
+webchain start --detach      # in the background; asks for the password first
+webchain logs                # the last lines of its log (<dir>/node.log); --lines 200 for more
+webchain restart             # stop and start again in the background
+webchain stop
+```
+
+`--detach` is enough to try things out, but it is **not a supervisor**: if the process dies or the machine reboots,
+the node does not come back. And a node stops on purpose in a few situations — it cannot write to disk, the network
+moved to a protocol version it does not know, or it found itself alone on a branch and needs a restart to repair
+itself. For a real node, let the system run it. With systemd:
+
+```ini
+# /etc/systemd/system/webchain.service
+[Unit]
+Description=webchain node
+After=network-online.target
+
+[Service]
+User=webchain
+WorkingDirectory=/home/webchain/webchain
+ExecStart=/usr/bin/node bin/webchain.js start --dir /home/webchain/.webchain
+EnvironmentFile=/etc/webchain/password.env
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/webchain/password.env` contains one line, `WEBCHAIN_PASSWORD=…`, readable only by root (`chmod 600`). Then
+`systemctl enable --now webchain`, and `journalctl -u webchain -f` to follow it. Remember what this means: the keys
+are then as safe as that file.
 
 ### 4. Check it
 

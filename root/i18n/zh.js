@@ -1969,4 +1969,10 @@ export default {
   'cli.pw.needed': '需要密钥的密码。请在提示时输入，或通过变量 WEBCHAIN_PASSWORD 或 --password-file <文件> 传入（用于无人值守启动）',
   'cli.pw.changed': '完成：此目录中的 {n} 个密钥已用新密码加密。没有密码将无法恢复。',
   'cli.pw.plain': '警告：此密钥以未加密形式保存在磁盘上。请使用“webchain password”设置密码。',
+  'cli.bg.started': '节点已在后台运行（进程 {pid}）。日志：{log}。停止：webchain stop',
+  'cli.bg.stopped': '节点已停止（进程 {pid}）。',
+  'cli.bg.not_running': '此目录中没有正在运行的节点',
+  'cli.bg.already': '此目录中已有节点在运行（进程 {pid}）',
+  'cli.bg.still': '节点（进程 {pid}）未能停止',
+  'cli.bg.failed': '节点未能启动。请查看日志：{log}',
 };
