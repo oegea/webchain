@@ -218,15 +218,28 @@ Keep in mind:
 
 - Locking does not reduce your voting power; it guarantees you will not sell or withdraw.
 - Yield is not locked: at the default 3 % a year, 60 million staked produce about 1.8 million free tokens a year.
-- Today the initial stake is born unlocked and there is no operation to lock stake in place. You have to withdraw
-  a slice, wait the unstaking period (7 days by default, during which that slice does not vote or validate), and
-  stake it again by sending it to yourself with the restriction. Do it slice by slice, once other validators exist:
+
+**The simple way: start with a low stake and lock the rest yourself, before giving anything to anyone.** Nobody
+else has tokens until the founder hands them out, so the network can be born with just enough stake to validate
+(the minimum is 10,000) and the founder can stake the rest immediately, already locked in dated tranches:
 
 ```sh
-webchain unstake node 10000000                 # start withdrawing a slice from your own node
-webchain withdraw                              # a week later: collect it
-webchain grant <founder-address> 10000000 --days 365 --stake --on <your-node>   # back in stake, locked for a year
+webchain init --stake 10000                       # 100 million tokens, almost all free in the founder wallet
+webchain start
+# right away, before any other transfer: 60 million into stake, 20 million expiring each year
+webchain grant <founder-address> 20000000 --days 365  --stake --on node
+webchain grant <founder-address> 20000000 --days 730  --stake --on node
+webchain grant <founder-address> 20000000 --days 1095 --stake --on node
 ```
+
+Sending to yourself with a restriction takes effect at once (there is nobody to accept it). From that moment the
+ledger shows 60 million staked that cannot be withdrawn before each date. **Do this first.** With a low stake and
+tokens already given away, whoever received more than you have staked could stake it and outvote you.
+
+If the network already exists with its initial stake unlocked, the only way is the long one: withdraw a slice
+(`webchain unstake node <amount>`), wait the unstaking period (7 days by default, during which that slice does not
+vote or validate), collect it (`webchain withdraw`) and stake it again with `webchain grant` as above. Do it slice
+by slice, once other validators exist.
 
 **Also**
 

@@ -102,6 +102,20 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 ## 5. Aplazado por el freeze
 
+- **Reglas automáticas de reparto** (idea del autor, sin decidir): que el dinero que llega a un sitio se reparta solo
+  según reglas («X % aquí, Y % allí»), configurables desde la web, para repartir rendimientos o montar
+  pseudo-organizaciones. Notas de diseño para cuando se aborde:
+  - **No como «gancho» en la wallet que recibe.** Si recibir dinero ejecuta código de quien recibe, el coste (o el
+    fallo) de mi transferencia depende de un tercero —la familia de fallos nº 1 de `docs/seguridad-lecciones.md`— y
+    aparecen bucles (A reenvía a B, B a A) y la duda de quién paga. Es la fuente clásica de fallos en otras redes
+    (ganchos de recepción y reentrada).
+  - **Sí como una app de reparto**: una dirección a la que se envía a propósito y que reparte según reglas
+    DECLARATIVAS (porcentajes y destinos, con un máximo de destinos), sin script libre. Paga quien envía, dentro de
+    su propia operación; si no alcanza, la operación entera falla y no se mueve nada. Un pago de una app a otra
+    cuenta solo abona saldo, no ejecuta nada: no hay cadena ni bucle.
+  - Empezar por lo declarativo; un script libre, solo si hace falta, y con su propia ronda de ataque.
+  - Un `llms.txt` en inglés sobre cómo escribir apps es útil en cualquier caso.
+
 - **Crear la red con el stake inicial ya bloqueado por tramos** (`webchain init --lock …`), o una operación para
   bloquear stake ya aportado sin tener que retirarlo y esperar. Hoy el fundador tiene que retirar una parte, esperar
   el plazo y volver a aportarla enviándosela a sí mismo con la restricción.
