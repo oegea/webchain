@@ -316,12 +316,16 @@ export class Kernel {
     return verify(voteBody(this.chain, a), a.sig, a.from) && verify(voteBody(this.chain, b), b.sig, b.from);
   }
 
-  #checkBlob(tx, spec, p, staged) {
+  #checkBlob(tx, spec, p, staged, exact = true) {
     const { codeHash, size } = spec;
     if (typeof tx.blob !== 'string') return 'blob_missing';
     if (!RE.hash.test(codeHash) || !Number.isSafeInteger(size)) return 'blob_mismatch';
     const buf = Buffer.from(tx.blob, 'base64');
     if (buf.length !== size || sha256(buf) !== codeHash) return 'blob_mismatch';
+    // Lo que se guarda en el libro es el TEXTO del adjunto, no los bytes que salen de leerlo; y leer base64 ignora
+    // todo lo que no es base64. Un zip de 131 bytes podía viajar dentro de 14 MB de relleno y cobrarse como 1 KB.
+    // El texto tiene que ser exactamente la forma canónica de sus bytes: así lo guardado es lo firmado y lo cobrado.
+    if (exact && buf.toString('base64') !== tx.blob) return 'blob_mismatch';
     if (size > p.maxZipKb * 1024) return 'blob_too_big';
     if (this.blobs.has(codeHash)) return null;
     // El zip se abre para comprobarlo, pero NO se guarda todavía: solo si la operación que lo trae sale bien (ver
@@ -464,7 +468,7 @@ export class Kernel {
         // versión 3, un adjunto en cualquier otra operación, o que no es el que la operación dice, la invalida: no
         // entra en el bloque. (Antes entraba como operación fallida, con sus megas, pagando solo la comisión mínima.)
         const staged = new Map();
-        let pre = spec ? this.#checkBlob(tx, spec, p, staged) : null;
+        let pre = spec ? this.#checkBlob(tx, spec, p, staged, protocol >= 3) : null;
         if (protocol >= 3 && tx.blob !== undefined && (!spec || pre === 'blob_mismatch' || pre === 'blob_too_big')) throw invalid(spec ? pre : 'bad_tx');
         // Y cada byte que entra en el libro lo paga quien lo firma, salga bien la operación o no: hay que poder
         // pagar el alojamiento del zip además de la comisión.

@@ -37,6 +37,15 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 ## 3. Observaciones menores sin corregir
 
+- **`store_create` no comprueba que la app no esté borrada** (`deploy` sí). Solo afecta a la app y los fondos de
+  su dueño. Arreglo de fondo: una única comprobación compartida de «app propia y no borrada» para toda operación
+  sobre una app.
+- **El título de una app (`app.json`) puede llevar caracteres engañosos** (marcas de dirección de texto, letras de
+  otros alfabetos) que se ven en la ventana de firma. Mitigado: el identificador real del servicio se muestra
+  siempre. Arreglo de fondo: limpiar ese texto al leer el manifiesto en el nodo.
+- **Si se borra a mano `repair.json`**, el tope que impide encadenar reparaciones vuelve a cero. Exige acceso de
+  escritura al directorio del nodo y, además, 2/3 del stake.
+
 - **Claves de texto sin uso** tras mover la cartera (`locks.grant`, `grant.title`, `grant.text`, `grant.to*`,
   `home.staked*`, `sign.root_warning`, `validators.idle.alert`, `locks.none`): limpiar.
 - **Las traducciones al aranés y al euskera** de los textos nuevos conviene que las repase un hablante.
@@ -72,6 +81,8 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - Una actualización del root a medias en red viva; retención del zip por un par.
 - Particiones 2+2, mensajes duplicados o reordenados.
 - Dos nodos mintiendo a la vez al verificar un dominio, en red de varios nodos.
+- La reparación de rama con dos o más nodos afectados a la vez, en red real.
+- Ventanas emergentes encadenadas o dos peticiones de firma simultáneas en la web.
 - Disco lleno de verdad; emisión real de certificados (ACME).
 
 

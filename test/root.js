@@ -1033,6 +1033,14 @@ console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
   const other = Buffer.from(zip); other[other.length - 1] ^= 1;
   e = tryBuild(rich, 1, { service: 'root', method: 'deploy', args, blob: other.toString('base64') });
   assert.deepEqual([e.receipts.length, e.rejected.length], [0, 1], 'zip cambiado por un tercero');
+  // 2b) El mismo zip con relleno que la lectura de base64 ignora (espacios, saltos, basura tras el «=»): los bytes
+  //     que se leen son los firmados, pero lo que se guardaría en el libro no. Tampoco entra.
+  for (const padded of [blob + ' '.repeat(50_000), blob.replace(/(.{64})/g, '$1\n'), blob + '='.repeat(4) + 'A'.repeat(50_000), ' ' + blob]) {
+    assert.equal(Buffer.from(padded, 'base64').equals(zip) || padded.startsWith(' '), true);
+    e = tryBuild(rich, 1, { service: 'root', method: 'deploy', args, blob: padded });
+    assert.deepEqual([e.receipts.length, e.rejected.length], [0, 1], 'adjunto con relleno: ' + padded.length + ' caracteres para ' + zip.length + ' bytes');
+    assert.equal(k.blobProblem({ service: 'root', method: 'deploy', args, blob: padded }), 'blob_mismatch');
+  }
   // 3) Quien no puede pagar el alojamiento no mete el zip en el libro, aunque pueda pagar la comisión.
   assert.ok(k.balance(poor.address) > k.maxFee(undefined, 'root', 'deploy') && k.balance(poor.address) < cost);
   e = tryBuild(poor, 1, { service: 'root', method: 'deploy', args, blob });

@@ -610,3 +610,27 @@ disco de todos los mensajes de consenso); un root nuevo que no compila deja la r
 límite en la entrada, antes de cualquier otro control. (3) Nada que dependa del reloj de quien mira puede formar
 parte de si un dato es válido: es política de cada nodo y se decide una sola vez. (4) Una ronda limpia no cierra
 nada: la siguiente encontró una puerta entera.
+
+### Ronda 13 · la web nueva aguantó; el arreglo de los adjuntos medía lo que no era
+
+Dos agentes nuevos sobre lo cambiado desde la ronda 12. La reparación de rama (el mecanismo nuevo) aguantó: sin
+2/3 reales del stake nadie consigue que un nodo descarte un bloque ni que se detenga. La hora del bloque, las
+conexiones, el fuzz contable (10.000 bloques) y toda la web nueva (puente con las apps, transferencia con
+restricciones, cartera, wallets, cuadre del libro) no dieron nada grave.
+
+**Un grave: el adjunto se cobraba por los bytes que salen de leerlo, no por los que se guardan.** Lo que viaja y se
+guarda en el libro es un texto en base64; leer base64 ignora todo lo que no lo es. Un zip de 131 bytes dentro de
+14 MB de relleno pasaba todas las comprobaciones (misma huella, mismo tamaño declarado) y pagaba 1 KB.
+*Qué falló:* enuncié bien el principio en la ronda 12 («cada byte que entra en el libro lo paga quien lo firma») y
+lo apliqué a una medida que no era esa: el tamaño declarado. Entre «lo firmado» y «lo guardado» había una
+conversión que admite muchas escrituras para un mismo contenido.
+*Corrección:* el texto del adjunto tiene que ser exactamente la forma canónica de sus bytes. Así lo guardado queda
+determinado por lo firmado, y por tanto por lo cobrado.
+
+**Cómo puede repetirse.** Cada vez que un dato tenga más de una representación válida (codificaciones, espacios,
+mayúsculas, ceros a la izquierda, orden de claves) y una comprobación se haga sobre una forma mientras se guarda o
+se cobra otra. Regla: o se exige la forma canónica en la entrada, o se mide exactamente lo que se guarda.
+
+**Menores, a `PENDIENTES.md`:** se puede crear un almacén sobre una app borrada (publicar sobre ella sí está
+prohibido: camino hermano); el título de una app admite caracteres engañosos en la ventana de firma (mitigado: el
+identificador real se muestra siempre); si se borra a mano `repair.json`, el tope de reparación vuelve a cero.
