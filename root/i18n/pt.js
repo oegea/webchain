@@ -1903,4 +1903,5 @@ Tudo, exceto arrancar nós, também pode ser feito a partir do site do nó.`,
   'cli.offered': 'Oferta feita: {amount}, reservados até que a aceitem. Podes retirá-la com "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Cedência aceite: {amount}.',
   'cli.grant_back': 'Oferta desfeita: {amount} voltam para quem os ofereceu.',
+  'err.too_many_votes': 'tem voto em demasiadas propostas abertas ao mesmo tempo; aguarde que alguma se feche',
 };

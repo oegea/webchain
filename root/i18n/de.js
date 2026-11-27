@@ -1903,4 +1903,5 @@ Alles außer dem Starten von Knoten geht auch über die Website des Knotens.`,
   'cli.offered': 'Angebot gemacht: {amount}, zurückgelegt, bis es angenommen wird. Du kannst es mit "webchain grant-cancel <wallet>" zurückziehen.',
   'cli.grant_accepted': 'Abtretung angenommen: {amount}.',
   'cli.grant_back': 'Angebot aufgehoben: {amount} gehen zurück an den, der sie angeboten hat.',
+  'err.too_many_votes': 'du hast bei zu vielen offenen Vorschlägen gleichzeitig abgestimmt; warte, bis einer geschlossen wird',
 };

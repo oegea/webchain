@@ -134,6 +134,7 @@ haberla guardado. **Regla:** lo que es inválido se rechaza antes de persistir. 
 2. **¿Puede alguien hacerle esto a otra cuenta sin su consentimiento?** Si sí: aceptación, o que no pueda.
 3. **¿Hay alguna lista o contador compartido?** Cada cuenta, lo suyo.
 4. **¿Cuánto cuesta en el peor caso?** Medirlo con la red llena. ¿Puede un tercero encarecer la operación de otro?
+   Para toda operación de la que dependa la seguridad o el gobierno, una prueba con sus listas al máximo.
 5. **¿Qué pasa si la operación falla a medias?** Lo que se «liquida» en una operación que luego se revierte, no se
    ha liquidado.
 6. **¿Se lee algún valor derivado después de modificar su fuente?**
@@ -155,3 +156,47 @@ red sobre las cuentas y cada estructura compartida es superficie de ataque. Las 
 sin excepción, las más simples: una condición por cesión, ningún nodo apartado, ningún sorteo. Antes de poner
 valor real en esta red conviene congelar funciones, dejarla funcionar, y someter lo que hay a una auditoría
 externa hecha por personas.
+
+## Registro de rondas
+
+Desde aquí, cada ronda de ataque independiente queda anotada: qué falló, por qué se pudo abusar y cómo puede
+repetirse.
+
+### Ronda 1 · tres fallos graves, una sola causa
+
+Un agente nuevo, sin contexto previo y con el encargo de buscar solo lo que comprometiese la red, encontró tres
+fallos. Los tres demostrados, los tres de la familia 3 (el cómputo como arma), que ya había aparecido dos veces.
+
+| | Qué falló | Coste del ataque |
+| --- | --- | --- |
+| 1 | **Impunidad ante la doble firma.** Denunciar recorría a todos los que respaldan al nodo (hasta 100) y por cada uno reescribía la medida de concentración del stake. Llenando su propio nodo de wallets de un token, el tramposo hacía que la denuncia se quedase sin cómputo: no se le multaba nunca. | ~109 tokens, recuperables |
+| 2 | **Congelar el stake de un tercero.** Liquidar los traslados de stake reescribía, por cada uno, la lista entera del nodo de destino. Con tres traslados a un nodo concurrido, ninguna operación de stake de esa wallet cabía ya en el límite. La víctima era quien había seguido el procedimiento recomendado. | ninguno: bastaba esperar |
+| 3 | **Vetar cualquier votación.** Cada voto volvía a sumar a todos los votantes y reescribía la propuesta con la lista completa. Con 330 wallets de un token votando, el voto de un gran staker ya no entraba: ninguna propuesta podía aprobarse, tampoco la parada de emergencia ni una versión urgente. | ~330 tokens |
+
+**Por qué se pudo abusar.** El límite de cómputo de una operación se pensó para acotar lo que gasta quien la
+firma. Pero estas operaciones gastaban en proporción al tamaño de una lista que llenaba *otro*. El atacante no
+necesitaba poder ni stake: solo hacer crecer una lista y dejar que la operación del honrado fallase.
+
+**Por qué no lo vi.** Las pruebas usaban listas de tres o cuatro elementos. Había medido el peor caso de «aportar
+stake con la red llena» tras el fallo anterior de esta familia, pero no lo convertí en regla para todas las
+operaciones: lo apliqué donde había fallado, no donde podía fallar.
+
+**Cómo se corrigió.**
+- Votar cuesta lo mismo haya 3 votantes o 3.000: cada voto se guarda aparte con el stake con que contó, y la
+  propuesta lleva solo los totales. Si el stake de un votante baja con la propuesta abierta, su voto baja con él
+  (si no, votar y retirar después encogería el total sobre el que se calcula la mayoría).
+- Denunciar escribe la medida de concentración una vez, no una por staker, y tiene un límite de cómputo propio y
+  holgado. No se puede abusar de ese límite: exige dos firmas reales de un validador, y cada par se denuncia una vez.
+- Los traslados en tránsito pasan de 16 a 4 por wallet y se liquidan leyendo y escribiendo cada nodo una vez.
+- Las operaciones de stake tienen un límite de cómputo calculado para el peor caso de sus listas, que están todas
+  acotadas por las reglas.
+
+**Cómo puede repetirse.** Cada vez que una operación contenga un bucle, o lea y reescriba un registro que crece.
+La pregunta que hay que hacerse ante cada operación nueva es doble: *¿de qué depende su coste?* y *¿quién controla
+eso?* Si la respuesta a la segunda no es «quien la firma», hay un ataque. Señales concretas en el código:
+`Object.keys(x).length` sin tope, `for (const … of Object.entries(registro))`, un registro que se reescribe entero
+para cambiar un campo, y cualquier `db.set` dentro de un bucle.
+
+**Regla que sale de aquí** (añadida a la lista de comprobación): para toda operación de la que dependa la seguridad
+o el gobierno (denunciar, votar, parar, retirar lo propio), escribir una prueba con sus listas **al máximo que
+permiten las reglas**, y comprobar que cabe en su límite con margen.

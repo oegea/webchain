@@ -1903,4 +1903,5 @@ Tot, exceptat alugar nòdes, se pòt hèr tanben des dera web deth nòde.`,
   'cli.offered': 'Aufèrta hèta: {amount}, a despart enquia que l’accèpten. La pòs retirar damb "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Cession acceptada: {amount}.',
   'cli.grant_back': 'Aufèrta des.hèta: {amount} tornen a qui les aufric.',
+  'err.too_many_votes': 'as vòt en tròp de prepauses dubèrtes ath madeish temps; demora que se’n barre ua',
 };

@@ -1904,4 +1904,5 @@ Todo, salvo arrancar nodos, se puede hacer también desde la web del nodo.`,
   'cli.offered': 'Oferta hecha: {amount}, apartados hasta que la acepten. Puedes retirarla con "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Cesión aceptada: {amount}.',
   'cli.grant_back': 'Oferta deshecha: {amount} vuelven a quien los ofreció.',
+  'err.too_many_votes': 'tienes voto en demasiadas propuestas abiertas a la vez; espera a que alguna se cierre',
 };

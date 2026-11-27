@@ -1903,4 +1903,5 @@ Tutto, tranne avviare i nodi, si può fare anche dal sito del nodo.`,
   'cli.offered': 'Offerta fatta: {amount}, accantonati finché non viene accettata. Puoi ritirarla con "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Cessione accettata: {amount}.',
   'cli.grant_back': 'Offerta annullata: {amount} tornano a chi li ha offerti.',
+  'err.too_many_votes': 'hai un voto su troppe proposte aperte contemporaneamente; attendi che se ne chiuda una',
 };

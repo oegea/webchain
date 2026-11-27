@@ -37,6 +37,12 @@ export const K = {
   // algunas operaciones leen listas largas (los validadores, quienes respaldan un nodo): con el límite general,
   // aportar stake fallaba al llegar a unas decenas de validadores.
   ROOT_GAS: 25_000,
+  // Desde la versión 2. Algunas operaciones del root leen y reescriben listas cuyo tamaño está acotado por las
+  // reglas (los 100 stakers de un nodo, los validadores) pero es grande: con el límite general, quien inflase esas
+  // listas hacía que la operación de un tercero se quedase sin cómputo. Denunciar una doble firma no puede fallar
+  // por eso (y no se puede abusar de su límite: exige dos firmas reales de un validador, y cada una se denuncia
+  // una vez). Las de stake tienen margen para el peor caso.
+  ROOT_GAS_BY_METHOD: { report: 400_000, stake: 150_000, unstake: 150_000, withdraw: 150_000, restake: 150_000, stake_locked: 150_000, unlock: 150_000, grant: 150_000, grant_accept: 150_000 },
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,

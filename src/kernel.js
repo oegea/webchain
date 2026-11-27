@@ -132,8 +132,12 @@ export class Kernel {
   nonce(address) { return this.get('k', 'nonce:' + address) ?? 0; }
   balance(address) { return this.get(ROOT, 'bal:' + address) ?? 0; }
   /** Cómputo máximo de una operación: el del ajuste, salvo las dirigidas al root, que tienen el suyo. */
-  gasLimit(service, p = this.params()) { return service === ROOT ? Math.max(p.gasLimit, K.ROOT_GAS) : p.gasLimit; }
-  maxFee(p = this.params(), service) { return p.baseFee + this.gasLimit(service, p) * p.gasPrice; }
+  gasLimit(service, p = this.params(), method, protocol = this.protocolAt(this.height + 1, undefined, this.time)) {
+    if (service !== ROOT) return p.gasLimit;
+    const own = protocol >= 2 && Object.hasOwn(K.ROOT_GAS_BY_METHOD, method ?? '') ? K.ROOT_GAS_BY_METHOD[method] : 0;
+    return Math.max(p.gasLimit, K.ROOT_GAS, own);
+  }
+  maxFee(p = this.params(), service, method, protocol) { return p.baseFee + this.gasLimit(service, p, method, protocol) * p.gasPrice; }
 
   #validators() {
     const stakes = this.get(ROOT, 'validators') ?? {};
@@ -321,7 +325,7 @@ export class Kernel {
         if (!this.sigOk.has(hash) && !verifyTx(this.chain, tx)) throw invalid('bad_signature');
         const nonce = getJ(`k/nonce:${tx.from}`) ?? 0;
         if (tx.nonce !== nonce + 1) throw invalid('bad_nonce', { expected: nonce + 1 });
-        const maxFee = this.maxFee(p, tx.service);
+        const maxFee = this.maxFee(p, tx.service, tx.method, protocol);
         if (bal(tx.from) < maxFee) throw invalid('cannot_pay_fee', { need: maxFee });
 
         // A partir de aquí la operación entra en el bloque y paga, tenga éxito o no.
@@ -351,7 +355,7 @@ export class Kernel {
         }
         const r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
         if (r.ok) {
           for (const [k, v] of paid) W.set(k, v);
           merge(r);

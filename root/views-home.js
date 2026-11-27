@@ -94,7 +94,8 @@ export const views = {
     const act = me ? (await node.api('activity?address=' + me.address)).items.slice(0, 6) : [];
     const mine = me ? apps.filter((a) => a.owner === me.address) : [];
     // Propuestas abiertas en las que esta wallet tiene voto y aún no lo ha dado.
-    const pending = me && acc.staked > 0 ? (await node.list('prop:', 'root', 200)).filter((p) => p.value.status === 'open' && !(me.address in p.value.votes)) : [];
+    const votedIds = me && acc.staked > 0 ? (await node.get('voted:' + me.address, 'root')) ?? [] : [];
+    const pending = me && acc.staked > 0 ? (await node.list('prop:', 'root', 200)).filter((p) => p.value.status === 'open' && !votedIds.includes(p.value.id) && !(p.value.votes && me.address in p.value.votes)) : [];
     return html`
       <section class="go"><h1>${t('home.where')}</h1>${search}</section>
       ${news}

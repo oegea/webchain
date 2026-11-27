@@ -1904,4 +1904,5 @@ export default {
   'cli.offered': '已提出提议：{amount}，在对方接受之前单独留存。你可以用 "webchain grant-cancel <wallet>" 撤回。',
   'cli.grant_accepted': '授予已接受：{amount}。',
   'cli.grant_back': '提议已撤销：{amount} 退回给提议方。',
+  'err.too_many_votes': '你同时在过多未结束的提案中投了票；请等其中一个结束',
 };

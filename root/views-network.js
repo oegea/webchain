@@ -28,8 +28,10 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
   const needs = p.kind === 'halt' ? 50 : p.kind === 'erase' || (p.kind === 'protocol' && p.data.urgent) ? 80 : 200 / 3; // la parada se activa con la mitad del stake; el borrado exige el 80 %
   const left = Math.max(0, needs - yes);
   const late = p.status === 'open' && Date.now() > p.expires;
-  const mine = me ? p.votes[me] : undefined;
-  const voters = Object.entries(p.votes);
+  const votes = p.votes ?? {}; // los votos se guardan aparte de la propuesta: los carga loadVotes
+  const mine = me ? votes[me] : undefined;
+  const voters = Object.entries(votes);
+  const nVoters = p.voters ?? voters.length;
   const change = p.kind === 'params'
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
@@ -53,12 +55,23 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
           <button class="ghost" data-act="vote" data-id="${p.id}" data-yes="0">${t(moderation ? 'mod.vote_no' : 'gov.vote_no')}</button>
           <small>${mine === undefined ? t('gov.your_weight', { pct: pct(myPower, total) }) : t('gov.you_voted', { vote: t(mine ? 'gov.voted_yes' : 'gov.voted_no') })}</small></div>`
         : html`<p class="hint">${t('gov.only_stakers')}</p>`}
-    ${voters.length ? html`<details class="who-voted"><summary>${t('gov.voters', { n: voters.length })}</summary><div class="voters">${voters.map(([a, v]) => html`<span>${who(a)} <span class="tag ${v ? 'ok' : 'burn'}">${t(v ? 'gov.voted_yes' : 'gov.voted_no')}</span></span>`)}</div></details>` : ''}
+    ${nVoters ? html`<details class="who-voted" ${single ? raw('open') : ''}><summary>${t('gov.voters', { n: nVoters })}</summary><div class="voters">${single ? voters.map(([a, v]) => html`<span>${who(a)} <span class="tag ${v ? 'ok' : 'burn'}">${t(v ? 'gov.voted_yes' : 'gov.voted_no')}</span></span>`) : html`<a class="hint" href="#/network/gov/${p.id}">${t('gov.permalink')}</a>`}</div></details>` : ''}
     ${single ? '' : html`<a class="hint plink" href="#/network/gov/${p.id}">${t('gov.permalink')}</a>`}
   </details>`;
 }
 
 // La lista de propuestas: primero las que esperan tu voto; filtro por estado.
+// Los votos de cada propuesta viven en registros aparte. En una lista basta saber qué votó la wallet activa en las
+// que siguen abiertas; en la ficha de una propuesta se cargan todos.
+async function loadVotes(list, me, full = false) {
+  await Promise.all(list.map(async (p) => {
+    if (p.votes) return; // formato anterior: los lleva la propia propuesta
+    p.votes = {};
+    if (full) for (const x of await node.list(`vote:${p.id}:`, 'root', 500)) p.votes[x.key.slice(x.key.lastIndexOf(':') + 1)] = x.value.yes;
+    else if (me && p.status === 'open') { const v = await node.get(`vote:${p.id}:${me}`, 'root'); if (v) p.votes[me] = v.yes; }
+  }));
+}
+
 function proposalList(list, meta, me, power, empty) {
   if (!list.length) return html`<div class="card empty">${empty}</div>`;
   const count = { open: list.filter((x) => x.status === 'open').length, passed: list.filter((x) => x.status === 'passed').length };
@@ -80,6 +93,7 @@ export const views = {
     if (tab === 'gov' && id) {
       const [one, meta, acc] = await Promise.all([node.get('prop:' + Number(id), 'root'), node.get('params_meta', 'root'), me ? node.account(me) : null]);
       if (!one) return notFound();
+      await loadVotes([one], me, true);
       const moderation = one.kind === 'hide' || one.kind === 'unhide';
       return html`${head(moderation ? 'mod' : 'gov')}
         <p class="hint"><a href="#/network/${moderation ? 'mod' : 'gov'}">← ${t(moderation ? 'mod.cases' : 'gov.list')}</a></p>
@@ -95,7 +109,7 @@ export const views = {
       return html`${head('gov')}
         <div class="card tip">${icon('users')}<span>${power > 0 ? th('gov.power', { amount: amt(power), pct: pct(power, S.supply.staked) }) : t(me ? 'gov.no_power' : 'gov.no_wallet')}</span></div>
         <h2>${t('gov.list')}</h2>
-        ${proposalList(list, meta, me, power, t('gov.none'))}
+        ${(await loadVotes(list, me), proposalList(list, meta, me, power, t('gov.none')))}
         <h2>${t('halt.title')}</h2>
         ${(() => {
           // La parada de emergencia: en curso, en espera obligada tras la última, o disponible.
@@ -140,7 +154,7 @@ export const views = {
       return html`${head('mod')}
         <div class="card tip">${icon('search')}<span><b>${t('mod.ask')}</b> ${t('mod.ask.help')}</span><a class="btn primary" href="#/find">${t('mod.ask')}</a></div>
         <h2>${t('mod.cases')}</h2>
-        ${proposalList(cases, {}, me, power, t('mod.none'))}
+        ${(await loadVotes(cases, me), proposalList(cases, {}, me, power, t('mod.none')))}
         <h2>${t('gov.how')}</h2>
         <div class="steps3">
           <div class="card"><span class="n">1</span><b>${t('mod.step1.title')}</b><p>${t('mod.step1.text', { deposit: money(p.reportDeposit ?? 1000000) })}</p></div>

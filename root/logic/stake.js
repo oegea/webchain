@@ -19,6 +19,7 @@ const MAX_UNBONDING = 16; // retiradas en espera por wallet
 // Con ella se calcula cuánto stake hace falta para proponer cambios (ver governance.js).
 function setStaked(staker, value) {
   const old = db.get('staked:' + staker) ?? 0;
+  if (value < old) unvote(staker, value);
   db.set('staked_sq', String(BigInt(db.get('staked_sq') ?? '0') + BigInt(value) ** 2n - BigInt(old) ** 2n));
   db.set('staked:' + staker, value);
 }
@@ -140,13 +141,20 @@ export function report({ a }) {
   const rate = params().slashPct ?? 5;
   const who = db.get('stakers:' + node) ?? {};
   let cut = 0;
+  // El coste de denunciar no puede depender de cuánta gente respalde al nodo hasta el punto de impedirlo: se suma
+  // en memoria y la medida de concentración se escribe una vez, no una por staker.
+  let sq = BigInt(db.get('staked_sq') ?? '0');
   for (const staker of Object.keys(who).sort()) {
     const part = Math.floor((who[staker] * rate) / 100);
     if (part <= 0) continue;
     who[staker] -= part;
-    setStaked(staker, db.get('staked:' + staker) - part);
+    const old = db.get('staked:' + staker) ?? 0;
+    unvote(staker, old - part);
+    sq += BigInt(old - part) ** 2n - BigInt(old) ** 2n;
+    db.set('staked:' + staker, old - part);
     cut += part;
   }
+  if (cut) db.set('staked_sq', String(sq));
   if (cut) {
     const vals = db.get('validators');
     db.set('stakers:' + node, who);
@@ -176,7 +184,7 @@ export function report({ a }) {
 // que dejó, exactamente igual que si estuviera en la cola de retirada. Cada wallet guarda solo lo suyo:
 //
 //   moved:<staker>   [{ from, to, amount, time, at }]
-const MAX_MOVES = 16; // traslados en tránsito por wallet
+const MAX_MOVES = 4; // traslados en tránsito por wallet (liquidarlos tiene que caber siempre en una operación)
 
 // Lo que una wallet tiene en tránsito en un nodo (aún no puede salir de él).
 function inTransit(staker, node) {
@@ -190,22 +198,31 @@ function settleMoves(staker) {
   const list = db.get('moved:' + staker);
   if (!list) return;
   const keep = [];
+  const lostAt = {}; // nodo de destino → cuánto hay que descontar ahí
   for (const e of list) {
     if (e.at > ctx.time) { keep.push(e); continue; }
     const lost = slashedPart({ node: e.from, amount: e.amount, from: e.time, at: e.at });
-    const dst = db.get('stakers:' + e.to) ?? {};
-    const part = Math.min(lost, dst[staker] ?? 0);
+    if (lost > 0) lostAt[e.to] = (lostAt[e.to] ?? 0) + lost;
+  }
+  if (keep.length === list.length) return;
+  let total = 0;
+  const vals = db.get('validators');
+  for (const to of Object.keys(lostAt).sort()) {
+    const dst = db.get('stakers:' + to) ?? {}; // se lee y se escribe una vez por nodo, no una por traslado
+    const part = Math.min(lostAt[to], dst[staker] ?? 0);
     if (part <= 0) continue;
     dst[staker] -= part;
     if (dst[staker] === 0) delete dst[staker];
-    if (Object.keys(dst).length) db.set('stakers:' + e.to, dst); else db.del('stakers:' + e.to);
-    setStaked(staker, db.get('staked:' + staker) - part);
-    db.set('staked_total', db.get('staked_total') - part);
-    const vals = db.get('validators');
-    vals[e.to] -= part;
-    if (vals[e.to] === 0) delete vals[e.to];
+    if (Object.keys(dst).length) db.set('stakers:' + to, dst); else db.del('stakers:' + to);
+    vals[to] -= part;
+    if (vals[to] === 0) delete vals[to];
+    move('stake:' + to, 'burn', part, 'slash');
+    total += part;
+  }
+  if (total > 0) {
+    setStaked(staker, db.get('staked:' + staker) - total);
+    db.set('staked_total', db.get('staked_total') - total);
     db.set('validators', vals);
-    move('stake:' + e.to, 'burn', part, 'slash');
   }
   if (keep.length) db.set('moved:' + staker, keep); else db.del('moved:' + staker);
 }

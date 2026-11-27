@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Kernel, voteBody } from '../src/kernel.js';
 import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
-import { DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
+import { K, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { zipSync, strToU8 } from 'fflate';
 import { LOGIC } from '../root/dev-examples.js';
 
@@ -599,6 +599,68 @@ console.log('\n▸ Versión 2: nodos inactivos y rendimiento acumulado');
     assert.ok(g.get('protocol_next').notBefore - g.k.time <= H && g.get('protocol_next').notBefore > g.k.time, 'margen de una hora');
   }
   ok('proponer va por turno rotatorio en proporción al stake, sin sorteo que amañar; una versión urgente necesita el 80 % y da una hora de margen');
+}
+
+console.log('\n▸ Ninguna operación de la que depende la red puede bloquearse inflando una lista');
+{
+  const H = 3_600_000, D = 24 * H;
+  // 1) Votar cuesta lo mismo haya 3 votantes o 300: cientos de wallets de un token no pueden vetar una propuesta.
+  {
+    const { k, founder, node, call, get } = net({ protocol: 2 });
+    const big = newWallet();
+    call(founder, 'transfer', { to: big.address, amount: 4500 * U });
+    call(big, 'stake', { node: node.address, amount: 4000 * U }); // fundador 5.000 (55 %) · big 44 %
+    const r = call(founder, 'propose', { kind: 'params', data: { baseFee: 111 } });
+    assert.equal(r.result.status, 'open');
+    const dust = [];
+    const spots = [node.address, newWallet().address, newWallet().address]; // un nodo admite 100 stakers: se reparten en tres
+    for (let i = 0; i < 150; i++) { const w = newWallet(); dust.push(w); call(founder, 'transfer', { to: w.address, amount: 3 * U }); assert.equal(call(w, 'stake', { node: spots[i % 3], amount: 1 * U }).ok, true); }
+    let gas = [];
+    for (const w of dust) { const v = call(w, 'vote', { id: r.result.id, yes: false }); assert.equal(v.ok, true, v.error); gas.push(v.gas); }
+    assert.ok(gas.at(-1) <= gas[25] * 1.05 && gas.at(-1) < 4000 && get('prop:' + r.result.id).voters === 151, `pasados los 20 primeros, votar cuesta siempre lo mismo (voto 26: ${gas[25]} · voto 150: ${gas.at(-1)})`);
+    assert.ok(JSON.stringify(get('prop:' + r.result.id)).length < 2500, 'la propuesta no crece con los votantes');
+    const v = call(big, 'vote', { id: r.result.id, yes: true });
+    assert.deepEqual([v.ok, v.result.status, k.params().baseFee], [true, 'passed', 111], 'el voto que decide entra y la propuesta se aplica');
+    // Y no se puede votar y retirar después para encoger el total: el voto baja con el stake.
+    const q = call(big, 'propose', { kind: 'params', data: { baseFee: 112 } });
+    assert.equal(q.result.status, 'open');
+    assert.equal(call(big, 'unstake', { node: node.address, amount: 3990 * U }).ok, true);
+    assert.deepEqual([get('prop:' + q.result.id).yes, get(`vote:${q.result.id}:${big.address}`).power, get('prop:' + q.result.id).status], [10 * U, 10 * U, 'open']);
+  }
+  // 2) Denunciar una doble firma funciona aunque el nodo tenga los 100 stakers que admite y la red, 50 nodos.
+  {
+    const { k, founder, node, call, get } = net({ protocol: 2 });
+    const cheat = newWallet();
+    call(founder, 'stake', { node: cheat.address, amount: 1500 * U });
+    for (let i = 0; i < 99; i++) { const w = newWallet(); call(founder, 'transfer', { to: w.address, amount: 3 * U }); assert.equal(call(w, 'stake', { node: cheat.address, amount: 1 * U }).ok, true); }
+    for (let i = 0; i < 48; i++) call(founder, 'stake', { node: newWallet().address, amount: 1 * U });
+    assert.deepEqual([Object.keys(get('stakers:' + cheat.address)).length, Object.keys(get('validators')).length], [100, 50]);
+    const vote = (b) => { const v = { t: 'precommit', height: 2, round: 0, block: b, from: cheat.address }; return { ...v, sig: sign(voteBody('test', v), cheat) }; };
+    const r = call(founder, 'report', { a: vote('a'.repeat(64)), b: vote('b'.repeat(64)) });
+    assert.equal(r.ok, true, 'la denuncia no se queda sin cómputo: ' + r.error);
+    assert.equal(get('stakers:' + cheat.address)[founder.address], 1425 * U, 'y el tramposo pierde su 5 %');
+    assert.ok(r.gas < K.ROOT_GAS_BY_METHOD.report / 4, 'con margen de sobra: ' + r.gas);
+    assert.equal(BigInt(get('staked_sq')), [...k.kv].filter(([key]) => key.startsWith('root/staked:')).reduce((sum, [, v]) => sum + BigInt(JSON.parse(v)) ** 2n, 0n), 'la medida de concentración sigue exacta');
+  }
+  // 3) Liquidar traslados con penalización cabe siempre en una operación, aunque el destino sea un nodo lleno.
+  {
+    const { k, founder, node, call, get } = net({ protocol: 2 });
+    const bad = newWallet(), vic = newWallet();
+    call(founder, 'transfer', { to: vic.address, amount: 500 * U });
+    call(founder, 'stake', { node: bad.address, amount: 1200 * U });
+    for (let i = 0; i < 98; i++) { const w = newWallet(); call(founder, 'transfer', { to: w.address, amount: 3 * U }); call(w, 'stake', { node: node.address, amount: 1 * U }); }
+    assert.equal(call(vic, 'stake', { node: bad.address, amount: 400 * U }).ok, true);
+    for (let i = 0; i < 4; i++) assert.equal(call(vic, 'restake', { from: bad.address, to: node.address, amount: 100 * U }).ok, true);
+    assert.equal(call(vic, 'stake', { node: bad.address, amount: 10 * U }).ok, true);
+    assert.equal(call(vic, 'restake', { from: bad.address, to: node.address, amount: 5 * U }).error, 'too_many_moves', 'como mucho 4 traslados en tránsito');
+    const vote = (b) => { const v = { t: 'precommit', height: 2, round: 0, block: b, from: bad.address }; return { ...v, sig: sign(voteBody('test', v), bad) }; };
+    assert.equal(call(founder, 'report', { a: vote('a'.repeat(64)), b: vote('b'.repeat(64)) }).ok, true);
+    const r = call(vic, 'unstake', { node: node.address, amount: 100 * U }, { after: 4 * D });
+    assert.equal(r.ok, true, 'su stake no queda congelado: ' + r.error);
+    assert.deepEqual([get('moved:' + vic.address), get('stakers:' + node.address)[vic.address]], [undefined, 280 * U], 'los cuatro traslados liquidados de una vez: 400 − 5 % − 100 retirados');
+    assert.ok(r.gas < K.ROOT_GAS_BY_METHOD.unstake, 'dentro del límite: ' + r.gas);
+  }
+  ok('votar, denunciar una doble firma y liquidar traslados funcionan con las listas al máximo: nadie puede bloquearlos inflándolas');
 }
 
 console.log('\n▸ Cesión con condiciones');

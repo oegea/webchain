@@ -1904,4 +1904,5 @@ Everything except starting nodes can also be done from the node's web page.`,
   'cli.offered': 'Offer made: {amount}, set aside until it is accepted. You can withdraw it with "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Grant accepted: {amount}.',
   'cli.grant_back': 'Offer undone: {amount} go back to whoever offered them.',
+  'err.too_many_votes': 'you have a vote on too many open proposals at once; wait for one to close',
 };

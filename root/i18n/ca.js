@@ -1903,4 +1903,5 @@ Tot, tret d’engegar nodes, també es pot fer des de la web del node.`,
   'cli.offered': 'Oferta feta: {amount}, apartats fins que l’acceptin. La pots retirar amb "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Cessió acceptada: {amount}.',
   'cli.grant_back': 'Oferta desfeta: {amount} tornen a qui els va oferir.',
+  'err.too_many_votes': 'tens vot en massa propostes obertes alhora; espera que se’n tanqui alguna',
 };

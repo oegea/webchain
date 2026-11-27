@@ -1903,4 +1903,5 @@ Dena, nodoak abiaraztea izan ezik, nodoaren webetik ere egin daiteke.`,
   'cli.offered': 'Eskaintza eginda: {amount}, onartu arte bereizita. Honela ken dezakezu: "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Lagapena onartuta: {amount}.',
   'cli.grant_back': 'Eskaintza deseginda: {amount} eskaini zituenarengana itzultzen dira.',
+  'err.too_many_votes': 'proposamen ireki gehiegitan duzu botoa aldi berean; itxaron bat itxi arte',
 };

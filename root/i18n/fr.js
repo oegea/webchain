@@ -1903,4 +1903,5 @@ Tout, sauf démarrer des nœuds, peut aussi se faire depuis le site du nœud.`,
   'cli.offered': 'Offre faite : {amount}, mis de côté jusqu’à son acceptation. Tu peux la retirer avec "webchain grant-cancel <wallet>".',
   'cli.grant_accepted': 'Cession acceptée : {amount}.',
   'cli.grant_back': 'Offre annulée : {amount} reviennent à celui qui les a offerts.',
+  'err.too_many_votes': 'vous avez un vote sur trop de propositions ouvertes à la fois ; attendez que l’une d’elles se clôture',
 };

@@ -52,6 +52,28 @@
 // voto, sea cual sea el resultado: cobra quien atiende la petición, y pedir retiradas en masa cuesta.
 
 const power = (a) => db.get('staked:' + a) ?? 0;
+const MAX_REVIEWERS = 20; // votantes entre los que se reparte el depósito de una petición
+const MAX_OPEN_VOTES = 8; // propuestas abiertas en las que una wallet puede tener voto a la vez
+
+// El stake de una wallet baja (retirada, penalización): sus votos en propuestas abiertas bajan con él. Si no, se
+// podría votar y retirar después para reducir el total sobre el que se calcula la mayoría.
+function unvote(staker, left) {
+  const ids = db.get('voted:' + staker);
+  if (!ids) return;
+  const keep = [];
+  for (const id of ids) {
+    const p = db.get('prop:' + id);
+    if (!p || p.status !== 'open') continue;
+    keep.push(id);
+    const key = `vote:${id}:${staker}`;
+    const v = db.get(key);
+    if (!v || v.power <= left) continue;
+    if (v.yes) p.yes -= v.power - left; else p.no -= v.power - left;
+    db.set(key, { yes: v.yes, power: left });
+    db.set('prop:' + id, p);
+  }
+  if (keep.length) db.set('voted:' + staker, keep); else db.del('voted:' + staker);
+}
 
 // Cuánto stake hace falta para proponer un cambio de reglas. Depende de lo concentrado que esté el stake:
 //
@@ -113,7 +135,9 @@ function checkCase(d) {
 // Al cerrarse un caso, su depósito se reparte entre quienes votaron, según su stake. Si nadie votó, se destruye.
 function settle(p) {
   if (!p.deposit) return;
-  const voters = Object.keys(p.votes).filter((v) => power(v) > 0).sort();
+  // Se reparte entre los primeros que votaron (hasta 20): repartirlo entre todos obligaría a recorrer una lista
+  // de tamaño ilimitado.
+  const voters = (p.first ?? Object.keys(p.votes ?? {}).slice(0, MAX_REVIEWERS)).filter((v) => power(v) > 0).sort();
   const total = voters.reduce((sum, v) => sum + power(v), 0);
   let paid = 0;
   for (const v of voters) {
@@ -223,11 +247,35 @@ function cast(p, yes) {
   if (ctx.time > p.expires) {
     p.status = 'expired';
   } else {
-    p.votes[ctx.sender] = yes;
+    // Cada voto se guarda aparte (vote:<propuesta>:<wallet>) con el stake con que contó, y la propuesta lleva solo
+    // los totales. Antes la propuesta guardaba la lista de votantes y cada voto volvía a sumarlos a todos: con unos
+    // cientos de votantes de un token, el voto de cualquiera agotaba el cómputo y ninguna propuesta podía aprobarse.
+    if (p.votes) { // propuesta abierta con el formato anterior: se pasa al nuevo una sola vez
+      p.yes = 0; p.no = 0; p.first = []; p.voters = 0;
+      for (const w of Object.keys(p.votes).sort().slice(0, 200)) {
+        const pw = power(w);
+        db.set(`vote:${p.id}:${w}`, { yes: !!p.votes[w], power: pw });
+        if (p.votes[w]) p.yes += pw; else p.no += pw;
+        p.voters += 1;
+        if (p.first.length < MAX_REVIEWERS) p.first.push(w);
+      }
+      delete p.votes;
+    }
+    const key = `vote:${p.id}:${ctx.sender}`;
+    const prev = db.get(key);
+    const mine = power(ctx.sender);
+    if (prev) { if (prev.yes) p.yes -= prev.power; else p.no -= prev.power; } else {
+      p.voters = (p.voters ?? 0) + 1;
+      p.first = p.first ?? [];
+      if (p.first.length < MAX_REVIEWERS) p.first.push(ctx.sender);
+      // Para poder ajustar el voto si este stake baja mientras la propuesta sigue abierta (ver unvote).
+      const open = (db.get('voted:' + ctx.sender) ?? []).filter((id) => db.get('prop:' + id)?.status === 'open');
+      if (open.length >= MAX_OPEN_VOTES) fail('too_many_votes');
+      db.set('voted:' + ctx.sender, [...open, p.id]);
+    }
+    if (yes) p.yes += mine; else p.no += mine;
+    db.set(key, { yes: !!yes, power: mine });
     p.total = db.get('staked_total') ?? 0;
-    p.yes = 0;
-    p.no = 0;
-    for (const [voter, v] of Object.entries(p.votes)) { if (v) p.yes += power(voter); else p.no += power(voter); }
     // La parada de emergencia se activa con la mitad del stake; todo lo demás necesita más de 2/3.
     // Y el borrado, que es irreversible, el 80 %.
     const wide = p.kind === 'erase' || (p.kind === 'protocol' && p.data.urgent === true); // lo irreversible y lo urgente exigen el 80 %
@@ -270,7 +318,7 @@ export function propose({ kind, data }) {
   const id = db.get('gov:next') ?? 1;
   db.set('gov:next', id + 1);
   const days = kind === 'erase' ? (params().flagDays ?? 3) : kind === 'halt' ? 1 : kind === 'halt_extend' ? Math.max(1, db.get('halt').until - ctx.time) / DAY : moderation ? (params().flagDays ?? 3) : params().voteDays; // una prórroga solo se vota mientras dura la parada
-  const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', votes: {}, yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
+  const p = { id, by: ctx.sender, kind, data, before, deposit, created: ctx.time, expires: ctx.time + days * DAY, status: 'open', voters: 0, first: [], yes: 0, no: 0, total: db.get('staked_total') ?? 0 };
   if (power(ctx.sender) > 0) return cast(p, true); // quien propone con stake, vota a favor
   db.set('prop:' + id, p);
   emit('gov', { id, kind, status: 'open' });

@@ -1903,4 +1903,5 @@ export default {
   'cli.offered': 'オファーしました: {amount}、承諾されるまで取り置かれます。"webchain grant-cancel <wallet>" で取り下げられます。',
   'cli.grant_accepted': '譲渡が承諾されました: {amount}。',
   'cli.grant_back': 'オファーを取り消しました: {amount} はオファーした人に戻ります。',
+  'err.too_many_votes': '同時に投票している未決の提案が多すぎます。いずれかが終了するまでお待ちください',
 };

@@ -340,7 +340,7 @@ export async function startNode({ dir, log = console.log }) {
     if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
-    if (kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service) + kernel.maxFee() * pending + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service) + (tx.value ?? 0) });
+    if (kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
     pool.set(hash, tx);
     return { hash, isNew: true };
