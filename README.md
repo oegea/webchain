@@ -2,217 +2,226 @@
 
 # webchain
 
-Una red colaborativa y descentralizada para servir sitios web y aplicaciones de forma libre. Cada nodo responde
-por HTTP y sirve lo mismo: la web del servicio root (wallet, apps, libro y gobierno de la red), las apps
-publicadas y una API. Todo se gestiona desde la web.
+A collaborative, decentralized network for serving websites and web apps. Every node answers over plain HTTP and
+serves the same thing: the network's own web interface (wallet, apps, public ledger and governance), the apps
+people publish, and an API. Everything a person needs to do can be done from the web.
 
-**Es un experimento técnico, no un producto financiero.** Sus tokens no se venden ni se entregan a cambio de
-nada: miden el uso para que nadie sature la red, y deciden quién valida y quién vota. Se consiguen colaborando
-como validador o recibiéndolos de la comunidad para empezar.
+**This is a technical experiment, not a financial product.** As of today its tokens are not sold or given in
+exchange for anything: they meter usage so nobody can flood the network, and they decide who validates and who
+votes. You get them by collaborating as a validator or by receiving them from the community.
 
-Ideada y desarrollada por [Oriol Egea](https://github.com/oegea). El objetivo es que el gobierno y la titularidad
-de la red pasen gradualmente a otras personas, siguiendo las propias normas del sistema; si la red no crece, el
-autor podrá mantenerlo con fines didácticos. **Se buscan personas interesadas en ser validadores**: abre un
-[issue](https://github.com/oegea/webchain/issues). Más en [docs/adr/0021](docs/adr/0021-naturaleza-del-proyecto.md).
+Designed and built by [Oriol Egea](https://github.com/oegea). The goal is for governance and ownership of the
+network to pass gradually to other people, following the network's own rules.
 
-## Cómo funciona
+> Most of the documentation is in Spanish, including [the original README](README.es.md), the architecture
+> decisions in [`docs/adr/`](docs/adr/) and the code comments. The web interface and the CLI are available in
+> 13 languages (`webchain --lang en …`).
 
-- **Wallet**: par de claves ed25519. Firma todo lo que cambia el estado. Las cuentas se derivan de una frase de
-  24 palabras (BIP-39 + SLIP-0010, ruta `m/44'/7765'/n'/0'`), y también se pueden añadir claves sueltas.
-- **Servicio (app)**: un `.zip` con una web estática (`index.html`), que se ejecuta en el navegador del visitante,
-  y opcionalmente una lógica (`logic.js` o una carpeta `logic/`), que ejecutan todos los validadores con cada escritura.
-- **Almacén de datos**: clave-valor adscrito a uno o varios servicios. Solo lo modifica la lógica de esos servicios.
-- **Nombre de servicio**: se alquila por días (con renovación automática opcional) y apunta a un servicio:
-  `<nodo>/nombre/`. Sin nombre, el servicio sigue accesible por su id: `<nodo>/<id>/`.
-- **Dominio propio**: un dominio convencional (`midominio.com`) que abre directamente una app. Se alquila por
-  días; cada nodo comprueba en el DNS (registro `TXT _webchain.<dominio>` = `webchain=<wallet>`) que es de quien
-  lo alquiló.
-- **Servicio root**: es un servicio más (`root/`). Su lógica lleva saldos, stake, nombres, servicios, ajustes y
-  gobierno; su web es lo que ves al entrar a un nodo. **No tiene dueño**: solo cambia por votación.
+## How it works, in one minute
 
-Leer es gratis y no pasa por consenso. Escribir es una operación firmada: «la wallet W llama a la operación M del
-servicio S».
+- **Proof of stake**, Tendermint-style: a block is final once validators holding more than 2/3 of the stake sign it.
+- **Apps are static sites plus deterministic logic.** Each app is a zip: its web files, and an optional `logic.js`
+  that every node runs in a sandbox to decide what gets written to the app's store. Reads are free; writes are
+  signed operations that pay a small fee.
+- **The network's own rules are an app too** (the *root* service): tokens, stake, governance, names, domains.
+  Stakers upgrade it by vote.
+- **Governance by stake.** Changes need more than 2/3 of the stake; an emergency halt needs 50 %; irreversible
+  things (erasing content, urgent protocol upgrades) need 80 %.
+- **Nothing coercive.** The network does not eject or fine idle nodes; it shows who is not signing and lets each
+  person move their stake.
 
-### Consenso
+## Quick start: run your own network
 
-Proof of stake con finalidad inmediata (algoritmo de Tendermint): por cada bloque se sortea un proponente según
-su stake, los validadores re-ejecutan el bloque y votan en dos fases, y el bloque es definitivo con más de 2/3
-del stake. La red aguanta hasta 1/3 del stake caído; con menos de 2/3 activo se detiene sin bifurcarse.
-No se producen bloques si no hay operaciones.
-
-### Gobierno
-
-Nadie manda solo. Cambiar los ajustes de la red, el nombre del token o el propio servicio root requiere una
-propuesta aprobada por más de 2/3 de todo el stake. Cada wallet vota con el peso de lo que tiene en stake, y lo
-conserva aunque lo ponga en el nodo de otro: quien opera un nodo no vota por quienes le confían su stake.
-La wallet fundadora recibe los tokens iniciales y nada más.
-
-### Retirada de contenido
-
-Nada se borra de la cadena, pero los nodos pueden dejar de servir algo: una app, una entrada de sus datos, un
-nombre, un dominio o el contenido de una operación. Cualquier wallet puede pedirlo dejando un depósito, que se
-reparte entre los stakers que respondan con su voto; se aprueba con más de 2/3 del stake y se puede revertir
-igual. Cada operador puede además bloquear contenido en su propio nodo (`"block"` en `config.json`). Las apps
-deben contar con que una entrada llegue con `hidden: true` y sin valor.
+Requirements: Node.js ≥ 22.7.
 
 ```sh
-webchain propose hide '{"targets":[{"kind":"service","id":"s…"}],"category":"fraud","reason":"Suplanta a otra web."}'
-webchain vote 7 yes
-```
-
-Detalle en [docs/adr/0024](docs/adr/0024-retirada-de-contenido.md); el marco legal, en la página **Legal** de la
-web y en [docs/adr/0025](docs/adr/0025-marco-legal.md); la revisión de seguridad, en
-[docs/adr/0026](docs/adr/0026-endurecimiento.md).
-
-### Economía
-
-El token (nombre y símbolo configurables al crear la red) tiene 6 decimales. Cada operación paga
-`comisión base + cómputo × precio del cómputo`; el cómputo se mide igual en todos los nodos. Una parte de cada
-pago se destruye y el resto va al validador que propone el bloque. Además, por cada nodo que firma se emite un
-rendimiento anual sobre su stake, proporcional al tiempo, que cobra **quien puso ese stake** (no quien opera el
-nodo): es la única forma de crear tokens nuevos.
-
-Con los valores por defecto (`src/params.js`) una operación corriente cuesta unas 0,0004, publicar 100 KB cuesta
-0,1 y un nombre largo 0,3 al mes.
-
-### El libro
-
-Todo movimiento de tokens queda anotado: de qué cuenta a cuál, cuánto y por qué. Las cuentas son wallets, `mint`
-(emisión), `burn` (destrucción) y `stake:<nodo>`. Sumando los movimientos se obtiene exactamente el estado, y las
-pruebas lo comprueban. La web (pestaña Libro) y la API lo muestran por bloque, por operación y por cuenta.
-
-### Lógica de un servicio
-
-```js
-// logic.js — cada "export function" es una operación que una wallet puede firmar
-export function sign({ name, msg }) {
-  if (!msg) fail('empty_message');                          // rechazar: no se escribe nada
-  if (db.get('by:' + ctx.sender)) fail('already_signed');
-  db.set('by:' + ctx.sender, { name, msg, time: ctx.time });
-  return { ok: true };
-}
-```
-
-Se ejecuta en un intérprete de JavaScript compilado a WebAssembly (QuickJS), sin acceso a ficheros, red ni
-procesos. Dispone de `db.get/set/del`, `ctx` (`sender`, `value`, `owner`, `time`, `height`…), `fail(mensaje)`,
-`pay(destino, importe)`, `balanceOf(cuenta)` y `emit(tipo, datos)`. `Date` y `Math.random` son deterministas. El cómputo y la memoria están limitados.
-
-La lógica del root está en `root/logic/`, un fichero por tema (tokens, stake, nombres, apps, gobierno).
-
-### Cobrar desde una app
-
-Una operación puede llevar un pago adjunto y firmado. Llega al saldo de la app antes de ejecutar su lógica, que
-lo ve en `ctx.value` y decide: reenviarlo con `pay()`, anotar que ese usuario ha pagado… Si la lógica rechaza la
-operación, el pago no se hace. Una app no puede anotar movimientos de tokens por su cuenta ni gastar más de lo
-que tiene. Ejemplo completo en `examples/club/` (cuota de entrada y tablón solo para socios).
-
-```js
-export function join() {
-  if (ctx.value < 2_000_000) fail('La cuota son 2 tokens.');
-  pay(ctx.owner, ctx.value);
-  db.set('member:' + ctx.sender, { since: ctx.time });
-}
-```
-
-### Web de un servicio
-
-```js
-import * as wc from '/_/client.js';
-const entradas = await wc.list('entry:');            // lectura directa, gratis
-await wc.request('sign', { name, msg });             // abre la wallet del usuario para que firme
-await wc.request('join', {}, { value: wc.tokens(2) });   // con un pago adjunto
-const { address } = await wc.account();              // qué wallet usa, sin firmar nada
-```
-
-Las apps se sirven por ruta (`nodo/nombre/`), en el mismo dominio que la wallet. Para que no puedan tocarla, el
-nodo las envía con una política que hace que el navegador las ejecute en un origen aislado: sin acceso al
-almacenamiento del dominio ni a las páginas del root, y sin poder conectar con nada fuera de la red. A cambio,
-una app no dispone de `localStorage` ni cookies: su estado vive en su almacén. Ejemplo en `examples/guestbook/`.
-
-La web del nodo incluye una guía completa para quien quiere publicar (Apps → Cómo crear una app), y para
-publicar basta arrastrar la carpeta de la app: se empaqueta en el navegador y se revisa antes de confirmar.
-
-### Idiomas
-
-La red solo devuelve códigos de error estables; los textos los pone cada interfaz. La web y el CLI están en
-trece idiomas (`root/i18n/`): español, català, galego, euskara, aranés, English, français, Deutsch, italiano,
-português, русский, 简体中文 y 日本語. El español es el original; los demás se cargan al elegirlos. Para añadir
-uno: copiar `es.js`, traducirlo y registrarlo en `root/i18n.js`
-([docs/adr/0027](docs/adr/0027-trece-idiomas.md)).
-
-## Uso
-
-Requisitos: Node ≥ 22.7. `npm install`.
-
-```sh
+git clone https://github.com/oegea/webchain.git && cd webchain
+npm install
 alias webchain="node bin/webchain.js"
-
-webchain init --token "Crédito" --symbol CRED    # red nueva: génesis, nodo validador y wallet fundadora
-webchain start                                   # http://localhost:8080
-webchain wallet export founder                   # clave privada para añadir la wallet fundadora en la web
 ```
 
-A partir de ahí, desde la web: crear wallets, enviar, publicar apps, alquilar nombres y dominios, poner stake,
-proponer y votar cambios, y revisar el libro. La web trae ayuda para quien empieza (Ayuda), una explicación
-técnica con la referencia de la API (Cómo funciona por dentro) y una guía para crear apps. El CLI ofrece lo mismo (`webchain --help`, `--lang en`).
-
-### HTTPS
+### 1. Create the network and start the first node
 
 ```sh
-webchain https nodo.ejemplo.com     # una vez; el nodo usará los puertos 80 y 443
+webchain init --token "Credit" --symbol CRED      # genesis, first validator node and founder wallet
+webchain start                                    # http://localhost:8080
+```
+
+`init` creates a `.webchain/` directory with the genesis, the node's key and the founder wallet. Keep that
+directory safe: it holds private keys.
+
+To use the founder wallet from the web interface:
+
+```sh
+webchain wallet export founder     # prints the private key; add the wallet in the web with it
+```
+
+Open `http://localhost:8080`. From there you can create wallets, send tokens, publish apps, rent names and
+domains, stake, and propose and vote on changes.
+
+### 2. Add more nodes
+
+On each additional machine (or in another directory, for local testing):
+
+```sh
+webchain join http://first-node:8080 --dir .node2 --port 8081 --url http://this-node:8081
+webchain start --dir .node2
+```
+
+The new node downloads the chain, verifies it by re-executing it, and starts serving immediately. To make it a
+**validator**, stake on its address (printed by `join`) until it reaches the minimum:
+
+```sh
+webchain stake <node-address> 1000000
+webchain transfer <node-address> 100       # a small balance so the node can pay its own fees
+```
+
+In production, always start each node with its public address (`--url https://node.example.com`).
+
+### 3. HTTPS
+
+```sh
+webchain https node.example.com     # once; the node will use ports 80 and 443
 webchain start
 ```
 
-El nodo pide y renueva solo los certificados: el suyo y el de cada dominio verificado que apunte a una app. Quien
-añade un dominio no gestiona nada: lo apunta al nodo con un CNAME. Con `--proxy` se genera en su lugar la
-configuración de un proxy (Caddy) para ponerlo delante
-([docs/adr/0030](docs/adr/0030-https-dominio-verificado-y-aislamiento.md)).
+The node requests and renews its own certificates, and those of every verified domain pointing to an app. Use
+`--proxy` instead to generate the configuration for a reverse proxy (Caddy) in front of it.
 
-### Añadir nodos
+### 4. Check it
 
 ```sh
-webchain join http://localhost:8080 --dir .nodo2 --port 8081
-webchain start --dir .nodo2
+webchain status          # height, validators, peers, supply
+webchain proposals       # open and past governance proposals
 ```
 
-El nodo nuevo descarga la cadena, la verifica re-ejecutándola y sirve la red de inmediato. Para que además valide,
-pon stake en su dirección. En producción, arranca cada nodo con su dirección pública: `--url https://nodo.com`.
+## Token supply: defaults and how to distribute
 
-## Pruebas
+A new network is born with **100,000,000 tokens**:
+
+| | Default | Why |
+| --- | --- | --- |
+| Staked on the first node | **60,000,000** | Stake is what decides. Nobody can reach 1/3 without receiving 30 million. |
+| Free in the founder wallet | **40,000,000** | To publish, to hand out, and to fund future validators. |
+
+Change them at creation with `webchain init --supply <total> --stake <staked>`. They cannot be changed afterwards
+(new tokens only come from staking yield, 3 % a year by default; a share of every fee is burned).
+
+What matters is **how much is staked and by whom**, not how many tokens exist:
+
+| Share of the stake | What it allows |
+| --- | --- |
+| More than 1/3 | Blocking: nothing can be decided without you. |
+| 50 % | Triggering an emergency halt. |
+| More than 2/3 | Deciding: parameters, upgrades, who validates. |
+| 80 % | Erasing content, urgent protocol upgrades. |
+
+Recommendations for distributing tokens:
+
+- **Start with a majority and give it away deliberately.** With the defaults, the founder keeps the deciding
+  majority until more than half of the initial stake has been handed over. Decide when you want to cross each
+  threshold; do not cross it by accident.
+- **Never give a single party enough to reach 1/3** unless you mean to give them a veto.
+- **Fund validators with conditions.** When sending tokens you can attach one restriction: *non-transferable until
+  a date*, or *must stay staked until a date* (the recipient has to accept it). Use "must stay staked" for new
+  validators: the tokens secure the network instead of being sold or idle. The stake remains theirs and they can
+  move it between nodes.
+- **Give publishers small free amounts.** Publishing a hundred 10 MB apps costs about 1,000 tokens, and one
+  operation about 0.0005.
+- **Give every node a small balance** (a hundred tokens is plenty) for its own fees.
+- **Spread validators across machines and providers.** If all of them lose power at the same instant, a node can
+  end up on a fork and need manual repair (see [PENDIENTES.md](PENDIENTES.md)).
+- **Start small.** The first version supports up to 50 nodes and 100 stakers per node. Those limits can be lifted
+  later by a protocol upgrade, without recreating the network.
+
+The reasoning behind the defaults is in [docs/adr/0034](docs/adr/0034-valores-de-fabrica.md).
+
+## Upgrading to a new version
+
+There are three different things that can change, and the order matters.
+
+| What | Where it lives | How it changes |
+| --- | --- | --- |
+| **Node software** | Each machine | Each operator updates and restarts. |
+| **Protocol version** (kernel rules: what makes a block valid) | Agreed on-chain | Stakers vote the block from which the new version applies. |
+| **Network rules and web** (the *root* service) | On-chain | Stakers vote the new package. |
+
+### Step 1 — Update the software on every node
 
 ```sh
-npm test
+git pull && npm install
+# restart the node (one node at a time, so the network keeps running)
+webchain start
 ```
 
-| Fichero | Qué comprueba |
+New software always understands the older protocol versions, so updated and non-updated nodes keep working
+together until the new version is activated. A node that has **not** been updated when a new protocol version
+activates stops by itself instead of diverging.
+
+### Step 2 — If the release brings a new protocol version, vote it
+
+`webchain status` shows the version in force and the one the software supports.
+
+```sh
+webchain propose protocol 3 12000      # version 3 applies from block 12000 onwards
+webchain vote <id> yes                 # other stakers vote, from the CLI or the web
+```
+
+Choose a block far enough ahead for every operator to update. Once approved, the version activates at the first
+block at or after that height **and** at least one day after approval. Versions go one at a time. An approved
+version that is not yet in force can be cancelled with `webchain propose protocol cancel`.
+
+For security fixes that cannot wait, `--urgent` shortens the delay to one hour and requires 80 % of the stake.
+
+### Step 3 — Upgrade the network rules and the web
+
+```sh
+webchain propose upgrade root          # packages ./root and proposes it
+webchain vote <id> yes
+```
+
+The CLI refuses this step while the network is still on an older protocol version than the software needs: the
+new rules may depend on it. When the proposal passes, every node switches to the new rules at the same block;
+existing data is migrated automatically, a few records per block.
+
+### Before upgrading a real network
+
+- Read the release notes and [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md).
+- Run the test suites (below) on the new version.
+- Try the upgrade on a throw-away copy of your network first.
+
+## Tests
+
+```sh
+npm test            # unit, rules, worst-case compute, languages and a real 4-node network
+npm run test:web    # the web interface in a real browser (do not run both at once)
+```
+
+## Security
+
+The network has been through twelve rounds of independent attack, each by a fresh reviewer. What was found, why it
+could be abused and how it could happen again is written down in
+[`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
+[`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in
+[`PENDIENTES.md`](PENDIENTES.md). No round so far has proved the absence of bugs. Treat this as experimental
+software.
+
+## Where things are
+
+| Part | Path |
 | --- | --- |
-| `test/unit.js` | Aislamiento y determinismo del intérprete; renovaciones; recompensas; frase de 24 palabras contra implementaciones de referencia |
-| `test/root.js` | La lógica del root: libro que cuadra con el estado, stake, penalización, rendimiento, apps, nombres, dominios, pagos, gobierno por 2/3, token |
-| `test/i18n.js` | Mismas claves en todos los idiomas; ningún texto ni código de error sin traducir |
-| `test/e2e.js` | Red de 5 nodos en local: unión, stake, reglas, despliegue, pagos, dominios, gobierno, libro, caídas, pérdida de quórum, reinicio |
-| `test/browser.js` | La web en Chrome real contra una red de 3 validadores (`npm run test:web`; necesita Chrome) |
+| Kernel (state, block execution, protocol versions) | `src/kernel.js`, `src/params.js` |
+| App sandbox and its host thread | `src/vm.js`, `src/vmhost.js`, `src/vmworker.js` |
+| Consensus | `src/consensus.js` |
+| Node: HTTP, peer network, sync | `src/node.js` |
+| Network rules (root service) | `root/logic/` |
+| Web interface and translations | `root/`, `root/i18n/` |
+| CLI | `bin/webchain.js` |
+| Example apps | `examples/` |
+| Architecture decisions | `docs/adr/` |
+| Working guide for contributors | `CLAUDE.md` |
 
-## Código
+## License
 
-| Ruta | Qué es |
-| --- | --- |
-| `src/kernel.js` | Núcleo: estado, cobro del cómputo, ejecución y validación de bloques |
-| `src/vm.js` | Intérprete aislado y determinista para la lógica |
-| `src/consensus.js` | Consenso por stake |
-| `src/node.js` | Servidor HTTP, enrutado, API, índices del libro, cola de operaciones y red entre nodos |
-| `src/client.js` | Librería cliente (navegador y Node), servida en `/_/client.js` |
-| `src/params.js` | Constantes del núcleo y ajustes de red con sus valores por defecto |
-| `root/logic/` | Reglas de la red, un fichero por tema |
-| `root/*.js` | Web del root: `app.js` (arranque), `state.js`, `flows.js`, `views-*.js`, `vault.js`, `hd.js`, `zip.js`, `ui.js` |
-| `root/i18n/` | Textos por idioma |
-| `bin/webchain.js` | CLI |
-
-## Decisiones de arquitectura
-
-Cada decisión importante, con su contexto, las alternativas descartadas y lo que cuesta, está en
-[`docs/adr/`](docs/adr/README.md). Lo que falta y los riesgos conocidos, ordenados por gravedad, en
-[`docs/adr/0018-riesgos-y-deuda.md`](docs/adr/0018-riesgos-y-deuda.md).
-
-## Licencia
-
-[MIT](LICENSE). Puedes usar, modificar y redistribuir el software, también para levantar tu propio nodo o tu propia red.
+[MIT](LICENSE). You may use, modify and redistribute the software, including to run your own node or your own
+network.
