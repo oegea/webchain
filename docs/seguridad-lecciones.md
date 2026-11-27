@@ -342,3 +342,29 @@ mida tamaño pero no forma. (2) Cualquier comportamiento que dependa de la máqu
 camino que decide si un bloque es válido. (3) Cualquier trabajo que un mensaje sin firma pueda provocar más de una
 vez. (4) Al arreglar un fallo, dejar una rama «que casi nunca pasa» con el comportamiento antiguo: A1 era
 exactamente F0.
+
+### Ronda 5 · el arreglo de la ronda 4 dejó una rama: tumbar todos los nodos gratis
+
+Quinto agente nuevo. Comprobó que las dos versiones de la forma canónica coinciden en 200.000 valores aleatorios y
+que el cómputo de una misma operación es idéntico entre ejecuciones. Y encontró esto:
+
+**H1 (crítico).** En la ronda 4 puse medida de forma a los argumentos de una operación y a su resultado… pero al
+resultado solo *cuando la operación tiene éxito*. Cuando falla, el recibo lleva un «detalle» del error que escribe
+la propia app, y eso no se medía. Una app de un token que rechaza su operación con un detalle de 20.000 niveles:
+la operación ocupa 300 bytes, pasa todos los filtros, el bloque se valida y se firma por más de dos tercios, y al
+guardarlo en disco los cuatro nodos mueren a la vez. Como el bloque no llega a guardarse, al reiniciar la operación
+no se ha cobrado: repetible sin coste.
+
+**Qué falló.** Arreglé *los casos que el informe nombraba* en vez de *el punto por el que pasan todos*. El dato
+hostil sale del sandbox por una sola puerta; puse el control en dos de las tres cosas que salen por ella, y en el
+núcleo en vez de en la puerta. La lección de la ronda 4 («al arreglar, no dejes una rama con el comportamiento
+antiguo») la escribí y la incumplí en el mismo cambio.
+
+**Corrección.** La medida (tamaño y anidamiento) está ahora en la única salida del sandbox, para éxito y para
+fallo, y vale para todas las versiones del protocolo. La prueba ejerce resultado y detalle, enormes y anidados, en
+las versiones 1, 2 y 3, y comprueba el tamaño del acta.
+
+**Cómo puede repetirse.** Cada vez que un control se pone «donde se vio el fallo» y no en la frontera por la que
+entra o sale el dato. Pregunta de control tras cada arreglo: *¿por cuántos caminos llega este dato aquí, y los he
+cubierto todos con una sola comprobación en su origen?* Y en las pruebas: para cada límite, probar el camino de
+éxito **y** el de error.

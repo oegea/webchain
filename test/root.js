@@ -1014,6 +1014,30 @@ console.log('\n▸ Cesión con condiciones');
 }
 
 console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
+// Lo que una app deja en el recibo de una operación (resultado, o detalle del error) tiene medida de tamaño y de
+// forma. Un detalle de error con miles de niveles pasaba la validación y tumbaba a todos los nodos al guardar el bloque.
+{
+  for (const protocol of [undefined, 2, 3]) {
+    const { k, founder, call, last } = net({ protocol });
+    const src = `export function deepFail({ n }) { throw new Error('x ' + '{"a":'.repeat(n) + '1' + '}'.repeat(n)); }
+export function bigFail({ n }) { throw new Error('x {"a":"' + 'A'.repeat(n) + '"}'); }
+export function deepOk({ n }) { let v = 1; for (let i = 0; i < n; i++) v = [v]; return v; }
+export function bigOk({ n }) { return 'A'.repeat(n); }
+export function fine() { throw new Error('motivo {"dato":[1,{"a":2}]}'); }`;
+    const zip = Buffer.from(zipSync({ 'logic.js': strToU8(src), 'index.html': strToU8('<!doctype html>x') }));
+    const svc = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') }).result.service;
+    assert.deepEqual(call(founder, 'fine', {}, { service: svc }).detail, { dato: [1, { a: 2 }] }, 'un detalle normal llega tal cual');
+    for (const [method, n] of [['deepFail', 20_000], ['deepFail', 40], ['bigFail', 200_000], ['deepOk', 400], ['deepOk', 40], ['bigOk', 100_000]]) {
+      const r = call(founder, method, { n }, { service: svc });
+      assert.equal(r.ok, false, method);
+      assert.ok(['value_too_big', 'bad_result', 'x', 'out_of_gas'].includes(r.error), `${method}(${n}): ${r.error}`);
+      assert.ok(JSON.stringify(last().fx).length < 20_000, `${method}(${n}): nada desmedido llega al acta (versión ${protocol ?? 1})`);
+    }
+    assert.equal(call(founder, 'deepOk', { n: 20 }, { service: svc }).ok, true);
+  }
+  ok('ni el resultado ni el detalle de error de una app llegan al recibo si son enormes o están anidados sin medida');
+}
+
 {
   const { founder, call } = net();
   const zip = Buffer.from(zipSync({ 'logic.js': strToU8('export function spin({ n }) { let x = 0; for (let i = 0; i < n; i++) x += i; return x; }\nexport function re() { return /^(a+)+$/.test("a".repeat(40) + "!"); }'), 'index.html': strToU8('<!doctype html>x') }));

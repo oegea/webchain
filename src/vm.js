@@ -3,6 +3,7 @@
 // Mismas entradas → mismo resultado y mismo coste en todos los validadores.
 import { getQuickJS } from 'quickjs-emscripten';
 import { K } from './params.js';
+import { tooDeep } from './crypto.js';
 
 const QuickJS = await getQuickJS();
 
@@ -47,6 +48,7 @@ export function exportsOf(code) {
 function parseError(message) {
   const m = /^([a-z][a-z0-9_]*)(?: (\{.*\}))?$/s.exec(message);
   if (!m) return { error: message.slice(0, 300) };
+  if (m[2] && m[2].length > K.MAX_RESULT) return { error: m[1] }; // un detalle desmedido no llega al recibo
   try { return m[2] ? { error: m[1], detail: JSON.parse(m[2]) } : { error: m[1] }; } catch { return { error: m[1] }; }
 }
 
@@ -57,7 +59,14 @@ function parseError(message) {
 export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false }) {
   const writes = new Map();
   const events = [];
-  const done = (ok, extra, gas) => ({ ok, ...extra, gas: Math.min(gas, gasLimit), writes: ok ? writes : new Map(), events: ok ? events : [] });
+  // ÚNICA salida del sandbox. Todo lo que una operación deja en su recibo (resultado, o código y detalle del error)
+  // lo escribe el código de la app, y acaba en el acta del bloque que todos los nodos guardan y se envían. Aquí se
+  // le pone medida de tamaño Y de forma, en éxito y en fallo: un detalle de error con miles de niveles anidados
+  // pasaba la validación y tumbaba a todos los nodos al guardar el bloque.
+  const done = (ok, extra, gas) => {
+    if (tooDeep([extra.result, extra.detail], K.MAX_DEPTH + 1)) { ok = false; extra = { error: 'value_too_big' }; }
+    return { ok, ...extra, gas: Math.min(gas, gasLimit), writes: ok ? writes : new Map(), events: ok ? events : [] };
+  };
   const exported = exportsOf(code);
   if (!exported.has(method) || (method.startsWith('_') && !system)) return done(false, { error: 'no_method', detail: { method } }, 0);
 
