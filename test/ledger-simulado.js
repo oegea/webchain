@@ -29,7 +29,7 @@ export const fakeLedgerSource = (cfg = {}) => `(${install.toString()})(${JSON.st
 function install(cfg, makeBolos) {
   if (window.__ledger) { Object.assign(window.__ledger, cfg); return; }
   const sim = window.__ledger = {
-    hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: [0, 1, 3], phrase: '',
+    hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: [0, 1, 4], phrase: '',
     approve: 'yes', waiting: false, seen: [], sent: 0, asked: 0, bridge: false, ...cfg,
   };
   const enc = new TextEncoder();

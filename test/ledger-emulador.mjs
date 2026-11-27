@@ -218,15 +218,15 @@ async function main() {
     ['root', 'propose', { kind: 'params', data: { baseFee: 700, gasPrice: 2 } }],
     ['root', 'propose', { kind: 'halt', data: null }],                                 // «Data: null», no «None» (ronda 15A, H4)
     ['root', 'name_rent', { name: 'visitas', days: 30, auto: true }],
-    ['root', 'domain_rent', { domain: 'miweb.test', days: 30, auto: false, target: null }],
+    ['root', 'domain_rent', { domain: 'miweb.test', days: 30, auto: false, target: service }],
     ['root', 'deploy', { codeHash: 'ab'.repeat(32), size: 2048 }],
     ['root', 'statement', { text: null }],
     ['root', 'statement', { text: 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.\n¿Dudas? Escríbenos, «sin compromiso» 😀', part: 1, parts: 2 }], // texto libre: simplificado
     ['root', 'statement', { text: 'áéíóúñçüß… '.repeat(60) }],                         // simplificado y por partes
     ['root', 'propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'visitas' }], category: 'fraud', reason: 'Suplantación de «Tienda»:\nengaña a quien paga' } }],
     ['root', 'propose', { kind: 'halt_extend', data: { reason: 'Sigue el fallo: hace falta más tiempo. Motivo «técnico», con comillas " y barra \\.' } }],
-    ['root', 'propose', { kind: 'token', data: { name: 'Céntimo «nuevo» 円', symbol: 'CTM' } }],                // nombre del token: simplificado
-    ['root', 'propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'canción/1' }, { kind: 'record', id: 'd' + '0'.repeat(24), key: 'é"},{"id":"x' }], category: 'illegal', reason: 'Engaño' } }], // claves de registro: simplificadas
+    ['root', 'propose', { kind: 'token', data: { name: 'Céntimo «nuevo» 円', symbol: 'CTM' } }],                // nombre del token: exacto, con \\uXXXX
+    ['root', 'propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'canción/1' }, { kind: 'record', id: 'd' + '0'.repeat(24), key: 'é"},{"id":"x' }], category: 'illegal', reason: 'Engaño' } }], // claves de registro: exactas; motivo: simplificado
     ['root', 'name_point', { name: 'visitas', target: service }],
     ['root', 'name_auto', { name: 'visitas', auto: false }],
     ['root', 'domain_point', { domain: 'miweb.test', target: null }],
@@ -239,7 +239,7 @@ async function main() {
     [service, 'buy', { item: 'ticket', list: [1, 2, 3], note: 'a "quoted" word' }, 3250000],
     [service, 'save', { text: 'lorem ipsum dolor sit amet '.repeat(22) }],             // más de 240 caracteres: por partes
   ];
-  let titles = [], simplifiedSeen = 0;
+  let titles = [], simplifiedSeen = 0, escapedSeen = 0;
   for (const [svc, method, a, value] of cases) {
     await ev(`(() => { const d = document.querySelector('#dialog'); if (d.open) d.close(); d.innerHTML = ''; })()`); // sin restos de la firma anterior
     const done = ev(`import('/ledger-ui.js').then((U) => U.ledgerSign(JSON.parse(localStorage['wc.wallets']).find((w) => w.origin === 'ledger'), ${JSON.stringify({ service: svc, method, args: a, value })}).then((tx) => tx, (e) => ({ error: e.message })))`);
@@ -247,7 +247,12 @@ async function main() {
     announced = await webFields();
     // Texto libre que el aparato no puede dibujar: una pantalla lo avisa antes, y la web lo explica (y solo entonces).
     const simplified = announced.some(([k]) => k === 'Simplified');
-    const expectSimplified = svc === 'root' && /[^\x20-\x7e]/.test(JSON.stringify(a));
+    const exact = method === 'propose' ? [a.data?.name, ...(a.data?.targets ?? []).map((x) => x.key)].filter((x) => typeof x === 'string') : []; // lo que tiene efecto: exacto
+    const lossy = method === 'statement' ? a.text : method === 'propose' ? a.data?.reason : null;                                             // lo que solo se guarda: simplificado
+    const expectSimplified = svc === 'root' && typeof lossy === 'string' && /[^\x20-\x7e]/.test(lossy);
+    const escapedShown = announced.some(([k]) => k === 'Escaped');
+    if (escapedShown !== (svc === 'root' && exact.some((x) => /[^\x20-\x7e]/.test(x))) || escapedShown !== await ev(`!!document.querySelector('#hw-escaped')`)) throw new Error(`${svc}.${method}: aviso de caracteres escapados ${escapedShown ? 'inesperado' : 'ausente'} en la web`);
+    if (escapedShown) escapedSeen += 1;
     if (simplified !== expectSimplified || simplified !== await ev(`!!document.querySelector('#hw-simplified')`)) throw new Error(`${svc}.${method}: aviso de texto simplificado ${simplified ? 'inesperado' : 'ausente'} en la web`);
     if (simplified) simplifiedSeen += 1;
     onDevice = await walk();
@@ -261,7 +266,32 @@ async function main() {
   }
   // Un valor largo sale por partes, con el número de parte DELANTE del nombre (ronda 15A, H5).
   if (titles.length < 3 || titles.some((k, i) => k !== `${i + 1}/${titles.length} Args (raw)`)) throw new Error('títulos de las partes inesperados en el aparato: ' + JSON.stringify(titles));
-  log(`${cases.length} operaciones más (cesiones, stake, voto, propuestas, nombres, dominio, publicar, declaración, apps con pago, argumentos largos y vistas en bruto): la web anuncia en todas lo mismo que enseña el aparato, y las firmas valen · partes: ${titles.join(', ')} · ${simplifiedSeen} con texto libre simplificado (pantalla «Simplified» en el aparato y aviso en la web), firmadas sobre el texto original`);
+  log(`${cases.length} operaciones más (cesiones, stake, voto, propuestas, nombres, dominio, publicar, declaración, apps con pago, argumentos largos y vistas en bruto): la web anuncia en todas lo mismo que enseña el aparato, y las firmas valen · partes: ${titles.join(', ')} · ${simplifiedSeen} con texto libre simplificado (pantalla «Simplified» en el aparato y aviso en la web) · ${escapedSeen} con nombre de token o claves de registro enseñados exactos (pantalla «Escaped» y aviso en la web), firmadas sobre el texto original`);
+
+  // 5b · Ronda 17: una propuesta puede aplicarse en la misma operación que la hace (si quien firma tiene el umbral).
+  // Dos propuestas que difieren en un solo carácter no ASCII tienen que verse DISTINTAS, en la web y en el aparato.
+  const rec17 = 'd' + '0'.repeat(24);
+  const erase17 = (kind, key) => ({ kind, data: { targets: [{ kind: 'record', id: rec17, key }], category: 'illegal', reason: 'Motivo del borrado, sin tildes' } });
+  const token17 = (name) => ({ kind: 'token', data: { name, symbol: 'PTA' } });
+  const pairs17 = [[erase17('erase', 'factura-año-2024'), erase17('erase', 'factura-aňo-2024')], [erase17('hide', 'perfil/José'), erase17('hide', 'perfil/Josè')], [token17('中'), token17('文')]];
+  for (const pair of pairs17) {
+    const seen = [];
+    for (const a of pair) {
+      await ev(`(() => { const d = document.querySelector('#dialog'); if (d.open) d.close(); d.innerHTML = ''; })()`);
+      const done = ev(`import('/ledger-ui.js').then((U) => U.ledgerSign(JSON.parse(localStorage['wc.wallets']).find((w) => w.origin === 'ledger'), ${JSON.stringify({ service: 'root', method: 'propose', args: a })}).then((tx) => tx, (e) => ({ error: e.message })))`);
+      await until(`document.querySelector('#hw-fields')`, 'propuesta anunciada');
+      announced = await webFields();
+      onDevice = await walk();
+      if (flat(announced) !== flat(onDevice)) throw new Error(`propose ${a.kind}: la web anuncia otra cosa que el aparato\n  web:     ${flat(announced)}\n  aparato: ${flat(onDevice)}`);
+      const tx = await done;
+      if (tx.error || !verifyTx(chain, tx) || canonical(tx.args) !== canonical(a)) throw new Error(`propose ${a.kind}: firma no válida ` + JSON.stringify(tx));
+      const data = (fields) => fields.filter(([k]) => k.endsWith('Data')).map(([, v]) => v.replace(/\s/g, '')).join('');
+      seen.push([data(announced), data(onDevice)]);
+      await ev(`document.querySelector('#dialog').close()`);
+    }
+    if (seen[0][0] === seen[1][0] || seen[0][1] === seen[1][1]) throw new Error('dos propuestas distintas se ven igual: ' + JSON.stringify(seen));
+  }
+  log(`${pairs17.length} pares de propuestas (erase, hide, token) que difieren en un carácter no ASCII (ñ/ň, é/è, 中/文): pantallas distintas en la web y en el aparato, y cada una es la firmada`);
 
   // 6 · Una sola presentación por efecto (ronda 15A, H1). Una operación del root con vista legible que lleva algo
   // que esa vista no espera, o texto que la pantalla no enseña, NO se firma: ni en bruto ni a ciegas. La web lo dice
@@ -284,6 +314,7 @@ async function main() {
     ['transfer', { to: other, amount: 1000000 }, 'un pago adjunto', 5],
     ['name_rent', { name: 'p\u0430ypal', days: 30 }, 'un nombre con una «а» cirílica'],
     ['domain_rent', { domain: 'año.test', days: 30 }, 'un dominio con eñe'],
+    ['domain_rent', { domain: 'miweb.test', days: 30, target: null }, 'un destino null, que las reglas toman por «sin indicar»'],
     ['propose', { kind: 'token', data: { name: 'Centimo', symbol: 'CÉN' } }, 'datos de propuesta con tilde fuera del texto libre'],
     ['propose', { kind: 'hide', data: { targets: [{ kind: 'name', id: 'cançó' }], category: 'other', reason: 'x' } }, 'un objetivo de retirada con un nombre no ASCII'],
     ['report', { a: {}, b: {} }, 'un método que firman los nodos, fuera de la tabla'],

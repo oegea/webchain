@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { OPS, simplify, isSimplified, unreviewable, precheck, review, txBody } from '../root/ledger.js';
+import { OPS, simplify, escaped, isSimplified, isEscaped, unreviewable, precheck, review, txBody } from '../root/ledger.js';
 
 const here = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 let n = 0;
@@ -83,7 +83,7 @@ console.log('Texto libre simplificado');
   ok('la tabla de simplificación es la del aparato (vector completo y tabla leída de ledger/src/tx.rs)');
 
   const from = 'w' + '1'.repeat(64);
-  const NOTICE = 'The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'; // la pantalla que avisa, la misma que en ledger/src/tx.rs
+  const NOTICE = 'Free text below is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'; // la pantalla que avisa, la misma que en ledger/src/tx.rs
   assert.ok(fs.readFileSync(here('ledger/src/tx.rs'), 'utf8').includes(`pub const SIMPLIFIED_TITLE: &str = "Simplified";\npub const SIMPLIFIED_NOTICE: &str = "${NOTICE}";`));
   const shown = async (method, args) => (await review('webchain-test', { service: 'root', method, args, from, nonce: 7 })).fields;
   assert.deepEqual(await shown('statement', { text: 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.\n¿Dudas? Escríbenos 😀', part: 1, parts: 2 }), [
@@ -103,19 +103,43 @@ console.log('Texto libre simplificado');
   assert.deepEqual((await shown('propose', { kind: 'hide', data: data('é","targets":[]') }))[4],
     ['Data', '{"category":"fraud","reason":"e\\",\\"targets\\":[]","targets":[{"id":"shop","kind":"name"}]}']);
   assert.equal((await shown('propose', { kind: 'hide', data: data('Sells "fake" tickets') }))[3][0], 'Data');
-  assert.deepEqual((await shown('propose', { kind: 'token', data: { name: 'Céntimo «nuevo»', symbol: 'CTM' } })).slice(3, 5),
-    [['Simplified', NOTICE], ['Data', '{"name":"Centimo \\"nuevo\\"","symbol":"CTM"}']]);
+  ok('una declaración y el motivo de una propuesta, en cualquier idioma: texto simplificado, tras una pantalla que lo dice');
+
+  // Lo que tiene efecto no se enseña con pérdida: el nombre del token y las claves de registro, exactos.
+  const ESCAPED = 'Below, each character the screen cannot draw is shown as its exact code, \\uXXXX.';
+  assert.ok(fs.readFileSync(here('ledger/src/tx.rs'), 'utf8').includes('pub const ESCAPED_TITLE: &str = "Escaped";\npub const ESCAPED_NOTICE: &str = "' + ESCAPED.replace('\\', '\\\\') + '";'));
+  assert.equal(escaped('ñ\\u00f1 "x" 😀\ud800\n\u007f中'), '"\\u00f1\\\\u00f1 \\"x\\" \\ud83d\\ude00\\ud800\\n\\u007f\\u4e2d"');
+  assert.equal(JSON.parse(escaped('ñ\\u00f1 "x" 😀\ud800\n\u007f中')), 'ñ\\u00f1 "x" 😀\ud800\n\u007f中'); // reversible
+  assert.deepEqual((await shown('propose', { kind: 'token', data: { name: 'Céntimo «nuevo» 😀', symbol: 'CTM' } })).slice(3, 5),
+    [['Escaped', ESCAPED], ['Data', '{"name":"C\\u00e9ntimo \\u00abnuevo\\u00bb \\ud83d\\ude00","symbol":"CTM"}']]);
+  assert.deepEqual((await shown('propose', { kind: 'token', data: { name: 'Peseta', symbol: 'PTA' } })).slice(3), [['Data', '{"name":"Peseta","symbol":"PTA"}'], ['Nonce', '7']]);
   const rec = 'd' + '0'.repeat(24);
+  const dataOf = (fields) => fields.filter(([k]) => k.endsWith('Data')).map(([, x]) => x).join('');
   for (const kind of ['hide', 'unhide', 'erase']) {
     const targets = (a, b) => [{ kind: 'record', id: rec, key: a }, { kind: 'name', id: 'shop' }, { kind: 'record', id: rec, key: b }];
-    const got = await shown('propose', { kind, data: { targets: targets('canción/1', 'año\n"2"'), category: 'other', reason: 'Engaño' } });
-    assert.ok(isSimplified(got[3][0]), kind);
-    assert.equal(got.filter(([k]) => k.endsWith('Data')).map(([, x]) => x).join(''),
-      '{"category":"other","reason":"Engano","targets":[{"id":"' + rec + '","key":"cancion/1","kind":"record"},{"id":"shop","kind":"name"},{"id":"' + rec + '","key":"ano \\"2\\"","kind":"record"}]}');
+    const data = { targets: targets('canción/1', 'año\n"2"\u007f中'), category: 'other', reason: 'Engaño' };
+    const got = await shown('propose', { kind, data });
+    assert.ok(isSimplified(got[3][0]) && isEscaped(got[4][0]), kind); // el motivo, simplificado; las claves, exactas: cada cosa con su aviso
+    assert.equal(dataOf(got),
+      '{"category":"other","reason":"Engano","targets":[{"id":"' + rec + '","key":"canci\\u00f3n/1","kind":"record"},{"id":"shop","kind":"name"},{"id":"' + rec + '","key":"a\\u00f1o\\n\\"2\\"\\u007f\\u4e2d","kind":"record"}]}');
+    assert.deepEqual(JSON.parse(dataOf(got)), { ...data, reason: 'Engano' }); // lo mostrado, leído como JSON, es lo firmado (salvo el motivo)
   }
   assert.equal((await shown('propose', { kind: 'hide', data: { targets: [{ kind: 'record', id: rec, key: 'é"},{"id":"shop' }] } }))[4][1],
-    '{"targets":[{"id":"' + rec + '","key":"e\\"},{\\"id\\":\\"shop","kind":"record"}]}');
-  ok('una declaración; el motivo, el nombre del token y las claves de registro de una propuesta, en cualquier idioma: texto simplificado, tras una pantalla que lo dice');
+    '{"targets":[{"id":"' + rec + '","key":"\\u00e9\\"},{\\"id\\":\\"shop","kind":"record"}]}');
+  const keyShown = async (key) => dataOf(await shown('propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: rec, key }] } }));
+  assert.notEqual(await keyShown('ñ'), await keyShown('\\u00f1')); // una barra literal seguida de u00f1 no es la eñe
+  ok('el nombre del token y las claves de registro de una propuesta se enseñan exactos, con \\uXXXX, tras una pantalla que lo dice');
+
+  // Ronda 17, hallazgo 2: `propose` vota por quien la firma y, si tiene él solo el umbral, se aplica en esa misma
+  // operación. Con el nombre y las claves simplificados, dos mensajes distintos daban pantallas idénticas.
+  const eraseOf = (kind, key) => shown('propose', { kind, data: { targets: [{ kind: 'record', id: rec, key }], category: 'illegal', reason: 'Motivo del borrado' } });
+  const tokenOf = (name) => shown('propose', { kind: 'token', data: { name, symbol: 'PTA' } });
+  for (const [x, y] of [['factura-año-2024', 'factura-aňo-2024'], ['perfil/José', 'perfil/Josè'], ['perfil/José', 'perfil/Jose'], ['中', '文'], ['á', 'á'], ['x​y', 'xy'], ['x y', 'x y'], ['😀', '😁'], ['ñ', '?']]) {
+    for (const kind of ['erase', 'hide', 'unhide']) assert.notDeepEqual(await eraseOf(kind, x), await eraseOf(kind, y), `${kind}: ${x} / ${y}`);
+    assert.notDeepEqual(await tokenOf(x), await tokenOf(y), `token: ${x} / ${y}`);
+  }
+  assert.notDeepEqual(await tokenOf('Crédito Único'), await tokenOf('Crèdito Ùnico'));
+  ok('dos propuestas (erase, hide, unhide, token) que difieren en un solo carácter no ASCII nunca se ven igual');
 
   const refused = (method, args) => assert.equal(unreviewable(txBody('webchain-test', { service: 'root', method, args, from, nonce: 1 })), true, method + ' ' + JSON.stringify(args));
   refused('name_rent', { name: 'p\u0430ypal', days: 30 }); // «а» cirílica
@@ -147,6 +171,7 @@ console.log('Texto libre simplificado');
   refused('propose', { kind: 'hide', data: { reason: ['é'] } });
   refused('propose', { kind: 'hide', data: ['é'] });
   refused('statement', { text: '' });
+  refused('domain_rent', { domain: 'miweb.test', days: 30, target: null }); // null conserva el destino anterior: «None» mentiría
   ok('nombres, dominios, direcciones, servicios y datos que parecen otros (homógrafos) se rechazan: nunca se simplifican');
 }
 

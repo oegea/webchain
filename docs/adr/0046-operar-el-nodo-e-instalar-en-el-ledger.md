@@ -114,3 +114,15 @@ Límites nuevos, conocidos: tras un apagón, si el sistema ha dado el número de
 no arranca hasta que el operador borra el fichero que se le indica (ante la duda no se arranca). Un usuario local
 puede ocupar las pocas conexiones del canal y retrasar un `stop`. Los ficheros de un cambio de contraseña que murió
 antes de decidirse se quedan en disco.
+
+## Revisión (ronda 17)
+
+- **Bloqueo numerado.** La revisión anterior dejaba que el ganador retirase todos los bloqueos de número menor, y con
+  ello un número ya usado volvía a quedar libre: un arranque rezagado podía crearlo y entrar. Ahora: quien crea su
+  número comprueba después que es el más alto y, si no lo es, se retira; solo se retira lo que queda por debajo del
+  bloqueo que se acaba de juzgar. El número más alto del directorio nunca baja.
+- **Decisión 8, texto simplificado.** Simplificar con pérdida solo vale para texto sin efecto (motivo de una
+  propuesta, declaración de nodo). El nombre del token y la clave de un registro en una propuesta tienen efecto, y
+  una propuesta puede aplicarse en la misma operación si quien la firma tiene el umbral: se enseñan exactos, con el
+  código de cada carácter que la pantalla no dibuja. Lo que se dijo en la revisión anterior («no tienen efecto hasta
+  que se vota») era falso.

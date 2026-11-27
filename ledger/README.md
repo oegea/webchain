@@ -18,10 +18,12 @@ showing them on its screen.
 * One presentation per effect, and a closed list: an operation of the network (`root`) is either
   shown with its readable view, in full, or **not signed at all**. It is never shown raw and
   never signed blind (see "Limits").
-* Free text (a node statement; the reason, token name and record keys of a proposal) can be
-  written in any language: the
-  original text is signed, and the device shows it simplified to what its screen can draw (no
-  accents, `?` for what has no equivalent), after a screen titled `Simplified` that says so.
+* What has an effect is never shown with loss. Free text that the network only stores (a node
+  statement, the reason of a proposal) can be written in any language: the original text is
+  signed, and the device shows it simplified to what its screen can draw (no accents, `?` for
+  what has no equivalent), after a screen titled `Simplified` that says so. The token name and
+  the record keys of a proposal, which do have an effect, are shown exactly, each character the
+  screen cannot draw as its code (`a\u00f1o`), after a screen titled `Escaped`.
 * It refuses to sign anything that is not the exact canonical JSON of a webchain operation sent
   by the account asked to sign.
 
@@ -36,7 +38,7 @@ the node they are connected to. The device shows the **identifier** before insta
 
 | Version | Device | Identifier (shown by the device) | SHA-256 of `webchain.apdu` |
 | --- | --- | --- | --- |
-| 0.1.3 | Nano S Plus (API level 27) | `8a9737f3ab4fb299a4c4079eab343329824e88493bf11d054fbe6e13122d64c6` | `aad3559db80a3444f64b58ad8081630dcec5a7667cbf6e84672f83484c0826b0` |
+| 0.1.4 | Nano S Plus (API level 27) | `108e276d2e7d5d6d7240eadcbf3e9e18b4c7760c952425ee522fc770ce161c72` | `9fc20e70f0bf62778e03774845506d50cef85f8b23232ed4d4958acd1e3fbcd4` |
 
 `test/ledger-instalador.js` fails if this table and `root/ledger-app/app.json` disagree.
 
@@ -116,6 +118,9 @@ The end-to-end tests press the emulator's buttons, read every screen and check, 
 * a node statement with accents, an emoji and line breaks, and a proposal whose reason has
   accents, are shown simplified after the `Simplified` screen, under titles the device does not
   shorten, and the signature verifies over the original text;
+* the token name and the record keys of a proposal are shown exactly, with `\uXXXX` escapes,
+  and two proposals that differ in one non-ASCII character (`ñ`/`ň`, `é`/`è`, two CJK
+  characters) give different screens (attack round 17);
 * a name, domain, address or service with a look-alike character (a Cyrillic "а") is refused,
   not simplified; a `root` method outside the table is refused, neither raw nor blind;
 * a root operation with a readable view is refused (`0x6A80`, nothing shown) when it carries an
@@ -242,17 +247,26 @@ is unchanged.
   * `restake` without `amount` (the rules then move everything: send the amount);
   * `grant` with `stake: false` and a `node` (send it without `node`);
   * any operation with an argument the table does not list, or with an attached payment;
+  * `domain_rent` with `target: null` (send it without `target`; the rules take both the same
+    way, and "None" on the screen would be false for a rental in force, whose target is kept);
   * an operation whose name, domain, service, proposal type or proposal data (other than its
-    free text) is not printable ASCII: for instance a `name_rent` of a name with an accent,
+    reason, token name and record keys) is not printable ASCII: for instance a `name_rent` of a name with an accent,
     which the network refuses too. Also any operation on a network whose name (`chain`) is not
     printable ASCII.
-* **Free text is shown simplified.** The text of a node `statement` and, in a proposal, its
-  `reason`, the `name` of the token it proposes and the `key` of the records it asks to hide or
-  erase (a proposal does nothing until it is voted) are signed as written, in any language, and displayed without what the screen cannot
+* **Free text is shown simplified.** The text of a node `statement` and the `reason` of a
+  proposal are signed as written, in any language, and displayed without what the screen cannot
   draw: `á` as `a`, `ñ` as `n`, a line break as a space, an emoji or a Chinese character as `?`
   (the full table is in PROTOCOL.md). A screen titled `Simplified` comes first and says so. Two
   texts that differ only in what is simplified away look the same on
   the device; this is only done where the text changes nothing in the rules of the network.
+* **Text with an effect is shown exactly, which can be hard to read.** In a proposal, the `name`
+  of the token and the `key` of the records to hide or erase may hold any character, and a
+  proposal can be applied by the very operation that makes it, when the account that signs it
+  holds the threshold by itself. They are therefore never simplified: each character the screen
+  cannot draw is shown as its `\uXXXX` code after a screen titled `Escaped`, so that two
+  different values never look the same. Reading `factura-a\u00f1o` is less comfortable than
+  `factura-ano`, and a key written entirely in another script is a row of codes: compare them
+  with the ones the website shows.
 * **Numbers must be integers** within JavaScript's safe range. An operation with a fractional or
   exponent number anywhere is refused, because the device cannot check that it is canonical.
 * **Nesting** of arrays and objects is limited to 32 levels.

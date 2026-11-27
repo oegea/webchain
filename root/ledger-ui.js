@@ -138,6 +138,7 @@ export function ledgerSign(w, { service, method, args = {}, value }) {
           body.innerHTML = out(html`<p class="hwlook"><span class="spin"></span><b>${t('hw.sign.look')}</b></p>
             ${rv.blind ? html`<p class="hint">${t('hw.blind.compare')}</p>${digestBox(rv.digest)}` : ''}
             ${rv.fields.some(([name]) => L.isSimplified(name)) ? html`<p class="hint" id="hw-simplified">${t('hw.sign.simplified')}</p>` : ''}
+            ${rv.fields.some(([name]) => L.isEscaped(name)) ? html`<p class="hint" id="hw-escaped">${t('hw.sign.escaped')}</p>` : ''}
             <ol class="hwfields" id="hw-fields">${rv.fields.map(([name, v]) => html`<li>${screen(name, v)}</li>`)}</ol>
             <ul class="hwsee"><li>${screen('Sign operation')}${buttons('both')}<span>${t('hw.sign.accept')}</span></li>
               <li>${screen('Reject operation')}${buttons('both')}<span>${t('hw.sign.reject')}</span></li></ul>`);

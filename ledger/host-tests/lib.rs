@@ -415,7 +415,9 @@ mod tests {
             ])
         );
         assert_eq!(SIMPLIFIED_TITLE, "Simplified");
-        assert_eq!(SIMPLIFIED_NOTICE, "The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.");
+        assert_eq!(SIMPLIFIED_NOTICE, "Free text below is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.");
+        assert_eq!(ESCAPED_TITLE, "Escaped");
+        assert_eq!(ESCAPED_NOTICE, r"Below, each character the screen cannot draw is shown as its exact code, \uXXXX.");
         // Plain ASCII text: no notice, literal text. An escaped quote is the quote that is signed.
         let s = screens(&body("root", "statement", r#"{"text":"We run this node from \"Barcelona\" since 2026."}"#, None));
         assert_eq!(s[2], ("Text".into(), r#"We run this node from "Barcelona" since 2026."#.into()));
@@ -489,49 +491,110 @@ mod tests {
     }
 
     #[test]
-    fn the_token_name_and_the_record_keys_of_a_proposal_are_shown_simplified_and_nothing_else() {
+    fn the_token_name_and_the_record_keys_of_a_proposal_are_shown_exactly_with_escapes() {
         let propose = |kind: &str, data: &str| body("root", "propose", &format!(r#"{{"data":{data},"kind":"{kind}"}}"#), None);
-        // The displayed name of the token.
-        let s = screens(&propose("token", r#"{"name":"Céntimo «nuevo»","symbol":"CTM"}"#));
+        let shown = |s: &[(String, String)]| -> String { s.iter().filter(|(n, _)| n.ends_with("Data")).map(|(_, v)| v.as_str()).collect() };
+        // The displayed name of the token: exact, each character the screen cannot draw as its code.
+        let s = screens(&propose("token", r#"{"name":"Céntimo «nuevo» 😀","symbol":"CTM"}"#));
         assert_eq!(
             s,
             pairs(&[
                 ("Network", "webchain-test"),
                 ("Operation", "Propose"),
                 ("Type", "token"),
-                (SIMPLIFIED_TITLE, SIMPLIFIED_NOTICE),
-                ("Data", r#"{"name":"Centimo \"nuevo\"","symbol":"CTM"}"#),
+                (ESCAPED_TITLE, ESCAPED_NOTICE),
+                ("Data", r#"{"name":"C\u00e9ntimo \u00abnuevo\u00bb \ud83d\ude00","symbol":"CTM"}"#),
                 ("Nonce", "7"),
             ])
         );
         let s = screens(&propose("token", r#"{"name":"Peseta","symbol":"PTA"}"#));
         assert_eq!(s[3], ("Data".into(), r#"{"name":"Peseta","symbol":"PTA"}"#.into()));
-        // The keys of the records to hide, unhide or erase, together with the reason.
+        assert_eq!(s.len(), 5);
+        // The keys of the records to hide, unhide or erase: exact. The reason: simplified. Each
+        // with its own notice.
         let rec = "d000000000000000000000000";
         for kind in ["hide", "unhide", "erase"] {
             let data = format!(
-                r#"{{"category":"other","reason":"Engaño","targets":[{{"id":"{rec}","key":"canción/1","kind":"record"}},{{"id":"shop","kind":"name"}},{{"id":"{rec}","key":"ok","kind":"record"}},{{"id":"{rec}","key":"año\n\"2\"","kind":"record"}}]}}"#
+                r#"{{"category":"other","reason":"Engaño","targets":[{{"id":"{rec}","key":"canción/1","kind":"record"}},{{"id":"shop","kind":"name"}},{{"id":"{rec}","key":"ok","kind":"record"}},{{"id":"{rec}","key":"año\n\"2\"{del}中","kind":"record"}}]}}"#,
+                del = '\u{7f}'
             );
             let s = screens(&propose(kind, &data));
-            assert_eq!(s[3].0, SIMPLIFIED_TITLE, "{kind}");
-            let shown: String = s.iter().filter(|(n, _)| n.ends_with("Data")).map(|(_, v)| v.as_str()).collect();
-            // The signed data with its free text simplified, and nothing else changed.
+            assert_eq!(s[3], (SIMPLIFIED_TITLE.into(), SIMPLIFIED_NOTICE.into()), "{kind}");
+            assert_eq!(s[4], (ESCAPED_TITLE.into(), ESCAPED_NOTICE.into()), "{kind}");
             let expected = data
                 .replace("Engaño", "Engano")
-                .replace("canción", "cancion")
-                .replace(r#"año\n\"2\""#, r#"ano \"2\""#);
-            assert_ne!(expected, data);
-            assert_eq!(shown, expected, "{kind}");
+                .replace("canción", r"canci\u00f3n")
+                .replace("año", r"a\u00f1o")
+                .replace('\u{7f}', r"\u007f")
+                .replace('中', r"\u4e2d");
+            assert_eq!(shown(&s), expected, "{kind}");
         }
-        // A key cannot pass for another member or another target: its quotes stay escaped.
+        // Only the keys: only their notice. Only the reason: only its own.
+        let s = screens(&propose("hide", &format!(r#"{{"reason":"ok","targets":[{{"id":"{rec}","key":"ñ","kind":"record"}}]}}"#)));
+        assert_eq!(s[3].0, ESCAPED_TITLE);
+        assert_eq!(s[4].0, "Data");
+        let s = screens(&propose("hide", &format!(r#"{{"reason":"ñ","targets":[{{"id":"{rec}","key":"ok","kind":"record"}}]}}"#)));
+        assert_eq!(s[3].0, SIMPLIFIED_TITLE);
+        assert_eq!(s[4].0, "Data");
+        // A key cannot pass for another member or another target: what is displayed is the signed
+        // JSON text, in which its quotes are escaped.
         let s = screens(&propose("hide", &format!(r#"{{"targets":[{{"id":"{rec}","key":"é\"}},{{\"id\":\"shop","kind":"record"}}]}}"#)));
-        assert_eq!(s[4].1, format!(r#"{{"targets":[{{"id":"{rec}","key":"e\"}},{{\"id\":\"shop","kind":"record"}}]}}"#));
+        assert_eq!(s[4].1, format!(r#"{{"targets":[{{"id":"{rec}","key":"\u00e9\"}},{{\"id\":\"shop","kind":"record"}}]}}"#));
+        // A literal backslash followed by "u00f1" is not the letter: they are displayed differently.
+        let key = |k: &str| shown(&screens(&propose("erase", &format!(r#"{{"targets":[{{"id":"{rec}","key":"{k}","kind":"record"}}]}}"#))));
+        assert!(key("ñ").contains(r#""key":"\u00f1""#));
+        assert!(key(r"\\u00f1").contains(r#""key":"\\u00f1""#));
+        assert_ne!(key("ñ"), key(r"\\u00f1"));
+        // A lone surrogate (written as an escape in the signed JSON) and a pair.
+        assert!(key(r"\ud83d").contains(r#""key":"\ud83d""#));
+        assert!(key("😀").contains(r#""key":"\ud83d\ude00""#));
         // Many targets: the displayed text is still the same data, split in parts.
         let many: Vec<String> = (0..40).map(|i| format!(r#"{{"id":"{rec}","key":"ñ{i}","kind":"record"}}"#)).collect();
         let s = screens(&propose("erase", &format!(r#"{{"targets":[{}]}}"#, many.join(","))));
-        let joined: String = s.iter().filter(|(n, _)| n.ends_with(" Data")).map(|(_, v)| v.as_str()).collect();
-        assert_eq!(joined, format!(r#"{{"targets":[{}]}}"#, many.join(",")).replace('ñ', "n"));
+        assert_eq!(shown(&s), format!(r#"{{"targets":[{}]}}"#, many.join(",")).replace('ñ', r"\u00f1"));
+    }
 
+    /// Attack round 17, finding 2: `propose` votes for its sender and, when that account alone
+    /// holds the threshold, applies the proposal in the same operation. With the token name and
+    /// the record keys shown simplified, two different messages gave identical screens.
+    #[test]
+    fn two_proposals_that_differ_in_one_non_ascii_character_never_look_the_same() {
+        let rec = "d000000000000000000000000";
+        let targets = |kind: &str, key: &str| {
+            screens(&body(
+                "root",
+                "propose",
+                &format!(r#"{{"data":{{"category":"illegal","reason":"Motivo del borrado","targets":[{{"id":"{rec}","key":"{key}","kind":"record"}}]}},"kind":"{kind}"}}"#),
+                None,
+            ))
+        };
+        let token = |name: &str| screens(&body("root", "propose", &format!(r#"{{"data":{{"name":"{name}","symbol":"PTA"}},"kind":"token"}}"#), None));
+        for (a, b) in [
+            ("factura-año-2024", "factura-aňo-2024"),
+            ("perfil/José", "perfil/Josè"),
+            ("perfil/José", "perfil/Jose"),
+            ("中", "文"),
+            ("a\u{301}", "á"),
+            ("x\u{200b}y", "xy"),
+            ("x\u{a0}y", "x y"),
+            ("😀", "😁"),
+            ("ñ", "?"),
+        ] {
+            for kind in ["erase", "hide", "unhide"] {
+                assert_ne!(targets(kind, a), targets(kind, b), "{kind}: {a} / {b}");
+            }
+            assert_ne!(token(a), token(b), "token: {a} / {b}");
+        }
+        assert_ne!(token("Crédito Único"), token("Crèdito Ùnico"));
+        // The reason, which the rules only store, is the one thing still shown simplified.
+        let reason = |r: &str| screens(&body("root", "propose", &format!(r#"{{"data":{{"reason":"{r}"}},"kind":"halt_extend"}}"#), None));
+        assert_eq!(reason("año"), reason("aňo"));
+    }
+
+    #[test]
+    fn everything_else_in_the_data_of_a_proposal_must_be_printable_ascii() {
+        let propose = |kind: &str, data: &str| body("root", "propose", &format!(r#"{{"data":{data},"kind":"{kind}"}}"#), None);
+        let rec = "d000000000000000000000000";
         // Exactly there. Anywhere else, and for any other kind, the data must be printable ASCII.
         for (kind, data) in [
             ("params", r#"{"name":"Céntimo"}"#.to_string()),
@@ -845,7 +908,7 @@ mod tests {
             ),
             (
                 "domain_rent",
-                r#"{"auto":false,"days":30,"domain":"example.org","target":null}"#.into(),
+                r#"{"auto":false,"days":30,"domain":"example.org","target":"s0123456789abcdef01234567"}"#.into(),
                 "Rent domain",
             ),
             (

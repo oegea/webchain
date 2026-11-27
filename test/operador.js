@@ -192,7 +192,7 @@ try {
     // Muerte brusca del nodo: su fichero queda, su canal no. No hay nodo.
     const dead = readLock(dir).pid;
     process.kill(dead, 'SIGKILL'); for (let i = 0; i < 50 && alive(dead); i++) await sleep(100);
-    assert.ok(lockFiles().length === 1 && (await nodeState(dir)).state === 'none'); ok('tras una muerte brusca queda el fichero, pero nadie contesta: no hay nodo');
+    assert.ok(lockFiles().length >= 1 && (await nodeState(dir)).state === 'none'); ok('tras una muerte brusca queda el fichero, pero nadie contesta: no hay nodo');
   }
 
   console.log('Ronda 16: muchos arranques a la vez sobre un bloqueo antiguo');
@@ -213,6 +213,39 @@ try {
       for (const p of procs) p.kill('SIGKILL');
     }
     ok('8 procesos a la vez sobre un bloqueo antiguo, 12 veces: siempre entra exactamente uno, y el bloqueo es el suyo');
+    {
+      // Ronda 17: un arranque REZAGADO. A mira el directorio y se queda esperando (el puerto del bloqueo antiguo lo
+      // ocupa un programa que le acepta la conexión y calla). Mientras, B entra y sale, y C entra y retira lo anterior:
+      // el número que A iba a crear vuelve a estar libre. A no puede entrar con C vivo.
+      let first = true;
+      const mute = net.createServer((sock) => { sock.on('error', () => {}); if (first) first = false; else sock.destroy(); });
+      await new Promise((r) => mute.listen(0, '127.0.0.1', r));
+      const d = path.join(S, 'rezagado'); fs.mkdirSync(d);
+      fs.writeFileSync(path.join(d, 'lock.3'), JSON.stringify({ v: 2, pid: 999999, port: mute.address().port, token: 'ab'.repeat(32) }));
+      const holdFor = (ms) => `import('${new URL('../src/control.js', import.meta.url)}').then(async (c) => { try { await c.holdDirectory(process.argv[1], { onStop() { process.exit(0); } }); console.log('DENTRO'); setTimeout(() => process.exit(0), ${ms}); } catch (e) { console.log('FUERA'); } })`;
+      const launch = (ms) => { const p = spawn('node', ['-e', holdFor(ms), d], { stdio: ['ignore', 'pipe', 'ignore'] }); mine.push(p.pid); p.said = new Promise((r) => { let out = ''; p.stdout.on('data', (x) => { out += x; if (/DENTRO|FUERA/.test(out)) r(out.trim()); }); p.on('close', () => r(out.trim())); }); p.gone = new Promise((r) => p.on('close', r)); return p; };
+      const A = launch(8000); await sleep(500);                 // A ya tiene su foto (lock.3) y espera al puerto mudo
+      const B = launch(150); assert.equal(await B.said, 'DENTRO'); await B.gone; // B entra (lock.4) y sale: liberado
+      const C = launch(8000); assert.equal(await C.said, 'DENTRO');             // C entra (lock.5)
+      assert.equal(await A.said, 'FUERA', 'un arranque rezagado ha entrado con otro nodo vivo');
+      assert.equal(readLock(d).pid, C.pid);
+      const D = launch(8000); assert.equal(await D.said, 'FUERA');              // y nadie más entra mientras C viva
+      for (const p of [A, C, D]) p.kill('SIGKILL');
+      mute.close();
+      ok('un arranque rezagado (con una foto antigua del directorio) no entra cuando otro ya ha tomado el relevo');
+    }
+    {
+      // Un bloqueo con un número enorme, o que no es un fichero, ocupa su número: ni se vuelve invisible ni deja entrar a dos.
+      for (const [what, plant] of [['número de 15 cifras', (d) => fs.writeFileSync(path.join(d, 'lock.999999999999999'), '999999')], ['un directorio en el número siguiente', (d) => { fs.writeFileSync(path.join(d, 'lock.4'), '999999'); fs.mkdirSync(path.join(d, 'lock.5')); }]]) {
+        const d = path.join(S, 'raro' + what.length); fs.mkdirSync(d); plant(d);
+        const procs = [0, 1].map(() => spawn('node', ['-e', holder, d], { stdio: ['ignore', 'pipe', 'ignore'] }));
+        for (const p of procs) mine.push(p.pid);
+        const outs = await Promise.all(procs.map((p) => new Promise((r) => { let out = ''; p.stdout.on('data', (x) => { out += x; if (/DENTRO|FUERA/.test(out)) r(out.trim()); }); p.on('close', () => r(out.trim())); })));
+        assert.ok(outs.filter((o) => o === 'DENTRO').length <= 1, `${what}: han entrado dos`);
+        for (const p of procs) p.kill('SIGKILL');
+      }
+      ok('un bloqueo con un número enorme o que no es un fichero no deja entrar a dos');
+    }
     // El nodo entero: 4 «webchain start» a la vez sobre el bloqueo que dejó la muerte brusca de arriba.
     const errs = [];
     const starts = Array.from({ length: 4 }, (_, i) => { const p = spawn('node', [BIN, '--dir', dir, '--lang', 'es', 'start'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, WEBCHAIN_PASSWORD: PW } }); errs[i] = ''; p.stderr.on('data', (x) => { errs[i] += x; }); return p; });

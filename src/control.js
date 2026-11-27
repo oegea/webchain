@@ -14,7 +14,11 @@
 //        · tomar el directorio es CREAR el siguiente número, con su contenido ya dentro, en una sola operación que
 //          falla si existe. De dos arranques a la vez, uno la gana y el otro se encuentra con un dueño vivo;
 //        · solo se crea el siguiente si el dueño del más alto ya no existe; nunca se toca ese fichero para decidirlo;
-//        · los de número menor ya no cuentan para nadie: los retira quien acaba de ganar.
+//        · quien crea su número COMPRUEBA DESPUÉS que es el más alto. Si no lo es (llegó tarde, con una foto antigua
+//          del directorio), se retira: marca el suyo como liberado y vuelve a mirar. Sin esto, un arranque rezagado
+//          podía crear un número que otro ya había usado y retirado, y entrar con un nodo vivo (ronda 17);
+//        · el número más alto del directorio nunca baja: solo se retiran ficheros por debajo del que se acaba de
+//          juzgar, nunca ese ni el propio.
 //      Un nodo que sale ordenadamente no borra su fichero: lo marca como «liberado» (es suyo y de nadie más).
 //
 //   3. EL CANAL AUTENTICA A LOS DOS LADOS SIN ENVIAR EL SECRETO. El puerto, como el número de proceso, sobrevive al
@@ -26,7 +30,11 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 
-const NAME = /^lock(?:\.(\d{1,15}))?$/; // `lock` a secas: el de versiones anteriores; cuenta como número 0
+// Un solo sitio decide qué nombres son bloqueos y cuál se crea: un fichero que se crea y luego no se reconoce sería
+// un bloqueo invisible. `lock` a secas es el de versiones anteriores y cuenta como número 0.
+const NAME = /^lock(?:\.([1-9]\d{0,14}))?$/;
+const MAX_N = 999_999_999_999_998; // el siguiente a este aún cabe en lo que NAME reconoce
+const lockName = (n) => `lock.${n}`;
 
 function parse(text) {
   // Versiones anteriores: solo el número de proceso.
@@ -42,6 +50,7 @@ function parse(text) {
   } catch { return null; }
 }
 
+const isLink = (file) => { try { return fs.lstatSync(file).isSymbolicLink(); } catch { return false; } };
 /** Los ficheros de bloqueo del directorio, de mayor a menor número: [{ n, file, text, lock }]. */
 function locks(dir) {
   let names;
@@ -51,8 +60,9 @@ function locks(dir) {
     const m = NAME.exec(name);
     if (!m) continue;
     const file = path.join(dir, name);
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch { continue; } // lo acaban de retirar
+    // Lo que no se puede leer (un directorio, un enlace roto) cuenta igual: ocupa su número y no es de nadie vivo.
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT' && !fs.existsSync(file) && !isLink(file)) continue; } // lo acaban de retirar
     out.push({ n: m[1] === undefined ? 0 : Number(m[1]), file, text, lock: parse(text) });
   }
   return out.sort((a, b) => b.n - a.n);
@@ -163,23 +173,38 @@ export async function holdDirectory(dir, { onStop }) {
           ? `ya hay un nodo en marcha con este directorio (proceso ${other.pid}).`
           : `el proceso ${other.pid} podría ser un nodo en marcha con este directorio, y no responde como tal. Si estás seguro de que no lo es, borra ${top.file}.`);
       }
-      const next = path.join(dir, `lock.${(top?.n ?? 0) + 1}`);
-      if (createWhole(next, mine)) {
-        file = next;
-        // Los de número menor ya no cuentan para nadie (solo se mira el más alto): se retiran.
-        for (const old of all) try { fs.unlinkSync(old.file); } catch { /* otro ya lo retiró */ }
-      } else if (attempt > 20) throw new Error('no se ha podido tomar el directorio del nodo: hay otros arranques a la vez.');
-      // Si no: otro arranque ha creado ese número antes. Se vuelve a mirar: ahora el más alto es el suyo.
+      if ((top?.n ?? 0) > MAX_N) throw new Error(`el bloqueo ${top.file} tiene un número imposible. Bórralo si estás seguro de que no hay ningún nodo en marcha.`);
+      const next = path.join(dir, lockName((top?.n ?? 0) + 1));
+      if (!createWhole(next, mine)) {
+        // Otro arranque ha creado ese número antes. Se vuelve a mirar: ahora el más alto es el suyo.
+        if (attempt > 20) throw new Error('no se ha podido tomar el directorio del nodo: hay otros arranques a la vez.');
+        continue;
+      }
+      // Creado. ¿Es el más alto? Si entre la foto y la creación otros han avanzado, este número llega tarde: no da
+      // derecho a nada. Se libera y se vuelve a juzgar al que ahora manda.
+      const now = locks(dir);
+      if (now[0]?.file !== next) {
+        release(next, mine);
+        if (attempt > 20) throw new Error('no se ha podido tomar el directorio del nodo: hay otros arranques a la vez.');
+        continue;
+      }
+      file = next;
+      // Se retiran los que quedan por debajo del que se acaba de juzgar. Ese se queda: mientras exista, su número
+      // y los menores no pueden volver a crearse sin que quien lo haga vea uno más alto.
+      for (const old of all) if (old !== top) try { fs.unlinkSync(old.file); } catch { /* otro ya lo retiró, o no es un fichero */ }
     }
   } catch (e) { server.close(); throw e; }
   // Al salir, el fichero no se borra: se marca como liberado. Es de este proceso y de nadie más (su número no se
   // reutiliza), así que sustituirlo no puede pisar el de otro.
-  process.on('exit', () => {
-    try {
-      if (fs.readFileSync(file, 'utf8') !== mine) return;
-      const tmp = `${file}.new.${process.pid}.x`;
-      fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, released: true }), { mode: 0o600 });
-      fs.renameSync(tmp, file);
-    } catch { /* ya no está */ }
-  });
+  process.on('exit', () => release(file, mine));
+}
+
+/** Marca como liberado un bloqueo propio (solo si sigue siendo el que este proceso escribió). */
+function release(file, mine) {
+  try {
+    if (fs.readFileSync(file, 'utf8') !== mine) return;
+    const tmp = `${file}.new.${process.pid}.x`;
+    fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, released: true }), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch { /* ya no está */ }
 }

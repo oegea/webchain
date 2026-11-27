@@ -597,7 +597,9 @@ paying for it. A fifteenth round covered what was added afterwards (encrypted ke
 app and its web integration): it found three serious problems in the operator tooling and none in what the device
 signs. A sixteenth, aimed at those fixes, found that the new directory lock let two nodes start with the same key;
 the lock was redesigned (numbered lock files that are created, never replaced) and is now tested with many
-processes at once. What was found, why it
+processes at once. A seventeenth found no serious problem in the automatic updates (largely by reading the code,
+so it is not a confirmation), one more gap in that lock for a late starter, and a case where the Ledger showed a
+value with an effect in simplified form; both were fixed. What was found, why it
 could be abused and how it could happen again is written down in
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in

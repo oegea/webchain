@@ -4,11 +4,17 @@
 //! (`txBody` in `src/crypto.js` of the webchain repository). [`Tx::parse`] validates it and
 //! [`Tx::describe`] turns it into the list of `name / value` screens shown on the device.
 //!
-//! Free text (a node statement; the reason of a proposal, the token name or the record keys it
-//! proposes) has no effect on the rules of the network before a vote and may be written in any
-//! language: it is signed as it is and displayed simplified to
-//! printable ASCII by [`Simplified`], after a screen that says so. Everything else an operation
-//! of the network carries must be printable ASCII, exactly as displayed.
+//! What has an effect is never displayed with loss. Free text that the rules of the network
+//! only store (a node statement, the reason of a proposal) may be written in any language: it
+//! is signed as it is and displayed simplified to printable ASCII by [`Simplified`], after a
+//! screen that says so. Two strings of a proposal that do have an effect and are chosen by
+//! others (the name of the token, the key of a record) may also hold any character, and are
+//! displayed exactly, each character the screen cannot draw as its `\uXXXX` escape
+//! ([`Escaped`]): two different values never look the same. Everything else an operation of
+//! the network carries must be printable ASCII, exactly as displayed.
+//!
+//! A proposal is not harmless until voted: `propose` votes for its sender, and when that
+//! account alone holds the threshold the proposal is applied by that same operation.
 //!
 //! One presentation per effect, and a closed list: an operation of the `root` service is shown
 //! with the readable review of its method in [`OPS`], or refused by [`Tx::parse`] (method not
@@ -89,8 +95,8 @@ enum Ty {
     /// Any JSON value written in printable ASCII, displayed as its raw text.
     Raw,
     /// The `data` of a proposal: like [`Ty::Raw`], except for the strings listed by
-    /// [`FreeSpans`], which are free text. They may hold any character and are displayed
-    /// simplified inside the JSON text.
+    /// [`FreeSpans`], which may hold any character: its reason, displayed simplified, and the
+    /// token name and record keys, displayed exactly with `\uXXXX` escapes.
     ProposalData,
 }
 
@@ -260,7 +266,9 @@ static OPS: &[Op] = &[
             req("domain", "Domain", Ty::Text),
             req("days", "Days", Ty::Uint),
             opt("auto", "Auto-renew", Ty::Bool),
-            opt("target", "Target", Ty::TextOrNull),
+            // Not `null`: the rules take it as "no target given", which keeps the target of a
+            // rental in force, while "None" on the screen would say it is removed.
+            opt("target", "Target", Ty::Text),
         ],
     ),
     op(
@@ -462,15 +470,17 @@ impl Iterator for Simplified<'_> {
     }
 }
 
-/// Where the `data` of a proposal may hold free text, given the `kind` of the proposal.
+/// Where the `data` of a proposal may hold characters other than printable ASCII, given the
+/// `kind` of the proposal. Exactly these strings, and nothing else in the data:
 ///
-/// A proposal does nothing until the stake votes it, and voters see the real data: its free text
-/// can be shown simplified. Exactly these strings, and nothing else in the data:
-///
-/// * `reason`, at the top level, for every kind (why something is to be hidden, erased, halted);
-/// * `name`, at the top level, for the kind `token` (the displayed name of the token);
-/// * `key` of each object of the top-level array `targets`, for the kinds `hide`, `unhide` and
-///   `erase` (the key of a record of an app, which the app chooses).
+/// * `reason`, at the top level, for every kind (why something is to be hidden, erased,
+///   halted). The rules only check its length and store it: it is displayed simplified.
+/// * `name`, at the top level, for the kind `token` (the displayed name of the token), and
+///   `key` of each object of the top-level array `targets`, for the kinds `hide`, `unhide` and
+///   `erase` (the key of a record of an app, which the app chooses). These have an effect, and
+///   it can be immediate: a proposal is applied by the very operation that makes it when its
+///   sender alone holds the threshold. They are displayed exactly ([`Escaped`]), never
+///   simplified (attack round 17: `factura-año` and `factura-aňo` looked the same).
 #[derive(Clone, Copy)]
 struct FreeIn {
     name: bool,
@@ -485,8 +495,9 @@ fn free_in(args: &[u8]) -> FreeIn {
     }
 }
 
-/// The free-text strings of the `data` of a proposal, in the order they are written: for each,
-/// the byte range of the string value, quotes included, inside the JSON text of `data`.
+/// The strings of the `data` of a proposal that may hold any character, in the order they are
+/// written: for each, the byte range of the string value, quotes included, inside the JSON text
+/// of `data`, and whether it is displayed exactly (`true`) or simplified (`false`).
 #[derive(Clone)]
 struct FreeSpans<'a> {
     data: &'a [u8],
@@ -508,16 +519,16 @@ impl<'a> FreeSpans<'a> {
     }
 
     /// `v` is a value inside `data`: its position there.
-    fn span(&self, v: &Value) -> (usize, usize) {
+    fn span(&self, v: &Value, exact: bool) -> (usize, usize, bool) {
         let start = v.raw.as_ptr() as usize - self.data.as_ptr() as usize;
-        (start, start + v.raw.len())
+        (start, start + v.raw.len(), exact)
     }
 }
 
 impl Iterator for FreeSpans<'_> {
-    type Item = (usize, usize);
+    type Item = (usize, usize, bool);
 
-    fn next(&mut self) -> Option<(usize, usize)> {
+    fn next(&mut self) -> Option<(usize, usize, bool)> {
         loop {
             if let Some((array, pos)) = self.targets {
                 if array[pos] == b']' {
@@ -531,16 +542,16 @@ impl Iterator for FreeSpans<'_> {
                     let key = json::members(target.raw)
                         .find(|(k, m)| *k == b"key" && m.kind == Kind::String);
                     if let Some((_, key)) = key {
-                        return Some(self.span(&key));
+                        return Some(self.span(&key, true));
                     }
                 }
                 continue;
             }
             let (key, v) = self.top.as_mut()?.next()?;
             match key {
-                b"reason" if v.kind == Kind::String => return Some(self.span(&v)),
+                b"reason" if v.kind == Kind::String => return Some(self.span(&v, false)),
                 b"name" if self.free.name && v.kind == Kind::String => {
-                    return Some(self.span(&v))
+                    return Some(self.span(&v, true))
                 }
                 b"targets" if self.free.keys && v.kind == Kind::Array => {
                     self.targets = Some((v.raw, 1));
@@ -551,10 +562,79 @@ impl Iterator for FreeSpans<'_> {
     }
 }
 
-/// The JSON text of the `data` of a proposal as it is displayed: every free-text string is
-/// replaced by its simplified form, written as a JSON string (its `"` and `\\` escaped). The
-/// result is the canonical JSON of the same data with those strings simplified, so that nothing
-/// in one of them can pass for another member. A string that needs no simplification comes out
+/// The body of a validated JSON string, written so that it stays the same JSON string in
+/// printable ASCII: every byte of it as it is (escapes included), except that each character
+/// outside printable ASCII becomes its `\uXXXX` escape, lowercase, a surrogate pair for a
+/// character beyond U+FFFF. Nothing is lost: parsing the result gives back the signed string,
+/// and two different strings always give different results (a literal backslash is already
+/// written `\\\\` in the signed JSON, so it cannot be taken for a generated escape).
+#[derive(Clone)]
+pub struct Escaped<'a> {
+    chars: core::str::Chars<'a>,
+    pending: [u8; 12],
+    len: usize,
+    next: usize,
+}
+
+impl<'a> Escaped<'a> {
+    pub fn new(body: &'a [u8]) -> Escaped<'a> {
+        Escaped {
+            chars: core::str::from_utf8(body).unwrap_or("").chars(),
+            pending: [0; 12],
+            len: 0,
+            next: 0,
+        }
+    }
+
+    /// Whether escaping changes anything: the string holds a character outside printable ASCII.
+    pub fn changes(body: &[u8]) -> bool {
+        !json::is_printable(body)
+    }
+}
+
+impl Iterator for Escaped<'_> {
+    type Item = u8;
+
+    fn next(&mut self) -> Option<u8> {
+        if self.next == self.len {
+            let c = self.chars.next()?;
+            self.len = 0;
+            self.next = 0;
+            if (' '..='~').contains(&c) {
+                self.pending[0] = c as u8;
+                self.len = 1;
+            } else {
+                let mut units = [0u16; 2];
+                for unit in c.encode_utf16(&mut units) {
+                    self.pending[self.len] = b'\\';
+                    self.pending[self.len + 1] = b'u';
+                    for i in 0..4 {
+                        let digit = (*unit >> (12 - 4 * i)) & 0xf;
+                        self.pending[self.len + 2 + i] =
+                            char::from_digit(digit as u32, 16).unwrap_or('0') as u8;
+                    }
+                    self.len += 6;
+                }
+            }
+        }
+        let b = self.pending[self.next];
+        self.next += 1;
+        Some(b)
+    }
+}
+
+/// One of the two ways a string of the data of a proposal is written on the screen.
+#[derive(Clone)]
+enum Shown<'a> {
+    Simplified(Simplified<'a>),
+    Escaped(Escaped<'a>),
+}
+
+/// The JSON text of the `data` of a proposal as it is displayed: its reason is replaced by its
+/// simplified form, written as a JSON string (its `"` and `\\` escaped), and its token name and
+/// record keys by their exact escaped form ([`Escaped`]). The result is JSON of the same
+/// structure, so that nothing in one of those strings can pass for another member; parsed, it
+/// is the signed data except for a simplified reason. A string that needs no change comes out
 /// as it is written.
 #[derive(Clone)]
 struct Spliced<'a> {
@@ -562,9 +642,9 @@ struct Spliced<'a> {
     pos: usize,
     spans: FreeSpans<'a>,
     /// The next free string, not yet reached.
-    span: Option<(usize, usize)>,
+    span: Option<(usize, usize, bool)>,
     /// The free string being written.
-    text: Option<Simplified<'a>>,
+    text: Option<Shown<'a>>,
 }
 
 impl<'a> Spliced<'a> {
@@ -586,15 +666,24 @@ impl Iterator for Spliced<'_> {
 
     fn next(&mut self) -> Option<u8> {
         if let Some(text) = &mut self.text {
-            if let Some(b) = text.next() {
-                return Some(b);
+            let b = match text {
+                Shown::Simplified(text) => text.next(),
+                Shown::Escaped(text) => text.next(),
+            };
+            if b.is_some() {
+                return b;
             }
             self.text = None;
             return Some(b'"');
         }
-        if let Some((start, end)) = self.span {
+        if let Some((start, end, exact)) = self.span {
             if self.pos == start {
-                self.text = Some(Simplified::new(&self.data[start + 1..end - 1], true));
+                let body = &self.data[start + 1..end - 1];
+                self.text = Some(if exact {
+                    Shown::Escaped(Escaped::new(body))
+                } else {
+                    Shown::Simplified(Simplified::new(body, true))
+                });
                 self.pos = end;
                 self.span = self.spans.next();
                 return Some(b'"');
@@ -667,7 +756,7 @@ fn type_matches(ty: Ty, v: &Value, args: &[u8]) -> bool {
         Ty::ProposalData => {
             // Everything but the free-text strings must be printable: keys and other values.
             let mut pos = 0;
-            for (start, end) in FreeSpans::new(v, free_in(args)) {
+            for (start, end, _) in FreeSpans::new(v, free_in(args)) {
                 if !json::is_printable(&v.raw[pos..start]) {
                     return false;
                 }
@@ -720,7 +809,13 @@ fn emit_bytes(sink: &mut impl Sink, name: &str, bytes: impl Iterator<Item = u8> 
 /// "Text (s...ed) (1/2)"), and a long text takes many pages. This title is short enough to be
 /// displayed whole even with a page counter.
 pub const SIMPLIFIED_TITLE: &str = "Simplified";
-pub const SIMPLIFIED_NOTICE: &str = "The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.";
+pub const SIMPLIFIED_NOTICE: &str = "Free text below is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.";
+
+/// Title and text of the screen displayed before the data of a proposal in which a token name
+/// or a record key holds characters the screen cannot draw. Unlike simplified text, nothing is
+/// lost: the code is the character.
+pub const ESCAPED_TITLE: &str = "Escaped";
+pub const ESCAPED_NOTICE: &str = "Below, each character the screen cannot draw is shown as its exact code, \\uXXXX.";
 
 fn notice_simplified(sink: &mut impl Sink) -> bool {
     sink.field(SIMPLIFIED_TITLE, SIMPLIFIED_NOTICE)
@@ -735,16 +830,22 @@ fn emit_free(sink: &mut impl Sink, label: &str, body: &[u8]) -> bool {
         && emit_bytes(sink, label, Simplified::new(body, false))
 }
 
-/// Sends the `data` of a proposal ([`Ty::ProposalData`]): its JSON text, with its free text
-/// simplified ([`Spliced`]) and announced by the notice screen when that changes anything.
+/// Sends the `data` of a proposal ([`Ty::ProposalData`]): its JSON text ([`Spliced`]), after a
+/// notice screen for each of the two things that may have changed in it: a reason shown
+/// simplified, a token name or record key shown with escapes.
 fn emit_proposal_data(sink: &mut impl Sink, label: &str, v: &Value, args: &[u8]) -> bool {
     let free = free_in(args);
-    let changed = FreeSpans::new(v, free)
-        .any(|(start, end)| Simplified::changes(&v.raw[start + 1..end - 1]));
-    if !changed {
+    let body = |start: usize, end: usize| &v.raw[start + 1..end - 1];
+    let simplified = FreeSpans::new(v, free)
+        .any(|(start, end, exact)| !exact && Simplified::changes(body(start, end)));
+    let escaped = FreeSpans::new(v, free)
+        .any(|(start, end, exact)| exact && Escaped::changes(body(start, end)));
+    if !simplified && !escaped {
         return emit(sink, label, raw_str(v));
     }
-    notice_simplified(sink) && emit_bytes(sink, label, Spliced::new(v, free))
+    (!simplified || notice_simplified(sink))
+        && (!escaped || sink.field(ESCAPED_TITLE, ESCAPED_NOTICE))
+        && emit_bytes(sink, label, Spliced::new(v, free))
 }
 
 fn push_uint(out: &mut String, n: u64) {

@@ -84,12 +84,11 @@ al que también se conecta la herramienta oficial de Ledger, y en un aparato fí
 - Stax y Flex (pantalla táctil) no están soportados; el Nano X no admite apps no oficiales.
 - **La firma a ciegas** sigue disponible para apps de terceros con texto no ASCII, sin un ajuste que la habilite.
   Para las operaciones de la propia red ya no existe: o vista legible, o no se firma.
-- Con un Ledger se firma todo lo que la web deja hacer (`test/ledger-tabla.js` lo comprueba forma a forma). El texto
-  que la pantalla no puede dibujar se enseña simplificado, tras una pantalla que lo avisa, en dos clases de sitio: el
-  texto libre sin efecto (declaración de nodo, motivo de una propuesta) y, solo dentro de una propuesta, el nombre del
-  token y la clave de un registro (tienen efecto, pero no antes de que 2/3 lo voten viendo el dato real). Fuera de una
-  propuesta, nombres, dominios y direcciones siguen exigiéndose exactos. Único límite: una red cuyo identificador no
-  sea ASCII no puede usarse con el Ledger.
+- Con un Ledger se firma todo lo que la web deja hacer (`test/ledger-tabla.js` lo comprueba forma a forma). Lo que
+  la pantalla no puede dibujar se enseña de dos maneras: el texto sin efecto (declaración de nodo, motivo de una
+  propuesta), simplificado con pérdida tras una pantalla que lo avisa; lo que tiene efecto dentro de una propuesta
+  (nombre del token, clave de un registro), exacto, con el código de cada carácter. Fuera de una propuesta, nombres,
+  dominios y direcciones no ASCII se rechazan. Único límite: una red cuyo identificador no sea ASCII.
 - El fuzz diferencial aparato↔web (2,4 millones de mensajes, 0 discrepancias) no está en el repositorio: se pasa a
   mano. Lo permanente es `test/ledger-tabla.js` (tablas iguales) y `test/ledger-emulador.mjs` (pantallas iguales).
 - Dos pestañas con el mismo Ledger abierto pueden cruzarse respuestas (acabaría en firma inválida, no indebida). Sin probar.
@@ -198,6 +197,14 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - Un cambio de contraseña que muere antes de decidirse deja ficheros `*.json.rekey.<id>` (claves cifradas con una
   contraseña que no llegó a usarse). No se retiran solos: nadie puede saber desde fuera si son restos o un cambio en
   curso.
+- El nodo reescribe su registro de firmas (`votes.log`) al arrancar, antes de saber si llegará a abrir su puerto.
+  Mientras el bloqueo del directorio sea correcto no importa; si volviera a fallar, un segundo arranque sustituiría
+  el fichero y el nodo vivo firmaría sin registro en disco (así se manifestaron los fallos de las rondas 16 y 17).
+  *Segunda barrera pendiente:* no sustituirlo por renombrado al arrancar, o abrir el puerto antes de tocarlo.
+- `webchain password` a la vez que `webchain wallet new` puede dejar la wallet nueva bajo la contraseña anterior.
+  No se pierde ninguna clave (cada una abre con una de las dos), pero la CLI no sabe salir de ahí sola.
+- La ronda 17 sobre la actualización automática fue sobre todo por lectura: los casos de red no se atacaron con
+  procesos reales por un auditor independiente. Merece otra pasada antes de que haya más operadores que el autor.
 - `webchain stop` no para un nodo que está arrancando y aún no atiende su canal de control (recargando el libro):
   lo dice y hay que repetir.
 

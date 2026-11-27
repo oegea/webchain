@@ -806,3 +806,56 @@ literal no se pintaba el paso de instalar.
   eran todas secuenciales. **Toda pieza que toca disco compartido necesita una prueba con varios procesos a la vez.**
 - Un ADR volvió a afirmar algo sin prueba con ese enunciado («un fallo a mitad deja el fichero anterior entero»;
   no con dos escritores).
+
+### Ronda 17 · dos arreglos recientes volvían a tener hueco; la actualización automática, sin fallo grave
+
+Dos agentes, con el encargo de reportar **solo lo grave**. Uno sobre la actualización automática del software (ADR
+0047), recién escrita. Otro sobre lo que cambió tras la ronda 16: el bloqueo numerado, el canal de control, el
+cambio de contraseña y el texto simplificado del Ledger.
+
+**Actualización automática: no se encontró nada grave.** No se consiguió que un nodo instalase código que la
+cartera autorizada no publicó, ni escribir fuera de la carpeta de versiones, ni duplicar un nodo, ni sacar claves o
+contraseña, ni hacer divergir a los nodos. **Límite de esta parte:** fue en buena medida por lectura; los casos de
+red (varios nodos actualizándose a la vez, matar un nodo a mitad de instalar) no los ejecutó el auditor con procesos
+reales. Los cubre la prueba propia (`test/actualizacion.js`), que no es un ataque independiente. No se da por
+confirmado: se da por «sin hallazgos».
+
+**1. El bloqueo numerado reutilizaba números (grave por consecuencia, difícil de provocar).**
+
+- *Qué falló.* El arreglo de la ronda 16 decía «un número no se reutiliza» y se apoyaba en ello, pero el ganador
+  **retiraba los bloqueos de número menor**, que era justo lo que lo garantizaba. Un arranque rezagado (con una foto
+  antigua del directorio, esperando tres segundos a un puerto que no contestaba) creaba un número que otro ya había
+  usado y retirado, y entraba con un nodo vivo. Con nodos reales, el rezagado sustituía el registro de firmas antes
+  de morir en el puerto: el nodo vivo seguía firmando sin registro en disco.
+- *Por qué no se vio.* Las pruebas de la ronda 16 lanzaban muchos procesos **a la vez**; todos tenían la misma foto.
+  El fallo necesita fotos de **momentos distintos**. Y la cabecera del fichero afirmaba una propiedad («no se
+  reutiliza») que el propio código rompía dos líneas más abajo.
+- *Arreglo de raíz.* Quien crea su número **comprueba después** que es el más alto; si no, se retira. El número más
+  alto del directorio nunca baja: solo se retira lo que queda por debajo del bloqueo que se acaba de juzgar, nunca
+  ese. El nombre que se crea y el que se reconoce salen del mismo sitio (un número de 16 cifras se creaba y no se
+  reconocía), y lo que no se puede leer ocupa su número igual.
+- *Cómo puede repetirse.* Una propiedad escrita en un comentario («nunca se reutiliza», «siempre crece») que
+  depende de que nadie borre algo. Si el código borra, la propiedad necesita su prueba, con escritores que llegan
+  **en momentos distintos**, no solo a la vez.
+
+**2. El Ledger firmaba una propuesta viendo distinto un dato con efecto (grave).**
+
+- *Qué falló.* En la 0.1.3 el nombre del token y la clave de un registro, dentro de una propuesta, se enseñaban
+  simplificados con pérdida (`año` y `aňo` se ven igual). Se justificó con «una propuesta no tiene efecto hasta que
+  la votan 2/3 viendo el dato real». **Es falso cuando quien propone tiene él solo el umbral**: proponer vota a
+  favor y, si pasa, se aplica en esa misma operación. Es el caso normal de un fundador con su stake en el Ledger. Con
+  un borrado, además, irreversible.
+- *Causa de fondo.* Se relajó una regla apoyándose en una propiedad de otra pieza que nadie probó como ataque. Es el
+  patrón ya escrito: «un cambio que relaja algo exige preguntarse quién más usa esa puerta», y «no se afirma en un
+  documento lo que no tiene una prueba con ese enunciado» (la frase estaba en tres ficheros).
+- *Arreglo de raíz.* Lo que tiene efecto no se enseña con pérdida. Esos dos datos se enseñan exactos: tal cual si
+  son ASCII, y si no, con el código de cada carácter (`año`). Dos valores distintos dan siempre pantallas
+  distintas. Siguen pudiéndose firmar. La simplificación con pérdida queda solo para texto sin efecto (motivo de una
+  propuesta, declaración de nodo).
+
+**Aguantó:** el canal de control (repetición, reflejo, órdenes mezcladas, impostor en el puerto antiguo); dos
+cambios de contraseña a la vez; 600.000 mensajes de fuzz entre aparato y web sin discrepancias; la web nueva.
+
+**Lo que enseña.** La regla se cumple por tercera ronda seguida: el hallazgo grave es el arreglo anterior. Y las dos
+veces la raíz fue una afirmación sin prueba: «el número no se reutiliza» y «una propuesta no tiene efecto hasta que
+se vota».

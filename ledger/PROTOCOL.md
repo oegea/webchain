@@ -1,6 +1,6 @@
 # Webchain Ledger app: APDU protocol
 
-Version of this document: app `0.1.3`. The reference host implementation is
+Version of this document: app `0.1.4`. The reference host implementation is
 [`lib/webchain-ledger.mjs`](lib/webchain-ledger.mjs); the device side is `src/main.rs`
 (dispatch), `src/keys.rs` (GET_ADDRESS) and `src/sign.rs` (SIGN). Every statement below about
 status words and behaviour is exercised by `tests/e2e.test.mjs` on the Speculos emulator.
@@ -137,8 +137,10 @@ All of these are refused with `0x6A80`, without any screen and without signing:
    `_tick`); `test/ledger-tabla.js` in the webchain repository fails when the rules gain a method
    that is neither in the table nor in that list. Consequences, accepted on purpose: with the
    device one cannot sign `restake` without `amount`, `grant` with `stake: false` and a `node`,
-   or an operation whose name, domain, service, proposal type or proposal data (other than its
-   free text) is not printable ASCII, although the network may accept them.
+   `domain_rent` with `target: null` (send it without `target`: the rules take both the same
+   way), or an operation whose name, domain, service, proposal type or proposal data (other than
+   the strings listed under "Free text and exact text") is not printable ASCII, although the
+   network may accept them.
 
 ### What the user reviews
 
@@ -167,9 +169,9 @@ argument:
 | `stake_locked {node, amount}` | Stake locked | Node, Amount |
 | `vote {id, yes}` | Vote | Proposal, Vote (Yes/No) |
 | `close {id}` | Close proposal | Proposal |
-| `propose {kind, data}` | Propose | Type, Data (the raw JSON text of `data`, whatever its type: `null` reads `null`; some of its strings are free text, see below) |
+| `propose {kind, data}` | Propose | Type, Data (the raw JSON text of `data`, whatever its type: `null` reads `null`; some of its strings may hold any character, see below) |
 | `name_rent {name, days, auto?}` | Rent name | Name, Days, Auto-renew |
-| `domain_rent {domain, days, auto?, target?}` | Rent domain | Domain, Days, Auto-renew, Target (`None` when `null`) |
+| `domain_rent {domain, days, auto?, target?}` | Rent domain | Domain, Days, Auto-renew, Target (never `null`: the rules read it as "not given", which keeps the target of a rental in force) |
 | `deploy {codeHash, size, service?}` | Deploy app | Code hash, Size (bytes), Service |
 | `statement {text, part?, parts?}` | Node statement | Text (free text; `None` when `null`), Part, Of parts |
 | `name_point {name, target}` | Point name | Name, Target (`None` when `null`) |
@@ -183,23 +185,44 @@ Every such review is: `Network` (the chain), `Operation`, the screens above, `No
 shown in tokens (the integer divided by 1 000 000, without trailing zeros: `12500000` is `12.5`).
 Addresses are shown in full.
 
-**Free text.** Some text may be written in any language. Exactly this, and nothing else:
+**Free text and exact text.** A few strings may hold characters other than printable ASCII.
+Exactly these, and nothing else; every other key and value of the `data` of a proposal (a
+`name` in any other kind, the `id` and `kind` of a target, a `key` anywhere else) and every
+argument of every other operation must be printable ASCII, exactly as displayed.
 
-* `text` of `statement`, which the rules of the network only store (they check its length);
-* inside `data` of `propose`, which does nothing until the stake votes it and whose real content
-  voters see on the network's website:
-  * the string member `reason` at the top level, whatever the `kind` (the reason of a request
-    to hide, unhide or erase content, or to halt the network);
-  * the string member `name` at the top level, when `kind` is `token` (the displayed name of
-    the token);
-  * the string member `key` of each object of the top-level array `targets`, when `kind` is
-    `hide`, `unhide` or `erase` (the key of a record of an app, which the app chooses).
+The rule that sorts them: **what has an effect is never displayed with loss.**
 
-Only these may hold characters other than printable ASCII: every other key and value of `data`
-(a `name` in any other kind, the `id` and `kind` of a target, a `key` anywhere else) and every
-argument of every other operation must be exact. A name or a domain rented with `name_rent` or
-`domain_rent` acts at once, without a vote: it is never free text. What is signed is the text as it was sent; what the device displays is
-that text **simplified**, character by character, after decoding the JSON escapes:
+* *Free text*, which the rules of the network only store (they check its length and nothing
+  else), is displayed **simplified**:
+  * `text` of `statement`;
+  * the string member `reason` at the top level of `data` in `propose`, whatever the `kind`
+    (the reason of a request to hide, unhide or erase content, or to halt the network).
+* *Exact text*, which has an effect, is displayed **without loss, with escapes**:
+  * the string member `name` at the top level of `data` in `propose`, when `kind` is `token`
+    (the displayed name of the token);
+  * the string member `key` of each object of the top-level array `targets` of `data` in
+    `propose`, when `kind` is `hide`, `unhide` or `erase` (the key of a record of an app, which
+    the app chooses).
+
+A proposal is not harmless until others vote it: `propose` casts the vote of its sender, and
+when that account alone holds the threshold the proposal is applied by that same operation (an
+`erase` is irreversible). That is why the token name and the record keys are exact: shown
+simplified, as in version 0.1.3, `factura-año` and `factura-aňo` gave identical screens. A name
+or a domain rented with `name_rent` or `domain_rent` is stricter still: printable ASCII or
+refused.
+
+*Exact text* is displayed as the JSON string that is signed, in which each character outside
+printable ASCII (U+007F and above) is written as its JSON escape `\uXXXX`, lowercase, two of
+them (a surrogate pair) for a character beyond U+FFFF: `año` reads `a\u00f1o`. Control
+characters, `"` and `\` already are escapes in the signed text (`\n`, `\"`, `\\`) and stay as
+written, so a literal backslash followed by `u00f1` reads `\\u00f1` and cannot be taken for
+`ñ`. Nothing is lost: parsing what is displayed gives back the signed string, and two different
+values always give different screens. When any such escape was written, a screen of its own
+comes before the field: title `Escaped`, text "Below, each character the screen cannot draw is
+shown as its exact code, \uXXXX."
+
+*Free text* is signed as it was sent; what the device displays is that text simplified,
+character by character, after decoding the JSON escapes:
 
 * printable ASCII (U+0020 to U+007E) is shown as it is;
 * a control character (U+0000 to U+001F: line break, tab...) is shown as one space;
@@ -222,16 +245,19 @@ that text **simplified**, character by character, after decoding the JSON escape
 | U+2013 | – — | - - |
 | U+2026 | … | ... |
 
-When simplifying changed anything, a screen of its own comes right before the field and says
-so: title `Simplified`, text "The next field is shown without accents, with ?
-where a symbol cannot be drawn.
-You sign the original text." When the text was already printable ASCII there is no
-such screen and the text is literal. (The warning is not a mark in the title of the field
-because the device shortens a title that does not fit beside its page counter: `Text
-(simplified) (1/2)` was displayed `Text (s...ed) (1/2)`.) For `propose`, `Data` then shows the
-JSON text of `data` with each of its free-text strings replaced by its simplified form, written
-as a JSON string (its `"` and `\` stay escaped): it is the canonical JSON of the same data with
-those strings simplified, so none of them can pass for another member or another target. Simplification is never applied to anything else: a name, a domain, an
+When simplifying changed anything, a screen of its own comes before the field and says so:
+title `Simplified`, text "Free text below is shown without accents, with ? where a symbol
+cannot be drawn. You sign the original text." When the text was already printable ASCII there
+is no such screen and the text is literal. (The warnings are screens and not marks in the title
+of the field because the device shortens a title that does not fit beside its page counter:
+`Text (simplified) (1/2)` was displayed `Text (s...ed) (1/2)`.)
+
+For `propose`, `Data` shows the JSON text of `data` in which the reason is replaced by its
+simplified form, written as a JSON string (its `"` and `\` stay escaped), and the token name
+and record keys by their escaped form. It is JSON of the same structure, so none of those
+strings can pass for another member or another target; parsed, it is the signed data except for
+a simplified reason. When both a simplified reason and escaped text are present, the
+`Simplified` screen comes first, then `Escaped`, then `Data`. Simplification is never applied to anything else: a name, a domain, an
 address or a service written with a character that merely looks like the ASCII one is refused
 (check 4), not shown as if it were.
 

@@ -223,16 +223,30 @@ export function simplify(text) {
 // La pantalla que el aparato enseña antes de un campo cuyo texto sale simplificado (si no ha cambiado nada, no
 // la hay). Es una pantalla propia y no una marca en el título del campo: el aparato recorta por el medio los
 // títulos que no caben junto a su contador de páginas («Text (simplified) (1/2)» se veía «Text (s...ed) (1/2)»).
-const SIMPLIFIED = ['Simplified', 'The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'];
-/** ¿Es este campo (un título de `review`) el aviso de que el siguiente sale simplificado? */
+const SIMPLIFIED = ['Simplified', 'Free text below is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'];
+/** ¿Es este campo (un título de `review`) el aviso de que hay texto libre simplificado? */
 export const isSimplified = (title) => title === SIMPLIFIED[0];
+
+// Lo que tiene efecto no se enseña con pérdida (ronda 17). El nombre del token y la clave de un registro, en una
+// propuesta, pueden llevar cualquier carácter, y una propuesta puede aplicarse en la misma operación que la hace
+// (si quien la firma tiene él solo el umbral): se enseñan exactos, con cada carácter que la pantalla no dibuja como
+// su escape JSON \uXXXX. Dos valores distintos nunca se ven igual. Otra pantalla lo avisa antes.
+const ESCAPED = ['Escaped', 'Below, each character the screen cannot draw is shown as its exact code, \\uXXXX.'];
+/** ¿Es este campo (un título de `review`) el aviso de que hay caracteres enseñados como su código \uXXXX? */
+export const isEscaped = (title) => title === ESCAPED[0];
+/**
+ * Un texto escrito como cadena JSON en ASCII imprimible, sin perder nada: como lo escribe `canonical`, y además cada
+ * carácter fuera del ASCII imprimible como \uXXXX en minúsculas (dos, un par subrogado, si pasa de U+FFFF). Igual que
+ * `Escaped` de ledger/src/tx.rs. Una barra literal ya va escrita «\\\\»: no se confunde con un escape.
+ */
+export const escaped = (text) => JSON.stringify(text).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 
 // Operaciones del servicio root, las únicas de ese servicio que el aparato firma (tabla OPS de ledger/src/tx.rs).
 // Cada argumento: [clave, título en pantalla, tipo, ¿obligatorio?, título si falta y vale «la cuenta que firma»].
 // Tipos: wallet, amount, uint, bool, text (ASCII exacto), textnull, raw (JSON en ASCII), y los dos de texto libre:
 //   freenull   texto en cualquier idioma, o null: se enseña simplificado. Solo para texto que las reglas guardan
 //              sin mirarlo; nunca para algo que comparan, buscan o ejecutan (un nombre, un dominio, una dirección);
-//   proposal   los datos de una propuesta: como raw, salvo los textos libres que enumera `mapFree`.
+//   proposal   los datos de una propuesta: como raw, salvo los textos que enumera `proposalText`.
 const NODE_AMOUNT = [['node', 'Node', 'wallet', false, 'Own node'], ['amount', 'Amount', 'amount', true]];
 export const OPS = {
   transfer: ['Send', [['to', 'To', 'wallet', true], ['amount', 'Amount', 'amount', true]]],
@@ -251,7 +265,7 @@ export const OPS = {
   close: ['Close proposal', [['id', 'Proposal', 'uint', true]]],
   propose: ['Propose', [['kind', 'Type', 'text', true], ['data', 'Data', 'proposal', true]]],
   name_rent: ['Rent name', [['name', 'Name', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false]]],
-  domain_rent: ['Rent domain', [['domain', 'Domain', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false], ['target', 'Target', 'textnull', false]]],
+  domain_rent: ['Rent domain', [['domain', 'Domain', 'text', true], ['days', 'Days', 'uint', true], ['auto', 'Auto-renew', 'bool', false], ['target', 'Target', 'text', false]]], // target nunca null: las reglas lo toman por «sin indicar» (conserva el destino), y «None» diría que se quita
   deploy: ['Deploy app', [['codeHash', 'Code hash', 'text', true], ['size', 'Size (bytes)', 'uint', true], ['service', 'Service', 'text', false]]],
   statement: ['Node statement', [['text', 'Text', 'freenull', true], ['part', 'Part', 'uint', false], ['parts', 'Of parts', 'uint', false]]],
   name_point: ['Point name', [['name', 'Name', 'text', true], ['target', 'Target', 'textnull', true]]],
@@ -263,23 +277,29 @@ export const OPS = {
 };
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /**
- * Los datos de una propuesta de tipo `kind`, con cada texto libre pasado por `f` (misma lista que `FreeSpans` de
- * ledger/src/tx.rs). Una propuesta no hace nada hasta que la vota el stake, y quien vota ve el dato real: su texto
- * libre puede enseñarse simplificado. Exactamente estos textos, y nada más de los datos:
- *   · `reason`, en el primer nivel, en cualquier tipo de propuesta (el motivo);
- *   · `name`, en el primer nivel, en el tipo `token` (el nombre visible del token);
- *   · `key` de cada objeto de la lista `targets` del primer nivel, en `hide`, `unhide` y `erase` (la clave de un
- *     registro de una app, que elige la app).
+ * El texto JSON de los datos de una propuesta de tipo `kind`, con sus claves ordenadas como en `canonical`, en el
+ * que los únicos textos que pueden llevar algo que no sea ASCII imprimible se escriben con `reason(texto)` o con
+ * `exact(texto)` (cada una devuelve la cadena JSON, con sus comillas). Misma lista que `FreeSpans` de
+ * ledger/src/tx.rs; exactamente estos, y nada más de los datos:
+ *   · `reason`, en el primer nivel, en cualquier tipo de propuesta: las reglas solo miran su longitud y lo guardan.
+ *     Es texto libre: se enseña simplificado;
+ *   · `name`, en el primer nivel, en el tipo `token` (el nombre visible del token), y `key` de cada objeto de la
+ *     lista `targets` del primer nivel, en `hide`, `unhide` y `erase` (la clave de un registro de una app). Tienen
+ *     efecto, y puede ser inmediato: se enseñan exactos (`escaped`), nunca simplificados.
+ * Como la estructura se escribe aquí y cada texto va como cadena JSON, ninguno puede fingir otro miembro.
  */
-function mapFree(kind, data, f) {
-  if (!isObject(data)) return data;
-  const out = { ...data };
-  if (typeof data.reason === 'string') out.reason = f(data.reason);
-  if (kind === 'token' && typeof data.name === 'string') out.name = f(data.name);
-  if (['hide', 'unhide', 'erase'].includes(kind) && Array.isArray(data.targets)) {
-    out.targets = data.targets.map((t) => (isObject(t) && typeof t.key === 'string' ? { ...t, key: f(t.key) } : t));
-  }
-  return out;
+function proposalText(kind, data, reason, exact) {
+  if (!isObject(data)) return canonical(data);
+  const object = (o, value) => '{' + Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + value(k, o[k])).join(',') + '}';
+  const keys = ['hide', 'unhide', 'erase'].includes(kind);
+  return object(data, (k, x) => {
+    if (k === 'reason' && typeof x === 'string') return reason(x);
+    if (k === 'name' && kind === 'token' && typeof x === 'string') return exact(x);
+    if (k === 'targets' && keys && Array.isArray(x)) {
+      return '[' + x.map((t) => (isObject(t) ? object(t, (tk, tx) => (tk === 'key' && typeof tx === 'string' ? exact(tx) : canonical(tx))) : canonical(t))).join(',') + ']';
+    }
+    return canonical(x);
+  });
 }
 /** ¿Encaja `v` en el tipo `type`? `args` son los argumentos a los que pertenece (el texto libre de una propuesta depende de su tipo). */
 const fits = (type, v, args) => ({
@@ -288,7 +308,7 @@ const fits = (type, v, args) => ({
   freenull: () => v === null || (typeof v === 'string' && v !== ''),
   raw: () => printable(canonical(v)),
   // Todo imprimible menos los textos libres: las claves y los demás valores.
-  proposal: () => printable(canonical(mapFree(args.kind, v, () => ''))),
+  proposal: () => printable(proposalText(args.kind, v, () => '""', () => '""')),
 }[type]());
 
 // Una sola presentación por efecto y lista cerrada (rondas 15A y 16; las mismas reglas que `is_root`, `root_op`,
@@ -335,7 +355,8 @@ export const unreviewable = (body) => body.service === 'root' && !displayable(bo
  * `blind`: lleva texto que la pantalla no puede mostrar; el aparato avisa y enseña la huella SHA-256 del mensaje.
  * Solo pasa con apps de terceros. Una operación del root que el aparato no puede enseñar entera lanza `unexpected`
  * (el aparato no enseñará nada: no firma).
- * El texto libre sale simplificado, tras una pantalla que lo dice («Simplified», ver `isSimplified`).
+ * El texto libre sale simplificado, tras una pantalla que lo dice («Simplified», ver `isSimplified`); el nombre del
+ * token y las claves de registro de una propuesta, exactos, con \uXXXX donde haga falta («Escaped», ver `isEscaped`).
  * Un valor de más de 240 caracteres sale en varias partes («1/3 Args (raw)»…, el número delante para que el recorte
  * del título no se lo coma), igual que en el aparato.
  */
@@ -374,10 +395,14 @@ export async function review(chain, tx) {
       else if (type === 'bool') emit(title, v ? 'Yes' : 'No');
       else if (type === 'raw') emit(title, canonical(v));
       else if (type === 'proposal') {
-        // El JSON tal como se firma; si algún texto libre no se puede dibujar, el JSON canónico de los mismos datos
-        // con esos textos simplificados (sus comillas y barras siguen escapadas: no pueden fingir otro miembro).
-        const shown = canonical(mapFree(a.kind, v, simplify));
-        if (shown !== canonical(v)) fields.push(SIMPLIFIED);
+        // El JSON tal como se firma, salvo: el motivo, simplificado si no se puede dibujar; y el nombre del token y
+        // las claves de registro, con sus caracteres no dibujables como \uXXXX. Cada cosa, con su aviso delante.
+        let simplified = false, hasEscapes = false;
+        const shown = proposalText(a.kind, v,
+          (x) => { simplified ||= simplify(x) !== x; return JSON.stringify(simplify(x)); },
+          (x) => { hasEscapes ||= !printable(x); return escaped(x); });
+        if (simplified) fields.push(SIMPLIFIED);
+        if (hasEscapes) fields.push(ESCAPED);
         emit(title, shown);
       } else if (v === null) emit(title, 'None');
       else if (type === 'freenull') { if (simplify(v) !== v) fields.push(SIMPLIFIED); emit(title, simplify(v)); }

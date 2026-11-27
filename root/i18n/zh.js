@@ -2120,6 +2120,7 @@ export default {
   'hw.sign.lead': '“{label}”的密钥在你的 Ledger 里。这笔操作在设备上签名，而不是在浏览器中。',
   'hw.sign.look': '看你的 Ledger。按右键翻页：屏幕上应该显示这些内容。',
   'hw.sign.simplified': 'Ledger 无法画出重音、汉字和其他符号：它显示的是简化后的文本。签名的是原始文本。',
+  'hw.sign.escaped': 'Ledger 无法画出这项提案中的某些字符：它会准确显示它们，每个字符显示为它的代码（\\uXXXX）。请与此列表中的代码对比：代码不同，就是不同的字符。',
   'hw.sign.accept': '如果全部一致，同时按下两个按键签名。',
   'hw.sign.reject': '如果有不一致的地方，再翻一屏，然后按下两个按键拒绝。',
   'hw.sign.retry': '重试',

@@ -19,7 +19,11 @@ const OTHER = 'w' + '2'.repeat(64);
 const NODE = 'w' + '3'.repeat(64);
 const APP = 's0123456789abcdef01234567';
 // The screen shown before a field whose free text is displayed simplified (SIMPLIFIED_NOTICE in src/tx.rs).
-const SIMPLIFIED = ['Simplified', 'The next field is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'];
+const SIMPLIFIED = ['Simplified', 'Free text below is shown without accents, with ? where a symbol cannot be drawn. You sign the original text.'];
+// The screen shown before the data of a proposal whose token name or record keys are displayed with escapes (ESCAPED_NOTICE).
+const ESCAPED = ['Escaped', 'Below, each character the screen cannot draw is shown as its exact code, \\uXXXX.'];
+// A string as the device displays it when it must be exact: JSON, with \uXXXX for what is not printable ASCII.
+const escaped = (text) => JSON.stringify(text).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 const strip = (x) => x.replace(/ /g, ''); // spaces at the edge of a line are not rendered
 
 const t = ledger.speculosTransport(SPECULOS);
@@ -124,7 +128,7 @@ test('the emulator is on the home screen', async () => {
 });
 
 test('GET_VERSION', async () => {
-  assert.equal(await ledger.getVersion(t), '0.1.3');
+  assert.equal(await ledger.getVersion(t), '0.1.4');
 });
 
 test('GET_ADDRESS gives the same addresses as the web wallet (root/hd.js) for accounts 0, 1 and 5', async () => {
@@ -331,6 +335,8 @@ test('a root operation holding non-ASCII text anywhere but in free text is refus
   await expectNoSignature(0, op('propose', { kind: 'halt', data: { category: 'oth\u0435r', reason: 'x' } }), 0x6a80);
   await expectNoSignature(0, op('propose', { kind: 'hide', data: { targets: [{ reason: 'é' }] } }), 0x6a80); // "reason" is free at the top level only
   await expectNoSignature(0, op('withdraw', {}, { chain: 'red-ñ' }), 0x6a80);
+  // A null target would be displayed "None" while the rules keep the target of a rental in force.
+  await expectNoSignature(0, op('domain_rent', { domain: 'example.org', days: 30, target: null }), 0x6a80);
 });
 
 test('a node statement with accents, an emoji and line breaks is signed: shown simplified after a "Simplified" screen that says so, and the signature is over the original text', async () => {
@@ -382,25 +388,56 @@ test('a proposal to hide content with a reason written with accents is signed: a
   assert.deepEqual(a.fields.slice(3), [['Data', canonical(ascii)], ['Nonce', '10']]);
 });
 
-test('a proposal naming the token with accents, and one to erase records whose keys have them, are signed: name and keys are shown simplified inside the data', async () => {
-  const token = { name: 'Céntimo «nuevo»', symbol: 'CTM' };
-  let r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'token', data: token }, nonce: 10 });
+test('a proposal naming the token with accents, and one to erase records whose keys have them, are signed: name and keys are shown exactly, with \\uXXXX escapes, after an "Escaped" screen', async () => {
+  const token = { name: 'Céntimo «nuevo» 😀', symbol: 'CTM' };
+  const titles = [];
+  let r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'token', data: token }, nonce: 10 }, { titles });
   assert.equal(r.signed.args.data.name, token.name);
-  assert.deepEqual(r.fields.map(([k, v]) => [k, strip(v)]), [['Network', CHAIN], ['Operation', 'Propose'], ['Type', 'token'], [SIMPLIFIED[0], strip(SIMPLIFIED[1])],
-    ['Data', strip(canonical({ name: 'Centimo "nuevo"', symbol: 'CTM' }))], ['Nonce', '10']]);
+  const tokenShown = '{"name":' + escaped(token.name) + ',"symbol":"CTM"}';
+  assert.equal(tokenShown, '{"name":"C\\u00e9ntimo \\u00abnuevo\\u00bb \\ud83d\\ude00","symbol":"CTM"}');
+  assert.deepEqual(r.fields.map(([k, v]) => [k, strip(v)]), [['Network', CHAIN], ['Operation', 'Propose'], ['Type', 'token'], [ESCAPED[0], strip(ESCAPED[1])],
+    ['Data', strip(tokenShown)], ['Nonce', '10']]);
+  assert.ok(titles.filter((x) => /Escaped/.test(x)).every((x) => /^Escaped( \(\d\/\d\))?$/.test(x)), JSON.stringify(titles)); // the title is not shortened
   const rec = 'd' + '0'.repeat(24);
   const targets = (a, b) => [{ kind: 'record', id: rec, key: a }, { kind: 'service', id: APP }, { kind: 'record', id: rec, key: b }];
   const data = { targets: targets('canción/1', 'é"},{"id":"shop'), category: 'illegal', reason: 'Engaño' };
   r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'erase', data }, nonce: 10 });
   assert.deepEqual(r.signed.args.data, data);
-  assert.deepEqual([r.fields[3][0], r.fields.at(-1)], [SIMPLIFIED[0], ['Nonce', '10']]);
-  // What is displayed is the canonical JSON of the same data with those texts simplified: a key cannot pass for another target.
-  const shown = r.fields.slice(4, -1);
+  // The reason is simplified, the keys are exact: one notice for each, then the data.
+  assert.deepEqual([r.fields[3][0], r.fields[4][0], r.fields.at(-1)], [SIMPLIFIED[0], ESCAPED[0], ['Nonce', '10']]);
+  const shown = r.fields.slice(5, -1);
   assert.ok(shown.every(([k], i) => k === (shown.length === 1 ? 'Data' : `${i + 1}/${shown.length} Data`)), JSON.stringify(shown.map(([k]) => k)));
-  assert.equal(strip(shown.map(([, v]) => v).join('')), strip(canonical({ ...data, targets: targets('cancion/1', 'e"},{"id":"shop'), reason: 'Engano' })));
+  const text = shown.map(([, v]) => v).join('');
+  assert.equal(strip(text), strip(`{"category":"illegal","reason":"Engano","targets":[{"id":"${rec}","key":${escaped('canción/1')},"kind":"record"},{"id":"${APP}","kind":"service"},{"id":"${rec}","key":${escaped('é"},{"id":"shop')},"kind":"record"}]}`));
+  // Nothing is lost: read as JSON, what was displayed is the signed data (but for its simplified reason), and a key
+  // cannot pass for another target.
+  assert.deepEqual(JSON.parse(text), { ...data, reason: 'Engano' });
   // ASCII name and keys: no notice, the JSON exactly as signed.
   r = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'token', data: { name: 'Peseta', symbol: 'PTA' } }, nonce: 10 });
   assert.deepEqual(r.fields.slice(3), [['Data', canonical({ name: 'Peseta', symbol: 'PTA' })], ['Nonce', '10']]);
+});
+
+test('attack round 17 (finding 2): two proposals that differ in one non-ASCII character are displayed differently (a proposal can be applied by the very operation that makes it)', async () => {
+  // `propose` votes for its sender; when that account alone holds the threshold, the proposal is applied at once
+  // (an erase is irreversible). With keys and token names shown simplified, each of these pairs looked the same.
+  const rec = 'd' + '0'.repeat(24);
+  const erase = (kind, key) => ({ kind, data: { targets: [{ kind: 'record', id: rec, key }], category: 'illegal', reason: 'Motivo del borrado' } });
+  const token = (name) => ({ kind: 'token', data: { name, symbol: 'PTA' } });
+  const pairs = [
+    [erase('erase', 'factura-año-2024'), erase('erase', 'factura-aňo-2024')],
+    [erase('hide', 'perfil/José'), erase('hide', 'perfil/Josè')],
+    [token('中'), token('文')],
+  ];
+  for (const [a, b] of pairs) {
+    const [x, y] = [await signAndVerify({ service: 'root', method: 'propose', args: a, nonce: 10 }), await signAndVerify({ service: 'root', method: 'propose', args: b, nonce: 10 })];
+    const text = (r) => r.fields.filter(([k]) => k.endsWith('Data')).map(([, v]) => v).join('');
+    assert.notEqual(text(x), text(y), JSON.stringify([a, b]));
+    assert.notDeepEqual(x.fields, y.fields);
+    // And each is exactly what was signed.
+    assert.deepEqual(JSON.parse(text(x)), a.data);
+    assert.deepEqual(JSON.parse(text(y)), b.data);
+    assert.equal(x.fields[3][0], ESCAPED[0]);
+  }
 });
 
 test('names, domains and data stores: point, auto-renew, check and create have a readable view', async () => {
@@ -507,7 +544,7 @@ test('protocol errors: class, instruction, parameters, lengths, sequence', async
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7b])), '0xb007', 'continuation without a first chunk');
   // Any other command in the middle of a message abandons it.
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
-  assert.equal(await ledger.getVersion(t), '0.1.3');
+  assert.equal(await ledger.getVersion(t), '0.1.4');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7d])), '0xb007', 'continuation after another command');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
   assert.equal(hexSw(await raw([0xe0, 0x09, 0, 0, 0])), '0x6d00');
