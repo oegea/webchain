@@ -1,0 +1,245 @@
+# Webchain app for Ledger devices (unofficial)
+
+A Ledger device app that keeps webchain keys in the device and signs webchain operations after
+showing them on its screen.
+
+> **This app is not official.** It is not published, reviewed or audited by Ledger, and it has
+> had no independent security audit. It can only be installed by sideloading, the device will
+> warn that it is not genuine, and you use it at your own risk. So far it has been tested only on
+> Ledger's emulator (Speculos), **never on a physical device** (see "What has and has not been
+> verified").
+
+* With the same 24-word recovery phrase, the device gives exactly the same addresses as the
+  webchain web wallet: account `n` is the SLIP-0010 Ed25519 key at `m/44'/7765'/n'/0'`.
+* Before signing, the device parses the operation and shows the network, the operation and its
+  data: destination and amount of a transfer, the condition of a grant, the proposal and choice
+  of a vote, and so on. For anything it has no readable view for, it shows service, method,
+  attached payment and the complete raw arguments.
+* It refuses to sign anything that is not the exact canonical JSON of a webchain operation sent
+  by the account asked to sign.
+
+Protocol between computer and device: [PROTOCOL.md](PROTOCOL.md). Research on how to make the
+installation easy for end users (in Spanish): [INSTALL-RESEARCH.md](INSTALL-RESEARCH.md).
+
+## Supported devices
+
+| Device | Status |
+| --- | --- |
+| **Nano S Plus** | Target of this app. Built and tested on the emulator. |
+| Nano X | **Not possible**: the Nano X does not accept apps installed outside Ledger's own catalogue (no sideloading). |
+| Stax, Flex, Apex P | Not built, not tested. They allow sideloading and the SDK supports them, but this app has no icons or touch-screen testing for them. |
+| Nano S (original) | Not supported by Ledger's current SDK. |
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `src/main.rs` | APDU dispatch and status words |
+| `src/keys.rs` | Derivation, public key, address, GET_ADDRESS |
+| `src/sign.rs` | SIGN: chunk reception, checks, signature |
+| `src/json.rs` | Strict canonical-JSON validator and zero-copy reader (no SDK dependency) |
+| `src/tx.rs` | What is shown for each operation (no SDK dependency) |
+| `src/ui.rs` | Screens (NBGL) |
+| `host-tests/` | Unit tests of `json.rs` and `tx.rs`, run on the host |
+| `tests/e2e.test.mjs` | End-to-end tests on the Speculos emulator |
+| `lib/webchain-ledger.mjs` | Host side of the protocol, dependency-free JavaScript (Node and browser) |
+| `client-example.mjs` | Minimal client: get an address, sign a transfer |
+| `build.sh`, `test.sh` | Build and test with Docker |
+| `research/scp-check/` | Evidence for INSTALL-RESEARCH.md: the installer's secure channel reproduced in JavaScript |
+
+## Build
+
+Requirements: Docker. Nothing else is installed on your machine; the toolchain is Ledger's
+official image `ghcr.io/ledgerhq/ledger-app-builder/ledger-app-dev-tools`.
+
+```sh
+./build.sh
+```
+
+Output in `target/nanosplus/release/`:
+
+* `webchain`: the app (ELF);
+* `webchain.apdu`: the installation script (one loader command per line);
+* `webchain.sha256`: the app's "full hash", the identifier the device shows when installing.
+
+The app is built against the SDK shipped in the image. At the time of writing that is Ledger
+Secure SDK `v27.2.1`, **API level 27**, with `ledger_device_sdk` 1.47.0. A device only accepts
+apps built for the API level of its firmware: see "Firmware version" below.
+
+## Test
+
+Requirements: Docker and Node.js 22 or later (the tests import webchain's own `root/hd.js`,
+`src/client.js` and `src/crypto.js` to compute expected addresses and verify signatures).
+
+```sh
+./test.sh
+```
+
+It builds the app, runs the host unit tests, starts the Speculos emulator (Nano S Plus model) in
+a container on `127.0.0.1:20200` (`SPECULOS_PORT` to change it), runs the end-to-end tests and
+`client-example.mjs`, and stops the container. `KEEP_SPECULOS=1 ./test.sh` leaves the emulator
+running so that you can try `node client-example.mjs` or look at the screen at
+`http://127.0.0.1:20200`.
+
+The end-to-end tests press the emulator's buttons, read every screen and check, among others:
+
+* GET_ADDRESS for accounts 0, 1 and 5 equals the address the web wallet derives from the
+  emulator's recovery phrase;
+* a transfer, two grants, a vote, a stake and a third-party operation with a payment are
+  displayed with the right destination, amount and conditions, and the returned signature is
+  accepted by `verifyTx` of `src/crypto.js`;
+* a rejection on the device returns `0x6985` and no signature;
+* an operation whose `from` is another address, JSON with spaces, unsorted keys or duplicate
+  keys, and a message over the maximum length are refused without showing anything;
+* messages sent in several chunks, up to the 16384-byte maximum, are signed correctly;
+* text the device cannot display leads to the blind-signing warning and the message's SHA-256.
+
+## Install on a Nano S Plus (USB)
+
+> Use a device that does not hold funds you cannot afford to lose, at least until you have
+> checked the app yourself. None of the steps below asks for your recovery phrase: never type it
+> on a computer.
+
+These steps follow Ledger's current tooling (`cargo ledger` no longer produces a `ledgerctl`
+manifest; it produces an `.apdu` script that is replayed with `ledgerblue` through the device's
+secure channel). **They have not been run by the authors of this app on a physical device.**
+
+1. Build (`./build.sh`) on any machine with Docker.
+2. On the computer the device is plugged into, install Python 3 and ledgerblue. Loading cannot be
+   done from the Docker container on macOS or Windows, because containers there have no access to
+   USB devices.
+
+   ```sh
+   python3 -m venv ~/.venvs/ledgerblue
+   ~/.venvs/ledgerblue/bin/pip install ledgerblue
+   ```
+
+   On Linux, also install Ledger's udev rules once:
+   `wget -q -O - https://raw.githubusercontent.com/LedgerHQ/udev-rules/master/add_udev_rules.sh | sudo bash`
+3. Plug in the Nano S Plus, unlock it with your PIN and stay on the dashboard (no app open).
+   **Close Ledger Live / Ledger Wallet**: only one program can talk to the device.
+4. Load the app:
+
+   ```sh
+   ~/.venvs/ledgerblue/bin/python -m ledgerblue.runScript --scp --apdu \
+     --elfFile target/nanosplus/release/webchain \
+     --fileName target/nanosplus/release/webchain.apdu
+   ```
+
+   `--elfFile` makes ledgerblue read the right device identifier (`0x33100004`, Nano S Plus) from
+   the app; without it ledgerblue assumes an original Nano S and fails.
+5. On the device (texts may differ slightly between firmware versions):
+   * a warning that the manager is not Ledger's ("unsafe manager"), showing a public key. This is
+     expected: the installer uses a random key instead of Ledger's. Allow it;
+   * when the installation ends, the device asks to confirm the new app and shows its name and
+     its **identifier**. Compare the identifier with the contents of
+     `target/nanosplus/release/webchain.sha256` before accepting;
+   * the device asks for your **PIN** to finish installing an app that Ledger has not signed.
+6. Open "Webchain" on the device. Because the app is not signed by Ledger, expect the device to
+   warn that the app is not genuine when it is opened; continue to reach "Webchain / app is
+   ready".
+
+Typical failures: `0x5515` the device is locked; `0x6D00`/`0x6E00` an app is open (go back to the
+dashboard); `0x511F` the app was built for another firmware (see below); `0x5120` the device
+model does not allow sideloading; `0x6A84`/`0x6A85` not enough space; `0x6985` you refused on the
+device.
+
+### Firmware version
+
+The app only installs on a firmware whose API level matches the SDK it was built with (level 27
+for the image used at the time of writing). The SDK's own table (`api_levels.json`) lists Nano S
+Plus firmware 1.6.0 as level 26 and does not yet name the firmware of level 27, so we cannot tell
+you which firmware version that is: update the device with Ledger's application, and if the
+installation still answers `0x511F`, build with the image tag whose SDK matches your firmware
+(`LEDGER_IMAGE=ghcr.io/ledgerhq/ledger-app-builder/ledger-app-dev-tools:<tag> ./build.sh`).
+
+Expect a firmware update to remove this app: Ledger's update guide says apps are reinstalled
+after an update, which its own application can only do for apps of its catalogue (we have not
+tested an update with a sideloaded app). Rebuild for the new firmware and install again. Your
+keys are not affected: they come from the recovery phrase.
+
+### Uninstall
+
+With the device unlocked on the dashboard:
+
+```sh
+~/.venvs/ledgerblue/bin/python -m ledgerblue.deleteApp --targetId 0x33100004 --appName Webchain
+```
+
+Allow the manager on the device and confirm. Removing the app never removes keys.
+
+## Using it from a program
+
+```js
+import * as ledger from './lib/webchain-ledger.mjs';
+
+const transport = ledger.speculosTransport('http://127.0.0.1:20200'); // or any { exchange(apdu) }
+const { address } = await ledger.getAddress(transport, 0);
+const signed = await ledger.signTx(transport, 0, chain, {
+  service: 'root', method: 'transfer', args: { to, amount: 12_500_000 }, nonce,
+});
+// `signed` is { service, method, args, from, nonce, sig }: POST it to a node as { tx: signed }.
+```
+
+`client-example.mjs` is a complete, runnable version. For a browser, write a transport whose
+`exchange(apdu)` sends the bytes over WebHID with Ledger's HID framing; the rest of the library
+is unchanged.
+
+## Limits
+
+* **Maximum message: 16384 bytes** of canonical JSON. Pure Ed25519 needs the whole message, and
+  the Nano S Plus gives an app 40 KB of RAM for everything. With this buffer and the SDK's 8 KB
+  heap, 15364 bytes remain for the stack. Measured on the emulator with a stack guard page: the
+  heaviest paths (blind review of a maximum-size message, multi-part raw review, grant review,
+  address review) still worked with only about 3.7 KB of stack and failed with 1.7 KB, so the
+  chosen size leaves four times the measured need. Longer messages are refused (`0x6700`).
+* **Blind signing.** The screen only renders printable ASCII. An operation holding any other
+  character in its arguments, for example a node `statement` or an app message written with
+  accents, cannot be displayed: the device warns, shows what it can (network, service, method,
+  payment, nonce) and the SHA-256 of the message, and asks to accept the risk. Compare the hash
+  with the one your computer shows, or do not sign.
+* **Numbers must be integers** within JavaScript's safe range. An operation with a fractional or
+  exponent number anywhere is refused, because the device cannot check that it is canonical.
+* **Nesting** of arrays and objects is limited to 32 levels.
+* **Raw arguments are long to read.** A screen holds about 55 characters; 1 KB of arguments is
+  some 20 screens.
+* Spaces at the edge of a line of wrapped text are not visible on the screen. Two raw values that
+  differ only in the number of consecutive spaces look the same.
+* The account number and the `from` address are not shown during a signature: the device checks
+  instead that `from` is the address of the account that signs. Use GET_ADDRESS with display to
+  check an address on the device.
+* The token symbol is not shown with amounts: it is a governance parameter of each network that
+  the device cannot know. The network (`chain`) is always the first screen.
+* Only one host program can use the device at a time, and while the device shows "Transaction
+  signed" (about three seconds) it answers `0x6901`; the library retries.
+
+## What has and has not been verified
+
+Verified, on the Speculos emulator (Nano S Plus model, API level 27), by `./test.sh`: everything
+listed under "Test".
+
+Not verified:
+
+* **Nothing has been run on a physical device.** Installation steps, the device's prompts while
+  installing, real button timing and USB transport are taken from Ledger's documentation and
+  tools, not from experience with this app.
+* The emulator implements the cryptography and key derivation in software. That the secure
+  element of a real Nano S Plus derives the same keys is expected (SLIP-0010 is a standard
+  derivation mode of the OS, used by other Ed25519 apps) but must be checked on the device:
+  compare the address shown by GET_ADDRESS with the web wallet's for the same phrase **before
+  sending funds to it**.
+* No independent security review, no fuzzing of the parser beyond the unit tests, no check that
+  the build is reproducible bit for bit.
+
+## Licence and origin
+
+This app starts from Ledger's official template
+[LedgerHQ/app-boilerplate-rust](https://github.com/LedgerHQ/app-boilerplate-rust) (commit
+`60dbea8`, version 1.9.2), which is licensed under the **Apache License 2.0**. That licence is
+kept in [LICENSE.md](LICENSE.md) and applies to this directory, including the changes made for
+webchain (the rest of the webchain repository has its own licence). Taken from the template:
+project layout, `build.rs`, `.cargo/config.toml`, the structure of `src/main.rs` and the icon
+mask; the swap, settings and secp256k1 parts were removed, and the JSON validator, review rules,
+Ed25519/SLIP-0010 handling, protocol and tests are new.
+
+Rust was chosen, as Ledger requires for new apps; nothing in this app needed C.

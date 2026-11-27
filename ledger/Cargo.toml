@@ -1,0 +1,34 @@
+[package]
+name = "webchain"
+version = "0.1.0"
+authors = ["webchain"]
+license = "Apache-2.0"
+edition = "2021"
+
+[dependencies]
+ledger_device_sdk = {version = "1.45.0", features = ["io_new"]}
+
+[build-dependencies]
+# Decode the source GIFs and write the processed grayscale PNG glyph without
+# pulling the full `image` crate (and its color-management stack). The luma
+# conversion in build.rs reproduces `image::into_luma8()`.
+gif = "0.14"
+png = "0.18"
+
+[features]
+default = ["ledger_device_sdk/nano_nbgl"]
+debug = ["ledger_device_sdk/debug"]
+
+[package.metadata.ledger]
+curve = ["ed25519"]
+flags = "0"
+path = ["44'/7765'"]
+name = "Webchain"
+nanosplus = { icon = "icons/webchain_14x14.gif" }
+nanox = { icon = "icons/webchain_14x14.gif" }
+stax = { icon = "icons/webchain_32x32.gif" }
+flex = { icon = "icons/webchain_40x40.gif" }
+apex_p = { icon = "icons/webchain_32x32.png" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("apex_p", "stax", "flex", "nanos", "nanox", "nanosplus"))'] }

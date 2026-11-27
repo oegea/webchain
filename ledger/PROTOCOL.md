@@ -1,0 +1,197 @@
+# Webchain Ledger app: APDU protocol
+
+Version of this document: app `0.1.0`. The reference host implementation is
+[`lib/webchain-ledger.mjs`](lib/webchain-ledger.mjs); the device side is `src/main.rs`
+(dispatch), `src/keys.rs` (GET_ADDRESS) and `src/sign.rs` (SIGN). Every statement below about
+status words and behaviour is exercised by `tests/e2e.test.mjs` on the Speculos emulator.
+
+## Transport and framing
+
+Standard Ledger APDUs: `CLA INS P1 P2 Lc data`, answered with `data SW1 SW2`. Over USB they are
+carried by Ledger's usual HID framing (64-byte reports, channel `0x0101`, tag `0x05`), which any
+Ledger transport library provides. At most 255 data bytes per command.
+
+| Field | Value |
+| --- | --- |
+| `CLA` | `0xE0` for every command. Any other class: `0x6E00`. |
+
+| INS | Command | P1 | P2 | Data | Response |
+| --- | --- | --- | --- | --- | --- |
+| `0x01` | GET_VERSION | `0x00` | `0x00` | none | 3 bytes: major, minor, patch |
+| `0x02` | GET_ADDRESS | `0x00` silent, `0x01` show and confirm | `0x00` | account (4 bytes) | 32 bytes: public key |
+| `0x03` | SIGN | `0x00` first chunk, `0x80` next chunk | `0x80` more follow, `0x00` last | see below | 64 bytes: signature (last chunk only) |
+
+Any other INS: `0x6D00`. A known INS with other P1/P2 values: `0x6A86`.
+
+## Accounts and keys
+
+An account is a number `n` from 0 to 2^31 - 1, sent as 4 bytes, big-endian, **without** the
+hardened bit (a value with the top bit set is refused with `0x6A80`). The device derives the
+Ed25519 key with SLIP-0010 at
+
+    m/44'/7765'/n'/0'
+
+which is exactly what the web wallet does with a recovery phrase (`root/hd.js`): the same phrase
+gives the same addresses. The address of an account is `w` followed by the 64 lowercase hex
+digits of its 32-byte public key.
+
+The app is installed with the derivation scope `curve = ed25519`, `path = 44'/7765'` (see
+`[package.metadata.ledger]` in `Cargo.toml`), so the device's operating system refuses any other
+curve or path to this app, whatever the app's code asks for.
+
+## GET_VERSION (`0x01`)
+
+Returns `major minor patch`, one byte each.
+
+Note for hosts: the same bytes `E0 01 00 00` sent to the device's dashboard (no app open) are
+the dashboard's own "get device info" command and return something else entirely. To know which
+app is open, first use the system command `B0 01 00 00` (see `INSTALL-RESEARCH.md`, section 4).
+
+## GET_ADDRESS (`0x02`)
+
+Data: the account number (4 bytes). Any other length: `0x6700`.
+
+* `P1 = 0x00`: returns the public key at once. Nothing is shown.
+* `P1 = 0x01`: the device shows "Verify Webchain address" and the full address (`w...`, over
+  two pages) and waits. If the user confirms, the public key is returned; if the user cancels,
+  `0x6985`.
+
+Response: the 32-byte Ed25519 public key (RFC 8032 encoding). The host builds the address as
+`'w' + hex(publicKey)`.
+
+## SIGN (`0x03`)
+
+Signs one webchain operation. The message is the exact byte sequence that a webchain wallet
+signs: the UTF-8 bytes of `canonical(txBody)` where
+
+    txBody = { chain, service, method, args, from, nonce, value }
+
+(`src/crypto.js`: keys sorted, no whitespace, `undefined` properties omitted, so `value` is
+absent when there is no attached payment). The signature is pure Ed25519 (no prehash) over those
+bytes, 64 bytes; `sig` in a webchain operation is its lowercase hex.
+
+### Chunking
+
+The payload is `account (4 bytes) || message` and is cut into pieces of at most 255 bytes:
+
+| Chunk | P1 | P2 | Data | Response |
+| --- | --- | --- | --- | --- |
+| first | `0x00` | `0x80` if more follow, `0x00` if it is also the last | account, then the first bytes of the message | empty, `0x9000` |
+| following | `0x80` | `0x80` if more follow, `0x00` if last | next bytes of the message | empty, `0x9000` |
+| last (`P2 = 0x00`) | | | | after the user approves: 64-byte signature, `0x9000` |
+
+Rules enforced by the device:
+
+* The first chunk must hold at least the 4 account bytes (`0x6700` otherwise). It always starts a
+  new message; an unfinished one is discarded.
+* A following chunk without a message in progress: `0xB007`.
+* Any error, and any other command (even a refused one) received between chunks, discards the
+  message in progress.
+* **Maximum message length: 16384 bytes.** A chunk that would exceed it is refused with `0x6700`
+  and the message is discarded; nothing is signed. (Webchain nodes accept operations up to 32 KB;
+  those between 16 and 32 KB cannot be signed with the device.)
+
+### What the device checks before showing anything
+
+All of these are refused with `0x6A80`, without any screen and without signing:
+
+1. The message must be valid UTF-8 and **exactly canonical JSON**: re-serializing it with
+   `canonical` would give the same bytes. Concretely:
+   * no whitespace anywhere;
+   * object keys strictly increasing in UTF-16 code unit order (JavaScript's default sort), at
+     every level, which also forbids duplicate keys;
+   * strings use only the escapes `JSON.stringify` produces (`\"`, `\\`, `\b`, `\f`, `\n`, `\r`,
+     `\t`, lowercase `\u00xx` for the other control characters, lowercase `\udxxx` for a lone
+     surrogate); everything else must be written literally;
+   * numbers are integers between -(2^53 - 1) and 2^53 - 1 in shortest form (no leading zeros, no
+     `-0`). **Fractions and exponents are refused**: checking that they are written canonically
+     would need a full float printer on the device. No operation of the `root` service uses them;
+   * arrays and objects nested at most 32 levels deep.
+2. The top level must be an object with exactly the fields `args`, `chain`, `from`, `method`,
+   `nonce`, `service` and, optionally, `value`. `chain`, `from`, `method` and `service` must be
+   strings; `nonce` a non-negative integer; `value` a positive integer; `args` any JSON value.
+3. `from` must be, byte for byte, the address of the account sent in the first chunk.
+
+### What the user reviews
+
+The review starts with "Review operation" and ends with "Sign operation" (both buttons to sign)
+followed by "Reject operation". Between them, one screen per field; a value too long for one
+screen is paged by the device, which adds `(page/pages)` to the title. Nothing can be skipped.
+
+**Known operations of the `root` service** (when `service` is `root`, there is no `value`, and
+`args` holds exactly the expected arguments with the expected types):
+
+| Method | "Operation" shown | Other screens, in order |
+| --- | --- | --- |
+| `transfer {to, amount}` | Send | To, Amount |
+| `stake {node?, amount}` | Stake | Node (or "Own node" with the account's address when `node` is absent), Amount |
+| `unstake {node?, amount}` | Unstake | same |
+| `restake {from, to, amount}` | Move stake | From node, To node, Amount |
+| `claim {node}` | Claim rewards | Node |
+| `withdraw {}` | Withdraw unstaked | |
+| `grant {to, amount, days, stake?, node?}` | Grant with lock | To, Amount, Locked days, Condition: `must stay staked on <node>` when `stake` is true (then `node` is required), `non-transferable` otherwise |
+| `grant_accept {from}` | Accept grant | From |
+| `grant_decline {from}` | Decline grant | From |
+| `grant_cancel {to}` | Cancel grant | To |
+| `unlock {}` | Unlock expired | |
+| `stake_locked {node, amount}` | Stake locked | Node, Amount |
+| `vote {id, yes}` | Vote | Proposal, Vote (Yes/No) |
+| `close {id}` | Close proposal | Proposal |
+| `propose {kind, data}` | Propose | Type, Data (raw JSON) |
+| `name_rent {name, days, auto?}` | Rent name | Name, Days, Auto-renew |
+| `domain_rent {domain, days, auto?, target?}` | Rent domain | Domain, Days, Auto-renew, Target |
+| `deploy {codeHash, size, service?}` | Deploy app | Code hash, Size (bytes), Service |
+| `statement {text, part?, parts?}` | Node statement | Text, Part, Of parts |
+
+Every such review is: `Network` (the chain), `Operation`, the screens above, `Nonce`. Amounts are
+shown in tokens (the integer divided by 1 000 000, without trailing zeros: `12500000` is `12.5`).
+Addresses are shown in full.
+
+**Anything else** (third-party apps, root methods without a readable view, or a known method
+with a missing, extra or wrongly typed argument): `Network`, `Service`, `Method`, `PAYMENT` (the
+attached `value`, in tokens, only if present), `Args (raw)` (the complete JSON text of `args`
+exactly as signed, split into parts titled `Args (raw) 1/3`, `2/3`... when longer than 240
+characters), `Nonce`. A readable view is never mixed with arguments it does not know.
+
+**Blind signing.** The Nano screen can only render printable ASCII. If `chain`, `service` or
+`method` is empty or holds anything else (non-ASCII text, or an escape sequence), or if `args`
+holds any non-ASCII character, the operation cannot be shown in full. Then:
+
+1. the review opens with the device's warning "Blind signing ahead / To accept risk, press both
+   buttons" (the next screen to the right is "Reject operation");
+2. the fields that can be shown are shown (`Network`, `Service`, `Method`, `PAYMENT`, `Nonce`);
+   those that cannot read `(cannot be displayed)`;
+3. `SHA-256` shows the hex SHA-256 of the whole message, to be compared with the one computed by
+   the host;
+4. "Sign operation" as usual.
+
+After the review the device shows "Transaction signed" or "Transaction rejected" for about three
+seconds. A command received during that time (or while a review is waiting for the user) is
+answered `0x6901` and is not executed: retry it (the reference library does).
+
+## Status words
+
+| SW | Meaning |
+| --- | --- |
+| `0x9000` | Success. |
+| `0x6700` | Wrong length: GET_ADDRESS data is not 4 bytes; first SIGN chunk shorter than 4 bytes; message longer than 16384 bytes. |
+| `0x6901` | Busy: a screen is waiting for the user or a result is being displayed. Sent by the SDK; nothing was executed. Retry. |
+| `0x6985` | Rejected by the user on the device (address verification or signature). Nothing is returned. |
+| `0x6A80` | Invalid data: account number with the top bit set; message that is not canonical JSON, is not a webchain operation, or whose `from` is not the signing account. |
+| `0x6A86` | Unsupported P1/P2 for this instruction. |
+| `0x6D00` | Unknown instruction. |
+| `0x6E00` | Unknown class (sent by the SDK). |
+| `0x6F00` | Internal or communication error. |
+| `0xB007` | SIGN continuation chunk while no message is in progress. |
+| `0xB008` | The secure element failed to derive the key, hash or sign. |
+
+Other values can come from the device's operating system rather than from the app, for instance
+`0x5515` (device locked) or, when no app is open, the dashboard's own answers.
+
+## Example
+
+Account 0, operation `{"args":{},"chain":"c","from":"w<64 hex>","method":"withdraw","nonce":1,"service":"root"}`
+(short enough for one chunk):
+
+    -> E0 03 00 00 <Lc> 00000000 7B2261726773223A7B7D2C22636861696E223A2263222C...
+    <- (user approves) <64-byte signature> 9000
