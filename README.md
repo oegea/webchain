@@ -50,14 +50,43 @@ webchain start                                    # http://localhost:8080
 `init` creates a `.webchain/` directory with the genesis, the node's key and the founder wallet. Keep that
 directory safe: it holds private keys.
 
-To use the founder wallet from the web interface:
-
-```sh
-webchain wallet export founder     # prints the private key; add the wallet in the web with it
-```
-
 Open `http://localhost:8080`. From there you can create wallets, send tokens, publish apps, rent names and
 domains, stake, and propose and vote on changes.
+
+### The wallets `init` and `join` create, and how to use them from the web
+
+Two kinds of wallet are created for you as plain files inside the node's directory:
+
+| Wallet | Created by | File | What it is for |
+| --- | --- | --- | --- |
+| **Founder** | `init` (once per network) | `.webchain/wallets/founder.json` | Owns every token at birth: the free supply and the initial stake. Whoever holds it governs the network at the start. |
+| **Node** | `init` and every `join` | `<dir>/node.json` | The node's identity: it signs blocks. People stake *on* this address. It needs a small balance for its own fees. |
+
+To manage either of them from the web interface, export its private key and add it in the web as an existing
+wallet (**Wallets → Add with a private key**):
+
+```sh
+webchain wallet export founder               # the founder wallet
+webchain wallet export node                  # this node's wallet
+webchain wallet export node --dir .node2     # another node's wallet
+webchain wallet list                         # every wallet in this directory, with balance and stake
+```
+
+Precautions:
+
+- **Whoever has a private key controls that wallet. There is no recovery and no way to change the key.** The
+  export prints it on screen: do it on a machine you trust, and clear the terminal afterwards.
+- **Treat the founder key as the keys to the whole network.** At the start it controls more than 2/3 of the stake:
+  it can change any rule on its own. Keep an offline copy in at least two places. Do not leave it on a server:
+  once the network is running, the node does not need it — move `wallets/founder.json` off the machine.
+- **The web encrypts wallets in the browser** with the password you choose and lets you export an encrypted backup.
+  Use a long password; the backup is only as strong as it is.
+- **A node's key must stay on its server** (the node signs with it), so protect the server. If that key leaks,
+  someone can sign blocks in the node's name and get its stakers penalised. Never run two nodes with the same
+  `node.json`: signing two different blocks at the same height is exactly what gets penalised.
+- **Use separate wallets for separate jobs**: day-to-day spending from an ordinary wallet, not from the founder one.
+- **Back up each node's directory** (`node.json`, `votes.log`), but never restore an *old* `votes.log` on a running
+  validator: it could sign again something it already signed.
 
 ### 2. Add more nodes
 
@@ -119,23 +148,71 @@ What matters is **how much is staked and by whom**, not how many tokens exist:
 | More than 2/3 | Deciding: parameters, upgrades, who validates. |
 | 80 % | Erasing content, urgent protocol upgrades. |
 
-Recommendations for distributing tokens:
+### A way to distribute them
 
-- **Start with a majority and give it away deliberately.** With the defaults, the founder keeps the deciding
-  majority until more than half of the initial stake has been handed over. Decide when you want to cross each
-  threshold; do not cross it by accident.
-- **Never give a single party enough to reach 1/3** unless you mean to give them a veto.
-- **Fund validators with conditions.** When sending tokens you can attach one restriction: *non-transferable until
-  a date*, or *must stay staked until a date* (the recipient has to accept it). Use "must stay staked" for new
-  validators: the tokens secure the network instead of being sold or idle. The stake remains theirs and they can
-  move it between nodes.
-- **Give publishers small free amounts.** Publishing a hundred 10 MB apps costs about 1,000 tokens, and one
-  operation about 0.0005.
-- **Give every node a small balance** (a hundred tokens is plenty) for its own fees.
-- **Spread validators across machines and providers.** If all of them lose power at the same instant, a node can
-  end up on a fork and need manual repair (see [PENDIENTES.md](PENDIENTES.md)).
-- **Start small.** The first version supports up to 50 nodes and 100 stakers per node. Those limits can be lifted
-  later by a protocol upgrade, without recreating the network.
+There is no right answer, but there are ways to do it badly. A proposal, to adapt:
+
+**Principles**
+
+- **Hand out stake to people, not to wallets.** Give 5–10 % each to people you trust who commit to validating
+  with reliable, well-connected nodes. One person can hold 10–20 % if they have a leading role in the project.
+- **Know which threshold you are crossing.** With the defaults the founder holds 100 % of the stake at birth.
+  Below 2/3 you can no longer decide alone; below 1/2 you cannot call an emergency halt alone; below 1/3 you
+  cannot even block. Decide *when* it is the right moment to lose each of those, and do not cross them by accident.
+- **Make sure the others can actually act.** A network where one wallet holds 95 % is not shared governance. Check
+  that, together, the people you chose could approve or block something without you.
+- **Do it gradually, never all at once.** If you agree 10 % with someone serious, do not transfer 10 % on day one.
+  Send part now and part later, and make each part unlock over time (below).
+- **Keep a locked reserve** for the future: people who will join later, things you cannot foresee.
+- **Give small free amounts** to those who only publish apps. A hundred 10 MB apps cost about 1,000 tokens.
+
+**The tool: transfers with a restriction.** When you send tokens (web: *Send → Apply restrictions*; CLI:
+`webchain grant`) you can attach **one** restriction per transfer, and the recipient has to accept it:
+
+- *Non-transferable until a date*: they hold it and can stake it, but cannot send or spend it.
+- *Must stay staked until a date*: it is born staked on the node you choose, counts for validating and voting
+  from the first moment, earns yield, and cannot be withdrawn. The owner can move it to another node.
+
+One restriction per transfer, from 100 tokens, up to 10 years. To release an amount **in tranches**, send several
+transfers with different dates:
+
+```sh
+# 5,000,000 for a validator, released over four years, staked on their own node
+webchain grant <their-wallet> 1250000 --days 365  --stake --on <their-node>
+webchain grant <their-wallet> 1250000 --days 730  --stake --on <their-node>
+webchain grant <their-wallet> 1250000 --days 1095 --stake --on <their-node>
+webchain grant <their-wallet> 1250000 --days 1460 --stake --on <their-node>
+```
+
+Until they accept, you can withdraw the offer (`webchain grant-cancel <their-wallet>`). Once accepted it cannot be
+revoked: that is the point.
+
+**An example with the default 100 million**
+
+| Share | Tokens | Who | How |
+| --- | --- | --- | --- |
+| 60 % | 60,000,000 | Founder, staked on the first node | Already there at birth. It is the starting majority. |
+| 20 % | 20,000,000 | Four trusted validators, 5 % each | *Must stay staked* on their own nodes. Half now in yearly tranches over 2–4 years; the other half later, once they have proved reliable. |
+| 10 % | 10,000,000 | Reserve for the future | Sent to a separate wallet of your own as *non-transferable* for a few years, so nobody — you included — can spend it early. |
+| 5 % | 5,000,000 | A key contributor, or future validators | Same pattern as the validators, when the moment comes. |
+| 3 % | 3,000,000 | Publishers and community | Small free amounts, as needed. |
+| 2 % | 2,000,000 | Operations | Fees, node balances, names and domains. |
+
+What that does to control, once the 20 % is staked: total stake is 80 million, the founder holds 75 % of it (still
+decides alone) and the four validators 25 % together (no veto yet). If you later stake the key contributor's 5 %
+and the reserve, or hand over part of your own 60 %, you drop below 2/3: from then on, changes need someone else's
+vote. That is the moment to choose on purpose.
+
+To reduce your own share later, withdraw part of your stake (it waits the unstaking period, 7 days by default) and
+grant it the same way.
+
+**Also**
+
+- Give every node a small balance (a hundred tokens is plenty) for its own fees.
+- Spread validators across machines and providers. If all of them lose power at the same instant, a node can end
+  up on a fork and need a restart to repair itself (see [PENDIENTES.md](PENDIENTES.md)).
+- Start small. The first version supports up to 50 nodes and 100 stakers per node; lifting those limits is the
+  first goal of the next major version, by protocol upgrade, without recreating the network.
 
 The reasoning behind the defaults is in [docs/adr/0034](docs/adr/0034-valores-de-fabrica.md).
 
