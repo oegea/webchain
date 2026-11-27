@@ -282,3 +282,19 @@ console.log('\n▸ Reparar un nodo que se quedó solo en una rama');
   ok('solo el último bloque, con 2/3 de firmas y continuación firmada; nunca por debajo de una reparación anterior');
 }
 
+console.log('\n▸ Claves cifradas en disco');
+{
+  const { seal, unseal, isSealed } = await import('../src/keystore.js');
+  const { newWallet } = await import('../src/crypto.js');
+  const w = newWallet();
+  const stored = seal(w, 'una contraseña larga');
+  assert.deepEqual([isSealed(stored), stored.address, 'secret' in stored, JSON.stringify(stored).includes(w.secret)], [true, w.address, false, false], 'en disco queda la dirección; la clave, no');
+  assert.deepEqual(unseal(stored, 'una contraseña larga'), w);
+  assert.throws(() => unseal(stored, 'otra contraseña'), /bad_password/);
+  assert.throws(() => unseal({ ...stored, address: newWallet().address }, 'una contraseña larga'), /bad_password/, 'no se puede cambiar la dirección de un fichero cifrado');
+  assert.throws(() => unseal({ ...stored, sealed: { ...stored.sealed, data: stored.sealed.data.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')) } }, 'una contraseña larga'), /bad_password/, 'ni alterar su contenido');
+  assert.notEqual(seal(w, 'una contraseña larga').sealed.data, stored.sealed.data, 'cada cifrado usa su propia sal');
+  assert.deepEqual(unseal(w, 'da igual'), w, 'una clave anterior, aún en claro, se sigue leyendo');
+  ok('la clave de una wallet se guarda cifrada con contraseña; la dirección queda ligada a ella');
+}
+

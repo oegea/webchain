@@ -115,7 +115,7 @@ async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024)
   return parseJson(buf.toString('utf8'));
 }
 
-export async function startNode({ dir, log = console.log }) {
+export async function startNode({ dir, log = console.log, wallet: opened }) {
   // Un solo proceso por directorio de nodo: dos a la vez compartirían la identidad del validador y podrían firmar
   // dos bloques distintos en la misma altura.
   const lockFile = path.join(dir, 'lock');
@@ -132,7 +132,9 @@ export async function startNode({ dir, log = console.log }) {
   process.on('exit', () => { try { if (Number(fs.readFileSync(lockFile, 'utf8')) === process.pid) fs.unlinkSync(lockFile); } catch { /* ya no está */ } });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
   const config = readJson(path.join(dir, 'config.json'));
-  const wallet = readJson(path.join(dir, 'node.json'));
+  // La clave del nodo llega ya abierta desde quien arranca (la CLI pide la contraseña); en disco está cifrada.
+  const wallet = opened ?? readJson(path.join(dir, 'node.json'));
+  if (!wallet.secret) throw new Error('la clave de este nodo está cifrada: arráncalo con «webchain start», que pide la contraseña');
   const kernel = new Kernel(readJson(path.join(dir, 'genesis.json')));
   const myUrl = config.url.replace(/\/$/, '');
   const peers = new Set((config.peers ?? []).map((p) => p.replace(/\/$/, '')).filter((p) => p !== myUrl));

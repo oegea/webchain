@@ -1960,4 +1960,13 @@ export default {
   'sign.refused.text': '有应用请求你签署网络本身的操作（发送代币、质押、名称或投票）。应用不能提出这种请求：这些操作只能在网络自己的网站上进行。没有签署任何内容，也没有扣费。如果应用想向你收费，它必须请求向它自己的服务付款。',
   'sign.name_by': '这个名称是发布应用的人起的。真正标识它的是上面的代码。',
   'cli.store_created': '数据存储已创建：{store}',
+  'cli.pw.new': '为此目录中的密钥选择一个密码（至少 8 个字符）：',
+  'cli.pw.repeat': '再输入一次：',
+  'cli.pw.ask': '此目录中密钥的密码：',
+  'cli.pw.mismatch': '两次输入的密码不一致',
+  'cli.pw.short': '密码至少需要 8 个字符',
+  'cli.pw.wrong': '这不是此目录中密钥的密码',
+  'cli.pw.needed': '需要密钥的密码。请在提示时输入，或通过变量 WEBCHAIN_PASSWORD 或 --password-file <文件> 传入（用于无人值守启动）',
+  'cli.pw.changed': '完成：此目录中的 {n} 个密钥已用新密码加密。没有密码将无法恢复。',
+  'cli.pw.plain': '警告：此密钥以未加密形式保存在磁盘上。请使用“webchain password”设置密码。',
 };

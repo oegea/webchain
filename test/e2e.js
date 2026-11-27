@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { openWalletFile } from '../src/keystore.js';
+process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba'; // las claves en disco van cifradas: la heredan todos los nodos que se lanzan
 // Prueba de extremo a extremo: levanta una red local de varios nodos y recorre todo el sistema.
 //   npm test
 import assert from 'node:assert/strict';
@@ -377,7 +379,7 @@ async function main() {
   step('Publicación automática: una versión nueva firmada con la clave de una variable de entorno');
   // Lo que hace un sistema de integración continua: sin ficheros de wallet, solo WEBCHAIN_KEY, --node y --update.
   const ciDir = path.join(TMP, 'ci-vacio');
-  const ciKey = JSON.parse(fs.readFileSync(path.join(A.dir, 'wallets', 'founder.json'), 'utf8')).secret;
+  const ciKey = openWalletFile(path.join(A.dir, 'wallets', 'founder.json'), process.env.WEBCHAIN_PASSWORD).secret;
   const ci = (key, ...args) => execFileSync('node', [BIN, '--dir', ciDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WEBCHAIN_KEY: key } });
   const v0 = (await wc.connect(A.url).get('svc:' + svc, 'root')).version;
   ci(ciKey, 'deploy', EXAMPLE, '--update', svc, '--node', C.url);

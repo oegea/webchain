@@ -72,6 +72,21 @@ webchain wallet export node --dir .node2     # another node's wallet
 webchain wallet list                         # every wallet in this directory, with balance and stake
 ```
 
+**Keys are encrypted on disk.** The first time you create a network, join one or create a wallet, the CLI asks for
+a password and encrypts every private key in that directory with it (`node.json` and everything in `wallets/`).
+Only the address stays readable. The password is asked again whenever a key is needed: to sign an operation, to
+export a key, and to **start the node**, which keeps its key in memory only while it runs.
+
+```sh
+webchain password        # set a password on keys created by an older version, or change the current one
+```
+
+To start a node unattended (under a supervisor), give it the password with the `WEBCHAIN_PASSWORD` environment
+variable or with `--password-file <file>`. Be aware of what that means: the keys are then exactly as safe as the
+place where that password is kept. Prefer your supervisor's secret store over a file next to the keys.
+
+There is no way to recover a forgotten password. Keep the exported private keys, or the password, somewhere safe.
+
 Precautions:
 
 - **Whoever has a private key controls that wallet. There is no recovery and no way to change the key.** The

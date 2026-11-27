@@ -7,6 +7,8 @@ import { K, RE, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { walletFromSecret } from '../src/client.js';
 import { zipDir } from '../src/blobs.js';
+import { seal, unseal, isSealed } from '../src/keystore.js';
+import readline from 'node:readline';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 
 const argv = process.argv.slice(2);
@@ -28,8 +30,51 @@ const keep = (f, make) => (fs.existsSync(f) ? readJson(f) : make()); // reutiliz
 const hasNode = () => fs.existsSync(file('genesis.json'));
 const nodeUrl = () => (typeof flags.node === 'string' ? flags.node : hasNode() ? readJson(file('config.json')).url : 'http://localhost:8080').replace(/\/$/, '');
 const need = (v, what) => v ?? die(t('cli.need', { what: t('cli.what.' + what) }));
-const loadWallet = (alias) => (alias === 'node' && fs.existsSync(file('node.json')) ? readJson(file('node.json')) : fs.existsSync(file('wallets', alias + '.json')) ? readJson(file('wallets', alias + '.json')) : die(t('cli.no_wallet', { alias })));
-const toAddress = (s) => (RE.wallet.test(s) ? s : s === 'node' ? readJson(file('node.json')).address : loadWallet(s).address);
+// ── Claves en disco, cifradas con la contraseña de este directorio (src/keystore.js) ──
+// La contraseña llega, por este orden: de un fichero (--password-file), de la variable WEBCHAIN_PASSWORD, o
+// preguntándola en el terminal. Las dos primeras son para arrancar un nodo sin nadie delante; entonces la seguridad
+// es la de donde se guarde esa contraseña.
+const ask = (text) => new Promise((resolve) => {
+  if (!process.stdin.isTTY) return resolve(null);
+  const rl = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
+  process.stderr.write(text + ' ');
+  rl._writeToOutput = () => {}; // lo que se escribe no se muestra
+  rl.question('', (answer) => { rl.close(); process.stderr.write('\n'); resolve(answer); });
+});
+const given = () => (typeof flags['password-file'] === 'string' ? fs.readFileSync(flags['password-file'], 'utf8').replace(/\r?\n$/, '') : process.env.WEBCHAIN_PASSWORD);
+let cachedPassword = null;
+const walletFiles = () => [file('node.json'), ...(fs.existsSync(file('wallets')) ? fs.readdirSync(file('wallets')).filter((x) => x.endsWith('.json')).map((x) => file('wallets', x)) : [])].filter((f) => fs.existsSync(f));
+// La contraseña con la que ya están cifradas las claves de este directorio (comprobada contra una de ellas).
+async function password() {
+  if (cachedPassword !== null) return cachedPassword;
+  const pw = given() ?? await ask(t('cli.pw.ask'));
+  if (pw == null) die(t('cli.pw.needed'));
+  const sample = walletFiles().map(readJson).find(isSealed);
+  if (sample) try { unseal(sample, pw); } catch { die(t('cli.pw.wrong')); }
+  return (cachedPassword = pw);
+}
+// La contraseña para cifrar: la de siempre si ya hay claves cifradas; si no, se elige ahora (dos veces).
+async function passwordToSeal() {
+  if (cachedPassword !== null) return cachedPassword;
+  if (walletFiles().map(readJson).some(isSealed)) return password();
+  let pw = given();
+  if (pw == null) {
+    pw = await ask(t('cli.pw.new'));
+    if (pw == null) die(t('cli.pw.needed'));
+    if (pw !== await ask(t('cli.pw.repeat'))) die(t('cli.pw.mismatch'));
+  }
+  if (pw.length < 8) die(t('cli.pw.short'));
+  return (cachedPassword = pw);
+}
+const storedWallet = (alias) => (alias === 'node' && fs.existsSync(file('node.json')) ? readJson(file('node.json')) : fs.existsSync(file('wallets', alias + '.json')) ? readJson(file('wallets', alias + '.json')) : die(t('cli.no_wallet', { alias })));
+// Abre una wallet para firmar con ella o para enseñar su clave: pide la contraseña si está cifrada.
+async function loadWallet(alias) {
+  const stored = storedWallet(alias);
+  if (!isSealed(stored)) { console.error(t('cli.pw.plain')); return stored; }
+  return unseal(stored, await password());
+}
+const saveWallet = async (f, w) => saveJson(f, isSealed(w) ? w : seal(w, await passwordToSeal()));
+const toAddress = (s) => (RE.wallet.test(s) ? s : s === 'node' ? readJson(file('node.json')).address : storedWallet(s).address); // la dirección no está cifrada
 const int = (s, what) => { const n = Number(s); if (!Number.isSafeInteger(n) || n <= 0) die(t('cli.bad_value', { what: t('cli.what.' + what), value: s })); return n; };
 // Los importes se escriben en tokens (hasta 6 decimales) y viajan en unidades mínimas.
 const units = (s) => {
@@ -67,7 +112,7 @@ async function status() {
 /** Firma con una wallet local, envía y espera a que la red confirme. Sale con error si la red lo rechaza. */
 async function send(service, method, callArgs, blob) {
   // En automatizaciones (CI) la clave llega por la variable WEBCHAIN_KEY, sin ficheros en disco.
-  const wallet = process.env.WEBCHAIN_KEY && !flags.from ? await walletFromSecret(process.env.WEBCHAIN_KEY).catch(() => die(t('cli.bad_key'))) : loadWallet(flags.from ?? 'founder');
+  const wallet = process.env.WEBCHAIN_KEY && !flags.from ? await walletFromSecret(process.env.WEBCHAIN_KEY).catch(() => die(t('cli.bad_key'))) : await loadWallet(flags.from ?? 'founder');
   const { chain } = await status();
   const { next } = await api('account/' + wallet.address);
   const out = await api('tx', { tx: signTx(chain, { service, method, args: callArgs, nonce: next, blob }, wallet) });
@@ -96,8 +141,8 @@ if (!cmd || flags.help) {
   if (symbolFlag && !/^[A-Z0-9]{2,8}$/.test(symbolFlag)) die(t('err.bad_token'));
   const SUPPLY = String(flags.supply ?? '100000000'), STAKE = String(flags.stake ?? '60000000');
   if (units(SUPPLY) <= units(STAKE)) die(t('cli.bad_value', { what: '--supply', value: SUPPLY }));
-  saveJson(file('node.json'), node);
-  saveJson(file('wallets', 'founder.json'), founder);
+  await saveWallet(file('node.json'), node);
+  await saveWallet(file('wallets', 'founder.json'), founder);
   saveJson(file('config.json'), { ...config(), peers: [] });
   saveJson(file('genesis.json'), {
     chain: 'webchain-' + crypto.randomBytes(3).toString('hex'), time: Date.now(), founder: founder.address,
@@ -119,7 +164,7 @@ if (!cmd || flags.help) {
   let genesis;
   try { genesis = await (await fetch(`${peer}/_/p2p/genesis`)).json(); } catch { die(t('cli.no_genesis', { peer })); }
   const node = keep(file('node.json'), newWallet);
-  saveJson(file('node.json'), node);
+  await saveWallet(file('node.json'), node);
   saveJson(file('genesis.json'), genesis);
   saveJson(file('config.json'), { ...config(), peers: [peer] });
   say('cli.join_ready', { chain: genesis.chain });
@@ -132,7 +177,8 @@ if (!cmd || flags.help) {
   // Un fichero del nodo dañado (libro, configuración, registro de firmas) no arranca: se dice cuál y por qué.
   // Si el nodo no puede guardar lo que firma o lo que decide (disco lleno, sin permiso), se detiene: es lo seguro.
   process.on('uncaughtException', (e) => { if (process.env.WEBCHAIN_DEBUG) throw e; console.error(`NODO DETENIDO: ${e.message}`); process.exit(1); });
-  try { await startNode({ dir }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
+  const nodeWallet = await loadWallet('node'); // la clave del nodo se abre aquí y solo vive en memoria
+  try { await startNode({ dir, wallet: nodeWallet }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
 } else if (cmd === 'statement') {
   // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.
   if (!hasNode()) die(t('cli.https.no_node'));
@@ -202,8 +248,25 @@ http:// {
   if (!/^[a-z0-9_-]+$/i.test(alias)) die(t('cli.bad_value', { what: t('cli.what.alias'), value: alias }));
   if (fs.existsSync(file('wallets', alias + '.json'))) die(t('cli.wallet_exists', { alias }));
   const w = newWallet();
-  saveJson(file('wallets', alias + '.json'), w);
+  await saveWallet(file('wallets', alias + '.json'), w);
   console.log(`${alias}: ${w.address}`);
+} else if (cmd === 'password') {
+  // Pone contraseña a las claves de este directorio que aún estén en claro, o la cambia si ya la tienen.
+  const files = walletFiles();
+  if (!files.length) die(t('cli.not_here'));
+  const stored = files.map(readJson);
+  const current = stored.some(isSealed) ? await password() : null;
+  const open = stored.map((w) => unseal(w, current));
+  cachedPassword = null;
+  let next = process.env.WEBCHAIN_NEW_PASSWORD;
+  if (next == null) {
+    next = await ask(t('cli.pw.new'));
+    if (next == null) die(t('cli.pw.needed'));
+    if (next !== await ask(t('cli.pw.repeat'))) die(t('cli.pw.mismatch'));
+  }
+  if (next.length < 8) die(t('cli.pw.short'));
+  files.forEach((f, i) => saveJson(f, seal(open[i], next)));
+  say('cli.pw.changed', { n: files.length });
 } else if (cmd === 'wallet' && sub === 'list') {
   await status();
   for (const f of fs.existsSync(file('wallets')) ? fs.readdirSync(file('wallets')).filter((x) => x.endsWith('.json')) : []) {
@@ -212,7 +275,7 @@ http:// {
     console.log(`${f.replace(/\.json$/, '').padEnd(12)} ${w.address}  ${cred(a.balance)}${a.staked ? `  · stake ${cred(a.staked)}` : ''}`);
   }
 } else if (cmd === 'wallet' && sub === 'export') {
-  const w = loadWallet(need(rest[0], 'alias'));
+  const w = await loadWallet(need(rest[0], 'alias'));
   say('cli.address', { address: w.address });
   say('cli.secret', { secret: w.secret });
   say('cli.secret_warn');
@@ -276,7 +339,7 @@ http:// {
   const { receipt } = await send('root', 'domain_check', { domain: need(rest[0], 'domain'), ...(typeof flags.wallet === 'string' ? { wallet: toAddress(flags.wallet) } : {}) });
   say('cli.domain_check', { domain: rest[0], need: receipt.result.need, fee: cred(receipt.result.fee) });
 } else if (cmd === 'domain' && sub === 'rent') {
-  const founderOrFrom = loadWallet(flags.from ?? 'founder');
+  const founderOrFrom = storedWallet(flags.from ?? 'founder'); // solo hace falta su dirección
   const { receipt } = await send('root', 'domain_rent', { domain: need(rest[0], 'domain').toLowerCase(), days: flags.days ? int(flags.days, 'days') : 30, auto: !!flags.auto, ...(typeof flags.target === 'string' ? { target: flags.target } : {}) });
   console.log(t('cli.rented', { name: receipt.result.domain, date: new Date(receipt.result.expires).toLocaleDateString(locale()), cost: cred(receipt.result.cost) }) + (receipt.result.auto ? t('cli.auto') : ''));
   say('cli.domain_dns', { record: `_webchain.${receipt.result.domain}`, value: `webchain=${founderOrFrom.address}`, node: new URL(nodeUrl()).host });

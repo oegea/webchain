@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { openWalletFile } from '../src/keystore.js';
+process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba';
 import * as wc from '../src/client.js';
 
 const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
@@ -54,7 +56,7 @@ try {
   const s = await same();
   console.log(`\n▸ Capacidad · ${s.validators.length} validadores en una sola máquina (${os.cpus().length} núcleos, ${os.cpus()[0].model.trim()})`);
 
-  const founder = JSON.parse(fs.readFileSync(path.join(A.dir, 'wallets', 'founder.json'), 'utf8'));
+  const founder = openWalletFile(path.join(A.dir, 'wallets', 'founder.json'), process.env.WEBCHAIN_PASSWORD);
   const node = wc.connect(A.url);
   const users = await Promise.all(Array.from({ length: N }, () => wc.newWallet()));
   // Reparto inicial, doblando: en cada ronda, cada wallet con saldo envía una sola operación a una nueva.

@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openWalletFile } from '../src/keystore.js';
+process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba'; // las claves en disco van cifradas
 
 const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const BIN = path.join(REPO, 'bin', 'webchain.js');
@@ -66,7 +68,7 @@ const api = (p) => fetch(`http://localhost:${PORT + 2}/_/api/${p}`).then((r) => 
 // Espera a que el otro nodo vea lo que se acaba de hacer.
 const eventually = async (check, what) => { for (let i = 0; i < 80; i++) { if (await check().catch(() => false)) return; await sleep(150); } throw new Error('timeout (otro nodo): ' + what); };
 try {
-  const root = JSON.parse(fs.readFileSync(`${S}/ui/a/wallets/founder.json`));
+  const root = openWalletFile(`${S}/ui/a/wallets/founder.json`, process.env.WEBCHAIN_PASSWORD);
   const p = await attach((u) => u.startsWith('about:blank'));
   await p.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: `${S}/dl` });
   // Entra con otra wallet de la bóveda (pide la contraseña maestra).

@@ -9,6 +9,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Kernel, voteBody } from '../src/kernel.js';
 import { sign, signTx } from '../src/crypto.js';
+import { openWalletFile } from '../src/keystore.js';
+process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba';
 
 const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'webchain-repair-'));
@@ -55,7 +57,7 @@ try {
     k.commit(block, k.validate(block, { checkTime: false, fx }), commit);
   }
   assert.equal(k.height, common.height);
-  const founder = readJson(path.join(A.dir, 'wallets', 'founder.json')), validator = readJson(path.join(A.dir, 'node.json'));
+  const founder = openWalletFile(path.join(A.dir, 'wallets', 'founder.json'), process.env.WEBCHAIN_PASSWORD), validator = openWalletFile(path.join(A.dir, 'node.json'), process.env.WEBCHAIN_PASSWORD);
   const tx = signTx(k.chain, { service: 'root', method: 'transfer', args: { to: other, amount: 777 }, nonce: k.nonce(founder.address) + 1 }, founder);
   const { block: X, exec } = k.build([tx], validator.address, Date.now());
   assert.equal(exec.receipts.length, 1);
