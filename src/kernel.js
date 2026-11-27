@@ -316,7 +316,7 @@ export class Kernel {
     return verify(voteBody(this.chain, a), a.sig, a.from) && verify(voteBody(this.chain, b), b.sig, b.from);
   }
 
-  #checkBlob(tx, spec, p) {
+  #checkBlob(tx, spec, p, staged) {
     const { codeHash, size } = spec;
     if (typeof tx.blob !== 'string') return 'blob_missing';
     if (!RE.hash.test(codeHash) || !Number.isSafeInteger(size)) return 'blob_mismatch';
@@ -324,8 +324,23 @@ export class Kernel {
     if (buf.length !== size || sha256(buf) !== codeHash) return 'blob_mismatch';
     if (size > p.maxZipKb * 1024) return 'blob_too_big';
     if (this.blobs.has(codeHash)) return null;
-    try { this.blobs.set(codeHash, parseBlob(buf)); } catch (e) { return /^[a-z_]+$/.test(e.message) ? e.message : 'bad_zip'; }
+    // El zip se abre para comprobarlo, pero NO se guarda todavía: solo si la operación que lo trae sale bien (ver
+    // #execute). Antes se guardaba aquí, y una operación que fallaba dejaba su zip en la memoria de cada nodo.
+    try { staged.set(codeHash, parseBlob(buf)); } catch (e) { return /^[a-z_]+$/.test(e.message) ? e.message : 'bad_zip'; }
     return null;
+  }
+  /** Lo que cuesta guardar en el libro el zip que trae una operación (0 si no trae). */
+  blobCost(tx, p = this.params()) {
+    const spec = typeof tx.blob === 'string' ? this.#blobSpec(tx) : null;
+    return spec && Number.isSafeInteger(spec.size) && spec.size > 0 ? Math.ceil(spec.size / 1024) * p.storagePerKb : 0;
+  }
+  /** ¿Puede esta operación llevar un zip, y es el que dice llevar? (para la cola del nodo; null si está bien) */
+  blobProblem(tx, p = this.params()) {
+    if (tx.blob === undefined) return null;
+    const spec = typeof tx.blob === 'string' ? this.#blobSpec(tx) : null;
+    if (!spec) return 'bad_tx';
+    const e = this.#checkBlob(tx, spec, p, new Map());
+    return e === 'blob_mismatch' || e === 'blob_too_big' ? e : null;
   }
 
   /**
@@ -443,11 +458,22 @@ export class Kernel {
         const maxFee = freeReport ? 0 : this.maxFee(p, tx.service, tx.method, protocol);
         if (bal(tx.from) < maxFee) throw invalid('cannot_pay_fee', { need: maxFee });
 
+        const spec = this.#blobSpec(tx);
+        // Un zip adjunto no va firmado por sí mismo: lo que se firma es su huella y su tamaño, dentro de los
+        // argumentos de las dos únicas operaciones que lo usan (publicar una app, proponer un root nuevo). Desde la
+        // versión 3, un adjunto en cualquier otra operación, o que no es el que la operación dice, la invalida: no
+        // entra en el bloque. (Antes entraba como operación fallida, con sus megas, pagando solo la comisión mínima.)
+        const staged = new Map();
+        let pre = spec ? this.#checkBlob(tx, spec, p, staged) : null;
+        if (protocol >= 3 && tx.blob !== undefined && (!spec || pre === 'blob_mismatch' || pre === 'blob_too_big')) throw invalid(spec ? pre : 'bad_tx');
+        // Y cada byte que entra en el libro lo paga quien lo firma, salga bien la operación o no: hay que poder
+        // pagar el alojamiento del zip además de la comisión.
+        const storage = protocol >= 3 ? this.blobCost(tx, p) : 0;
+        if (storage && bal(tx.from) < maxFee + storage) throw invalid('cannot_pay_fee', { need: maxFee + storage });
+
         // A partir de aquí la operación entra en el bloque y paga, tenga éxito o no.
         setJ(`k/nonce:${tx.from}`, nonce + 1);
         addBal(tx.from, -maxFee);
-        const spec = this.#blobSpec(tx);
-        let pre = spec ? this.#checkBlob(tx, spec, p) : null;
         // Pago adjunto: pasa de quien firma al saldo del servicio ANTES de ejecutar su lógica, que lo ve en
         // ctx.value. Si la lógica rechaza la operación, el pago no llega a hacerse.
         const isReport = tx.service === ROOT && tx.method === 'report';
@@ -504,7 +530,11 @@ export class Kernel {
         }
 
         // Comisión: una parte se destruye y el resto va a quien propone el bloque.
-        const fee = freeReport ? 0 : p.baseFee + r.gas * p.gasPrice;
+        if (r.ok) for (const [h, parsed] of staged) this.blobs.set(h, parsed); // el zip se conserva solo si su operación salió bien
+        // Publicar una app ya cobra su alojamiento dentro de las reglas. En los demás casos en que un zip queda en el
+        // libro (la operación falló, o era una propuesta de root nuevo) el alojamiento se cobra aquí, con la comisión.
+        const hosting = storage && !(r.ok && tx.method === 'deploy') ? Math.min(storage, bal(tx.from)) : 0;
+        const fee = freeReport ? 0 : p.baseFee + r.gas * p.gasPrice + hosting;
         const burned = Math.floor((fee * p.burnPct) / 100);
         addBal(tx.from, maxFee - fee);
         addBal(block.proposer, fee - burned);
@@ -553,7 +583,8 @@ export class Kernel {
     });
     if (resultsOf(this.results, fx) !== block.results) throw bad('el acta no coincide con el resultado firmado');
     // Los zips que sí siguen en el bloque se cargan igual que al ejecutarlo.
-    for (const tx of block.txs) {
+    for (const [i, tx] of block.txs.entries()) {
+      if (!fx.receipts[i]?.ok) continue; // el zip de una operación que falló no se conserva
       const spec = typeof tx.blob === 'string' && !tx.erased ? this.#blobSpec(tx) : null;
       if (!spec || this.blobs.has(spec.codeHash)) continue;
       const buf = Buffer.from(tx.blob, 'base64');

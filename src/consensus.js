@@ -49,6 +49,7 @@ export class Consensus {
     this.proposals = new Map(); // ronda → mensaje de propuesta
     this.ballots = new Map(); // "tipo:ronda" → Map(validador → voto)
     this.checked = new Map(); // hash → resultado de validar (o false)
+    this.timely = new Map(); // hash → ¿llegó con una hora razonable la primera vez que se propuso?
     this.mine = [];
     this.seen = false;
     this.#startRound(0);
@@ -191,13 +192,28 @@ export class Consensus {
     const hash = p.block.hash;
     if (!this.checked.has(hash)) {
       try {
-        this.checked.set(hash, this.kernel.validate(p.block, { budgetMs: K.SLOW_VOTE_MS, blockBudgetMs: K.SLOW_VOTE_BLOCK_MS }));
+        // La hora del bloque no se mira aquí: no es parte de si el bloque es correcto (ver #timely).
+        this.checked.set(hash, this.kernel.validate(p.block, { checkTime: false, budgetMs: K.SLOW_VOTE_MS, blockBudgetMs: K.SLOW_VOTE_BLOCK_MS }));
       } catch (e) {
         this.log(`propuesta rechazada (altura ${this.h}, ronda ${p.round}): ${e.message}`);
         this.checked.set(hash, false);
       }
     }
     return this.checked.get(hash);
+  }
+
+  // ¿Se puede votar esta propuesta por su hora? La hora de un bloque no puede estar en el futuro ni muy atrás, para
+  // que nadie feche un bloque a su conveniencia. Pero eso depende del reloj de quien mira, así que NO es una
+  // propiedad del bloque: se juzga una sola vez, cuando se propone por primera vez (validRound -1). Un bloque que se
+  // vuelve a proponer porque ya reunió 2/3 de los votos en una ronda anterior no se rechaza por viejo (alguien lo
+  // encontró puntual entonces), y uno que la red ya ha decidido se aplica siempre. Antes la hora formaba parte de
+  // «validar»: tras un corte de más de dos minutos a media votación, los nodos comprometidos con un bloque lo
+  // reproponían, los demás lo rechazaban por atrasado, y la red no volvía a avanzar.
+  #timely(p) {
+    if (p.validRound !== -1) return true;
+    const hash = p.block.hash;
+    if (!this.timely.has(hash)) { const now = Date.now(); this.timely.set(hash, p.block.time <= now + K.MAX_CLOCK_DRIFT && p.block.time >= now - K.MAX_BLOCK_AGE); }
+    return this.timely.get(hash);
   }
 
   check() {
@@ -245,7 +261,7 @@ export class Consensus {
       const vr = p.validRound;
       if (vr === -1) {
         this.step = 'prevote';
-        this.#vote('prevote', exec && (this.lockedRound === -1 || this.locked === hash) ? hash : null);
+        this.#vote('prevote', exec && this.#timely(p) && (this.lockedRound === -1 || this.locked === hash) ? hash : null);
       } else if (vr >= 0 && vr < r && q(this.#power('prevote', vr, hash))) {
         this.step = 'prevote';
         this.#vote('prevote', exec && (this.lockedRound <= vr || this.locked === hash) ? hash : null);

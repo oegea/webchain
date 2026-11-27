@@ -18,6 +18,10 @@ Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, roba
 | **Arrancar vuelve a ejecutar todo el libro** (del orden de minutos por cada 10.000 bloques). Sincronizar desde cero, igual. | Con una cadena larga. | Instantáneas de estado firmadas. |
 | **El contador de cómputo cuenta instrucciones, no tiempo.** Un bloque ya decidido no tiene cota exacta de tiempo; lo acota lo que aceptaron quienes lo votaron (4 s por bloque en sus máquinas). Quien paga comisiones puede llenar cada bloque con operaciones «al borde». | Máquinas muy lentas sincronizando; un validador malicioso (pierde su turno). | Un motor de apps que mida su propio trabajo (instrucciones ponderadas por tamaño de operandos). Es compilar un motor propio. |
 
+| **Apagón simultáneo de todos los validadores** justo al confirmar un bloque: al reiniciar olvidan con qué bloque estaban comprometidos, la mayoría puede decidir otro, y el nodo que guardó el primero queda separado (hay que borrarle el libro a mano). | Varios validadores en la misma máquina o el mismo centro de datos. | Dos piezas. Prevenir: registro en disco de todos los mensajes de consenso de la altura en curso (compromisos **y** los votos que los justifican; guardar solo el compromiso pararía la red tras el reinicio). Reparar: que un nodo que ve a la red avanzar por otra rama, con firmas de 2/3, retroceda al último bloque común y vuelva a sincronizar. |
+| **Un root nuevo que no compila** deja todas las operaciones del root fallando, incluidas proponer y votar su arreglo. Requiere que la mayoría lo apruebe por error. | Una actualización de reglas mal probada. | Que el núcleo cargue y pruebe la lógica nueva antes de aplicarla, y vuelva a la anterior si falla. |
+| **Una operación no fija la versión de la app** a la que va: la dueña puede cambiar el código en el mismo bloque. | Apps que cobran. | Que la operación pueda llevar la huella del código que espera. |
+
 Estos límites se pueden levantar más adelante sin rehacer la red: las reglas del núcleo cambian por **versión de
 protocolo** y las de la red por actualización del root, con migración de datos por bloques. Ya se hizo una vez
 (versión 3, ADR 0043).
@@ -32,6 +36,10 @@ protocolo** y las de la red por actualización del root, con migración de datos
 | Cupos por origen en `src/node.js` (`hits`, tope de operaciones inválidas, cupo de bytes entre nodos) | Limitan por dirección de origen. | Detrás de un proxy con `proxy: true`, alguien con acceso local al servidor puede hacer que se dejen de atender las operaciones de otro cliente. Arreglo: que el nodo escuche solo en local cuando hay proxy y tome la dirección real de forma verificable. |
 
 ## 3. Observaciones menores sin corregir
+
+- **Se pueden abrir muchas conexiones desde muchas direcciones distintas.** El límite por origen y el total acotan a un
+  atacante con pocas direcciones; con muchas, llena el total y deja fuera a clientes legítimos (el nodo sigue
+  validando). Es lo que resuelve un proxy o un cortafuegos delante.
 
 - **Cola frente a bloque en el cambio de versión.** `kernel.freeReport()` (lo que usa la cola del nodo) mira la hora
   actual; el bloque usa la suya. Solo podrían discrepar en el bloque exacto en que se pasa de la versión 2 a la 3, y
@@ -52,14 +60,14 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 ## 4. No probado todavía
 
-- El paso de la versión 2 a la 3 en red real con carga.
 - Máquinas de distinto tipo y sistema ejecutando el mismo libro (todo se ha probado en una sola máquina).
-- Un root nuevo que rompa el mantenimiento de la red (`_tick`).
+- Un root nuevo cuyo mantenimiento (`_tick`) entre en un bucle de funciones nativas (el root no corre en el hilo que se puede parar).
+- Una actualización del root a medias en red viva; retención del zip por un par.
+- Particiones 2+2, mensajes duplicados o reordenados.
 - Dos nodos mintiendo a la vez al verificar un dominio, en red de varios nodos.
 - Disco lleno de verdad; emisión real de certificados (ACME).
 - El botón «Cobrar» de la web no tiene prueba propia en navegador (la operación sí, en reglas y en red de 4 nodos).
 
-*(La ronda 12 de ataque tiene encargadas las tres primeras; se actualiza al terminar.)*
 
 ## 5. Aplazado por el freeze
 

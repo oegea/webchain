@@ -14,6 +14,7 @@ import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
 import { Book, BlobStore } from './book.js';
 import zlib from 'node:zlib';
+import { execSync } from 'node:child_process';
 
 const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
 const TYPES = {
@@ -371,8 +372,18 @@ export async function startNode({ dir, log = console.log }) {
     if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
-    if (!kernel.freeReport(tx) && kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0)) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
+    const blobCost = kernel.blobCost(tx);
+    if (!kernel.freeReport(tx) && kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0) + blobCost) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
+    // Un zip adjunto: solo en las operaciones que lo usan, tiene que ser el que la operación firma, y la cola —que
+    // vive en memoria— tiene tope de bytes además de tope de operaciones (uno en espera por wallet).
+    if (tx.blob !== undefined) {
+      let waiting = 0;
+      for (const t of pool.values()) if (t.blob) { if (t.from === tx.from) throw fail(429, 'too_many_pending'); waiting += t.blob.length; }
+      if (waiting + tx.blob.length > K.MAX_MEMPOOL_BLOB_BYTES) throw fail(503, 'queue_full');
+      const problem = kernel.blobProblem(tx);
+      if (problem) throw fail(400, problem);
+    }
     pool.set(hash, tx);
     return { hash, isNew: true };
   }
@@ -562,12 +573,28 @@ export async function startNode({ dir, log = console.log }) {
     }
   }
 
-  const votesFile = path.join(dir, 'votes.json');
+  const votesFile = path.join(dir, 'votes.json'); // formato anterior: un solo estado, reescrito cada vez
+  const votesLog = path.join(dir, 'votes.log');
+  function loadVotes() {
+    const unreadable = (f, why) => new Error(`no se puede leer ${f} (el registro de lo que este nodo ha firmado): ${why}. No lo borres sin saber hasta qué altura firmó este nodo.`);
+    if (fs.existsSync(votesLog)) {
+      const lines = fs.readFileSync(votesLog, 'utf8').split('\n').filter(Boolean);
+      for (let i = lines.length - 1; i >= 0; i--) { try { return JSON.parse(lines[i]); } catch { /* una última línea a medias: vale la anterior */ } }
+      if (lines.length) throw unreadable(votesLog, 'ninguna línea legible');
+    }
+    if (!fs.existsSync(votesFile)) return null;
+    try { return readJson(votesFile); } catch (e) { throw unreadable(votesFile, e.message); }
+  }
+  // Al arrancar se deja solo el último estado, y el fichero queda abierto para el resto de la vida del proceso.
+  { const last = loadVotes(); writeAtomic(votesLog, last ? JSON.stringify(last) + '\n' : ''); }
+  const votesFd = fs.openSync(votesLog, 'a');
   const votes = new VoteLog(
     // Lo que este nodo ya ha firmado. Si el fichero existe y no se puede leer, el nodo NO arranca: empezar de cero
     // sería arriesgarse a firmar dos bloques distintos en la misma altura, que se penaliza.
-    () => { if (!fs.existsSync(votesFile)) return null; try { return readJson(votesFile); } catch (e) { throw new Error(`no se puede leer ${votesFile} (el registro de lo que este nodo ha firmado): ${e.message}. No lo borres sin saber hasta qué altura firmó este nodo.`); } },
-    (state) => writeAtomic(votesFile, JSON.stringify(state)),
+    loadVotes,
+    // Se añade una línea a un fichero que ya está abierto y se asegura en disco: firmar no puede depender de que
+    // quede un descriptor libre (ver Book.append). Lo vigente es la última línea completa.
+    (state) => { fs.writeSync(votesFd, JSON.stringify(state) + '\n'); fs.fsyncSync(votesFd); },
   );
   consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
 
@@ -1036,12 +1063,36 @@ export async function startNode({ dir, log = console.log }) {
       json(res, e.status ?? (e instanceof SyntaxError || e instanceof URIError ? 400 : 500), { error: e.code ?? (e instanceof SyntaxError || e instanceof URIError ? 'bad_json' : 'internal'), ...(e.detail ? { detail: e.detail } : {}), ...(e.code ? {} : { message: e.message }) });
     });
   };
-  const server = http.createServer(onRequest);
+  // Conexiones: quien no ha enviado nada todavía no ha pasado por ningún cupo, así que el límite tiene que estar en
+  // la propia entrada. Un nodo no acepta más conexiones que las que su sistema le deja atender con holgura (la
+  // mitad de los descriptores que tiene), ni muchas de un mismo origen, y cierra las que no dicen nada. Sin esto,
+  // abrir conexiones vacías bastaba para dejar al nodo sin descriptores y pararlo.
+  const fdLimit = (() => { try { const n = Number(execSync('ulimit -n', { shell: '/bin/sh', stdio: ['ignore', 'pipe', 'ignore'] }).toString()); return Number.isFinite(n) && n > 0 ? n : 1024; } catch { return 256; } })();
+  const maxConnections = config.maxConnections ?? Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2));
+  const perOrigin = Math.max(8, Math.floor(maxConnections / 8));
+  const openFrom = new Map(); // origen → conexiones abiertas
+  function bound(srv) {
+    srv.maxConnections = maxConnections;
+    srv.headersTimeout = 10_000; // la cabecera de una petición tiene que llegar pronto
+    srv.requestTimeout = 120_000;
+    srv.keepAliveTimeout = 5_000;
+    srv.on('connection', (sock) => {
+      const from = sock.remoteAddress ?? '';
+      const n = (openFrom.get(from) ?? 0) + 1;
+      if (n > perOrigin && !localNet) { sock.destroy(); return; } // en una red local de pruebas todos comparten origen
+      openFrom.set(from, n);
+      sock.once('close', () => { const m = (openFrom.get(from) ?? 1) - 1; if (m > 0) openFrom.set(from, m); else openFrom.delete(from); });
+      sock.setTimeout(30_000, () => sock.destroy()); // medio minuto sin enviar ni recibir nada: fuera
+    });
+    return srv;
+  }
+  const server = bound(http.createServer(onRequest));
   await new Promise((resolve, reject) => server.once('error', reject).listen(config.port, resolve));
   // HTTPS automático: el nodo pide y renueva sus certificados. Solo para su propio nombre y para los dominios
   // verificados que apuntan a una app (la misma regla que /_/api/tls).
   if (config.https && !config.proxy) {
     secure = startHttps({ dir, config, log, handler: onRequest, allowed: async (h) => h === base.hostname || !!(await domainService(h)) });
+    bound(secure.server);
     await secure.listen(config.httpsPort ?? 443);
     log(`HTTPS: puerto ${config.httpsPort ?? 443}, certificados automáticos`);
   }

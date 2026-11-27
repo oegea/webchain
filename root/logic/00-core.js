@@ -33,14 +33,18 @@ const int = (n, min, code) => { if (!Number.isSafeInteger(n) || n < min) fail(co
 
 // TODO movimiento de tokens pasa por aquí y queda anotado en el libro público.
 // Una cuenta es una wallet ("w…"), "mint" (emisión), "burn" (destrucción) o "stake:<nodo>".
+// Tienen saldo propio las wallets y las apps («s…»). Las demás cuentas (emisión, destrucción, stake de un nodo…)
+// son etiquetas del libro. Antes solo se descontaba a las wallets: devolver a su dueña el saldo de una app borrada
+// lo abonaba sin restarlo de la app.
+const HOLDS = (a) => WALLET.test(a) || /^s[0-9a-f]{24}$/.test(a);
 function move(from, to, amount, why) {
   if (amount <= 0) return;
-  if (WALLET.test(from)) {
+  if (HOLDS(from)) {
     const b = bal(from);
     if (b < amount) fail('insufficient_funds', { missing: amount - b });
     db.set('bal:' + from, b - amount);
   }
-  if (WALLET.test(to)) db.set('bal:' + to, bal(to) + amount);
+  if (HOLDS(to)) db.set('bal:' + to, bal(to) + amount);
   if (from === 'mint') db.set('supply', (db.get('supply') ?? 0) + amount);
   if (to === 'burn') {
     db.set('supply', db.get('supply') - amount);

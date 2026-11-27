@@ -9,6 +9,7 @@ export const K = {
   MAX_TX_BYTES: 32 * 1024, // sin contar el zip
   MAX_BLOCK_TXS: 100,
   MAX_MEMPOOL: 2000,
+  MAX_MEMPOOL_BLOB_BYTES: 48 * 1024 * 1024, // zips en espera en la cola de un nodo, entre todos
   MAX_PENDING_PER_WALLET: 16, // operaciones en cola de una misma wallet
   RATE: { web: 1200, tx: 120, p2p: 30_000 }, // peticiones por origen cada 10 s
   MAX_RATIO: 20, // un zip no puede abrirse a más de 20 veces su tamaño (más 1 MB): lo que se paga es el zip, lo que ocupa memoria es lo abierto

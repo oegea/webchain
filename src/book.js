@@ -64,7 +64,10 @@ export class Book {
 
   append(line) {
     const buf = Buffer.from(line + '\n', 'utf8');
-    fs.appendFileSync(this.file, buf);
+    // El fichero se abre una vez y se deja abierto: guardar un bloque no puede depender de que al proceso le
+    // quede un descriptor libre en ese momento (se los puede haber agotado el tráfico de fuera).
+    if (this.wfd == null) this.wfd = fs.openSync(this.file, 'a');
+    fs.writeSync(this.wfd, buf);
     this.off.push(this.size);
     this.len.push(buf.length - 1);
     this.size += buf.length;
@@ -106,6 +109,7 @@ export class Book {
       fs.fsyncSync(out);
     } finally { fs.closeSync(out); }
     if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
+    if (this.wfd != null) { fs.closeSync(this.wfd); this.wfd = null; }
     fs.renameSync(tmp, this.file);
     this.off = off;
     this.len = len;

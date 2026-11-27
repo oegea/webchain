@@ -325,7 +325,15 @@ async function main() {
   ok('la red aprueba una versión nueva de las reglas del núcleo para un bloque futuro, y puede anularla; mientras, todos los nodos siguen en la actual');
 
   step('Nueva versión del servicio root, aprobada por votación');
-  assert.equal((await viaC.call(alice, 'root', 'deploy', { codeHash: 'a'.repeat(64), size: 10, service: 'root' }, 'AAAAAAAAAAAAAA==')).receipt.ok, false);
+  {
+    // El root no se actualiza publicándolo como una app. (El adjunto tiene que ser el que la operación firma: uno
+    // que no coincide ni siquiera se admite.)
+    const junk = Buffer.alloc(10);
+    const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
+    assert.equal((await viaC.call(alice, 'root', 'deploy', { codeHash: sha256(junk), size: 10, service: 'root' }, junk.toString('base64'))).receipt.ok, false);
+    await assert.rejects(viaC.call(alice, 'root', 'deploy', { codeHash: 'a'.repeat(64), size: 10, service: 'root' }, junk.toString('base64')), /blob_mismatch/);
+    await assert.rejects(viaC.call(alice, 'root', 'transfer', { to: s.founder, amount: 1 }, junk.toString('base64')), /bad_tx/, 'un adjunto en una operación que no lo usa');
+  }
   root('propose', 'upgrade', ROOT_DIR);
   await converged(all, 'actualización del root');
   for (const n of all) assert.equal((await wc.connect(n.url).get('svc:root', 'root')).version, 2);
@@ -472,7 +480,7 @@ async function main() {
   assert.equal((await fetch(`${D.url}/${club}/`)).status, 451);
   assert.equal((await fetch(`${A.url}/${club}/`)).status, 200);
   assert.deepEqual((await api(D, 'hidden')).local, ['service:' + club]);
-  assert.ok(fs.existsSync(path.join(A.dir, 'votes.json')), 'cada validador guarda en disco lo que ha firmado');
+  assert.ok(fs.readFileSync(path.join(A.dir, 'votes.log'), 'utf8').trim().split('\n').every((l) => JSON.parse(l).height > 0), 'cada validador guarda en disco lo que ha firmado');
   ok('D recupera los bloques perdidos y coincide con el resto; su operador bloquea una app solo en su nodo');
 
   step('Un nodo nuevo se une tarde y reconstruye todo el estado');

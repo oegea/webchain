@@ -299,7 +299,9 @@ function cast(p, yes) {
       p.first = p.first ?? [];
       if (p.first.length < MAX_REVIEWERS) p.first.push(ctx.sender);
       // Para poder ajustar el voto si este stake baja mientras la propuesta sigue abierta (ver unvote).
-      const open = (db.get('voted:' + ctx.sender) ?? []).filter((id) => db.get('prop:' + id)?.status === 'open');
+      // Una propuesta cuyo plazo ha pasado ya no ocupa hueco, aunque nadie la haya cerrado todavía: si no, quien
+      // tenía voto en ocho caducadas no podía votar una parada de emergencia.
+      const open = (db.get('voted:' + ctx.sender) ?? []).filter((id) => { const o = db.get('prop:' + id); return o?.status === 'open' && ctx.time <= o.expires; });
       if (open.length >= MAX_OPEN_VOTES) fail('too_many_votes');
       db.set('voted:' + ctx.sender, [...open, p.id]);
     }

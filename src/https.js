@@ -110,6 +110,7 @@ export function startHttps({ dir, config, allowed, handler, log = () => {} }) {
 
   return {
     server,
+    server,
     listen: (port) => new Promise((resolve, reject) => server.once('error', reject).listen(port, resolve)),
     /** Respuesta al desafío HTTP de la autoridad de certificación, o undefined si ese token no es nuestro. */
     challenge: (token) => tokens.get(token),

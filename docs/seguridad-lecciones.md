@@ -564,3 +564,49 @@ error de seguridad; un título de app con código se guarda tal cual pero la web
 la 3 con carga, máquinas de distinto tipo, un root nuevo que rompa el mantenimiento, y dos nodos mintiendo a la vez
 en la verificación de un dominio. Y siguen abiertos los límites conocidos (plazas baratas, índices en memoria,
 tiempo de un bloque ya decidido).
+
+### Ronda 12 · ronda de confirmación que no confirmó: una puerta que nadie había mirado
+
+Dos agentes nuevos, con el encargo de que la ronda no saliese limpia. No salió. El paso de la versión 2 a la 3 en
+red real con carga —lo que más preocupaba de lo no probado— aguantó entero. Lo que cayó:
+
+**El zip adjunto a una operación (dos críticos y un grave; sin stake, milésimas de token).** El adjunto no va
+firmado, se admitía en cualquier operación (una transferencia con 10 MB de basura salía bien), se abría y se
+guardaba en memoria antes de ejecutar la regla que lo cobra, y la cola del nodo contaba operaciones pero no bytes.
+Resultado: 18 operaciones dejaban sin memoria a dos de tres validadores; una operación que *fallaba* dejaba su zip
+en la memoria de todos para siempre; y un giga de libro permanente costaba 0,06 tokens.
+*Qué falló:* once rondas mirando los argumentos, el resultado y los mensajes, y nadie había mirado el otro dato que
+viaja con una operación. Y un principio que no estaba escrito en ningún sitio: **cada byte que entra en el libro lo
+paga quien lo firma, salga bien la operación o no**.
+*Corrección (de diseño, no de límites):* un adjunto solo es válido en las dos operaciones que lo usan y tiene que
+ser el que la operación firma (su huella va en los argumentos); si no, la operación no entra en el bloque. El
+alojamiento del zip se cobra siempre: lo cobran las reglas al publicar bien, y el núcleo en cualquier otro caso. El
+zip solo se conserva en memoria si su operación salió bien. Y la cola tiene tope de bytes de adjuntos.
+
+**Conexiones vacías (grave, sin stake, gratis).** Abrir conexiones sin enviar nada agotaba los descriptores del
+proceso; la siguiente escritura de lo firmado fallaba y el nodo se detenía.
+*Qué falló:* todos los cupos actúan cuando llega una petición; quien no envía ninguna no pasaba por ninguno. Y lo
+más crítico (guardar lo que se firma) competía por un recurso con el tráfico público.
+*Corrección:* límite de conexiones en la propia entrada, proporcional a lo que el sistema permite, cierre de las
+que no dicen nada, y el libro y el registro de firmas en ficheros que ya están abiertos.
+
+**Un corte de más de dos minutos a media votación paraba la red para siempre (grave, sin atacante).** Los nodos
+comprometidos con un bloque lo volvían a proponer con su hora original; los demás lo rechazaban por atrasado.
+*Qué falló:* traté la hora del bloque como parte de su validez, cuando depende del reloj de quien mira: el mismo
+bloque era válido y dejaba de serlo. Es el mismo error del reloj de las apps (rondas 6–7), en el consenso.
+*Corrección:* la puntualidad se juzga una vez, cuando un bloque se propone por primera vez; uno que ya reunió 2/3
+de votos no se rechaza por viejo, y uno decidido se aplica siempre.
+
+**Medios, corregidos:** borrar una app con saldo abonaba ese saldo a su dueña sin restarlo de la app (las reglas
+solo descontaban a wallets); un voto en una propuesta caducada seguía ocupando hueco e impedía votar una parada de
+emergencia.
+
+**A pendientes, con su arreglo de fondo:** tras un apagón simultáneo de todos los validadores pueden quedar dos
+bloques válidos en la misma altura (los nodos olvidan su compromiso al reiniciar; hacerlo bien exige un registro en
+disco de todos los mensajes de consenso); un root nuevo que no compila deja la red sin poder aprobar su arreglo.
+
+**Cómo puede repetirse.** (1) Hacer el inventario de TODO lo que viaja con cada mensaje, no solo de los campos
+«principales». (2) Todo lo que se puede retener sin identificarse (una conexión, un hueco en una cola) necesita su
+límite en la entrada, antes de cualquier otro control. (3) Nada que dependa del reloj de quien mira puede formar
+parte de si un dato es válido: es política de cada nodo y se decide una sola vez. (4) Una ronda limpia no cierra
+nada: la siguiente encontró una puerta entera.
