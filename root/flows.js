@@ -542,13 +542,12 @@ export const acts = {
     const r = await tx('root', 'stake', { node: target ?? v.node.trim(), amount });
     note('ok', t(r.validates ? 'stake.added.validates' : 'stake.added', { amount: money(amount) }));
   },
-  // El nodo vuelve a validar tras ser apartado por inactividad (lo firma la wallet del propio nodo).
-  async rejoin() { await ensureActive(); await tx('root', 'rejoin', {}); },
   // Llevar a otro nodo el stake que se tiene en un nodo apartado, sin esperar el plazo de retirada.
   async restake({ node: from, mine }) {
     await ensureActive();
     const vals = await node.get('validators', 'root');
-    const jailed = new Set((await node.list('jailed:', 'root', 200)).map((x) => x.key.slice(7)));
+    const misses = (await node.get('misses', 'root')) ?? {};
+    const jailed = new Set(Object.keys(misses).filter((n) => misses[n].n >= (st.S.params.idleBlocks ?? 20))); // no a otro que tampoco firma
     const options = Object.entries(vals).filter(([n]) => n !== from && !jailed.has(n)).sort((a, b) => b[1] - a[1]).map(([n, s]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(s)}`]);
     if (!options.length) throw new Error(t('validators.restake.none'));
     const v = await ask({ title: t('validators.restake'), text: t('validators.restake.text', { amount: money(Number(mine)) }), ok: t('validators.restake.ok'),
@@ -673,7 +672,74 @@ export const acts = {
     if (!v) throw cancel();
     await tx('root', 'name_rent', { name, days: Number(v.days) });
   },
-  async vote({ id, yes }) { govNote(await tx('root', 'vote', { id: Number(id), yes: yes === '1' })); },
+  // Votar. Antes de firmar se enseña qué pasa si el voto resulta decisivo: hay decisiones que se aplican en el acto.
+  async vote({ id, yes }) {
+    await ensureActive();
+    const prop = await node.get('prop:' + Number(id), 'root');
+    const acc = await node.account(st.active.address);
+    const total = st.S.supply.staked || 1;
+    const after = ((prop?.yes ?? 0) + (yes === '1' ? acc.staked ?? 0 : 0)) / total;
+    const need = prop?.kind === 'halt' ? 0.5 : prop?.kind === 'erase' || (prop?.kind === 'protocol' && prop.data.urgent) ? 0.8 : 2 / 3;
+    const decisive = yes === '1' && after >= need;
+    const serious = ['erase', 'halt', 'halt_extend', 'upgrade', 'protocol'].includes(prop?.kind);
+    if (decisive || serious) {
+      const ok = await ask({ title: t(yes === '1' ? 'vote.confirm.yes' : 'vote.confirm.no', { id }), danger: decisive && serious, ok: t('vote.confirm.ok'),
+        text: `${t('gov.kind.' + prop.kind)}. ${t(decisive ? 'vote.confirm.decisive' : 'vote.confirm.counts', { pct: (after * 100).toFixed(1) })}${decisive && prop.kind === 'erase' ? ' ' + t('vote.confirm.erase') : ''}` });
+      if (!ok) throw cancel();
+    }
+    govNote(await tx('root', 'vote', { id: Number(id), yes: yes === '1' }));
+  },
+  // Ceder tokens con condiciones, por tramos: libres, sin transferir hasta una fecha, u obligados a stake.
+  async grant() {
+    await ensureActive();
+    const vals = await node.get('validators', 'root');
+    const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
+    const days = (x) => (x.trim() === '' ? 0 : Number(x));
+    const amt = (x) => (x.trim() === '' ? 0 : parseAmount(x, true));
+    const build = (x) => {
+      const out = [];
+      if (amt(x.free) > 0) out.push({ amount: amt(x.free) });
+      if (amt(x.hold) > 0) out.push({ amount: amt(x.hold), lockDays: days(x.holdDays) });
+      if (amt(x.stake) > 0) out.push({ amount: amt(x.stake), lockDays: Math.max(days(x.stakeLock), days(x.stakeDays)), stakeDays: days(x.stakeDays), node: x.node });
+      return out;
+    };
+    const v = await ask({ title: t('grant.title'), text: t('grant.text'), ok: t('common.continue'),
+      fields: [
+        { name: 'to', label: t('grant.to'), placeholder: 'w…', hint: t('grant.to.hint') },
+        { name: 'free', label: t('grant.free'), optional: true, hint: t('grant.free.hint') },
+        { name: 'hold', label: t('grant.hold'), optional: true }, { name: 'holdDays', label: t('grant.holdDays'), type: 'number', value: '365', optional: true },
+        { name: 'stake', label: t('grant.stake'), optional: true }, { name: 'stakeDays', label: t('grant.stakeDays'), type: 'number', value: '365', optional: true },
+        { name: 'stakeLock', label: t('grant.stakeLock'), type: 'number', value: '365', optional: true },
+        { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes },
+      ],
+      validate: (x) => {
+        if (!RE.wallet.test(x.to.trim())) return t('err.bad_recipient');
+        let tr; try { tr = build(x); } catch { return t('err.bad_amount'); }
+        if (!tr.length) return t('err.bad_amount');
+        if (tr.some((g) => (g.lockDays ?? 0) > 0 && g.amount < 100 * UNIT)) return t('err.grant_too_small', { min: money(100 * UNIT) });
+        if (tr.some((g) => !Number.isInteger(g.lockDays ?? 0) || (g.lockDays ?? 0) < 0 || (g.lockDays ?? 0) > 3650 || !Number.isInteger(g.stakeDays ?? 0) || (g.stakeDays ?? 0) < 0)) return t('err.bad_grant');
+        if (tr.some((g) => 'lockDays' in g && g.lockDays === 0)) return t('err.bad_grant');
+        return null;
+      } });
+    if (!v) throw cancel();
+    const tranches = build(v);
+    const line = (g) => (g.stakeDays ? t('grant.sum.stake', { amount: money(g.amount), stake: g.stakeDays, lock: g.lockDays }) : g.lockDays ? t('grant.sum.hold', { amount: money(g.amount), lock: g.lockDays }) : t('grant.sum.free', { amount: money(g.amount) }));
+    const sure = await ask({ title: t('grant.review'), danger: true, ok: t('grant.ok'), text: t('grant.review.text'),
+      body: html`<div class="addr">${avatar(v.to.trim())}<code>${v.to.trim()}</code></div><ul class="list">${tranches.map((g) => html`<li>${line(g)}</li>`)}</ul>` });
+    if (!sure) throw cancel();
+    await tx('root', 'grant', { to: v.to.trim(), tranches });
+  },
+  async unlock() { await ensureActive(); await tx('root', 'unlock', {}); },
+  async stakeLocked({ max }) {
+    await ensureActive();
+    const vals = await node.get('validators', 'root');
+    const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
+    const v = await ask({ title: t('locks.stake'), text: t('locks.stake.text', { max: money(Number(max)) }), ok: t('stake.add.ok'),
+      fields: [{ name: 'amount', label: t('col.amount'), value: plain(Number(max)) }, { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes }],
+      validate: (x) => { try { return parseAmount(x.amount, true) > 0 ? null : t('err.bad_amount'); } catch { return t('err.bad_amount'); } } });
+    if (!v) throw cancel();
+    await tx('root', 'stake_locked', { node: v.node, amount: parseAmount(v.amount, true) });
+  },
   async defaults() {
     const meta = await node.get('params_meta', 'root');
     for (const [k, m] of Object.entries(meta)) $(`form[data-form=params] [name=${k}]`).value = m.kind === 'token' ? plain(m.def) : m.kind === 'bps' ? m.def / 100 : m.def;

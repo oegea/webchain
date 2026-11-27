@@ -159,35 +159,10 @@ function checkProtocol(d) {
   if (!d || !Number.isSafeInteger(d.version) || !Number.isSafeInteger(d.height)) fail('bad_protocol');
   if (d.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol'); // de una en una
   if (d.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
-  return { version: d.version, height: d.height };
-}
-
-// Apartar a un nodo del quórum ("jail"). Lo deciden los stakers, con más de dos tercios: no hay regla automática.
-// Su stake no se toca y sigue votando; solo deja de contar para confirmar bloques y de rendir, hasta que su operador
-// lo reactive (rejoin). Dos límites que no dependen del voto: nunca se aparta al último nodo que valida, y el stake
-// apartado no puede superar inactiveMaxPct del stake que valida (con el 20 %, los bloques los confirma siempre al
-// menos el 80 %).
-function jailRoom(node) {
-  const stakes = db.get('validators') ?? {};
-  const min = params().minStake;
-  if (!((stakes[node] ?? 0) >= min) || db.get('jailed:' + node) !== undefined) fail('bad_node');
-  let total = 0, out = 0, others = 0;
-  for (const n of Object.keys(stakes).sort()) {
-    if (stakes[n] < min) continue;
-    total += stakes[n];
-    if (db.get('jailed:' + n) !== undefined) out += stakes[n]; else if (n !== node) others += 1;
-  }
-  if (others === 0) fail('last_validator');
-  if ((out + stakes[node]) * 100 > total * (params().inactiveMaxPct ?? 20)) fail('jail_cap', { pct: params().inactiveMaxPct ?? 20 });
+  return { version: d.version, height: d.height, ...(d.urgent === true ? { urgent: true } : {}) };
 }
 
 function apply(p) {
-  if (p.kind === 'jail') {
-    jailRoom(p.data.node);
-    const m = (db.get('misses') ?? {})[p.data.node];
-    db.set('jailed:' + p.data.node, { time: ctx.time, height: ctx.height, missed: m ? m.n : 0, case: p.id });
-    emit('jail', { node: p.data.node, case: p.id });
-  }
   if (p.kind === 'protocol' && p.data.cancel) {
     const next = db.get('protocol_next');
     if (next && next.case === p.data.case) db.del('protocol_next'); // mientras siga pendiente; si ya rige, no hay nada que anular
@@ -196,7 +171,9 @@ function apply(p) {
     // Si la votación se decide cuando el bloque previsto ya está encima, la propuesta no vale: hay que presentar
     // otra. (Antes se aplicaba dos bloques después del voto decisivo, sin margen para reaccionar.)
     if (p.data.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
-    db.set('protocol_next', { version: p.data.version, height: p.data.height, notBefore: ctx.time + DAY, case: p.id });
+    // Margen para reaccionar (y anular) entre la aprobación y la entrada en vigor: un día. Una actualización de
+    // emergencia puede pedirse como urgente: entonces basta una hora, pero exige el 80 % del stake en vez de 2/3.
+    db.set('protocol_next', { version: p.data.version, height: p.data.height, notBefore: ctx.time + (p.data.urgent ? HOUR : DAY), case: p.id });
   }
   if (p.kind === 'erase') {
     for (const t of p.data.targets) {
@@ -253,8 +230,9 @@ function cast(p, yes) {
     for (const [voter, v] of Object.entries(p.votes)) { if (v) p.yes += power(voter); else p.no += power(voter); }
     // La parada de emergencia se activa con la mitad del stake; todo lo demás necesita más de 2/3.
     // Y el borrado, que es irreversible, el 80 %.
-    const passes = p.kind === 'halt' ? p.yes * 2 >= p.total && p.yes > 0 : p.kind === 'erase' ? p.yes * 5 >= p.total * 4 && p.yes > 0 : p.yes * 3 > p.total * 2;
-    const lost = p.kind === 'halt' ? p.no * 2 > p.total : p.kind === 'erase' ? p.no * 5 > p.total : p.no * 3 >= p.total;
+    const wide = p.kind === 'erase' || (p.kind === 'protocol' && p.data.urgent === true); // lo irreversible y lo urgente exigen el 80 %
+    const passes = p.kind === 'halt' ? p.yes * 2 >= p.total && p.yes > 0 : wide ? p.yes * 5 >= p.total * 4 && p.yes > 0 : p.yes * 3 > p.total * 2;
+    const lost = p.kind === 'halt' ? p.no * 2 > p.total : wide ? p.no * 5 > p.total : p.no * 3 >= p.total;
     if (passes) { apply(p); p.status = 'passed'; p.closed = ctx.time; }
     else if (lost) { p.status = 'rejected'; p.closed = ctx.time; } // ya no puede alcanzar lo que necesita
   }
@@ -277,7 +255,7 @@ export function propose({ kind, data }) {
   else if (kind === 'halt') { haltAllowed(); data = checkHalt(data, true); }
   else if (kind === 'erase') data = checkErase(data);
   else if (kind === 'protocol') data = checkProtocol(data);
-  else if (kind === 'jail') { if (!data || typeof data.node !== 'string') fail('bad_node'); jailRoom(data.node); data = { node: data.node, ...checkHalt(data, false) }; }
+
   else if (kind === 'halt_extend') {
     const cur = db.get('halt');
     if (!cur || ctx.time >= cur.until) fail('not_halted');

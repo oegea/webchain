@@ -220,13 +220,16 @@ http:// {
   const r = await send('root', cmd, { node: toAddress(need(sub, 'node')), amount: units(rest[0]) });
   console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
   if (cmd === 'unstake' && r.receipt.result.available > Date.now()) say('cli.unbonding', { date: new Date(r.receipt.result.available).toLocaleString(locale()) });
-} else if (cmd === 'rejoin') {
-  // El nodo vuelve a validar tras haber sido apartado por inactividad. Lo firma la wallet del nodo.
-  flags.from = flags.from ?? 'node';
-  await send('root', 'rejoin', {});
-  say('cli.rejoined');
+} else if (cmd === 'grant') {
+  // Cede tokens con condiciones: webchain grant <wallet> '[{"amount":"100"},{"amount":"1000","lockDays":730},{"amount":"2000","lockDays":1095,"stakeDays":365,"node":"w…"}]'
+  const tranches = JSON.parse(need(rest[0], 'json')).map((g) => ({ ...g, amount: units(String(g.amount)), ...(g.node ? { node: toAddress(g.node) } : {}) }));
+  const { receipt } = await send('root', 'grant', { to: toAddress(need(sub, 'recipient')), tranches });
+  say('cli.granted', { free: cred(receipt.result.free), locked: cred(receipt.result.locked), staked: cred(receipt.result.staked) });
+} else if (cmd === 'unlock') {
+  const { receipt } = await send('root', 'unlock', {});
+  say('cli.unlocked', { amount: cred(receipt.result.unlocked) });
 } else if (cmd === 'restake') {
-  // Mueve tu stake de un nodo apartado a otro, sin espera.
+  // Lleva tu stake de un nodo que no está firmando a otro, sin esperar el plazo de retirada.
   const r = await send('root', 'restake', { from: toAddress(need(sub, 'node')), to: toAddress(need(rest[0], 'node')), ...(rest[1] ? { amount: units(rest[1]) } : {}) });
   say('cli.restaked', { amount: cred(r.receipt.result.amount) });
 } else if (cmd === 'withdraw') {
@@ -268,11 +271,10 @@ http:// {
   if (sub === 'params') out = await send('root', 'propose', { kind: 'params', data: JSON.parse(need(rest[0], 'json')) });
   else if (sub === 'token') out = await send('root', 'propose', { kind: 'token', data: { name: need(rest[0], 'tokenName'), symbol: need(rest[1], 'symbol').toUpperCase() } });
   else if (sub === 'upgrade') { const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
-  else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: rest[0] === 'cancel' ? { cancel: true } : { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height') } }); // nueva versión de las reglas del núcleo, desde un bloque
-  else if (sub === 'jail') out = await send('root', 'propose', { kind: 'jail', data: { node: toAddress(need(rest[0], 'node')), reason: need(rest[1], 'reason') } }); // apartar a un nodo del quórum
+  else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: rest[0] === 'cancel' ? { cancel: true } : { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height'), ...(flags.urgent ? { urgent: true } : {}) } }); // nueva versión de las reglas del núcleo, desde un bloque
   else if (['halt', 'halt_extend', 'erase'].includes(sub)) out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // parada de emergencia y borrado
   else if (sub === 'hide' || sub === 'unhide') out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // retirar o volver a mostrar contenido
-  else die(t('cli.need', { what: 'params | token | upgrade | protocol | jail | hide | unhide | halt | halt_extend | erase' }));
+  else die(t('cli.need', { what: 'params | token | upgrade | protocol | hide | unhide | halt | halt_extend | erase' }));
   showProposal(out.receipt.result);
 } else if (cmd === 'vote') {
   const { receipt } = await send('root', 'vote', { id: int(need(sub, 'proposal'), 'proposal'), yes: /^(yes|si|sí|y|s)$/i.test(need(rest[0], 'vote')) });

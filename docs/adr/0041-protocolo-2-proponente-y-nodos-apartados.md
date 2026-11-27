@@ -1,6 +1,6 @@
 # 0041 · Versión 2 del protocolo: sorteo del proponente, nodos apartados por votación y rendimiento acumulado
 
-**Estado:** vigente. Primer uso del mecanismo de [0040](0040-version-de-protocolo.md), al que además corrige.
+**Estado:** vigente en lo que toca al sorteo del proponente, al rendimiento y a las versiones. **Sustituido por [0042](0042-nada-coercitivo-cesion-por-tramos.md) en lo que toca a los nodos que no firman:** la propuesta «jail» que aquí se describe se retiró antes de usarse.
 
 ## Contexto
 

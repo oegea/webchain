@@ -352,6 +352,19 @@ try {
   await p.until(`location.hash === '#/network/gov' && document.querySelector('.prop')`, 'propuesta visible');
   const st = await api('status');
   log(`propuesta de costes aprobada (${(await p.text('#note')).trim()}) y aplicada en otro nodo: rendimiento ${st.params.rewardBps / 100} % · comisión base ${st.params.baseFee / 1e6}`);
+  // Cesión con condiciones, desde la web: una parte libre y otra que no se puede transferir en 30 días.
+  await p.go(BASE + '/#/network'); await p.until(`!!document.querySelector('#locks [data-act=grant]')`, 'tarjeta de tokens con condiciones');
+  await p.click('#locks [data-act=grant]'); await p.dlgTitle('Ceder tokens con condiciones'); await p.shot('U01-ceder');
+  await p.dlg({ to: principal.address, free: '1', hold: '5', holdDays: '30', stake: '' });
+  await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('al menos')`, 'un tramo con condiciones tiene un mínimo');
+  await p.dlg({ to: principal.address, free: '1', hold: '150', holdDays: '30', stake: '' });
+  await p.dlgTitle('Revisa la cesión'); await p.shot('U02-revisar-cesion');
+  log('cesión, antes de firmar: ' + (await p.ev(`[...document.querySelectorAll('#dialog ul.list li')].map((li) => li.innerText).join(' ‖ ')`)));
+  await p.dlg({}); await p.noteHas('Hecho');
+  const lk = (await api('store/root/locks:' + principal.address)).value;
+  if (!(lk.bal === 150e6 && lk.grants.length === 1)) throw new Error('la cesión no quedó como se pidió: ' + JSON.stringify(lk));
+  log('cesión hecha: ' + lk.bal / 1e6 + ' bloqueados hasta ' + new Date(lk.grants[0].until).toISOString().slice(0, 10));
+  await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('.prop')`, 'de vuelta en gobierno');
   await p.click('[data-act=proposeToken]'); await p.dlgTitle('Proponer otro nombre'); await p.dlg({ name: 'Libre', symbol: 'lib' }); await p.noteHas('aprobada');
   await p.until(`document.querySelector('#who').innerText.includes('LIB')`, 'símbolo nuevo en la cabecera');
   await sleep(500); await p.shot('L09-gobierno');

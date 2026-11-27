@@ -133,6 +133,18 @@ export class Consensus {
 
   /** Procesa un mensaje de consenso. Devuelve true si era nuevo y válido (para reenviarlo). */
   handle(msg) {
+    // Firma tardía: un nodo confirma un bloque en cuanto reúne dos tercios y guarda las firmas que tenía en ese
+    // instante. Las de los nodos más lentos llegan un momento después. Se añaden a las firmas del bloque recién
+    // confirmado (que viajan en el siguiente): así quien firmó cobra su rendimiento y no consta como ausente.
+    if (msg && msg.t === 'precommit' && msg.height === this.kernel.height && this.kernel.lastCommit) {
+      const lc = this.kernel.lastCommit;
+      if (msg.block !== this.kernel.lastHash || msg.round !== lc.round || typeof msg.sig !== 'string') return false;
+      if (!this.kernel.prevValidators.has(msg.from) || lc.sigs.some((s) => s.from === msg.from)) return false;
+      if (!verify(voteBody(this.kernel.chain, msg), msg.sig, msg.from)) return false;
+      // Objeto nuevo, no se modifica el anterior: un bloque ya propuesto conserva las firmas con que se propuso.
+      this.kernel.lastCommit = { round: lc.round, sigs: [...lc.sigs, { from: msg.from, sig: msg.sig }] };
+      return true;
+    }
     if (!msg || msg.height !== this.h) return false;
     if (!Number.isInteger(msg.round) || msg.round < 0 || msg.round > this.round + 100) return false;
     if (!this.kernel.validators.has(msg.from) || typeof msg.sig !== 'string') return false;

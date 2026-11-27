@@ -137,8 +137,7 @@ export class Kernel {
   #validators() {
     const stakes = this.get(ROOT, 'validators') ?? {};
     const min = this.params().minStake;
-    // Valida quien reúne el mínimo y no está apartado por inactividad (jailed:<nodo>, que anota el root).
-    const active = Object.entries(stakes).filter(([a, s]) => RE.wallet.test(a) && Number.isSafeInteger(s) && s >= min && !this.kv.has(`${ROOT}/jailed:${a}`)).sort(([a], [b]) => (a < b ? -1 : 1));
+    const active = Object.entries(stakes).filter(([a, s]) => RE.wallet.test(a) && Number.isSafeInteger(s) && s >= min).sort(([a], [b]) => (a < b ? -1 : 1));
     return active.length ? new Map(active) : this.validators; // la red nunca se queda sin validadores
   }
 

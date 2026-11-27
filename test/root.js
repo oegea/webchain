@@ -497,59 +497,40 @@ console.log('\n▸ Versión 2: nodos inactivos y rendimiento acumulado');
   }
   const { k, founder, node, call, get } = net({ protocol: 2 });
   assert.equal(k.protocolAt(), 2, 'una red nueva nace en la versión del software');
-  const lazy = newWallet(), backer = newWallet(), small = newWallet();
+  const lazy = newWallet(), backer = newWallet(), other = newWallet();
   call(founder, 'transfer', { to: backer.address, amount: 900 * U });
-  call(founder, 'transfer', { to: lazy.address, amount: 5 * U });
   call(founder, 'stake', { node: lazy.address, amount: 400 * U });
-  call(backer, 'stake', { node: lazy.address, amount: 800 * U }); // 1.200 en un nodo frente a 5.000 en el otro: el 19 % del stake que valida
+  call(backer, 'stake', { node: lazy.address, amount: 800 * U });
   assert.equal(k.validators.has(lazy.address), true);
   const votes = get('staked:' + backer.address);
-  // No firmar NO aparta a nadie por sí solo, por muchos bloques y horas que pasen: solo se lleva la cuenta.
-  for (let i = 0; i < 70; i++) call(founder, 'transfer', { to: backer.address, amount: 1 }, { after: H });
-  assert.deepEqual([get('jailed:' + lazy.address), k.validators.has(lazy.address)], [undefined, true], 'la cuenta de faltas no es una prueba: quien propone elige qué firmas incluye');
-  assert.ok(get('misses')[lazy.address].n >= 60, 'pero queda a la vista como indicio: ' + JSON.stringify(get('misses')));
-  // Lo deciden los stakers, con más de dos tercios y un motivo.
-  const reason = 'El nodo lleva tres días sin responder y su operador no contesta; se propone apartarlo del quórum hasta que vuelva.';
-  assert.equal(call(lazy, 'propose', { kind: 'jail', data: { node: lazy.address, reason } }).error, 'not_staker', 'lo proponen quienes tienen stake');
-  assert.equal(call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason: 'corto' } }).error, 'bad_halt_reason');
-  assert.equal(call(founder, 'propose', { kind: 'jail', data: { node: small.address, reason } }).error, 'bad_node', 'solo un nodo que valida');
-  // Tope: no se puede apartar a un nodo si con él quedaría fuera más stake del permitido (aquí, el 19 % del que valida).
-  assert.equal(call(founder, 'propose', { kind: 'params', data: { inactiveMaxPct: 10 } }).result.status, 'passed');
-  let r = call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason } });
-  assert.deepEqual([r.error, r.detail.pct], ['jail_cap', 10]);
-  assert.equal(call(founder, 'propose', { kind: 'params', data: { inactiveMaxPct: 20 } }).result.status, 'passed');
-  r = call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason } });
-  assert.equal(r.result.status, 'passed', r.error);
-  assert.equal(call(founder, 'propose', { kind: 'jail', data: { node: lazy.address, reason } }).error, 'bad_node', 'ya está apartado');
-  call(founder, 'transfer', { to: backer.address, amount: 1 });
-  assert.deepEqual([k.validators.has(lazy.address), [...k.validators.keys()]], [false, [node.address]]);
-  assert.deepEqual([get('validators')[lazy.address], get('staked:' + backer.address), get('stakers:' + lazy.address)[backer.address]], [1200 * U, votes, 800 * U], 'el stake no se toca, y sigue votando');
-  assert.ok(get('jailed:' + lazy.address).missed >= 60);
-  // Mover el stake a otro nodo: no antes del plazo de retirada (si no, se esquivaría una penalización por doble firma).
-  assert.equal(call(backer, 'restake', { from: node.address, to: lazy.address }).error, 'not_jailed');
-  assert.equal(call(backer, 'restake', { from: lazy.address, to: node.address }).error, 'restake_wait');
-  assert.equal(call(backer, 'restake', { from: lazy.address, to: node.address, amount: 1 }, { after: 4 * 24 * H }).error, 'stake_too_small', 'ni migajas');
+  // Un nodo que firma no da aviso, y de él no se puede sacar el stake sin el plazo de retirada.
+  assert.equal(call(backer, 'restake', { from: node.address, to: lazy.address }).error, 'node_not_idle');
+  assert.equal(call(backer, 'restake', { from: lazy.address, to: node.address }).error, 'node_not_idle', 'aún no lleva bastante sin firmar');
+  // La red NO hace nada con un nodo que no firma, por mucho que pase: solo lleva la cuenta, para avisar.
+  for (let i = 0; i < 30; i++) call(founder, 'transfer', { to: backer.address, amount: 1 }, { after: H });
+  assert.deepEqual([k.validators.has(lazy.address), get('validators')[lazy.address], get('staked:' + backer.address)], [true, 1200 * U, votes], 'ni se le aparta ni se toca el stake de nadie');
+  assert.ok(get('misses')[lazy.address].n >= 20 && get('misses')[node.address] === undefined, 'la cuenta de faltas queda a la vista');
+  // Con el aviso activo, quien tiene stake ahí (y solo él) puede llevárselo a otro nodo en el acto.
   assert.equal(call(founder, 'restake', { from: lazy.address, to: node.address, amount: 5000 * U }).error, 'not_your_stake');
+  assert.equal(call(backer, 'restake', { from: lazy.address, to: node.address, amount: 1 }).error, 'stake_too_small', 'ni migajas');
+  assert.equal(call(backer, 'restake', { from: lazy.address, to: lazy.address }).error, 'bad_node');
   const total = get('staked_total'), sq = get('staked_sq');
-  r = call(backer, 'restake', { from: lazy.address, to: node.address });
+  let r = call(backer, 'restake', { from: lazy.address, to: node.address });
   assert.deepEqual([r.ok, r.result.amount], [true, 800 * U]);
-  assert.deepEqual([get('stakers:' + node.address)[backer.address], get('stakers:' + lazy.address)[backer.address], get('validators')[lazy.address], get('staked:' + backer.address), get('staked_total'), get('staked_sq')], [800 * U, undefined, 400 * U, votes, total, sq], 'cambia de nodo; su peso y el total no cambian');
-  assert.equal(get('unbond:' + backer.address), undefined, 'sin pasar por la cola de retirada');
-  // El nodo vuelve cuando su operador lo pide con la wallet del nodo.
-  assert.equal(call(founder, 'rejoin', {}).error, 'not_jailed');
-  assert.equal(call(lazy, 'rejoin', {}).ok, true);
-  call(founder, 'stake', { node: lazy.address, amount: 700 * U }); // tras irse su otro staker ya no llegaba al mínimo
-  call(founder, 'transfer', { to: backer.address, amount: 1 });
-  assert.deepEqual([get('jailed:' + lazy.address), k.validators.has(lazy.address)], [undefined, true]);
-  // Nunca se aparta al último nodo que valida; y quien queda solo no puede retirar todo su stake y seguir validando.
-  {
-    const g = net({ protocol: 2 });
-    assert.equal(g.call(g.founder, 'propose', { kind: 'jail', data: { node: g.node.address, reason } }).error, 'last_validator');
-    const b = newWallet();
-    g.call(g.founder, 'stake', { node: b.address, amount: 1100 * U }); // 18 %
-    assert.equal(g.call(g.founder, 'propose', { kind: 'jail', data: { node: b.address, reason } }).result.status, 'passed');
-    assert.equal(g.call(g.founder, 'unstake', { node: g.node.address, amount: 5000 * U }).error, 'last_validator', 'el nodo apartado no cuenta como validador');
-  }
+  assert.deepEqual([get('stakers:' + node.address)[backer.address], get('stakers:' + lazy.address)[backer.address], get('validators')[lazy.address], get('staked:' + backer.address), get('staked_total'), get('staked_sq'), get('unbond:' + backer.address)], [800 * U, undefined, 400 * U, votes, total, sq, undefined], 'cambia de nodo sin cola de retirada; su voto y el total no cambian');
+  // Pero lo trasladado sigue respondiendo del nodo de origen: una doble firma de ese nodo se le cobra igual.
+  const vote = (round, block) => { const v = { t: 'precommit', height: 3, round, block, from: lazy.address }; return { ...v, sig: sign(voteBody('test', v), lazy) }; };
+  const beforeSlash = get('stakers:' + node.address)[backer.address];
+  r = call(founder, 'report', { a: vote(0, 'a'.repeat(64)), b: vote(0, 'b'.repeat(64)) });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(get('stakers:' + node.address)[backer.address], beforeSlash - 40 * U, 'el 5 % de lo que se llevó');
+  assert.equal(get('stakers:' + lazy.address)[founder.address], 380 * U, 'y el 5 % de quien se quedó');
+  // Pasado el plazo de retirada, lo trasladado ya no responde.
+  r = call(founder, 'report', { a: vote(1, 'c'.repeat(64)), b: vote(1, 'd'.repeat(64)) }, { after: 4 * 24 * H });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(get('stakers:' + node.address)[backer.address], beforeSlash - 40 * U, 'fuera de plazo: no se le vuelve a cobrar');
+  ok('la red no aparta ni multa a un nodo que no firma: lo avisa, y cada cual puede llevar su stake a otro nodo, que sigue respondiendo de una doble firma');
+
   // El sorteo de quién propone no depende del bloque anterior: quien propone no puede amañarse el turno siguiente.
   {
     const g = net({ protocol: 2 });
@@ -561,12 +542,91 @@ console.log('\n▸ Versión 2: nodos inactivos y rendimiento acumulado');
     assert.deepEqual([...seen], [before], 'cambiar el bloque anterior no cambia a quién le toca');
     const old = net();
     const s1 = new Set();
-    const two = newWallet();
-    old.call(old.founder, 'stake', { node: two.address, amount: 3000 * U });
+    old.call(old.founder, 'stake', { node: other.address, amount: 3000 * U });
     for (let i = 0; i < 200; i++) { old.k.lastHash = sha256('x' + i); s1.add(old.k.proposer(0)); }
     assert.equal(s1.size, 2, 'en la versión 1 sí dependía (por eso cambia en la 2)');
   }
-  ok('apartar a un nodo lo votan los stakers (2/3, con tope del 20 % y nunca al último); su stake no se toca; el turno de proponer no se puede amañar');
+  // Versión urgente: una hora en vez de un día, pero exige el 80 % del stake.
+  {
+    const g = net({ protocol: 2 });
+    const w = newWallet();
+    g.call(g.founder, 'transfer', { to: w.address, amount: 2000 * U });
+    g.call(w, 'stake', { node: g.node.address, amount: 1500 * U }); // fundador 5.000 (77 %) · w 23 %
+    let v = g.call(g.founder, 'propose', { kind: 'protocol', data: { version: 3, height: g.k.height + 25, urgent: true } });
+    assert.equal(v.result.status, 'open', 'con el 77 % una urgente no pasa (una normal sí pasaría)');
+    v = g.call(w, 'vote', { id: v.result.id, yes: true });
+    assert.equal(v.result.status, 'passed');
+    assert.ok(g.get('protocol_next').notBefore - g.k.time <= H && g.get('protocol_next').notBefore > g.k.time, 'margen de una hora');
+  }
+  ok('el turno de proponer no se puede amañar; una versión urgente necesita el 80 % y da una hora de margen');
+}
+
+console.log('\n▸ Cesión con condiciones, por tramos');
+{
+  const H = 3_600_000, D = 24 * H;
+  const { k, founder, node, call, get } = net({ protocol: 2 });
+  const ana = newWallet(), eve = newWallet();
+  call(founder, 'transfer', { to: eve.address, amount: 300 * U });
+  const bad = (tranches) => call(founder, 'grant', { to: ana.address, tranches }).error;
+  assert.equal(bad([]), 'bad_grant');
+  assert.equal(bad([{ amount: 200 * U, lockDays: 10, stakeDays: 20, node: node.address }]), 'bad_grant', 'no se puede obligar a stake más tiempo del que dura el bloqueo');
+  assert.equal(bad([{ amount: 200 * U, lockDays: 4000 }]), 'bad_grant');
+  assert.equal(bad([{ amount: 5 * U, lockDays: 10 }]), 'grant_too_small', 'los tramos con condiciones tienen un mínimo');
+  assert.equal(bad([{ amount: 200 * U, lockDays: 10, stakeDays: 5 }]), 'bad_node');
+  assert.equal(call(founder, 'grant', { to: 'no-es-wallet', tranches: [{ amount: 1 }] }).error, 'bad_recipient');
+  // 100 libres · 1.000 sin transferir dos años · 2.000 obligados a stake un año y sin transferir tres.
+  const supply = k.get('root', 'supply'), votesBefore = get('staked_total');
+  let r = call(founder, 'grant', { to: ana.address, tranches: [{ amount: 100 * U }, { amount: 1000 * U, lockDays: 730 }, { amount: 2000 * U, lockDays: 1095, stakeDays: 365, node: node.address }] });
+  assert.deepEqual([r.ok, r.result.free, r.result.locked, r.result.staked], [true, 100 * U, 1000 * U, 2000 * U], r.error);
+  assert.deepEqual([k.balance(ana.address), get('locks:' + ana.address).bal, get('locks:' + ana.address).staked, get('staked:' + ana.address), get('stakers:' + node.address)[ana.address]], [100 * U, 1000 * U, 2000 * U, 2000 * U, 2000 * U]);
+  assert.ok(Math.abs(k.get('root', 'supply') - supply) < U, 'no se crea ni se destruye nada (salvo la comisión de la propia operación)');
+  assert.equal(get('staked_total'), votesBefore + 2000 * U, 'el stake obligado cuenta y vota desde el primer día');
+  // Lo libre se usa. Lo bloqueado no se puede enviar, ni gastar, ni liberar antes de tiempo.
+  assert.equal(call(ana, 'transfer', { to: eve.address, amount: 50 * U }).ok, true);
+  assert.equal(call(ana, 'transfer', { to: eve.address, amount: 100 * U }).error, 'insufficient_funds', 'el saldo que puede gastar no incluye lo bloqueado');
+  assert.equal(call(ana, 'unlock', {}).error, 'nothing_to_unlock');
+  assert.equal(call(eve, 'unlock', {}).error, 'nothing_to_unlock');
+  // Lo bloqueado sí puede aportarse como stake, y volver; pero vuelve a lo bloqueado, no al saldo.
+  assert.equal(call(ana, 'stake_locked', { node: node.address, amount: 2000 * U }).error, 'insufficient_funds');
+  assert.equal(call(ana, 'stake_locked', { node: node.address, amount: 600 * U }).ok, true);
+  assert.deepEqual([get('locks:' + ana.address).bal, get('locks:' + ana.address).staked, get('staked:' + ana.address)], [400 * U, 2600 * U, 2600 * U]);
+  assert.equal(call(ana, 'unstake', { node: node.address, amount: 700 * U }).error, 'stake_committed', 'no puede bajar de los 2.000 obligados');
+  r = call(ana, 'unstake', { node: node.address, amount: 600 * U });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual([get('locks:' + ana.address).staked, get('locks:' + ana.address).unbonding, get('unbond:' + ana.address)[0].locked], [2000 * U, 600 * U, 600 * U]);
+  const free0 = k.balance(ana.address);
+  assert.equal(call(ana, 'withdraw', {}, { after: 4 * D }).ok, true);
+  assert.deepEqual([get('locks:' + ana.address).bal, get('locks:' + ana.address).unbonding], [1000 * U, 0], 'lo retirado del stake vuelve a lo bloqueado');
+  assert.ok(k.balance(ana.address) - free0 < 3 * U, 'ni un token bloqueado llega al saldo libre (solo el rendimiento de esos días): ' + (k.balance(ana.address) - free0) / U);
+  // Puede llevar el stake obligado a otro nodo (si el suyo no firma), pero no sacarlo.
+  // El rendimiento del stake es libre desde el primer día.
+  assert.ok(k.balance(ana.address) > 50 * U, 'el rendimiento se cobra en el saldo libre: ' + k.balance(ana.address) / U);
+  // Pasado un año: ya no está obligada a stake, pero sigue sin poder transferir.
+  assert.equal(call(ana, 'unstake', { node: node.address, amount: 2000 * U }, { after: 365 * D }).ok, true);
+  assert.equal(call(ana, 'withdraw', {}, { after: 4 * D }).ok, true);
+  assert.deepEqual([get('locks:' + ana.address).bal, get('locks:' + ana.address).staked], [3000 * U, 0]);
+  assert.equal(call(ana, 'unlock', {}).error, 'nothing_to_unlock', 'el año de stake ha vencido; los plazos de transferencia, no');
+  // Pasados dos años vence el primer tramo: se liberan sus 1.000, y nada más.
+  const b1 = k.balance(ana.address);
+  r = call(ana, 'unlock', {}, { after: 365 * D });
+  assert.deepEqual([r.ok, r.result.unlocked, get('locks:' + ana.address).bal], [true, 1000 * U, 2000 * U], r.error);
+  assert.ok(k.balance(ana.address) - b1 > 999 * U);
+  // Pasados tres, el resto; y el registro desaparece.
+  r = call(ana, 'unlock', {}, { after: 366 * D });
+  assert.deepEqual([r.result.unlocked, get('locks:' + ana.address)], [2000 * U, undefined]);
+  assert.equal(call(ana, 'transfer', { to: eve.address, amount: 2900 * U }).ok, true, 'ahora sí son suyos sin condiciones');
+  // Nadie puede recuperar lo cedido ni tocar los plazos de otro; y cederse a uno mismo sirve para blindar tokens.
+  assert.equal(call(founder, 'grant', { to: founder.address, tranches: [{ amount: 500 * U, lockDays: 30 }] }).ok, true);
+  assert.equal(call(founder, 'unlock', {}).error, 'nothing_to_unlock', 'ni quien lo bloqueó puede adelantarlo');
+  assert.equal(get('locks:' + founder.address).grants[0].from, founder.address);
+  // Las cuentas cuadran: lo que hay en saldos + stake + bloqueado + en espera = lo emitido menos lo destruido.
+  let sum = 0;
+  for (const [key, raw] of k.kv) if (key.startsWith('root/bal:')) sum += JSON.parse(raw);
+  for (const [key, raw] of k.kv) if (key.startsWith('root/locks:')) sum += JSON.parse(raw).bal;
+  for (const [key, raw] of k.kv) if (key.startsWith('root/unbond:')) for (const e of JSON.parse(raw)) sum += e.amount;
+  sum += get('staked_total');
+  assert.equal(sum, k.get('root', 'supply'), 'suma de todo = suministro');
+  ok('cesión por tramos: libre, sin transferir y obligado a stake; se cumplen sin vigilancia ni revocación, y las cuentas cuadran');
 }
 
 console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');

@@ -381,6 +381,27 @@ async function main() {
   assert.equal(fs.existsSync(ciDir), false, 'no deja nada en disco');
   ok('con solo la clave en una variable se publica una versión nueva; una clave ajena no puede');
 
+  step('Cesión con condiciones: tokens que no se pueden mover hasta una fecha');
+  {
+    const carol = await wc.newWallet();
+    const nodeB = (await status(B)).node;
+    root('grant', carol.address, JSON.stringify([{ amount: '5' }, { amount: '300', lockDays: 30 }, { amount: '400', lockDays: 60, stakeDays: 30, node: nodeB }]));
+    await converged(all, 'cesión');
+    for (const n of all) {
+      const acc = await api(n, 'account/' + carol.address);
+      const locks = (await api(n, 'store/root/locks:' + carol.address)).value;
+      assert.deepEqual([acc.balance, acc.staked, locks.bal, locks.staked, locks.grants.length], [5 * U, 400 * U, 300 * U, 400 * U, 2]);
+    }
+    const tryOut = await viaC.call(carol, 'root', 'transfer', { to: bob.address, amount: 10 * U });
+    assert.equal(tryOut.receipt.error, 'insufficient_funds', 'lo bloqueado no está en el saldo que se puede gastar');
+    assert.equal((await viaC.call(carol, 'root', 'unstake', { node: nodeB, amount: 400 * U })).receipt.error, 'stake_committed');
+    assert.equal((await viaC.call(carol, 'root', 'unlock', {})).receipt.error, 'nothing_to_unlock');
+    assert.equal((await viaC.call(carol, 'root', 'stake_locked', { node: nodeB, amount: 300 * U })).receipt.ok, true);
+    await converged(all, 'stake desde lo bloqueado');
+    assert.equal((await api(D, 'account/' + carol.address)).staked, 700 * U);
+    ok('una cesión por tramos queda igual en los 4 nodos: lo bloqueado no se gasta ni sale del stake antes de tiempo, pero sí puede aportarse y rinde');
+  }
+
   step('Rendimiento del stake: para quien lo puso');
   const rewards = (await api(A, 'ledger?limit=200&account=mint')).items.filter((m) => m.why === 'reward');
   assert.ok(rewards.length > 0);
@@ -392,7 +413,7 @@ async function main() {
   const sup = await Promise.all(all.map((n) => api(n, 'supply')));
   for (const x of sup) assert.deepEqual(x, sup[0]);
   assert.equal(sup[0].minted.genesis + sup[0].minted.rewards - sup[0].burnedBy.fees - sup[0].burnedBy.services, sup[0].total);
-  assert.equal(sup[0].staked, 4_000_000 * U);
+  assert.equal(sup[0].staked, (4_000_000 + 700) * U); // los cuatro nodos, más lo que Carol tiene en stake por la cesión
   const led = await api(D, `ledger?limit=200&account=${alice.address}`);
   const net = led.items.reduce((t, m) => t + (m.to === alice.address ? m.amount : -m.amount), 0);
   assert.equal(net, (await api(A, 'account/' + alice.address)).balance);

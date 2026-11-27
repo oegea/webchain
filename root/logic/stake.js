@@ -7,8 +7,7 @@
 //   staked:<staker>       lo que ese staker tiene en total (su peso al votar)
 //   staked_total          todo el stake de la red
 
-// Nodos que de verdad validan: reúnen el mínimo y no están apartados.
-const validating = (vals, min) => Object.keys(vals).filter((n) => vals[n] >= min && db.get('jailed:' + n) === undefined).length;
+const validating = (vals, min) => Object.values(vals).filter((v) => v >= min).length;
 
 // Límites para que nadie pueda inutilizar un nodo o su propia cola a base de operaciones minúsculas.
 const MIN_STAKE = 1000000; // 1 token por aportación
@@ -24,10 +23,11 @@ function setStaked(staker, value) {
   db.set('staked:' + staker, value);
 }
 
-function putStake(staker, node, amount) {
+// payer: de dónde salen los tokens (por defecto, del propio staker; en una cesión, de quien cede; o de lo bloqueado).
+function putStake(staker, node, amount, payer = staker) {
   const who = db.get('stakers:' + node) ?? {};
   if (!(staker in who) && Object.keys(who).length >= MAX_STAKERS) fail('too_many_stakers');
-  move(staker, 'stake:' + node, amount, 'stake');
+  move(payer, 'stake:' + node, amount, 'stake');
   who[staker] = (who[staker] ?? 0) + amount;
   db.set('stakers:' + node, who);
   setStaked(staker, (db.get('staked:' + staker) ?? 0) + amount);
@@ -71,16 +71,19 @@ export function unstake({ node, amount }) {
   if (days > 0 && queue.length >= MAX_UNBONDING) fail('too_many_unbonding');
   if (mine === amount) delete who[ctx.sender]; else who[ctx.sender] = mine - amount;
   if (Object.keys(who).length) db.set('stakers:' + node, who); else db.del('stakers:' + node);
+  const lockedPart = unstakeLocked(ctx.sender, amount); // falla si un plazo obliga a mantenerlo en stake
   setStaked(ctx.sender, db.get('staked:' + ctx.sender) - amount);
   db.set('staked_total', db.get('staked_total') - amount);
   db.set('validators', vals);
   if (days === 0) {
-    move('stake:' + node, ctx.sender, amount, 'unstake');
+    const back = settleLocked(ctx.sender, lockedPart, 0);
+    move('stake:' + node, 'locked:' + ctx.sender, back, 'unstake');
+    move('stake:' + node, ctx.sender, amount - back, 'unstake');
     return { node, stake: vals[node] ?? 0, available: ctx.time };
   }
   const available = ctx.time + days * DAY;
   move('stake:' + node, 'unbonding', amount, 'unstake');
-  db.set('unbond:' + ctx.sender, [...queue, { node, amount, from: ctx.time, at: available }]);
+  db.set('unbond:' + ctx.sender, [...queue, { node, amount, from: ctx.time, at: available, ...(lockedPart ? { locked: lockedPart } : {}) }]);
   return { node, stake: vals[node] ?? 0, available };
 }
 
@@ -100,7 +103,12 @@ export function withdraw() {
   for (const e of due) {
     const cut = slashedPart(e);
     move('unbonding', 'burn', cut, 'slash');
-    move('unbonding', ctx.sender, e.amount - cut, 'unbonded');
+    // La parte que venía de tokens bloqueados vuelve a lo bloqueado, no al saldo libre. La penalización, si la hubo,
+    // se reparte en proporción entre las dos partes.
+    const lostLocked = e.locked ? Math.ceil((cut * e.locked) / e.amount) : 0;
+    const back = settleLocked(ctx.sender, e.locked ?? 0, lostLocked);
+    move('unbonding', 'locked:' + ctx.sender, back, 'unbonded');
+    move('unbonding', ctx.sender, e.amount - cut - back, 'unbonded');
     total += e.amount - cut;
   }
   const rest = queue.filter((e) => e.at > ctx.time);
@@ -142,35 +150,29 @@ export function report({ a }) {
     move('stake:' + node, ctx.sender, reward, 'slash');
     move('stake:' + node, 'burn', cut - reward, 'slash');
   }
+  slashMoved(node, rate, ctx.sender);
   db.set('slashes:' + node, [...(db.get('slashes:' + node) ?? []).slice(-49), { time: ctx.time, pct: rate }]);
   db.set(key, ctx.height);
   return { node, slashed: cut, reward: Math.floor(cut / 10) };
 }
 
-// ── Nodos apartados por inactividad ─────────────────────────────────────────
-// (Quién se aparta y por qué: ver trackInactive en system.js.)
+// ── Llevar el stake a otro nodo ─────────────────────────────────────────────
+// El stake es de quien lo aporta. Si el nodo en el que lo tiene lleva tiempo sin firmar (la red lleva esa cuenta
+// en `misses` y la web lo avisa), puede llevárselo a otro nodo en el acto, sin el plazo de retirada: no sale del
+// stake, así que ni deja de votar ni pasa por la cola. Nadie más que su dueño puede moverlo.
+//
+// Para que esto no sirva para esquivar una penalización (hacer doble firma con un nodo, dejar de firmar y sacar el
+// stake antes de que alguien lo denuncie), lo trasladado sigue respondiendo del nodo de origen durante el plazo de
+// retirada, igual que si estuviera en la cola:
+//
+//   moved:<nodo de origen>   [{ staker, to, amount, time }]   traslados recientes, por si hay que penalizarlos
+const MAX_MOVED = 200; // traslados recientes que se recuerdan por nodo
 
-// El nodo vuelve a validar. Lo firma la wallet del propio nodo: es la prueba de que su operador lo ha levantado.
-export function rejoin() {
-  if (db.get('jailed:' + ctx.sender) === undefined) fail('not_jailed');
-  db.del('jailed:' + ctx.sender);
-  const misses = db.get('misses') ?? {};
-  if (misses[ctx.sender]) { delete misses[ctx.sender]; db.set('misses', misses); }
-  emit('rejoin', { node: ctx.sender });
-  return { node: ctx.sender };
-}
-
-// Quien aportó stake a un nodo apartado puede llevarlo a otro sin esperar el plazo de retirada: no sale del stake
-// en ningún momento, así que su peso al votar no cambia.
 export function restake({ from, to, amount }) {
   if (!WALLET.test(from ?? '') || !WALLET.test(to ?? '') || from === to) fail('bad_node');
-  const j = db.get('jailed:' + from);
-  if (j === undefined) fail('not_jailed');
-  // No antes de que pase el plazo de retirada desde que se apartó al nodo: mientras, ese stake sigue respondiendo
-  // de una posible doble firma del nodo (si se pudiera mover al instante, la penalización se esquivaría).
-  const free = j.time + (params().unstakeDays ?? 3) * DAY;
-  if (ctx.time < free) fail('restake_wait', { until: free });
-  if (db.get('jailed:' + to) !== undefined) fail('bad_node');
+  const p = params();
+  const m = (db.get('misses') ?? {})[from];
+  if (!m || m.n < (p.idleBlocks ?? 20) || ctx.time - m.since < (p.idleHours ?? 2) * 3600000) fail('node_not_idle');
   const src = db.get('stakers:' + from) ?? {};
   const mine = src[ctx.sender] ?? 0;
   amount = amount ?? mine;
@@ -178,9 +180,12 @@ export function restake({ from, to, amount }) {
   if (amount > mine) fail('not_your_stake', { have: mine });
   if (amount < MIN_STAKE || (mine - amount !== 0 && mine - amount < MIN_STAKE)) fail('stake_too_small');
   const vals = db.get('validators');
-  if (!(to in vals) && Object.keys(vals).length >= params().maxValidators) fail('max_validators');
+  if (!(to in vals) && Object.keys(vals).length >= p.maxValidators) fail('max_validators');
   const dst = db.get('stakers:' + to) ?? {};
   if (!(ctx.sender in dst) && Object.keys(dst).length >= MAX_STAKERS) fail('too_many_stakers');
+  const days = p.unstakeDays ?? 3;
+  const recent = (db.get('moved:' + from) ?? []).filter((e) => e.time + days * DAY > ctx.time);
+  if (recent.length >= MAX_MOVED) fail('too_many_moves');
   if (mine === amount) delete src[ctx.sender]; else src[ctx.sender] = mine - amount;
   if (Object.keys(src).length) db.set('stakers:' + from, src); else db.del('stakers:' + from);
   dst[ctx.sender] = (dst[ctx.sender] ?? 0) + amount;
@@ -188,7 +193,37 @@ export function restake({ from, to, amount }) {
   vals[from] -= amount;
   if (vals[from] === 0) delete vals[from];
   vals[to] = (vals[to] ?? 0) + amount;
+  if (validating(vals, p.minStake) === 0) fail('last_validator');
   db.set('validators', vals);
+  db.set('moved:' + from, [...recent, { staker: ctx.sender, to, amount, time: ctx.time }]);
   move('stake:' + from, 'stake:' + to, amount, 'restake');
   return { from, to, amount, stake: vals[to] };
+}
+
+// Lo que salió de un nodo en el plazo de retirada responde igual de su doble firma, esté donde esté ahora.
+function slashMoved(node, rate, reporter) {
+  const days = params().unstakeDays ?? 3;
+  const list = db.get('moved:' + node) ?? [];
+  if (!list.length) return;
+  const keep = [];
+  for (const e of list) {
+    if (e.time + days * DAY <= ctx.time) continue; // ya fuera de plazo: se olvida
+    const dst = db.get('stakers:' + e.to) ?? {};
+    const part = Math.min(Math.floor((e.amount * rate) / 100), dst[e.staker] ?? 0);
+    if (part <= 0) { keep.push(e); continue; }
+    dst[e.staker] -= part;
+    if (dst[e.staker] === 0) delete dst[e.staker];
+    if (Object.keys(dst).length) db.set('stakers:' + e.to, dst); else db.del('stakers:' + e.to);
+    setStaked(e.staker, db.get('staked:' + e.staker) - part);
+    db.set('staked_total', db.get('staked_total') - part);
+    const vals = db.get('validators');
+    vals[e.to] -= part;
+    if (vals[e.to] === 0) delete vals[e.to];
+    db.set('validators', vals);
+    const reward = Math.floor(part / 10);
+    move('stake:' + e.to, reporter, reward, 'slash');
+    move('stake:' + e.to, 'burn', part - reward, 'slash');
+    keep.push({ ...e, amount: e.amount - part });
+  }
+  if (keep.length) db.set('moved:' + node, keep); else db.del('moved:' + node);
 }

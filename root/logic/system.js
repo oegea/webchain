@@ -27,12 +27,13 @@ const ADDED_PARAMS = {
   proposeShare: { def: 10, min: 0, max: 100, group: 'gov', kind: 'pct' },
   domainCheckFee: { def: 100000, min: 0, max: 1000000000, group: 'names', kind: 'token' },
   rewardMaxDays: { def: 30, min: 1, max: 365, group: 'rewards', kind: 'int' },
-  inactiveMaxPct: { def: 20, min: 0, max: 33, group: 'validators', kind: 'pct' },
+  idleBlocks: { def: 20, min: 1, max: 100000, group: 'validators', kind: 'int' },
+  idleHours: { def: 2, min: 0, max: 720, group: 'validators', kind: 'int' },
   haltHours: { def: 2, min: 1, max: 12, group: 'gov', kind: 'int' },
   haltExtendHours: { def: 24, min: 1, max: 72, group: 'gov', kind: 'int' },
   haltCooldownFactor: { def: 3, min: 1, max: 10, group: 'gov', kind: 'int' },
 };
-const REMOVED_PARAMS = ['haltCooldownHours']; // sustituido por haltCooldownFactor
+const REMOVED_PARAMS = ['haltCooldownHours', 'inactiveBlocks', 'inactiveHours', 'inactiveMaxPct']; // sustituido por haltCooldownFactor
 function migrate() {
   const meta = db.get('params_meta');
   const missing = Object.keys(ADDED_PARAMS).filter((k) => !meta[k]);
@@ -82,10 +83,9 @@ export function _tick({ signers, validators } = {}) {
 //
 //   misses   { nodo: { n, since } }
 //
-// No se aparta a nadie automáticamente. Esa cuenta no es una prueba fiable de inactividad: quien propone un bloque
-// decide qué firmas incluye, y una firma que llega tarde no entra, así que un nodo honrado y lento puede acumular
-// faltas. Apartar a un nodo del quórum lo deciden los stakers con una propuesta ("jail", ver governance.js), con
-// esta cuenta a la vista como indicio.
+// La red no hace nada con esa cuenta: ni aparta al nodo, ni le multa, ni mueve el stake de nadie. Sirve para
+// AVISAR. El stake es de quien lo aportó: si su nodo lleva tiempo sin firmar (y por tanto sin rendir), la web se
+// lo dice, y esa persona puede llevárselo a otro nodo sin esperar el plazo de retirada (restake, en stake.js).
 function trackInactive(signers, validators) {
   const signed = {};
   for (const s of signers) signed[s] = true;
