@@ -26,7 +26,8 @@ export function ledgerErr(e) {
 }
 // Los fallos que tienen su propio texto (hw.err.<código>).
 const ERR_CODES = ['no_hid', 'no_device', 'in_use', 'wrong_model', 'locked', 'dashboard', 'other_app', 'wrong_account', 'rejected', 'addr_rejected', 'too_big', 'not_checkable', 'too_deep',
-  'invalid', 'disconnected', 'unknown'];
+  'invalid', 'disconnected', 'unknown',
+  'install_rejected', 'firmware', 'no_sideload', 'no_space', 'not_dashboard', 'wrong_target', 'channel', 'bad_script'];
 
 /** En qué sistema y navegador estamos, para decidir si se puede seguir y qué orden de instalación dar. */
 export function environment() {
@@ -263,7 +264,7 @@ export function ledgerWizard({ startAt = 1, authorize, activate }) {
         try { s.app ??= await installer.load(); } catch (e) { $('#hw-install', d).innerHTML = out(stopCard(e.message)); return; }
         if (s.step !== 4) return;
         $('#hw-install', d).innerHTML = out(installer.view({ app: s.app, os: env.os }));
-        installer.mount($('#hw-install', d), { app: s.app, release: () => { stop(); stop = () => {}; $('#hw-dev', d).hidden = true; return HID.release(); }, installed: watch });
+        installer.mount($('#hw-install', d), { app: s.app, explain: ledgerErr, release: () => { stop(); stop = () => {}; $('#hw-dev', d).hidden = true; return HID.release(); }, installed: watch });
         // Una sola mirada al entrar, por si la app ya está puesta y abierta (el instalador aún no ha empezado).
         // Después se suelta el aparato: mientras el instalador trabaja, la web no lo tiene abierto ni le envía nada.
         try { const st0 = await L.probe(await HID.connect()); if (st0.stage === 'ready' && s.step === 4) return found(st0.version); } catch { /* se verá al buscar */ }

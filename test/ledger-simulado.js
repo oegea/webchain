@@ -15,16 +15,18 @@
 //   press(true|false)                  pulsa aceptar o rechazar            waiting: ¿hay una pregunta en pantalla?
 //   unplug() / replug({ forget })      desenchufa / el aparato se reconecta (forget: el navegador olvida el permiso)
 //   seen: [...]                        lo que ha «enseñado» el aparato      sent: nº de órdenes recibidas
+//   bolos                              el panel simulado (instalar apps): bolos.received, bolos.installed
 
 /** Frase de prueba: la pública de Speculos, el emulador de Ledger. Nunca para fondos reales. */
 export const TEST_PHRASE = 'glory promote mansion idle axis finger extra february uncover one trip resource lawn turtle enact monster seven myth punch hobby comfort wild raise skin';
 export const OTHER_PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+import { makeBolos } from './bolos-simulado.mjs';
 export const PRODUCT = { nanosp: 0x5011, nanox: 0x4011 };
 
 /** Código que se evalúa en la página (o se registra para cada documento nuevo). */
-export const fakeLedgerSource = (cfg = {}) => `(${install.toString()})(${JSON.stringify(cfg)})`;
+export const fakeLedgerSource = (cfg = {}) => `(${install.toString()})(${JSON.stringify(cfg)}, ${makeBolos.toString()})`;
 
-function install(cfg) {
+function install(cfg, makeBolos) {
   if (window.__ledger) { Object.assign(window.__ledger, cfg); return; }
   const sim = window.__ledger = {
     hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: [0, 1, 0], phrase: '',
@@ -69,7 +71,17 @@ function install(cfg) {
       const name = enc.encode(sim.app), ver = enc.encode(sim.app === 'Webchain' ? sim.version.join('.') : '1.1.2');
       return [1, name.length, ...name, ver.length, ...ver, 1, 0, ...sw(0x9000)];
     }
-    if (sim.app !== 'Webchain') return sw(0x6d00); // el panel u otra app: no entiende nuestras órdenes
+    // En el panel, las órdenes del cargador (instalar una app) las atiende el panel simulado de test/bolos-simulado.mjs.
+    if (sim.app === 'BOLOS' && cla === 0xe0) {
+      if (!sim.bolos) {
+        const [k1, loader] = await Promise.all([import('/secp256k1.js'), import('/ledger-loader.js')]);
+        sim.bolos = makeBolos({ k1, records: loader.records }, { approve: (q) => ask(q) });
+        // Al abrir una app el aparato se reconecta por USB: la orden de abrir se queda sin respuesta.
+        sim.bolos.onOpen = (name) => { sim.app = name; sim.replug({ forget: !!sim.forgetOnOpen }); };
+      }
+      return [...(await sim.bolos.exchange(a))];
+    }
+    if (sim.app !== 'Webchain') return sw(0x6d00); // otra app: no entiende nuestras órdenes
     if (cla !== 0xe0) return sw(0x6e00);
     if (ins !== 0x03) msg = null; // cualquier otra orden descarta el mensaje a medias
     if (ins === 0x01) return p1 || p2 ? sw(0x6a86) : [...sim.version, ...sw(0x9000)];

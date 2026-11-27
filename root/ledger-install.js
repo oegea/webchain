@@ -7,10 +7,11 @@
 //        api.release()         suelta el aparato (USB) para que lo use otro programa
 //        api.installed()       «ya está puesta»: el asistente empieza a buscar la app abierta y pasa solo al paso siguiente
 //
-// Hoy hay uno, `guided`: guía al usuario para instalarla con la herramienta oficial de Ledger (una orden en una
-// terminal). Un instalador por WebHID (ledger/INSTALL-RESEARCH.md, «Qué falta para instalar desde la web») será otro
-// objeto con esta misma forma: abrirá el transporte de `ledger-hid.js`, enviará `webchain.apdu` por el canal seguro
-// con una barra de progreso y llamará a `api.installed()`. Bastará con cambiar la última línea de este fichero.
+// Hay dos:
+//   · `web`: instala desde esta misma página, por USB (WebHID), con un botón. Hace lo que la herramienta oficial de
+//     Ledger (`ledger-loader.js`); lo que se instala lo confirma el usuario en el aparato. Lleva dentro al otro, plegado,
+//     por si el navegador o el aparato no se dejan.
+//   · `guided`: guía al usuario para instalarla con la herramienta oficial de Ledger (una orden en una terminal).
 //
 // IMPORTANTE: mientras otro programa instala, la web NO debe enviar nada al aparato. Las respuestas del aparato
 // llegan a todos los programas que lo tienen abierto: una pregunta nuestra a destiempo rompería el canal seguro del
@@ -18,6 +19,9 @@
 import { t } from './i18n.js';
 import { $, $$, html, icon } from './ui.js';
 import { screen, buttons } from './ledger-art.js';
+import { LedgerError, APP_NAME, MODELS, probe, hex } from './ledger.js';
+import * as HID from './ledger-hid.js';
+import * as loader from './ledger-loader.js';
 
 const DIR = '/ledger-app/';
 const UDEV = 'wget -q -O - https://raw.githubusercontent.com/LedgerHQ/udev-rules/master/add_udev_rules.sh | sudo bash';
@@ -76,5 +80,92 @@ export const guided = {
   },
 };
 
+// Cuánto se espera a que el aparato responda antes de decirle al usuario que mire su pantalla. Una orden normal tarda
+// centésimas; si tarda más, es que el aparato está preguntando algo.
+const LOOK_MS = 1500;
+// Cuánto se espera a que el usuario acepte abrir la app antes de dejarle que la abra a mano.
+const OPEN_MS = 20000;
+
+/** Descarga el guion de carga y comprueba que es el que anuncia `app.json` (misma huella). */
+async function fetchScript(app) {
+  if (!/^[\w.-]+$/.test(String(app.file))) throw new LedgerError('bad_script');
+  const res = await fetch(DIR + app.file, { cache: 'no-store' });
+  if (!res.ok) throw new LedgerError('bad_script');
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) !== app.sha256) throw new LedgerError('bad_script');
+  return new TextDecoder().decode(bytes);
+}
+
+export const web = {
+  id: 'web',
+  load: guided.load,
+  view({ app, os }) {
+    return html`<div id="hw-web">
+      <ul class="hwpoints"><li>${icon('check')}<span><b>${t('hw.install.prep.t')}.</b> ${t('hw.install.prep.d')}</span></li></ul>
+      <button type="button" class="primary wide" id="hw-web-go">${icon('ledger')} ${t('hw.web.go')}</button>
+      <div id="hw-web-run" hidden>
+        <p class="hwlook"><span class="spin"></span><b id="hw-web-msg"></b></p>
+        <progress id="hw-web-bar" max="1" value="0"></progress>
+        <ul class="hwsee" id="hw-web-allow" hidden><li>${screen('Allow unsafe manager')}${buttons('both')}<span>${t('hw.install.accept.1')}</span></li></ul>
+        <ul class="hwsee" id="hw-web-confirm" hidden>
+          <li>${screen('Install app', 'Webchain')}${buttons('both')}<span>${t('hw.install.accept.2')}<code class="hwid" id="hw-web-identifier">${groups(app.identifier)}</code></span></li>
+          <li>${screen('PIN', '● ● ● ●')}<span>${t('hw.install.accept.3')}</span></li>
+        </ul>
+        <ul class="hwsee" id="hw-web-open" hidden><li>${screen('Webchain', 'app is ready')}<span>${t('hw.install.open.ready')}</span></li></ul>
+      </div>
+      <div class="card tip warn" id="hw-web-problem" hidden>${icon('shield')}<span id="hw-web-why"></span></div>
+    </div>
+    <details class="help" id="hw-other"><summary>${t('hw.web.other')}</summary>${guided.view({ app, os })}</details>`;
+  },
+  mount(el, api) {
+    guided.mount(el, api);
+    const { app, installed, explain } = api;
+    const go = $('#hw-web-go', el), run = $('#hw-web-run', el), msg = $('#hw-web-msg', el), bar = $('#hw-web-bar', el);
+    const part = (id, on) => { $('#hw-web-' + id, el).hidden = !on; };
+    let look; // aviso de «mira tu Ledger» si una orden tarda
+    const say = (text, { allow = false, confirm = false, open = false } = {}) => { msg.textContent = text; part('allow', allow); part('confirm', confirm); part('open', open); };
+    const fail = (e) => {
+      clearTimeout(look);
+      run.hidden = true; go.hidden = false; go.disabled = false; go.lastChild.textContent = ' ' + t('hw.web.again');
+      $('#hw-web-why', el).textContent = explain(e); part('problem', true);
+    };
+    go.onclick = async () => {
+      go.disabled = true; part('problem', false);
+      try {
+        // 1 · El aparato: el modelo, desbloqueado y en su pantalla principal.
+        const transport = await HID.connect({ ask: true });
+        if (!transport) throw new LedgerError('no_device');
+        const st = await probe(transport);
+        if (st.stage === 'wrong_model') throw new LedgerError('wrong_model', { model: MODELS[st.model]?.name ?? '?' });
+        if (st.stage === 'locked') throw new LedgerError('locked');
+        if (st.stage === 'ready' && st.version === app.version) return installed(); // ya la tiene, y abierta
+        if (st.stage !== 'dashboard') throw new LedgerError('not_dashboard');
+        go.hidden = true; run.hidden = false; bar.max = 1; bar.value = 0;
+        say(t('hw.web.channel'));
+        const script = await fetchScript(app);
+        // 2 · Canal y carga. El aparato pregunta dos veces; la web lo anuncia cuando toca.
+        await loader.install(transport, script, { on: ({ stage, done, total }) => {
+          clearTimeout(look);
+          if (stage === 'allow') return say(t('hw.web.allow'), { allow: true });
+          if (stage !== 'load') return;
+          bar.max = total; bar.value = done;
+          say(t('hw.web.load', { done, total }));
+          if (done < total) look = setTimeout(() => say(t('hw.web.look'), { confirm: true }), LOOK_MS);
+        } });
+        // 3 · Abrirla. El aparato pregunta; al abrirla se reconecta por USB y esta orden queda sin respuesta: es lo
+        // esperado. Si no pregunta o no la abre, el usuario la abre a mano y el asistente la encuentra igual.
+        say(t('hw.web.done'), { open: true });
+        let timer;
+        const waited = new Promise((ok) => { timer = setTimeout(() => ok('late'), OPEN_MS); });
+        const late = await Promise.race([loader.requestOpen(transport, APP_NAME).then(() => 'ok', () => 'ok'), waited]);
+        clearTimeout(timer);
+        if (late === 'late') await HID.release();
+        run.hidden = true;
+        installed();
+      } catch (e) { fail(e); }
+    };
+  },
+};
+
 /** El instalador en uso. */
-export const installer = guided;
+export const installer = web;

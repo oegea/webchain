@@ -72,8 +72,10 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   log('Ledger · explicación honrada antes de instalar: ' + points);
   await next(); await step(4);
 
-  // D · Instalar: una orden para copiar, el identificador de la app, y la web no toca el aparato mientras se instala.
+  // D · Instalar, la alternativa por terminal: una orden para copiar, el identificador de la app, y la web no toca el
+  // aparato mientras se instala.
   await p.until(`document.querySelector('#hw-cmd') && document.querySelector('#hw-identifier')`, 'guía de instalación');
+  await p.ev(`document.querySelector('#hw-other').open = true`); // la orden de terminal es ahora la alternativa, plegada
   const app = await fetch(BASE + '/ledger-app/app.json').then((r) => r.json());
   const apdu = Buffer.from(await fetch(BASE + '/ledger-app/' + app.file).then((r) => r.arrayBuffer()));
   if (sha256(apdu) !== app.sha256) throw new Error('la huella publicada no es la del fichero de la app que sirve la red');
@@ -95,8 +97,36 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   log(`Ledger · instalar: orden «${unix.slice(0, 58)}…» copiada · app ${app.version} (${apdu.length} bytes, huella comprobada) · la web suelta el aparato y no le envía nada (${sentBefore} órdenes antes y después)`);
   await noRawKeys('el paso 4');
   // «Ya está instalada»: ahora sí lo mira, dice qué falta en cada momento y pasa sola cuando la app está abierta.
-  await sim(`L.locked = true`);
-  await p.click('#hw-installed'); await stage('locked');
+  // D2 · Instalar con un botón, desde la web (el panel del aparato es el simulado de test/bolos-simulado.mjs).
+  const webProblem = async (what) => { await p.until(`!document.querySelector('#hw-web-problem').hidden && !document.querySelector('#hw-web-go').disabled`, what); return (await p.text('#hw-web-why')).trim(); };
+  const webFails = [];
+  await sim(`L.locked = true`); await p.click('#hw-web-go'); webFails.push('bloqueado: «' + (await webProblem('aviso de Ledger bloqueado')) + '»');
+  await sim(`L.locked = false; L.app = 'Bitcoin'`); await p.click('#hw-web-go'); webFails.push('app abierta: «' + (await webProblem('aviso de app abierta')) + '»');
+  await sim(`L.app = 'BOLOS'; L.approve = 'no'`); await p.click('#hw-web-go'); webFails.push('rechazado en el aparato: «' + (await webProblem('aviso de instalación rechazada')) + '»');
+  if (await sim(`return L.bolos.installed.size`)) throw new Error('queda una app instalada tras rechazar en el aparato');
+  await noRawKeys('el paso 4 con un fallo');
+  log('Ledger · instalar desde la web, lo que puede fallar → ' + webFails.join(' ‖ '));
+  // Ahora bien: el aparato pregunta tres cosas y la web anuncia cada una justo cuando toca.
+  await sim(`L.approve = 'wait'; L.bolos.received.length = 0`);
+  await p.click('#hw-web-go');
+  await p.until(`!document.querySelector('#hw-web-allow').hidden && window.__ledger.waiting`, 'aviso de «permitir el instalador»'); await p.shot('H06b-permitir');
+  if ((await sim(`return L.seen.at(-1).kind`)) !== 'manager') throw new Error('el aparato no pregunta por el instalador cuando la web lo anuncia');
+  await sim(`L.press(true)`);
+  await p.until(`!document.querySelector('#hw-web-confirm').hidden && window.__ledger.waiting`, 'aviso de «confirma la app y pon el PIN»'); await p.shot('H06c-confirmar');
+  if ((await sim(`return L.seen.at(-1).kind`)) !== 'install') throw new Error('el aparato no pide confirmar la app cuando la web lo anuncia');
+  if ((await p.text('#hw-web-identifier')).replace(/\s/g, '').toLowerCase() !== app.identifier) throw new Error('el identificador que enseña la web al instalar no es el publicado');
+  const bar = await p.ev(`[document.querySelector('#hw-web-bar').value, document.querySelector('#hw-web-bar').max]`);
+  await sim(`L.press(true)`);
+  await p.until(`!document.querySelector('#hw-web-open').hidden && window.__ledger.waiting`, 'aviso de «abre la app»'); await p.shot('H06d-abrir');
+  // Lo que ha recibido el aparato es, orden por orden, el fichero que publica la red.
+  const sentLines = apdu.toString().trim().split('\n').map((l) => l.trim().slice(10));
+  const gotLines = await sim(`return L.bolos.received.map((b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(''))`);
+  if (JSON.stringify(gotLines) !== JSON.stringify(sentLines)) throw new Error('el aparato no ha recibido exactamente el guion publicado');
+  if ((await sim(`return L.bolos.installed.get('Webchain')`)) !== sentLines.filter((l) => l.startsWith('06')).length) throw new Error('la app no ha quedado instalada entera');
+  log(`Ledger · instalar desde la web con un botón: el aparato pregunta «permitir instalador» → «instalar app» (identificador comprobado, barra en ${bar[0]}/${bar[1]}) → «abrir»; recibe las ${sentLines.length} órdenes del guion publicado, idénticas`);
+  // El usuario no acepta abrirla desde la web: el asistente pasa a buscarla y dice qué falta en cada momento.
+  await sim(`L.press(false)`); await stage('dashboard');
+  await sim(`L.locked = true`); await stage('locked');
   const seenStages = ['bloqueado: «' + (await p.text('#hw-dev .todo small')).trim() + '»'];
   await sim(`L.locked = false`); await stage('dashboard'); seenStages.push('en el panel: «' + (await p.text('#hw-dev .todo small')).trim() + '»');
   await sim(`L.app = 'Bitcoin'`); await stage('other_app'); seenStages.push('otra app: «' + (await p.text('#hw-dev .todo small')).trim() + '»');
