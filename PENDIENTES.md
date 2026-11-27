@@ -6,6 +6,14 @@ El detalle de cómo se encontró cada cosa está en `docs/seguridad-lecciones.md
 
 Cuando algo se haga, se quita de aquí y queda en su ADR.
 
+## 0. Siguiente versión grande (decidido por el autor)
+
+**Quitar los máximos de nodos y de personas por nodo.** Es el primer objetivo tras cerrar la versión 1. Son las dos
+primeras filas de la tabla de abajo: que validen los N nodos con más stake en vez de los primeros en llegar, y que
+la multa se aplique al fondo del nodo sin recorrer a quienes aportaron. Toca el consenso y las reglas de stake: va
+solo, con su ADR, sus pruebas y su propia ronda de ataque, y se despliega por versión de protocolo con migración,
+sin recrear la red. Mientras tanto, quien funda la red decide a quién da tokens, y eso limita el abuso.
+
 ## 1. Problemas de diseño conocidos
 
 Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, robar ni congelar fondos.
