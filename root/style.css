@@ -629,6 +629,8 @@ details.prop.waiting { border-color: color-mix(in srgb, var(--accent) 50%, var(-
 #props { display: flex; flex-direction: column; gap: 10px; }
 #props > .card { margin: 0; }
 .tag.warn { background: var(--warn-soft); color: var(--fg); }
+/* Etiqueta larga (¿es la versión publicada?): puede partirse en un móvil. */
+.tag.rel { white-space: normal; }
 .chip small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .options.off .option:not(a) { opacity: .5; pointer-events: none; }
 /* Datos de una app: acciones de cada entrada */

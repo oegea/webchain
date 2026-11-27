@@ -561,6 +561,19 @@ try {
     for (const port of [PORT, PORT + 1, PORT + 2]) { const r = await fetch(`http://localhost:${port}/nota-web.txt`); if (r.status !== 200 || !(await r.text()).includes('propuestas con el botón')) throw new Error('el nodo ' + port + ' no sirve la web nueva'); }
     await p.go(BASE + '/#/network'); await p.go(BASE + '/#/network/gov');
     await p.until(`!!document.querySelector('[data-act=proposeProtocol]') && !document.querySelector('#root-offer')`, 'aplicadas las reglas, el botón desaparece');
+    // La propuesta hecha con el botón lleva, en la lista y en su ficha, la etiqueta de que coincide con la versión publicada.
+    // (textContent, no innerText: una propuesta ya cerrada sale plegada en la lista y su contenido no está pintado)
+    const relTag = `(() => { const c = [...document.querySelectorAll('.prop')].filter((d) => d.textContent.includes(${JSON.stringify(noted.root.codeHash)})); const g = c[0]?.querySelector('summary .tag.rel'); return c.length === 1 && g ? JSON.stringify({ id: c[0].querySelector('.pid').textContent.slice(1), state: g.dataset.release, text: g.textContent, title: g.title, help: c[0].querySelector('.relhelp')?.textContent ?? '' }) : ''; })()`;
+    await p.until(`!!${relTag}`, 'la propuesta de las reglas publicadas, con su etiqueta, en la lista');
+    const tagList = JSON.parse(await p.ev(relTag));
+    if (tagList.state !== 'match' || tagList.text !== 'Coincide con la versión publicada ' + noted.version || !tagList.title.includes('wallet publicadora') || tagList.help !== tagList.title) throw new Error('la propuesta hecha con el botón no lleva la etiqueta de que coincide con la versión publicada: ' + JSON.stringify(tagList));
+    const others = await p.ev(`[...document.querySelectorAll('.prop')].filter((d) => !d.textContent.includes(${JSON.stringify(noted.root.codeHash)}) && d.querySelector('.tag.rel')).length`);
+    if (others) throw new Error('propuestas que no son de reglas llevan la etiqueta de versión publicada: ' + others);
+    await p.go(BASE + '/#/network/gov/' + tagList.id); await p.until(`document.querySelectorAll('.prop').length === 1 && !!${relTag}`, 'la etiqueta, en la ficha de la propuesta'); await p.shot('W03b-propuesta-coincide');
+    const tagOne = JSON.parse(await p.ev(relTag));
+    if (tagOne.state !== 'match' || tagOne.text !== tagList.text) throw new Error('la ficha de la propuesta no lleva la misma etiqueta que la lista: ' + JSON.stringify(tagOne));
+    log(`propuesta #${tagList.id} (hecha con el botón, ya aprobada): «${tagList.text}» en la lista y en su ficha · ayuda: ${tagList.help.slice(0, 90)}…`);
+    await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('[data-act=proposeProtocol]')`, 'de vuelta en gobierno');
     await p.ev(`document.querySelector('#software').scrollIntoView()`); await p.shot('W04-software-de-los-nodos');
     log('con los bytes de verdad: propuesta con el botón, aprobada, y las reglas y la web nuevas rigen en los tres nodos · el botón desaparece · bloque «Software de los nodos»: ' + (await p.ev(`document.querySelector('#software').innerText.replace(/\\s+/g, ' ').slice(0, 260)`)));
     await sleep(4000);

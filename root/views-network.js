@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { rootOffer, protocolOffer } from './offers.js';
+import { rootOffer, protocolOffer, upgradeMatch } from './offers.js';
 import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
@@ -37,19 +37,27 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
   const mine = me ? votes[me] : undefined;
   const voters = Object.entries(votes);
   const nVoters = p.voters ?? voters.length;
+  // Una propuesta de reglas: ¿es la versión publicada vigente, o la ha armado alguien a mano? (root/offers.js)
+  // «No es la versión publicada» solo se dice de una propuesta ABIERTA, que es cuando sirve para decidir el voto. El
+  // estado solo guarda la última publicación: de una propuesta ya cerrada no se puede saber si coincidió con una
+  // versión anterior, así que ahí solo se enseña la coincidencia, nunca la negación.
+  const found = upgradeMatch(st.S, p);
+  const um = found && (found.published || p.status === 'open') ? found : null;
+  const umText = um && (um.published ? t('gov.upgrade.published', { version: um.version }) : t('gov.upgrade.by_hand'));
+  const umHelp = um && t(um.published ? 'gov.upgrade.published.help' : 'gov.upgrade.by_hand.help');
   const change = p.kind === 'params'
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
       : p.kind === 'protocol' && p.data.cancel ? html`<p class="hint">${t('gov.protocol.cancel.help', { version: p.data.version })}</p>`
       : p.kind === 'protocol' ? html`<ul class="changes"><li>${t('gov.protocol.change', { version: p.data.version, height: num(p.data.height) })}</li>${p.data.urgent ? html`<li><span class="tag burn">${t('gov.protocol.urgent')}</span></li>` : ''}</ul><p class="hint">${t('gov.protocol.help')}</p>`
       : p.kind === 'publisher' ? html`<ul class="changes"><li>${t('gov.publisher.ask.wallet')}: ${p.before ? html`<s>${publisherName(p.before.wallet)}</s> → ` : ''}<b>${publisherName(p.data.wallet)}</b></li>${p.data.wallet ? html`<li>${t('software.delay')}: ${p.before ? html`<s>${t('gov.publisher.hours', { hours: p.before.delayHours })}</s> → ` : ''}<b>${t('gov.publisher.hours', { hours: p.data.delayHours })}</b></li>` : ''}</ul><p class="hint">${t(p.data.wallet ? 'gov.publisher.help' : 'gov.publisher.help_none')}</p>`
-      : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul>`
+      : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul><p class="hint relhelp">${umHelp}</p>`
         : p.kind === 'halt' || p.kind === 'halt_extend' ? html`<p class="reason">${p.data.category ? html`<span class="tag">${t('mod.cat.' + p.data.category)}</span> ` : ''}«${p.data.reason}»</p><p class="hint">${t(p.kind === 'halt' ? 'halt.card.halt' : 'halt.card.extend', { hours: st.S.params.haltHours ?? 2, extend: st.S.params.haltExtendHours ?? 24 })}</p>`
         : html`${p.kind === 'erase' ? html`<p class="hint">${t('erase.card')}</p>` : ''}<ul class="changes">${p.data.targets.map(targetItem)}</ul><p class="reason"><span class="tag">${t('mod.cat.' + p.data.category)}</span> «${p.data.reason}»</p>`;
   const waiting = p.status === 'open' && !late && myPower > 0 && mine === undefined;
   return html`<details class="card prop ${p.status} ${waiting ? 'waiting' : ''}" data-state="${p.status === 'open' ? 'open' : p.status === 'passed' ? 'passed' : 'closed'}" ${expanded ? raw('open') : ''}>
     <summary><span class="pid">#${p.id}</span><span class="ptitle"><b>${caseTitle(p)}</b><small>${th('gov.by', { who: who(p.by), date: day(p.created) })}</small></span>
-      ${waiting ? html`<span class="tag warn">${t('gov.waiting.tag')}</span>` : ''}<span class="tag ${p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'}">${t('gov.status.' + p.status)}</span></summary>
+      ${um ? html`<span class="tag rel ${um.published ? 'ok' : 'warn'}" data-release="${um.published ? 'match' : 'hand'}" title="${umHelp}">${umText}</span>` : ''}${waiting ? html`<span class="tag warn">${t('gov.waiting.tag')}</span>` : ''}<span class="tag ${p.status === 'passed' ? 'ok' : p.status === 'open' ? '' : 'burn'}">${t('gov.status.' + p.status)}</span></summary>
     ${change}
     <div class="bar" title="${t(p.kind === 'halt' ? 'halt.needs' : p.kind === 'erase' ? 'erase.needs' : 'gov.needs')}"><i class="yes" style="width:${yes}%"></i><i class="no" style="width:${no}%"></i><u style="left:${needs}%"></u></div>
     <div class="tally"><span><b>${yes.toFixed(1)} %</b> ${t('gov.for')}</span><span><b>${no.toFixed(1)} %</b> ${t('gov.against')}</span>

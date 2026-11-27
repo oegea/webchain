@@ -41,6 +41,23 @@ export function rootOffer(S, proposals, now = Date.now()) {
 }
 
 /**
+ * Una propuesta `upgrade`, ¿lleva la huella de la versión publicada vigente? Cualquiera con stake puede proponer otras
+ * reglas, a mano: la web lo dice junto a cada propuesta para que quien vota sepa cuál de las dos cosas tiene delante.
+ *   → { published: true, version }   su huella es la que anotó la cartera publicadora en la versión vigente
+ *   → { published: false }           hay versión vigente con otra huella (o sin huella), o no hay ninguna vigente
+ *   → null                           no es una propuesta `upgrade`: no aplica
+ * Se compara con la ÚLTIMA publicación y solo si vale hoy (`releaseInForce`): el estado no guarda las anteriores, así
+ * que una propuesta antigua que coincidió con una versión ya sustituida sale como «no es la publicada».
+ */
+export function upgradeMatch(S, p) {
+  if (p?.kind !== 'upgrade') return null;
+  const r = releaseInForce(S);
+  const root = r?.root, hash = p.data?.codeHash;
+  const same = !!root && typeof root === 'object' && typeof hash === 'string' && HEX64.test(hash) && root.codeHash === hash;
+  return same ? { published: true, version: typeof r.version === 'string' ? r.version : '' } : { published: false };
+}
+
+/**
  * ¿Hay un protocolo que proponer? Sí, si el software de este nodo entiende uno mayor que el que rige y que el ya
  * aprobado y pendiente, y no hay una propuesta `protocol` abierta para la versión siguiente (van de una en una).
  *   → { version, supported, current } o null

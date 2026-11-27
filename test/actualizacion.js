@@ -30,7 +30,7 @@ import { chooseVersion, rollBack, runLauncher, EXIT_REPAIR } from '../src/launch
 import { writeCurrent } from '../src/update.js';
 import { buildRelease, excluded } from '../src/release.js';
 import * as wc from '../src/client.js';
-import { releaseInForce, rootOffer, protocolOffer, releaseRootBytes, releaseRootPath } from '../root/offers.js';
+import { releaseInForce, rootOffer, protocolOffer, upgradeMatch, releaseRootBytes, releaseRootPath } from '../root/offers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const BIN = path.join(REPO, 'bin', 'webchain.js');
@@ -474,6 +474,24 @@ try {
     assert.notEqual(rootOffer(base(), [prop('upgrade', { codeHash: hCur, size: 9 }), prop('upgrade', { codeHash: hNew, size: 10 }, { status: 'expired' }), prop('upgrade', { codeHash: hNew, size: 10 }, { status: 'rejected' }),
       prop('upgrade', { codeHash: hNew, size: 10 }, { expires: now - 1 }), prop('protocol', { version: 4, height: 9 })], now), null);
     ok('reglas y web: se ofrecen solo si la última versión es de la cartera autorizada hoy y posterior a su autorización, anota la huella, es distinta de la vigente y no hay ya una propuesta abierta con ella (una cerrada o caducada no cuenta)');
+    // La etiqueta de cada propuesta `upgrade`: ¿su huella es la de la versión publicada VIGENTE, o va a mano?
+    assert.deepEqual(upgradeMatch(base(), prop('upgrade', { codeHash: hNew, size: 10 })), { published: true, version: '1.0.5' });
+    for (const more of [{ status: 'passed' }, { status: 'rejected' }, { status: 'expired' }, { expires: now - 1 }]) assert.deepEqual(upgradeMatch(base(), prop('upgrade', { codeHash: hNew, size: 10 }, more)), { published: true, version: '1.0.5' }); // abierta o ya cerrada
+    assert.deepEqual(upgradeMatch(tweak((S) => { S.root.codeHash = hNew; }), prop('upgrade', { codeHash: hNew, size: 10 }, { status: 'passed' })), { published: true, version: '1.0.5' }); // ya aplicada: sigue siendo la publicada
+    assert.deepEqual(upgradeMatch(tweak((S) => { S.publisher.since = 2000; }), prop('upgrade', { codeHash: hNew, size: 10 })), { published: true, version: '1.0.5' });
+    assert.deepEqual(upgradeMatch(base(), prop('upgrade', { codeHash: hCur, size: 9 })), { published: false }); // hay versión vigente, con otra huella
+    assert.deepEqual(upgradeMatch(base(), prop('upgrade', { codeHash: 'cc'.repeat(32), size: 9 })), { published: false }); // la huella del software de los nodos no es la de las reglas
+    for (const [what, f] of [['sin cartera autorizada', (S) => { S.publisher = null; }], ['publicada por una cartera que ya no es la autorizada', (S) => { S.publisher.wallet = X; }],
+      ['publicada antes de la autorización vigente', (S) => { S.publisher.since = 2001; }], ['autorización sin fecha', (S) => { delete S.publisher.since; }], ['sin versión publicada', (S) => { S.release = null; }],
+      ['versión antigua, sin huella de reglas', (S) => { delete S.release.root; }], ['huella de reglas que no es un objeto', (S) => { S.release.root = hNew; }]]) {
+      assert.deepEqual(upgradeMatch(tweak(f), prop('upgrade', { codeHash: hNew, size: 10 })), { published: false }, what);
+    }
+    for (const [what, data] of [['sin huella', {}], ['sin datos', undefined], ['huella que no es texto', { codeHash: 7 }], ['huella con mala forma', { codeHash: 'zz' }]]) assert.deepEqual(upgradeMatch(base(), prop('upgrade', data)), { published: false }, what);
+    assert.deepEqual(upgradeMatch(tweak((S) => { S.release.root.codeHash = 'zz'; }), prop('upgrade', { codeHash: 'zz' })), { published: false }); // dos huellas mal formadas e iguales no «coinciden»
+    assert.deepEqual(upgradeMatch(tweak((S) => { S.release.version = 105; }), prop('upgrade', { codeHash: hNew })), { published: true, version: '' }); // un número de versión que no es texto no se enseña
+    for (const p of [prop('protocol', { version: 4, height: 9 }), prop('params', { baseFee: 1 }), prop('publisher', { wallet: W, delayHours: 0 }), null, undefined]) assert.equal(upgradeMatch(base(), p), null); // no aplica
+    assert.deepEqual(upgradeMatch(undefined, prop('upgrade', { codeHash: hNew })), { published: false });
+    ok('etiqueta de una propuesta de reglas: «coincide con la versión publicada» solo si su huella es la de la última versión, publicada por la cartera autorizada hoy y bajo su autorización; con otra huella o sin versión vigente, «a mano»; en las demás propuestas, nada');
     // (vi) Protocolo: solo cuando el software entiende uno mayor que el vigente y que el ya programado.
     const P = (protocol) => tweak((S) => { S.protocol = protocol; });
     assert.deepEqual(protocolOffer(P({ version: 3, supported: 4, next: null }), [], now), { version: 4, supported: 4, current: 3 });

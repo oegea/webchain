@@ -2237,6 +2237,10 @@ export default {
   'gov.release_root.unavailable': '本节点无法提供已发布版本的规则与网页包。没有提议任何内容。请稍后再试，或换一个节点。',
   'gov.release_root.gone': '已经没有可提议的内容：这些规则已经生效、已有包含它们的未结提议，或者已发布的版本发生了变化。请刷新页面。',
   'gov.release_root.protocol_first': '需要先启用协议 {version}：本节点的软件已经支持它，网络尚未使用，而这些规则可能需要它。请先提议协议切换。',
+  'gov.upgrade.published': '与已发布的版本 {version} 一致',
+  'gov.upgrade.by_hand': '不是已发布的版本：手动提出的提案',
+  'gov.upgrade.published.help': '此提案的哈希与获授权的发布钱包为现行版本记录的哈希完全一致。即便如此，投票前请先阅读变更内容。',
+  'gov.upgrade.by_hand.help': '此提案的哈希不是获授权钱包最新发布版本的哈希（或者目前没有有效的已发布版本）。任何持有质押的人都可以提出其他规则：投票前请先阅读变更内容。',
   'gov.protocol_offer.text': '本节点的软件支持协议 {supported}，而网络使用的是 {current}。如果你有质押，可以提议切换。最好等各节点都更新之后再提议：不支持新协议的节点会在其启用时停下，直到更新为止。',
   'gov.protocol_offer.button': '提议切换到协议 {version}',
 };

@@ -1,3 +1,4 @@
 .webchain*/
 node_modules/
 *.zip
+.DS_Store
