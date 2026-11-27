@@ -47,63 +47,23 @@ webchain init --token "Credit" --symbol CRED      # genesis, first validator nod
 webchain start                                    # http://localhost:8080
 ```
 
-`init` creates a `.webchain/` directory with the genesis, the node's key and the founder wallet. Keep that
-directory safe: it holds private keys.
+`init` asks you to **choose a password** (twice; what you type is not shown). It protects the private keys it is
+about to create. `start` asks for it again. Details in [Keys and password](#keys-and-password).
 
-Open `http://localhost:8080`. From there you can create wallets, send tokens, publish apps, rent names and
-domains, stake, and propose and vote on changes.
+`init` creates a `.webchain/` directory with the genesis, the node's key and the founder wallet. Open
+`http://localhost:8080`: from the web you can create wallets, send tokens, publish apps, rent names and domains,
+stake, and propose and vote on changes.
 
-### The wallets `init` and `join` create, and how to use them from the web
+### 2. Use the founder wallet from the web
 
-Two kinds of wallet are created for you as plain files inside the node's directory:
-
-| Wallet | Created by | File | What it is for |
-| --- | --- | --- | --- |
-| **Founder** | `init` (once per network) | `.webchain/wallets/founder.json` | Owns every token at birth: the free supply and the initial stake. Whoever holds it governs the network at the start. |
-| **Node** | `init` and every `join` | `<dir>/node.json` | The node's identity: it signs blocks. People stake *on* this address. It needs a small balance for its own fees. |
-
-To manage either of them from the web interface, export its private key and add it in the web as an existing
-wallet (**Wallets → Add with a private key**):
+The founder wallet owns every token at birth. To manage it from the web interface, export its private key and add
+it in the web (**Wallets → Add with a private key**):
 
 ```sh
-webchain wallet export founder               # the founder wallet
-webchain wallet export node                  # this node's wallet
-webchain wallet export node --dir .node2     # another node's wallet
-webchain wallet list                         # every wallet in this directory, with balance and stake
+webchain wallet export founder
 ```
 
-**Keys are encrypted on disk.** The first time you create a network, join one or create a wallet, the CLI asks for
-a password and encrypts every private key in that directory with it (`node.json` and everything in `wallets/`).
-Only the address stays readable. The password is asked again whenever a key is needed: to sign an operation, to
-export a key, and to **start the node**, which keeps its key in memory only while it runs.
-
-```sh
-webchain password        # set a password on keys created by an older version, or change the current one
-```
-
-To start a node unattended (under a supervisor), give it the password with the `WEBCHAIN_PASSWORD` environment
-variable or with `--password-file <file>`. Be aware of what that means: the keys are then exactly as safe as the
-place where that password is kept. Prefer your supervisor's secret store over a file next to the keys.
-
-There is no way to recover a forgotten password. Keep the exported private keys, or the password, somewhere safe.
-
-Precautions:
-
-- **Whoever has a private key controls that wallet. There is no recovery and no way to change the key.** The
-  export prints it on screen: do it on a machine you trust, and clear the terminal afterwards.
-- **Treat the founder key as the keys to the whole network.** At the start it controls more than 2/3 of the stake:
-  it can change any rule on its own. Keep an offline copy in at least two places. Do not leave it on a server:
-  once the network is running, the node does not need it — move `wallets/founder.json` off the machine.
-- **The web encrypts wallets in the browser** with the password you choose and lets you export an encrypted backup.
-  Use a long password; the backup is only as strong as it is.
-- **A node's key must stay on its server** (the node signs with it), so protect the server. If that key leaks,
-  someone can sign blocks in the node's name and get its stakers penalised. Never run two nodes with the same
-  `node.json`: signing two different blocks at the same height is exactly what gets penalised.
-- **Use separate wallets for separate jobs**: day-to-day spending from an ordinary wallet, not from the founder one.
-- **Back up each node's directory** (`node.json`, `votes.log`), but never restore an *old* `votes.log` on a running
-  validator: it could sign again something it already signed.
-
-### 2. Add more nodes
+### 3. Add more nodes
 
 On each additional machine (or in another directory, for local testing):
 
@@ -120,51 +80,121 @@ webchain stake <node-address> 1000000
 webchain transfer <node-address> 100       # a small balance so the node can pay its own fees
 ```
 
-In production, always start each node with its public address (`--url https://node.example.com`, or
-`webchain https`, below) and under a supervisor (see *Running the node*).
+### 4. Check it
 
-### 3. Give the node its address: port, domain and HTTPS
+```sh
+webchain status          # height, validators, peers, supply
+webchain proposals       # open and past governance proposals
+```
 
-A node listens on **port 8080** unless told otherwise: ports below 1024 need administrator rights on most systems,
-so the default is one that always works. For a public node you normally want the standard web ports and a domain:
+That is a working network on your machine. The next section is what you need to run a node for real.
+
+## Operating a node
+
+Everything here is configuration of **one node**. It lives in that node's directory (`.webchain/` by default,
+or the one you pass with `--dir`) and does not involve the network.
+
+### Keys and password
+
+Two kinds of wallet are created for you as files inside the node's directory:
+
+| Wallet | Created by | File | What it is for |
+| --- | --- | --- | --- |
+| **Founder** | `init` (once per network) | `wallets/founder.json` | Owns every token at birth: the free supply and the initial stake. Whoever holds it governs the network at the start. |
+| **Node** | `init` and every `join` | `node.json` | The node's identity: it signs blocks. People stake *on* this address. It needs a small balance for its own fees. |
+
+**They are encrypted on disk with a password.** The first time you create a network, join one or create a wallet,
+the CLI asks you to choose it and encrypts every private key in that directory. Only the address stays readable.
+The password is asked again whenever a key is needed: to sign an operation, to export a key, and to start the
+node, which keeps its key in memory only while it runs.
+
+```sh
+webchain wallet list                         # every wallet in this directory, with balance and stake
+webchain wallet export founder               # show a private key (asks for the password)
+webchain wallet export node                  # this node's key
+webchain wallet export node --dir .node2     # another node's key
+webchain wallet new savings                  # another wallet in this directory
+webchain password                            # change the password (or set one on keys from an older version)
+```
+
+To use any of those wallets from the web, export its key and add it with **Wallets → Add with a private key**.
+
+There is **no way to recover a forgotten password**. Keep the password, or the exported keys, somewhere safe.
+
+Precautions:
+
+- **Whoever has a private key controls that wallet. There is no recovery and no way to change the key.** The
+  export prints it on screen: do it on a machine you trust, and clear the terminal afterwards.
+- **Treat the founder key as the keys to the whole network.** At the start it controls more than 2/3 of the stake:
+  it can change any rule on its own. Keep an offline copy in at least two places. Do not leave it on a server:
+  once the network is running, the node does not need it — move `wallets/founder.json` off the machine.
+- **The web encrypts wallets in the browser** with the password you choose there, and lets you export an encrypted
+  backup. Use a long password; the backup is only as strong as it is.
+- **A node's key must stay on its server** (the node signs with it), so protect the server. If that key leaks,
+  someone can sign blocks in the node's name and get its stakers penalised. Never run two nodes with the same
+  `node.json`: signing two different blocks at the same height is exactly what gets penalised.
+- **Use separate wallets for separate jobs**: day-to-day spending from an ordinary wallet, not from the founder one.
+- **Back up each node's directory** (`node.json`, `votes.log`), but never restore an *old* `votes.log` on a running
+  validator: it could sign again something it already signed.
+
+### Address: port, domains and HTTPS
+
+A node listens on **port 8080** unless told otherwise. That is on purpose: ports below 1024 need administrator
+rights on most systems, so the default is one that always works. A public node wants a domain and the standard
+web ports:
 
 ```sh
 webchain https node.example.com     # once: the node will serve https://node.example.com on ports 80 and 443
-webchain start
+webchain restart                    # or start it, if it was not running
 ```
 
-If the node should answer under several names (typically with and without `www`), list them all; the first one
-is its main address:
+**Several names for the same node.** If it should answer under more than one name — typically with and without
+`www` — list them all. The first is its main address; the rest are extra names:
 
 ```sh
 webchain https www.example.com example.com
 ```
 
-Point the DNS of every name to the server first. The node requests and renews its own certificates (Let's Encrypt), and
-also those of every verified domain that points to an app. The domain is part of this node's configuration, not of
-the network: each node has its own address, and all of them serve the same web.
+Before running it, point the DNS of **every** name to the server. Running the command again replaces the list.
+
+**Certificates are automatic.** The node requests and renews them by itself (Let's Encrypt). It does so for
+exactly two kinds of name, and for nothing else:
+
+| Name | Where it is set | Who gets the certificate |
+| --- | --- | --- |
+| The node's own names | `webchain https …` on that node. Node configuration, outside the network. | That node. |
+| A domain someone rented on the network, verified, pointing to an app | On the network, from the web or with `webchain domain …`. | Whichever node the domain's DNS points to, the first time a visit arrives there. |
+
+A domain rented on the network is not tied to a node in the ledger: its owner chooses the entry node with DNS.
 
 Other options:
 
 ```sh
-webchain start --port 80 --url http://node.example.com    # plain HTTP on another port or address (remembered)
-webchain https node.example.com --proxy                   # keep the node on 8080 behind a reverse proxy (Caddy)
+webchain start --port 9000 --url http://node.example.com    # plain HTTP on another port or address (remembered)
+webchain https node.example.com --proxy                     # keep the node on 8080 behind a reverse proxy (Caddy)
+webchain https node.example.com --email you@example.com     # contact address for the certificate authority
 ```
 
-### Running the node: background, stop, restart
+### Running it: foreground, background, supervisor
 
 ```sh
-webchain start               # in the foreground: stops when you close the terminal or press Ctrl+C
-webchain start --detach      # in the background; asks for the password first
+webchain start               # foreground: stops when you close the terminal or press Ctrl+C
+webchain start --detach      # background: asks for the password, starts the node and returns
 webchain logs                # the last lines of its log (<dir>/node.log); --lines 200 for more
-webchain restart             # stop and start again in the background
+webchain restart             # stop it and start it again in the background
 webchain stop
 ```
 
-`--detach` is enough to try things out, but it is **not a supervisor**: if the process dies or the machine reboots,
-the node does not come back. And a node stops on purpose in a few situations — it cannot write to disk, the network
-moved to a protocol version it does not know, or it found itself alone on a branch and needs a restart to repair
-itself. For a real node, let the system run it. With systemd:
+With `--detach` the password is asked in the terminal and handed to the node in memory; it is not written to disk.
+
+`--detach` is enough to try things out, but it is **not a supervisor**: if the process dies or the machine
+reboots, the node does not come back. And a node stops on purpose in a few situations:
+
+- it cannot write to disk;
+- the network moved to a protocol version this software does not know (update it);
+- it found itself alone on a branch after a general outage and needs one restart to repair itself.
+
+**For a real node, let the system run it.** With systemd:
 
 ```ini
 # /etc/systemd/system/webchain.service
@@ -184,16 +214,47 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-`/etc/webchain/password.env` contains one line, `WEBCHAIN_PASSWORD=…`, readable only by root (`chmod 600`). Then
-`systemctl enable --now webchain`, and `journalctl -u webchain -f` to follow it. Remember what this means: the keys
-are then as safe as that file.
+```sh
+sudo systemctl enable --now webchain     # start now and at every boot
+sudo systemctl restart webchain
+sudo systemctl stop webchain
+journalctl -u webchain -f                # follow the log
+```
 
-### 4. Check it
+`/etc/webchain/password.env` holds one line, `WEBCHAIN_PASSWORD=…`, readable only by root (`chmod 600`).
+`--password-file <file>` is the alternative. **Be aware of what this means:** an unattended node needs its password
+from somewhere, and the keys are then exactly as safe as that place. Prefer your supervisor's secret store over a
+file next to the keys.
+
+Use either systemd or `--detach` for a given directory, not both: only one process can run per node directory.
+
+### Updating a node
 
 ```sh
-webchain status          # height, validators, peers, supply
-webchain proposals       # open and past governance proposals
+git pull && npm install
+webchain restart                 # or: sudo systemctl restart webchain
 ```
+
+Update one node at a time so the network keeps running. Whether the release also needs a vote is explained in
+[Upgrading to a new version](#upgrading-to-a-new-version).
+
+### Command summary
+
+| | |
+| --- | --- |
+| `webchain init` · `webchain join <node-url>` | Create a network · join an existing one |
+| `webchain start [--detach]` · `stop` · `restart` · `logs` | Run the node |
+| `webchain status` · `webchain proposals` | Look at the network |
+| `webchain https <name> [more names…] [--proxy]` | The node's own names and HTTPS |
+| `webchain password` | Change the password of this directory's keys |
+| `webchain wallet list` · `new <alias>` · `export <alias\|node>` | Wallets kept in this directory |
+| `webchain transfer` · `stake` · `unstake` · `withdraw` · `restake` · `claim` | Tokens and stake |
+| `webchain grant` · `grant-accept` · `grant-decline` · `grant-cancel` · `unlock` | Transfers with a restriction |
+| `webchain propose …` · `webchain vote <id> yes\|no` | Governance |
+| `webchain deploy <folder>` · `webchain name …` · `webchain domain …` | Apps, names and domains |
+
+Every command accepts `--dir <directory>` (which node), `--node <url>` (talk to another node), `--from <alias>`
+(which wallet signs; the founder by default) and `--lang <code>`. `webchain --help` lists them all.
 
 ## Token supply: defaults and how to distribute
 
