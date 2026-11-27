@@ -40,9 +40,8 @@ export const views = {
   // Qué es el proyecto, qué no es, quién está detrás y cómo está repartido su gobierno hoy.
   async about() {
     const S = st.S;
-    const stakes = await node.list('stakers:', 'root', 1000);
     let byFounder = 0;
-    for (const s of stakes) byFounder += s.value[S.founder] ?? 0;
+    for (const each of Object.values((await node.api('stake')).stakers)) byFounder += each[S.founder] ?? 0;
     const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
     return html`
       <h1>${t('about.title')}</h1><p class="lead">${t('about.lead')}</p>
@@ -60,9 +59,8 @@ export const views = {
   // qué no se tolera y cómo se retira contenido. Es parte del servicio root: solo cambia por votación.
   async legal() {
     const S = st.S;
-    const stakes = await node.list('stakers:', 'root', 1000);
     let byFounder = 0;
-    for (const s of stakes) byFounder += s.value[S.founder] ?? 0;
+    for (const each of Object.values((await node.api('stake')).stakers)) byFounder += each[S.founder] ?? 0;
     const share = S.supply.staked ? byFounder / S.supply.staked : 0;
     const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
     const cite = (key) => html`<p class="cite">${t(key)}</p>`;

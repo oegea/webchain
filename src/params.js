@@ -29,7 +29,8 @@ export const K = {
   //   2 · el proponente sale de un turno rotatorio ponderado, no de un sorteo (no se puede amañar); la red lleva la
   //       cuenta de qué nodos no firman; tope ajustable al rendimiento acumulado; la versión entra en vigor por
   //       altura Y por hora.
-  PROTOCOL: 2,
+  PROTOCOL: 3,
+  ACC_SCALE: 10n ** 18n, // precisión del rendimiento acumulado por unidad de stake (igual que SCALE en root/logic/stake.js)
   MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)
   LATE_SIG_MS: 10_000, // margen para sumar a un bloque las firmas que llegan después de confirmarlo
   GAS_CALL: 5, // por cada acceso al almacén
@@ -43,6 +44,10 @@ export const K = {
   // por eso (y no se puede abusar de su límite: exige dos firmas reales de un validador, y cada una se denuncia
   // una vez). Las de stake tienen margen para el peor caso.
   ROOT_GAS_BY_METHOD: { report: 400_000, propose: 100_000, vote: 100_000, close: 100_000, stake: 150_000, unstake: 150_000, withdraw: 150_000, restake: 150_000, stake_locked: 150_000, unlock: 150_000, grant: 150_000, grant_accept: 150_000 },
+  // Desde la versión 3 el stake se guarda en un registro por aportación y ninguna operación recorre listas ajenas,
+  // salvo denunciar una doble firma (los stakers del nodo, con un máximo). El resto vuelve a un límite bajo: el que
+  // hace falta para las colas propias de la wallet que firma (sus retiradas en espera, sus cesiones, sus votos).
+  ROOT_GAS_V3: { report: 400_000, propose: 100_000, stake: 50_000, unstake: 50_000, withdraw: 50_000, restake: 50_000, claim: 50_000, stake_locked: 50_000, unlock: 50_000, grant: 50_000, grant_accept: 50_000 },
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,

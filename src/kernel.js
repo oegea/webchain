@@ -50,14 +50,21 @@ export const resultsOf = (prev, fx) => sha256(prev + canonical({
 }));
 const needRecord = () => Object.assign(new Error('falta contenido para volver a ejecutar el bloque'), { needRecord: true });
 
+const VAL = `${K.ROOT}/val:`;
+const STK = `${K.ROOT}/stk:`;
+
 export class Kernel {
   constructor(genesis, from = null) {
     // Copia de un núcleo en marcha (ver fork): comparte lo inmutable y duplica el estado.
-    if (from) { Object.assign(this, from); this.kv = new Map(from.kv); this.blobs = new Map(from.blobs); this.prio = new Map(from.prio); return; }
+    if (from) { Object.assign(this, from); this.kv = new Map(from.kv); this.blobs = new Map(from.blobs); this.prio = new Map(from.prio); this.valIdx = new Set(from.valIdx); this.stkIdx = new Map([...from.stkIdx].map(([n, s]) => [n, new Set(s)])); return; }
     this.sigOk = new Set(); // huellas de operaciones cuya firma ya se comprobó (la huella incluye la firma)
     this.genesis = genesis;
     this.chain = genesis.chain;
     this.kv = new Map(); // "<almacén>/<clave>" → JSON
+    // Índices de los registros de stake (uno por nodo y uno por aportación), para no tener que buscarlos entre todo
+    // el estado: qué nodos tienen stake y quién lo aportó a cada uno. Se mantienen con cada escritura (#note).
+    this.valIdx = new Set();
+    this.stkIdx = new Map();
     this.blobs = new Map(); // codeHash → { files, logic }
     this.height = 0;
     this.time = genesis.time;
@@ -73,6 +80,7 @@ export class Kernel {
     this.kv.set(`${ROOT}/svc:${ROOT}`, JSON.stringify({ owner: 'governance', codeHash, size: blob.length, version: 1, stores: [ROOT], created: genesis.time }));
     this.kv.set(`${ROOT}/store:${ROOT}`, JSON.stringify({ owner: 'governance', services: [ROOT] }));
     const r = this.#call((k) => this.kv.get(k), {
+      list: () => [],
       service: ROOT, method: '_genesis', system: true, gasLimit: K.SYSTEM_GAS,
       args: {
         // Los ajustes iniciales son parte del génesis: una red ya creada no cambia aunque el código añada ajustes.
@@ -83,7 +91,7 @@ export class Kernel {
       ctx: { sender: null, time: genesis.time, height: 0, proposer: null, tx: this.lastHash, seed: this.lastHash },
     });
     if (!r.ok) throw new Error('génesis inválido: ' + r.error);
-    for (const [k, v] of r.writes) this.kv.set(k, v);
+    for (const [k, v] of r.writes) { this.kv.set(k, v); this.#note(k, v); }
     this.genesisEvents = r.events; // los movimientos con los que nace la red
     this.validators = this.#validators();
     this.prevValidators = this.validators;
@@ -134,13 +142,51 @@ export class Kernel {
   /** Cómputo máximo de una operación: el del ajuste, salvo las dirigidas al root, que tienen el suyo. */
   gasLimit(service, p = this.params(), method, protocol = this.protocolAt(this.height + 1, undefined, this.time)) {
     if (service !== ROOT) return p.gasLimit;
-    const own = protocol >= 2 && Object.hasOwn(K.ROOT_GAS_BY_METHOD, method ?? '') ? K.ROOT_GAS_BY_METHOD[method] : 0;
+    const table = protocol >= 3 ? K.ROOT_GAS_V3 : protocol >= 2 ? K.ROOT_GAS_BY_METHOD : {};
+    const own = Object.hasOwn(table, method ?? '') ? table[method] : 0;
     return Math.max(p.gasLimit, K.ROOT_GAS, own);
   }
   maxFee(p = this.params(), service, method, protocol) { return p.baseFee + this.gasLimit(service, p, method, protocol) * p.gasPrice; }
 
+  #note(k, v) {
+    if (k.startsWith(VAL)) { if (v === null) this.valIdx.delete(k.slice(VAL.length)); else this.valIdx.add(k.slice(VAL.length)); return; }
+    if (!k.startsWith(STK)) return;
+    const node = k.slice(STK.length, STK.length + 65);
+    const staker = k.slice(STK.length + 66);
+    const set = this.stkIdx.get(node);
+    if (v === null) { if (set) { set.delete(staker); if (!set.size) this.stkIdx.delete(node); } } else if (set) set.add(staker); else this.stkIdx.set(node, new Set([staker]));
+  }
+  /**
+   * El stake, resumido para mostrarlo: { validators: { nodo: total }, stakers: { nodo: { staker: importe } } } y, si
+   * se indica una wallet, pending: { nodo: rendimiento que tiene acumulado y sin cobrar ahí }.
+   */
+  stakeView(who) {
+    const validators = { ...(this.get(ROOT, 'validators') ?? {}) };
+    const stakers = {};
+    for (const n of Object.keys(validators)) { const old = this.get(ROOT, 'stakers:' + n); if (old) stakers[n] = old; } // formato anterior a la versión 3
+    for (const n of this.valIdx) validators[n] = this.get(ROOT, 'val:' + n);
+    const pending = {};
+    for (const [n, set] of this.stkIdx) {
+      const each = (stakers[n] = {});
+      for (const w of set) each[w] = this.get(ROOT, `stk:${n}:${w}`).a;
+      const pos = who && set.has(who) ? this.get(ROOT, `stk:${n}:${who}`) : null;
+      if (pos) { const due = (BigInt(pos.a) * BigInt(this.get(ROOT, 'acc:' + n) ?? '0') - BigInt(pos.d)) / K.ACC_SCALE; if (due > 0n) pending[n] = Number(due); }
+    }
+    return { validators, stakers, pending };
+  }
+  /** Rehace los índices de stake a partir del estado (tras cargar o alterar el estado sin pasar por commit). */
+  reindex() { this.valIdx = new Set(); this.stkIdx = new Map(); for (const [k, v] of this.kv) this.#note(k, v); this.validators = this.#validators(); }
+  /** Claves de los registros de stake con ese prefijo ('root/val:' o 'root/stk:<nodo>:'), según el estado aplicado. */
+  #keys(prefix) {
+    if (prefix === VAL) return [...this.valIdx].map((n) => VAL + n);
+    return [...(this.stkIdx.get(prefix.slice(STK.length, STK.length + 65)) ?? [])].map((s) => prefix + s);
+  }
+
   #validators() {
-    const stakes = this.get(ROOT, 'validators') ?? {};
+    // El stake de cada nodo: un registro por nodo (val:<nodo>). Las redes anteriores a la versión 3 lo guardaban todo
+    // en un solo registro (validators), que se sigue leyendo mientras exista.
+    const stakes = { ...(this.get(ROOT, 'validators') ?? {}) };
+    for (const n of this.valIdx) stakes[n] = this.get(ROOT, 'val:' + n);
     const min = this.params().minStake;
     const active = Object.entries(stakes).filter(([a, s]) => RE.wallet.test(a) && Number.isSafeInteger(s) && s >= min).sort(([a], [b]) => (a < b ? -1 : 1));
     return active.length ? new Map(active) : this.validators; // la red nunca se queda sin validadores
@@ -205,7 +251,7 @@ export class Kernel {
 
   // ── Ejecución ─────────────────────────────────────────────────────────────
 
-  #call(read, { service, method, args, ctx, gasLimit, system }) {
+  #call(read, { service, method, args, ctx, gasLimit, system, list }) {
     const none = (error) => ({ ok: false, error, gas: 0, writes: new Map(), events: [] });
     const raw = read(`${ROOT}/svc:${service}`);
     if (raw === undefined) return none('no_service');
@@ -216,7 +262,7 @@ export class Kernel {
     const code = blob.logic;
     if (!code) return none('no_logic');
     return runLogic({
-      code, method, args, read, gasLimit, system, stores: svc.stores,
+      code, method, args, read, list, gasLimit, system, stores: svc.stores,
       ctx: { value: 0, ...ctx, service, owner: svc.owner, store: svc.stores[0], stores: svc.stores },
     });
   }
@@ -270,6 +316,12 @@ export class Kernel {
     const bal = (a) => getJ(`${ROOT}/bal:${a}`) ?? 0;
     const addBal = (a, n) => setJ(`${ROOT}/bal:${a}`, bal(a) + n);
     const merge = (r) => { for (const [k, v] of r.writes) W.set(k, v); };
+    // Los registros de stake con un prefijo, contando lo ya escrito en este bloque.
+    const list = (prefix) => {
+      const keys = new Set(this.#keys(prefix));
+      for (const [k, v] of W) if (k.startsWith(prefix)) { if (v === null) keys.delete(k); else keys.add(k); }
+      return keys;
+    };
     const p = this.params(read);
     // Versión de protocolo en vigor en este bloque. Una red nace en la 1. Los stakers pueden votar pasar a la
     // siguiente a partir de un bloque dado (root/protocol_next); desde ese bloque, las reglas nuevas del núcleo se
@@ -294,7 +346,18 @@ export class Kernel {
       let minted = 0;
       for (const { from } of block.lastCommit.sigs) {
         const amount = (BigInt(this.prevValidators.get(from)) * BigInt(p.rewardBps) * dt) / (10_000n * BigInt(K.YEAR_MS));
-        const stakers = getJ(`${ROOT}/stakers:${from}`) ?? {};
+        const stakers = getJ(`${ROOT}/stakers:${from}`);
+        if (stakers === undefined) {
+          // Un registro por aportación: no se escribe el saldo de cada una en cada bloque. Se suma a lo que ha rendido
+          // cada unidad de stake de ese nodo, y cada aportación cobra la diferencia cuando se toca (root: stake.js).
+          const all = getJ(`${ROOT}/val:${from}`) ?? 0;
+          if (amount <= 0n || all <= 0) continue;
+          setJ(`${ROOT}/acc:${from}`, String(BigInt(getJ(`${ROOT}/acc:${from}`) ?? '0') + (amount * K.ACC_SCALE) / BigInt(all)));
+          setJ(`${ROOT}/rewards_pool`, (getJ(`${ROOT}/rewards_pool`) ?? 0) + Number(amount));
+          minted += Number(amount);
+          rewards.push({ to: 'rewards', amount: Number(amount), node: from });
+          continue;
+        }
         const total = Object.values(stakers).reduce((a, b) => a + b, 0);
         if (amount <= 0n || total <= 0) continue;
         for (const staker of Object.keys(stakers).sort()) {
@@ -309,7 +372,7 @@ export class Kernel {
     // Desde la versión 2, el mantenimiento sabe quién firmó el bloque anterior y quién debía: con eso aparta a los
     // nodos que llevan muchos bloques sin firmar.
     const tickArgs = protocol >= 2 && block.lastCommit ? { signers: block.lastCommit.sigs.map((x) => x.from), validators: [...this.prevValidators.keys()] } : {};
-    const tick = this.#call(read, { service: ROOT, method: '_tick', args: tickArgs, system: true, gasLimit: K.SYSTEM_GAS, ctx: { ...ctx, sender: null, tx: block.prev, seed: block.prev } });
+    const tick = this.#call(read, { list, service: ROOT, method: '_tick', args: tickArgs, system: true, gasLimit: K.SYSTEM_GAS, ctx: { ...ctx, sender: null, tx: block.prev, seed: block.prev } });
     if (tick.ok) merge(tick);
 
     // 3) Operaciones
@@ -355,7 +418,7 @@ export class Kernel {
         }
         const r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
         if (r.ok) {
           for (const [k, v] of paid) W.set(k, v);
           merge(r);
@@ -477,7 +540,7 @@ export class Kernel {
 
   /** Aplica un bloque ya validado y firmado por más de 2/3 del stake. */
   commit(block, exec, commit) {
-    for (const [k, v] of exec.W) { if (v === null) this.kv.delete(k); else this.kv.set(k, v); }
+    for (const [k, v] of exec.W) { if (v === null) this.kv.delete(k); else this.kv.set(k, v); this.#note(k, v); }
     this.height = block.height;
     this.time = block.time;
     this.lastHash = block.hash;

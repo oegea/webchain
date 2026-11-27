@@ -101,7 +101,7 @@ function checkParams(patch) {
     if (!Number.isSafeInteger(v) || v < m.min || v > m.max) fail('param_out_of_range', { key, min: m.min, max: m.max });
     next[key] = v;
   }
-  if (validating(db.get('validators'), next.minStake) === 0) fail('no_validators_left');
+  if (validatingWith(next.minStake) === 0) fail('no_validators_left');
   return next;
 }
 
@@ -238,7 +238,11 @@ function apply(p) {
     }
   }
   if (p.kind === 'unhide') for (const t of p.data.targets) db.del(hiddenKey(t));
-  if (p.kind === 'params') db.set('params', checkParams(p.data));
+  if (p.kind === 'params') {
+    const next = checkParams(p.data);
+    db.set('params', next);
+    db.set('valok', validatingWith(next.minStake)); // el mínimo para validar puede haber cambiado
+  }
   if (p.kind === 'token') db.set('token', { ...db.get('token'), ...p.data });
   if (p.kind === 'upgrade') {
     const svc = db.get('svc:root');

@@ -128,8 +128,8 @@ const first = k.get('root', 'name:miapp').expires;
 const before = k.balance(owner.address);
 r = block(T0 + 1.5 * DAY, call(other, 'name_rent', { name: 'miapp', days: 1 }), call(owner, 'name_rent', { name: 'manual', days: 1 }));
 assert.equal(k.get('root', 'name:miapp').expires, first + DAY);
-const yieldEarned = lastExec.rewards.filter((x) => x.to === owner.address).reduce((t, x) => t + x.amount, 0); // el titular también es quien puso el stake
-assert.equal(before - k.balance(owner.address) - r[1].fee - r[1].result.cost + yieldEarned, k.params().nameMid);
+const yieldEarned = lastExec.rewards.reduce((t, x) => t + x.amount, 0); // se acumula en el nodo: no toca el saldo de nadie
+assert.equal(before - k.balance(owner.address) - r[1].fee - r[1].result.cost, k.params().nameMid);
 assert.ok(Math.abs(yieldEarned - Math.floor((1e12 * 0.05) / 365)) <= 1, 'un día al 5 % anual');
 assert.equal(r[0].error, 'name_taken');
 ok('el nombre con renovación automática se renueva solo y se cobra a su titular');

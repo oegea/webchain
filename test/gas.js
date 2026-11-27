@@ -41,7 +41,9 @@ function call(w, method, args = {}, { after = 1000, service = 'root', blob } = {
   return r;
 }
 const must = (r, what) => { assert.equal(r.ok, true, `${what}: ${r.error} ${JSON.stringify(r.detail ?? '')}`); return r; };
-const get = (key) => k.get('root', key);
+const scan = (prefix, f) => { const o = {}; for (const [kk, v] of k.kv) if (kk.startsWith('root/' + prefix)) o[kk.slice(kk.lastIndexOf(':') + 1)] = f(JSON.parse(v)); return o; };
+// 'validators' y 'stakers:<nodo>': resumen de los registros por nodo (val:) y por aportación (stk:).
+const get = (key) => (key === 'validators' ? scan('val:', (v) => v) : key.startsWith('stakers:') ? scan(`stk:${key.slice(8)}:`, (v) => v.a) : k.get('root', key));
 const funded = (amount = 50) => { const w = newWallet(); must(call(founder, 'transfer', { to: w.address, amount: amount * U }), 'transfer'); return w; };
 
 console.log('\n▸ Peor caso de cómputo: todas las listas al máximo que permiten las reglas');
@@ -90,6 +92,7 @@ must(call(vip, 'withdraw', {}, { after: 8 * D }), 'withdraw'); // liquida los 4 
 assert.deepEqual([get('moved:' + vip.address), get('unbond:' + vip.address)], [undefined, undefined]);
 must(call(vip, 'unstake', { node: full.address, amount: 2 * U }), 'unstake');
 must(call(vip, 'restake', { from: full.address, to: other.address, amount: 50 * U }), 'restake');
+must(call(vip, 'claim', { node: full.address }), 'claim');
 must(call(vip, 'stake', { node: full.address, amount: 5 * U }), 'stake');
 assert.equal(call(vip, 'unlock', {}).error, 'nothing_to_unlock'); // recorre las 32 cesiones aunque no libere nada
 
@@ -133,6 +136,6 @@ for (const [m, g] of rows) console.log(`  ${m.padEnd(15)} ${String(g).padStart(7
 const tight = rows.filter(([m, g]) => g > limit(m) * 0.7);
 assert.deepEqual(tight.map(([m, g]) => `${m} (${g})`), [], 'operaciones a menos de un 30 % de quedarse sin cómputo en el peor caso');
 const seen = Object.keys(worst).sort();
-const all = ['close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'name_auto', 'name_point', 'name_rent', 'propose', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
+const all = ['claim', 'close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'name_auto', 'name_point', 'name_rent', 'propose', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
 assert.deepEqual(seen, all, 'esta prueba debe cubrir todas las operaciones del root: si se añade una, hay que medirla aquí');
 console.log(`  ✓ las ${seen.length} operaciones caben en su límite con las listas al máximo, todas con más de un 30 % de margen`);

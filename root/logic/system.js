@@ -7,7 +7,6 @@ export function _genesis({ founder, alloc, validators, params, meta, token, prot
   db.set('params', params);
   db.set('params_meta', meta);
   db.set('token', token);
-  db.set('validators', {});
   db.set('burned', 0);
   for (const [wallet, amount] of Object.entries(alloc)) move('mint', wallet, amount, 'genesis');
   for (const [node, amount] of Object.entries(validators)) {
@@ -46,7 +45,30 @@ function migrate() {
   db.set('params', p);
 }
 // Formatos antiguos de datos que la lógica actual ya no usa.
+// Redes anteriores a la versión 3: guardaban en un registro la lista de nodos (validators) y, por cada nodo, la lista
+// de quienes le aportaban stake (stakers:<nodo>). Se pasan al formato de un registro por aportación, unos cuantos
+// nodos por bloque. Hasta que termina, el núcleo lee los dos formatos y las operaciones de stake esperan.
+const MIGRATE_PER_TICK = 20;
+function migrateStake() {
+  const legacy = db.get('validators');
+  if (legacy === undefined || protocolNow() < 3) return; // antes de la versión 3 el núcleo no sabe leer el formato nuevo
+  const min = params().minStake;
+  let done = 0;
+  for (const node of Object.keys(legacy).sort()) {
+    if (done >= MIGRATE_PER_TICK) break;
+    let count = 0;
+    const who = db.get('stakers:' + node) ?? {};
+    for (const staker of Object.keys(who).sort()) if (who[staker] > 0) { db.set(posKey(node, staker), { a: who[staker], d: '0' }); count += 1; }
+    if (count) db.set('stkn:' + node, count);
+    if (legacy[node] > 0) { db.set('val:' + node, legacy[node]); bump('valn', 1); if (legacy[node] >= min) bump('valok', 1); }
+    db.del('stakers:' + node);
+    delete legacy[node];
+    done += 1;
+  }
+  if (Object.keys(legacy).length) db.set('validators', legacy); else db.del('validators');
+}
 function migrateData() {
+  migrateStake();
   // Redes anteriores a la medida de concentración: se calcula una vez a partir de quién tiene stake en cada nodo.
   if (db.get('staked_sq') === undefined) {
     const each = {};

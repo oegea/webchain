@@ -132,7 +132,7 @@ export const views = {
 
   async address(a) {
     if (!RE.wallet.test(a ?? '')) return notFound();
-    const [acc, act, apps, stakes, led] = await Promise.all([node.account(a), node.api('activity?address=' + a), directory(), node.get('validators', 'root'), node.api('ledger?limit=30&account=' + a)]);
+    const [acc, act, apps, stakes, led] = await Promise.all([node.account(a), node.api('activity?address=' + a), directory(), node.api('stake').then((x) => x.validators), node.api('ledger?limit=30&account=' + a)]);
     const owned = apps.filter((s) => s.owner === a);
     return html`
       ${crumbs([[t('nav.ledger'), '#/ledger'], [labelOf(a) ?? t('address.title')]])}

@@ -412,9 +412,20 @@ async function main() {
   step('Rendimiento del stake: para quien lo puso');
   const rewards = (await api(A, 'ledger?limit=200&account=mint')).items.filter((m) => m.why === 'reward');
   assert.ok(rewards.length > 0);
-  assert.ok(rewards.every((m) => m.to === s.founder), 'todo el stake lo puso la wallet fundadora');
+  assert.ok(rewards.every((m) => m.to === 'rewards'), 'se acumula por nodo; no se abona a nadie en cada bloque');
   assert.equal(new Set(rewards.map((m) => m.node)).size, 4, 'por el stake puesto en los 4 nodos');
-  ok('los nodos de otros no cobran el rendimiento del stake que yo puse en ellos');
+  {
+    const view = await api(B, 'stake?address=' + s.founder);
+    assert.ok(Object.keys(view.pending).length >= 4 && Object.values(view.pending).every((v) => v > 0), 'la wallet fundadora tiene rendimiento pendiente en los nodos en que aportó');
+    const nodeD = Object.keys(view.pending).sort()[0];
+    const before = (await api(A, 'account/' + s.founder)).balance;
+    assert.match(root('claim', nodeD), /Cobrado/);
+    await converged([A, B, C, D], 'cobro del rendimiento');
+    assert.ok((await api(C, 'account/' + s.founder)).balance > before - 1 * U, 'cobrado en su saldo');
+    assert.ok(((await api(C, 'stake?address=' + s.founder)).pending[nodeD] ?? 0) < view.pending[nodeD], 'y deja de estar pendiente');
+    for (const n of [B, C, D]) assert.deepEqual((await api(n, 'stake')).validators, (await api(A, 'stake')).validators);
+  }
+  ok('el rendimiento se acumula para quien aportó el stake y lo cobra cuando quiere; los nodos de otros no lo cobran');
 
   step('El libro: cada token se puede seguir');
   const sup = await Promise.all(all.map((n) => api(n, 'supply')));

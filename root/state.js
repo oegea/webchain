@@ -71,6 +71,7 @@ export function acct(a) {
   if (a === 'moderation') return html`<a class="tag" href="#/network/mod">${t('acct.moderation')}</a>`;
   if (a === 'domaincheck') return html`<span class="tag">${t('acct.domaincheck')}</span>`;
   if (a === 'offers') return html`<span class="tag">${t('acct.offers')}</span>`;
+  if (a === 'rewards') return html`<span class="tag">${t('acct.rewards')}</span>`;
   if (a === 'unbonding') return html`<a class="tag" href="#/ledger/moves/unbonding">${t('acct.unbonding')}</a>`;
   if (a?.startsWith('stake:')) return html`<a class="tag" href="#/ledger/moves/${a}">${t('acct.stake')}</a> ${who(a.slice(6))}`;
   if (a?.startsWith('locked:')) return html`<span class="tag">${t('acct.locked')}</span> ${who(a.slice(7))}`;

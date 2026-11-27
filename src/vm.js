@@ -54,7 +54,7 @@ function parseError(message) {
  * Ejecuta una operación de la lógica de un servicio.
  * read(clave) lee el estado; las escrituras y los eventos se devuelven sin aplicar.
  */
-export function runLogic({ code, method, args, ctx, stores, read, gasLimit, system = false }) {
+export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false }) {
   const writes = new Map();
   const events = [];
   const done = (ok, extra, gas) => ({ ok, ...extra, gas: Math.min(gas, gasLimit), writes: ok ? writes : new Map(), events: ok ? events : [] });
@@ -94,6 +94,27 @@ export function runLogic({ code, method, args, ctx, stores, read, gasLimit, syst
       writes.set(full, value);
       return vm.undefined;
     });
+    // Solo para el root: los registros de stake de un nodo, o los totales de todos los nodos. No es una búsqueda
+    // libre: son las dos únicas familias de registros que las reglas necesitan recorrer, y las dos tienen un máximo
+    // (stakers por nodo, nodos). Se paga por cada byte leído.
+    if (ctx.service === 'root' && list) {
+      define('__list', (p) => {
+        const prefix = vm.getString(p);
+        if (!/^(val:|stk:w[0-9a-f]{64}:)$/.test(prefix)) throw new Error('bad_key');
+        const full = 'root/' + prefix;
+        const keys = new Set(list(full));
+        for (const [k, v] of writes) if (k.startsWith(full)) { if (v === null) keys.delete(k); else keys.add(k); }
+        const out = [];
+        spend(K.GAS_CALL);
+        for (const k of [...keys].sort()) {
+          const v = writes.has(k) ? writes.get(k) : read(k);
+          if (v == null) continue;
+          spend(K.GAS_CALL + k.length + v.length);
+          out.push([k.slice(5), JSON.parse(v)]);
+        }
+        return vm.newString(JSON.stringify(out));
+      });
+    }
     define('__emit', (e) => {
       const text = vm.getString(e);
       // El mantenimiento del núcleo procesa muchas entradas por bloque y necesita más margen que una operación.

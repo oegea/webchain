@@ -324,10 +324,10 @@ try {
   log('diálogo de aportar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .facts3 > div')].map((d) => d.innerText.replace(/\\s+/g, ' ')).join(' · ')`)));
   await p.dlg({ amount: '25' }); await p.noteHas('Has aportado');
   await p.until(`document.querySelector('.mystake') && document.querySelector('.vnode [data-act=stakeOut]')`, 'mi stake visible');
-  log('tras aportar 25: ' + (await p.text('.mystake')).replace(/\s+/g, ' ').slice(0, 160) + ' · en otro nodo consta: ' + ((await api('store/root/stakers:' + myNode)).value[principal.address] / 1e6));
+  log('tras aportar 25: ' + (await p.text('.mystake')).replace(/\s+/g, ' ').slice(0, 160) + ' · en otro nodo consta: ' + ((await api('stake')).stakers[myNode][principal.address] / 1e6));
   await p.click('.vnode [data-act=stakeOut]'); await p.dlgTitle('Retirar stake'); await p.dlg({ amount: '10' }); await p.noteHas('Retirada en marcha');
   await p.until(`document.querySelector('.mystake .waiting')`, 'retirada en espera'); await p.shot('Q04-mi-stake');
-  log('tras retirar 10: ' + (await p.text('.mystake .waiting')).replace(/\s+/g, ' ') + ' · queda aportado: ' + ((await api('store/root/stakers:' + myNode)).value[principal.address] / 1e6));
+  log('tras retirar 10: ' + (await p.text('.mystake .waiting')).replace(/\s+/g, ' ') + ' · queda aportado: ' + ((await api('stake')).stakers[myNode][principal.address] / 1e6));
   if (await p.ev(`[...document.querySelectorAll('.vnode, .mystake')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('las tarjetas de nodos desbordan');
   await p.go(BASE + '/#/network/gov'); await p.until(`document.querySelector('.options')`, 'gobierno con poco stake');
   log('con 15 de stake frente a 3.000.000: ' + (await p.ev(`document.querySelector('.options').previousElementSibling.innerText.replace(/\\s+/g, ' ')`)) + ' · opciones desactivadas: ' + (await p.ev(`document.querySelector('.options').classList.contains('off') && document.querySelector('[data-act=proposeToken]').disabled`)));

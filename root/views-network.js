@@ -202,10 +202,11 @@ export const views = {
         </form>`;
     }
 
-    const [all, stakes, queue] = await Promise.all([node.get('validators', 'root'), node.list('stakers:', 'root', 1000), me ? node.get('unbond:' + me, 'root') : null]);
+    const [sv, queue] = await Promise.all([node.api('stake' + (me ? '?address=' + me : '')), me ? node.get('unbond:' + me, 'root') : null]);
+    const all = sv.validators;
+    const pending = Object.values(sv.pending).reduce((a, b) => a + b, 0); // rendimiento acumulado y sin cobrar
     const leaving = queue ?? [];
     const ready = leaving.some((e) => e.at <= Date.now());
-    // stakers:<nodo> → { staker: importe }: quién puso el stake de cada nodo
     const misses = (await node.get('misses', 'root')) ?? {};
     // Aviso de nodo que no rinde: lleva idleBlocks bloques seguidos sin figurar entre las firmas, durante idleHours.
     const idle = (n) => { const m = misses[n]; return m && m.n >= (p.idleBlocks ?? 20) && Date.now() - m.since >= (p.idleHours ?? 2) * 3600000 ? m : null; };
@@ -216,7 +217,7 @@ export const views = {
     const offersOut = me ? await Promise.all((await node.list(`offered:${me}:`, 'root', 50)).map(async (x) => { const to = x.key.slice(x.key.lastIndexOf(':') + 1); return { to, ...(await node.get(`offer:${to}:${me}`, 'root')) }; })) : [];
     const terms = (o) => (o.stake ? th('offers.terms.stake', { amount: money(o.amount), days: num(o.days), node: who(o.node) }) : t('offers.terms.hold', { amount: money(o.amount), days: num(o.days) }));
     const backers = {};
-    for (const s of stakes) backers[s.key.slice(8)] = Object.entries(s.value).sort((a, b) => b[1] - a[1]);
+    for (const [n, each] of Object.entries(sv.stakers)) backers[n] = Object.entries(each).sort((a, b) => b[1] - a[1]); // quién aportó el stake de cada nodo
     const mine = me ? Object.entries(backers).filter(([, list]) => list.some(([staker]) => staker === me)).map(([n, list]) => [n, list.find(([staker]) => staker === me)[1]]) : [];
     const myTotal = mine.reduce((sum, [, v]) => sum + v, 0);
     return html`${head('')}
@@ -226,6 +227,7 @@ export const views = {
       ${help('help.stake')}
       ${me && (mine.length || leaving.length) ? html`<div class="card mystake">
         <div><small>${t('stake.yours')}</small><div class="big">${cred(myTotal)} <small>${sym()}</small></div><small>${t('stake.yours.help', { rate: p.rewardBps / 100, yearly: money(Math.floor((myTotal * p.rewardBps) / 10000)), weight: myTotal && myTotal / S.supply.staked < 0.001 ? '< 0,1 %' : pct(myTotal, S.supply.staked) })}</small></div>
+        ${pending > 0 ? html`<div class="row pending"><small class="grow">${t('stake.pending', { amount: money(pending) })}</small><button class="primary small" data-act="claim">${t('stake.claim')}</button></div>` : ''}
         ${leaving.length ? html`<div class="waiting"><small>${t('validators.leaving')}</small>${leaving.map((e) => html`<div class="row"><b>${money(e.amount)}</b><span class="grow"></span>${e.at <= Date.now() ? html`<span class="tag ok">${t('validators.ready')}</span>` : html`<small>${t('stake.from', { date: when(e.at) })}</small>`}</div>`)}
           ${ready ? html`<button class="primary small" data-act="withdraw">${t('validators.withdraw')}</button>` : ''}</div>` : ''}
       </div>` : ''}

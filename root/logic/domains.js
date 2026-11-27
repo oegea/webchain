@@ -66,7 +66,7 @@ export function domain_auto({ domain, auto }) {
 
 const CHECK_FEE = 100000;
 const HOUR_MS = 3600000;
-const activeNodes = () => { const min = params().minStake; return Object.entries(db.get('validators') ?? {}).filter(([, v]) => v >= min).map(([a]) => a); };
+const activeNodes = () => { const min = params().minStake; return dbList('val:').filter(([, v]) => v >= min).map(([k]) => k.slice(4)); };
 const checkKey = (domain, wallet) => `domchk:${domain}:${wallet}`;
 
 // Reparte la comisión de una comprobación entre los nodos que respondieron. Si no respondió ninguno, se devuelve.

@@ -50,6 +50,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0040](0040-version-de-protocolo.md) | Versión de protocolo: cambiar las reglas del núcleo sin recrear la red | Vigente |
 | [0041](0041-protocolo-2-proponente-y-nodos-apartados.md) | Versión 2 del protocolo: sorteo del proponente, nodos apartados por votación y rendimiento acumulado | Vigente |
 | [0042](0042-nada-coercitivo-cesion-por-tramos.md) | Nada coercitivo: avisos y traslado por el usuario; cesión por tramos; firmas tardías; versión urgente | Vigente |
+| [0043](0043-un-registro-por-aportacion-de-stake.md) | Un registro por aportación de stake; rendimiento por acumulador (versión 3 del protocolo) | Vigente |
 
 ## Cómo añadir uno
 

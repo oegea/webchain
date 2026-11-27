@@ -242,6 +242,10 @@ http:// {
   // Lleva tu stake de un nodo que no está firmando a otro, sin esperar el plazo de retirada.
   const r = await send('root', 'restake', { from: toAddress(need(sub, 'node')), to: toAddress(need(rest[0], 'node')), ...(rest[1] ? { amount: units(rest[1]) } : {}) });
   say('cli.restaked', { amount: cred(r.receipt.result.amount) });
+} else if (cmd === 'claim') {
+  // Cobra el rendimiento acumulado de tu stake en un nodo.
+  const r = await send('root', 'claim', { node: toAddress(need(sub, 'node')) });
+  say('stake.claimed', { amount: cred(r.receipt.result.claimed) });
 } else if (cmd === 'withdraw') {
   const r = await send('root', 'withdraw', {});
   say('validators.withdrawn', { amount: cred(r.receipt.result.withdrawn) });

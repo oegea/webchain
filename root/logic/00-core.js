@@ -26,6 +26,8 @@ const WALLET = /^w[0-9a-f]{64}$/;
 
 const params = () => db.get('params');
 const bal = (a) => db.get('bal:' + a) ?? 0;
+// Registros que empiezan por un prefijo, como [clave, valor]. Solo dos familias: 'val:' y 'stk:<nodo>:'.
+const dbList = (prefix) => JSON.parse(__list(String(prefix)));
 const dayOf = (t) => Math.floor(t / DAY);
 const int = (n, min, code) => { if (!Number.isSafeInteger(n) || n < min) fail(code); return n; };
 

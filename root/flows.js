@@ -545,7 +545,7 @@ export const acts = {
   // Llevar a otro nodo el stake que se tiene en un nodo apartado, sin esperar el plazo de retirada.
   async restake({ node: from, mine }) {
     await ensureActive();
-    const vals = await node.get('validators', 'root');
+    const vals = (await node.api('stake')).validators;
     const misses = (await node.get('misses', 'root')) ?? {};
     const jailed = new Set(Object.keys(misses).filter((n) => misses[n].n >= (st.S.params.idleBlocks ?? 20))); // no a otro que tampoco firma
     const options = Object.entries(vals).filter(([n]) => n !== from && !jailed.has(n)).sort((a, b) => b[1] - a[1]).map(([n, s]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(s)}`]);
@@ -644,6 +644,13 @@ export const acts = {
     for (let i = 0; i < parts.length; i++) await tx('root', 'statement', { text: parts[i], part: i + 1, parts: parts.length });
   },
   closeCase: async ({ id }) => { govNote(await tx('root', 'close', { id: Number(id) })); },
+  // Cobrar el rendimiento acumulado: una operación por cada nodo en que hay algo pendiente.
+  async claim() {
+    const { pending } = await node.api('stake?address=' + st.active.address);
+    let total = 0;
+    for (const n of Object.keys(pending).sort()) total += (await tx('root', 'claim', { node: n })).claimed;
+    note('ok', t('stake.claimed', { amount: money(total) }));
+  },
   withdraw: async () => { const r = await tx('root', 'withdraw', {}); note('ok', t('validators.withdrawn', { amount: money(r.withdrawn) })); },
   // Poner nombre a una dirección ajena, para reconocerla y enviarle sin copiar y pegar.
   async contact({ address }) {
@@ -692,7 +699,7 @@ export const acts = {
   // Ceder tokens con UNA condición: que no se puedan transferir, o que estén obligados a stake, durante unos días.
   async grant() {
     await ensureActive();
-    const vals = await node.get('validators', 'root');
+    const vals = (await node.api('stake')).validators;
     const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
     const read = (x) => ({ to: x.to.trim(), amount: parseAmount(x.amount, true), days: Number(x.days), ...(x.kind === 'stake' ? { stake: true, node: x.node } : {}) });
     const v = await ask({ title: t('grant.title'), text: t('grant.text'), ok: t('common.continue'),
@@ -735,7 +742,7 @@ export const acts = {
   async grantCancel({ to }) { await ensureActive(); await tx('root', 'grant_cancel', { to }); },
   async stakeLocked({ max }) {
     await ensureActive();
-    const vals = await node.get('validators', 'root');
+    const vals = (await node.api('stake')).validators;
     const nodes = Object.entries(vals).sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, `${labelOf(n) ?? n.slice(0, 10) + '…'} · ${money(v)}`]);
     const v = await ask({ title: t('locks.stake'), text: t('locks.stake.text', { max: money(Number(max)) }), ok: t('stake.add.ok'),
       fields: [{ name: 'amount', label: t('col.amount'), value: plain(Number(max)) }, { name: 'node', label: t('grant.node'), type: 'select', value: nodes[0]?.[0] ?? '', options: nodes }],

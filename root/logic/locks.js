@@ -42,7 +42,7 @@ function locksOf(wallet) {
   l.grants = l.grants.filter((g) => g.until > ctx.time); // lo vencido deja de obligar
   // Una penalización puede haber reducido el stake de un nodo: lo bloqueado en ese nodo nunca supera lo que queda en él.
   for (const n of Object.keys(l.at).sort()) {
-    const real = (db.get('stakers:' + n) ?? {})[wallet] ?? 0;
+    const real = stakeOf(n, wallet);
     if (l.at[n] > real) l.at[n] = real;
     if (l.at[n] <= 0) delete l.at[n];
   }
@@ -70,8 +70,6 @@ function applyGrant(to, from, { amount, days, stake, node }, payer) {
   const until = ctx.time + days * DAY;
   l.grants.push({ amount, until, stakeUntil: stake ? until : 0, from });
   if (stake) {
-    const vals = db.get('validators');
-    if (!(node in vals) && Object.keys(vals).length >= params().maxValidators) fail('max_validators');
     putStake(to, node, amount, payer); // el stake es de quien recibe
     l.at[node] = (l.at[node] ?? 0) + amount;
   } else {
@@ -160,8 +158,6 @@ export function stake_locked({ node, amount }) {
   settleMoves(ctx.sender);
   const l = locksOf(ctx.sender);
   if (amount > l.bal) fail('insufficient_funds', { missing: amount - l.bal });
-  const vals = db.get('validators');
-  if (!(node in vals) && Object.keys(vals).length >= params().maxValidators) fail('max_validators');
   const total = putStake(ctx.sender, node, amount, 'locked:' + ctx.sender);
   l.bal -= amount;
   l.at[node] = (l.at[node] ?? 0) + amount;

@@ -260,3 +260,9 @@ La corrección de raíz es de diseño, y es la que usan las redes maduras: un re
 lista por nodo), el rendimiento como un acumulador por nodo que cada cual cobra por diferencia (no una escritura
 por persona en cada bloque), y la multa como una reducción del fondo del nodo (no un recorrido de sus
 participantes). Queda como el siguiente trabajo, por delante de cualquier otra cosa.
+
+**Resuelto después (ADR 0043).** El stake se guarda ya en un registro por aportación y el rendimiento va por
+acumulador. Con las listas al máximo, aportar stake cuesta diez veces menos y no depende de quién más haya en el
+nodo. Queda una sola operación que recorre a terceros, la penalización por doble firma, con su máximo y su límite
+medidos. La regla que sale de aquí: **un registro que contiene una lista de cosas de varias personas es un fallo de
+diseño**, aunque tenga tope; solo son aceptables las listas propias de la wallet que firma, y acotadas.

@@ -766,6 +766,7 @@ export async function startNode({ dir, log = console.log }) {
       });
     }
     if (a === 'supply') return json(res, 200, supply());
+    if (a === 'stake') { const who = url.searchParams.get('address'); return json(res, 200, kernel.stakeView(RE.wallet.test(who) ? who : null)); }
     if (a === 'apps') {
       return json(res, 200, { apps: kernel.list(K.ROOT, 'svc:', 1000).filter((s) => s.key !== 'svc:root').map(({ key, value }) => {
         const id = key.slice(4);
