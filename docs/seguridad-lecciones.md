@@ -542,3 +542,25 @@ historial servido desde disco.
 cada arreglo que *relaja* algo (acepta un campo, quita un coste, borra un dato) necesita, antes de darlo por bueno,
 la pregunta inversa a la que lo motivó: *¿quién más puede usar ahora esta puerta, y qué pasa en el caso normal más
 aburrido (un corte de red, un reinicio, un usuario sin saldo)?*
+
+### Ronda 11 · la primera sin fallos graves
+
+Dos agentes nuevos, con el patrón de las rondas anteriores como guía.
+
+**Uno buscó diferencias entre proponer, votar, sincronizar y recargar** (de ahí salieron tres críticos): enumeró
+los caminos, comparó con números y textos límite, sirvió un bloque real con una operación sustituida por su forma
+«borrada» (rechazado por la comprobación de huecos), pasó un fuzz diferencial de bloque y atacó los zips. Nada
+grave. Tres observaciones menores: la cola rechazaba argumentos en forma de lista y el bloque no (igualado en la
+versión 3); la cola y el bloque podrían juzgar distinto una denuncia gratis justo en el bloque de cambio de versión
+(solo afecta a la cola); y una caída a mitad de sincronizar una red con contenido borrado deja un libro que el
+propio nodo rechaza al arrancar (se recupera volviendo a sincronizar).
+
+**El otro volvió a las reglas y, por primera vez, a la web del usuario**: umbrales de gobierno en el borde con
+stake entrando y saliendo, un fuzz nuevo de PLAZOS (nada sale antes de tiempo: 6 semillas × 2.000 bloques),
+nombres y dominios, y en un navegador real: una app de terceros que intenta leer la clave del usuario recibe un
+error de seguridad; un título de app con código se guarda tal cual pero la web lo escapa al pintarlo. Nada grave.
+
+**Lo que esta ronda NO prueba.** Que no haya más fallos. Quedó sin ejercitar en vivo: el paso de la versión 2 a
+la 3 con carga, máquinas de distinto tipo, un root nuevo que rompa el mantenimiento, y dos nodos mintiendo a la vez
+en la verificación de un dominio. Y siguen abiertos los límites conocidos (plazas baratas, índices en memoria,
+tiempo de un bloque ya decidido).

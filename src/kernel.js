@@ -422,7 +422,7 @@ export class Kernel {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
         // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
         // firmados), no es válida.
-        if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1))) throw invalid('bad_tx');
+        if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1) || Array.isArray(tx.args))) throw invalid('bad_tx'); // lo mismo que exige la cola de un nodo
         // En cualquier versión: una operación marcada como borrada no se ejecuta (solo se reproduce desde su acta).
         if (tx.erased !== undefined || tx.hash !== undefined || tx.blobHash !== undefined) throw invalid('bad_tx');
         if (!strict && included.length >= K.MAX_BLOCK_TXS) break; // el resto, al siguiente bloque
