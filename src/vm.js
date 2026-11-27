@@ -51,9 +51,9 @@ const HARDEN = `(() => {
     const f = String.prototype[name];
     if (typeof f !== 'function') continue;
     Object.defineProperty(String.prototype, name, { writable: false, configurable: false, value: function (a, b) {
-      const n = typeof this === 'string' || this instanceof String ? this.length : 1;
-      charge(n, typeof a === 'string' ? a.length : 1);
-      return arguments.length > 1 ? f.call(this, a, b) : f.call(this, a);
+      const s = String(this); // el texto sobre el que de verdad se va a buscar (lo que no es texto se convierte aquí, una vez)
+      charge(s.length, typeof a === 'string' ? a.length : 1);
+      return arguments.length > 1 ? f.call(s, a, b) : f.call(s, a);
     } });
   }
 })();`;
@@ -70,7 +70,7 @@ function parseError(message) {
  * Ejecuta una operación de la lógica de un servicio.
  * read(clave) lee el estado; las escrituras y los eventos se devuelven sin aplicar.
  */
-export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false, budgetMs = 0 }) {
+export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false }) {
   const writes = new Map();
   const events = [];
   // ÚNICA salida del sandbox. Todo lo que una operación deja en su recibo (resultado, o código y detalle del error)
@@ -89,11 +89,7 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
   const rt = QuickJS.newRuntime();
   rt.setMemoryLimit(hard ? K.VM_MEMORY_APP : K.VM_MEMORY);
   rt.setMaxStackSize(K.VM_STACK);
-  // budgetMs: tiempo real máximo (solo al proponer; nunca al validar, donde el resultado debe ser idéntico en todos
-  // los nodos). El motor solo deja cortar entre tramos de instrucciones, así que el corte llega algo después.
-  const deadline = budgetMs > 0 ? performance.now() + budgetMs : 0;
-  let slow = false;
-  rt.setInterruptHandler(() => { gas += K.GAS_TICK; if (deadline && performance.now() > deadline) slow = true; return slow || gas > gasLimit; }); // corte no capturable
+  rt.setInterruptHandler(() => { gas += K.GAS_TICK; return gas > gasLimit; }); // corte no capturable (el de tiempo real está en vmhost.js)
   const vm = rt.newContext();
   try {
     // Una app escribe solo en sus almacenes. Leer, puede leer además el almacén del root, que es el estado público
@@ -204,7 +200,6 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
     if (typeof out !== 'string' || out.length > K.MAX_RESULT) throw new Error('bad_result');
     return done(true, { result: JSON.parse(out) }, gas);
   } catch (e) {
-    if (slow) return { ...done(false, { error: 'too_slow' }, gas), slow: true };
     return done(false, parseError(String(e.message)), gas);
   } finally {
     try { vm.dispose(); rt.dispose(); } catch { /* el runtime se descarta igualmente */ }

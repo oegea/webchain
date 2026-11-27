@@ -1038,7 +1038,9 @@ console.log('\n▸ Una operación no puede acaparar la CPU de los validadores');
   const src = `export function search({ n }) { const s = 'a'.repeat(n); const t = 'a'.repeat(n >> 1) + 'b'; return s.indexOf(t); }
 export function text() { const s = 'uno,dos,tres'.repeat(50); return [s.split(',').length, s.includes('tres'), s.replace('uno', 'x').length, s.indexOf('dos'), 'ab'.startsWith('a')]; }
 export function fill({ n }) { const a = new Uint8Array(n); let x = 0; for (;;) { a.fill(x++ & 255); } }
-export function mem() { return 'a'.repeat(3_000_000).length; }`;
+export function mem() { return 'a'.repeat(3_000_000).length; }
+export function render({ n, k }) { let s = ''; for (let i = 0; i < k; i++) s = 'ab'.repeat(n); return s.length; }
+export function relook({ n }) { const s = 'a'.repeat(n); let x = 0; for (;;) x += s.search(/a*a*b/); }`;
   const zip = Buffer.from(zipSync({ 'logic.js': strToU8(src), 'index.html': strToU8('<!doctype html>x') }));
   const svc = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') }).result.service;
   const usual = call(founder, 'text', {}, { service: svc });
@@ -1067,6 +1069,38 @@ export function mem() { return 'a'.repeat(3_000_000).length; }`;
   assert.throws(() => k.validate(block, { checkTime: false, budgetMs: 100 }), /demasiado lenta/);
   assert.ok(performance.now() - t0 < 1000);
   assert.equal(k.validate(block, { checkTime: false }).results, exec.results, 'sin reloj: mismo resultado');
+  // Lo que el contador de cómputo no ve: un bucle corto de funciones del motor (casi sin instrucciones, 250 de
+  // cómputo) que trabaja segundos. Solo lo corta parar el motor desde fuera; y lo corta al margen, no «algo después».
+  for (const [method, args] of [['render', { n: 250_000, k: 100_000 }], ['relook', { n: 400_000 }]]) {
+    k.slowApps.clear();
+    const slowTx = signTx('test', { service: svc, method, args, nonce: 6 }, founder);
+    t0 = performance.now();
+    const b = k.build([slowTx], node.address, k.time + 1000);
+    const ms = performance.now() - t0;
+    // (o se queda sin cómputo enseguida, o se corta por tiempo: lo que no puede es salir bien ni tardar)
+    assert.deepEqual([b.exec.receipts.length + b.exec.rejected.length, b.exec.receipts[0]?.ok ?? false, ms < KK.SLOW_TX_MS + 400], [1, false, true], `${method}: ${Math.round(ms)} ms`);
+    if (method === 'render') assert.equal(b.exec.rejected.length, 1, 'cortada por tiempo');
+  }
+  k.slowApps.clear();
+  // Y un bloque propio no dedica más que un tiempo fijo a las apps: lo que no cabe espera al siguiente, sin perderse.
+  // Se calibra en esta máquina una operación que tarde unos 40 ms (bajo el margen por operación).
+  let kk = 50;
+  for (;; kk *= 2) {
+    const one = signTx('test', { service: svc, method: 'render', args: { n: 100_000, k: kk }, nonce: 6 }, founder);
+    t0 = performance.now();
+    const b = k.build([one], node.address, k.time + 1000);
+    if (performance.now() - t0 > 25 || b.exec.rejected.length) break;
+  }
+  k.slowApps.clear();
+  const many = Array.from({ length: 30 }, (_, i) => signTx('test', { service: svc, method: 'render', args: { n: 100_000, k: kk }, nonce: 6 + i }, founder));
+  t0 = performance.now();
+  const full = k.build(many, node.address, k.time + 1000);
+  const took = performance.now() - t0;
+  assert.ok(full.exec.receipts.length >= 1 && full.exec.receipts.length < 30 && full.exec.rejected.length <= 1, `entran ${full.exec.receipts.length} de 30, rechazadas ${full.exec.rejected.length}`);
+  assert.ok(took < KK.SLOW_BLOCK_MS + KK.SLOW_TX_MS + 500, `bloque construido en ${Math.round(took)} ms`);
+  t0 = performance.now();
+  k.validate(full.block, { checkTime: false, budgetMs: KK.SLOW_VOTE_MS, blockBudgetMs: KK.SLOW_VOTE_BLOCK_MS });
+  assert.ok(performance.now() - t0 < KK.SLOW_VOTE_BLOCK_MS, 'y quien lo vota lo comprueba dentro de su margen');
   ok('búsquedas en texto cobradas por tamaño y memoria acotada (versión 3); una operación lenta no entra en el bloque propio ni se vota la ajena');
 }
 

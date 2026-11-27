@@ -23,10 +23,12 @@ export const K = {
   NATIVE_UNIT: 1024, // una unidad de cómputo por cada tantos caracteres recorridos por una búsqueda nativa en texto
   // No es una regla de la red, sino una defensa de cada nodo al PROPONER: una operación de una app que tarda más
   // que esto no entra en su bloque, y esa app queda apartada un rato en este nodo.
-  SLOW_TX_MS: 250,
+  SLOW_TX_MS: 100,
+  SLOW_BLOCK_MS: 400, // y entre todas las operaciones de apps de un bloque que propone (las que no caben esperan al siguiente)
   // Al votar la propuesta de otro: diez veces más margen, para que un nodo más lento no rechace bloques honrados.
   // Quien propone un bloque con una operación así de lenta pierde su turno, no detiene a los demás.
-  SLOW_VOTE_MS: 2500,
+  SLOW_VOTE_MS: 1000,
+  SLOW_VOTE_BLOCK_MS: 4000,
   SLOW_APP_MS: 10 * 60_000,
   VM_STACK: 256 * 1024,
   // Por cada tramo de CPU del intérprete (unas 3.000 instrucciones, ~0,7 ms). Una operación normal consume un solo

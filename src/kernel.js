@@ -1,5 +1,6 @@
 // Núcleo: estado de la red y transición de estado. Es la parte mínima que no vive en el servicio root:
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
+import { runTimed } from './vmhost.js';
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
 import { sha256, canonical, verify, verifyTx, txHash, tooDeep, jsonSize, extraFields } from './crypto.js';
 import { parseBlob } from './blobs.js';
@@ -272,11 +273,14 @@ export class Kernel {
     if (!blob) { this.need = true; return none('no_logic'); } // el zip ya no está: este bloque no se puede re-ejecutar
     const code = blob.logic;
     if (!code) return none('no_logic');
-    return runLogic({
-      code, method, args, read, list, gasLimit, system, stores: svc.stores,
-      hard: !!hard && service !== ROOT, budgetMs: service !== ROOT ? budgetMs : 0,
+    const job = {
+      code, method, args, gasLimit, system, stores: svc.stores, hard: !!hard && service !== ROOT,
       ctx: { value: 0, ...ctx, service, owner: svc.owner, store: svc.stores[0], stores: svc.stores },
-    });
+    };
+    // Con límite de tiempo real (proponer, votar una propuesta), la lógica de una app corre en un hilo que se puede
+    // parar. El root (código de la red, con sus operaciones medidas) y los bloques ya decididos, aquí mismo.
+    if (budgetMs > 0 && service !== ROOT) return runTimed(job, read, budgetMs);
+    return runLogic({ ...job, read, list });
   }
 
   // Publicar un servicio, o proponer una versión nueva del root, lleva el zip adjunto: se comprueba antes de ejecutar.
@@ -317,7 +321,8 @@ export class Kernel {
    */
   // budgetMs: tiempo real máximo por operación de app. Solo al proponer y al votar una propuesta; nunca al aplicar
   // un bloque ya decidido (sincronizar, recargar), donde el resultado tiene que ser el mismo en todos los nodos.
-  #execute(block, txs, strict, budgetMs = 0) {
+  #execute(block, txs, strict, budgetMs = 0, blockBudgetMs = 0) {
+    let appMs = 0; // tiempo real gastado en operaciones de apps en este bloque
     const W = new Map();
     this.need = false; // se activa si la ejecución toca un contenido borrado: entonces no vale re-ejecutar
     const read = (k) => {
@@ -397,12 +402,15 @@ export class Kernel {
     const receipts = [];
     const included = [];
     const rejected = [];
+    const deferred = [];
     for (const tx of txs) {
       try {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
         // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
         // firmados), no es válida.
         if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1))) throw invalid('bad_tx');
+        // Al proponer: agotado el tiempo del bloque para apps, las que quedan esperan al siguiente (siguen en la cola).
+        if (!strict && blockBudgetMs && appMs >= blockBudgetMs && tx.service !== ROOT) { deferred.push(tx); continue; }
         // Al proponer, este nodo no incluye operaciones de una app que acaba de resultar demasiado lenta aquí.
         if (!strict && (this.slowApps.get(tx.service) ?? 0) > Date.now()) throw invalid('too_slow');
         const hash = txHash(tx);
@@ -439,9 +447,12 @@ export class Kernel {
             paid.set(`${ROOT}/bal:${tx.service}`, JSON.stringify(bal(tx.service) + value));
           }
         }
+        const t0 = budgetMs && tx.service !== ROOT ? performance.now() : 0;
         const r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
           : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+        if (t0) appMs += performance.now() - t0;
+        if (strict && blockBudgetMs && appMs > blockBudgetMs) throw new Error('la propuesta tarda demasiado en comprobarse'); // este nodo no la vota
         if (r.slow) {
           this.slowApps.set(tx.service, Date.now() + K.SLOW_APP_MS);
           if (strict) throw new Error('la propuesta lleva una operación demasiado lenta'); // este nodo no la vota
@@ -532,7 +543,7 @@ export class Kernel {
       picked.push(tx);
     }
     const block = { chain: this.chain, height: this.height + 1, prev: this.lastHash, time: Math.max(now, this.time + 1), proposer, lastCommit: this.lastCommit };
-    const exec = this.#execute(block, picked, false, K.SLOW_TX_MS);
+    const exec = this.#execute(block, picked, false, K.SLOW_TX_MS, K.SLOW_BLOCK_MS);
     block.txs = exec.included;
     block.results = exec.results;
     block.hash = blockHash(block);
@@ -540,7 +551,7 @@ export class Kernel {
   }
 
   /** Valida un bloque re-ejecutándolo. Lanza si no es exactamente lo que este nodo habría calculado. */
-  validate(block, { checkTime = true, fx, budgetMs = 0 } = {}) {
+  validate(block, { checkTime = true, fx, budgetMs = 0, blockBudgetMs = 0 } = {}) {
     if (!block || block.chain !== this.chain) throw new Error('bloque de otra red');
     if (block.height !== this.height + 1 || block.prev !== this.lastHash) throw new Error('el bloque no encadena');
     if (!Number.isSafeInteger(block.time) || block.time <= this.time) throw new Error('hora de bloque inválida');
@@ -559,7 +570,7 @@ export class Kernel {
     // contenido borrado, o lee uno, se recurre a su acta.
     if (block.txs.every((t) => !t.erased && !t.blobHash)) {
       try {
-        const exec = this.#execute(block, block.txs, true, budgetMs);
+        const exec = this.#execute(block, block.txs, true, budgetMs, blockBudgetMs);
         if (exec.results !== block.results) throw new Error('el resultado de ejecutar el bloque no coincide');
         return exec;
       } catch (e) { if (!e.needRecord) throw e; }

@@ -25,29 +25,44 @@ otros nodos, manifiestos) se lee con `parseJson`, que mide el anidamiento sobre 
 **3. Una operación solo tiene sus campos.** Los que no son suyos no van firmados: el nodo los descarta al recibirla
 y, desde la versión 3, una operación que los lleve no es válida en un bloque.
 
-**4. Tiempo real: defensa local, no regla de la red.** El resultado de una operación tiene que ser idéntico en
-todos los nodos, así que el reloj no puede decidir si una operación es válida. Pero sí qué hace cada nodo:
+**4. Tiempo real: defensa local, no regla de la red, y con un corte que se cumple.** El resultado de una
+operación tiene que ser idéntico en todos los nodos, así que el reloj no puede decidir si una operación es válida.
+Pero sí qué hace cada nodo:
 
-- al **proponer**, una operación de app que tarda más de 250 ms no entra en su bloque, y esa app queda apartada 10
-  minutos en ese nodo (repetir el ataque exige publicar otra app, que cuesta);
-- al **votar la propuesta de otro**, el margen es de 2,5 s por operación; pasado, no la vota (en este consenso, no
+- al **proponer**, una operación de app que tarda más de 100 ms no entra en su bloque, y esa app queda apartada 10
+  minutos en ese nodo (repetir el ataque exige publicar otra app, que cuesta); entre todas las operaciones de apps
+  de un bloque, 400 ms: las que no caben esperan al siguiente;
+- al **votar la propuesta de otro**, 1 s por operación y 4 s por bloque; pasado, no la vota (en este consenso, no
   votar una propuesta es siempre seguro: solo cuesta una ronda);
 - al **aplicar un bloque ya decidido** (sincronizar, recargar) no hay reloj.
 
-El motor solo permite cortar entre tramos de 10.000 instrucciones, así que el corte llega algo después del margen.
+El corte es real: cuando hay límite de tiempo, la lógica de la app corre en **otro hilo** (`src/vmhost.js`), y el
+hilo principal espera sobre memoria compartida, sirviéndole las lecturas del estado; si el tiempo vence, mata el
+hilo. Parar el motor desde fuera es lo único que funciona, porque el motor solo deja mirar el reloj cada 10.000
+instrucciones, y un bucle de funciones nativas apenas ejecuta instrucciones.
 
-**5. Versión 3, para las apps:** las búsquedas en texto (`indexOf`, `includes`, `split`, `replace`…) cobran cómputo
-por el producto de los tamaños antes de ejecutarse; y la memoria baja de 32 MB a 1 MB, que acota lo que una sola
-instrucción puede recorrer.
+**5. Versión 3, para las apps:** las búsquedas en texto cobran cómputo por el producto de los tamaños antes de
+ejecutarse, y la memoria baja de 32 MB a 1 MB. Reducen el trabajo que cabe en una operación, pero **no** son la
+defensa: el contador de cómputo no acota el tiempo y no se puede hacer que lo acote sin un motor propio.
+
+## Revisión (ronda 7 de ataque): la primera versión de esta decisión era falsa
+
+La primera versión miraba el reloj *dentro* del motor, entre tramos de instrucciones, y este documento afirmaba que
+con eso «un cliente sin stake ya no puede detener la red». No era verdad. Un bucle como
+`for (…) s = 'ab'.repeat(250000)` trabaja segundos con unas pocas instrucciones: el reloj no llegaba a mirarse, la
+operación «tardaba 5 s con un límite de 250 ms», y doce operaciones de 308 bytes pararon una red real durante más
+de dos minutos, gratis. El error fue medir la defensa solo con los casos con los que la había diseñado. La decisión
+4 de arriba es la corregida.
 
 ## Límite conocido
 
-Con esto, un cliente sin stake ya no puede detener la red: medido, el peor caso al proponer es de unos 2,6 s por
-intento, y cada intento le cuesta publicar una app. Lo que **no** queda acotado de forma determinista es el tiempo
-de una operación ya incluida en un bloque decidido: con 5.000 unidades de cómputo y 1 MB, hasta decenas de
-segundos. Solo puede provocarlo un validador (que necesita el stake mínimo) y solo consigue perder su turno, porque
-los demás no votan su propuesta. La solución completa es medir el cómputo dentro del motor (instrucciones
-ponderadas por el tamaño de sus operandos), que exige compilar un motor propio; queda fuera de este cambio.
+- Un bloque ya decidido se aplica sin reloj. Lo que puede haber dentro está acotado por lo que aceptaron quienes lo
+  votaron (4 s por bloque en sus máquinas; 0,4 s si lo propuso un nodo honrado), pero no hay cota determinista:
+  una máquina mucho más lenta tarda proporcionalmente más en sincronizar.
+- Alguien que pague comisiones puede llenar cada bloque con operaciones que consuman ese medio segundo: el libro
+  crece en tiempo de recálculo a su costa. La respuesta de fondo son las instantáneas de estado (aplazadas).
+- La cota determinista exigiría medir el cómputo dentro del motor, ponderando cada instrucción por el tamaño de
+  sus operandos: un motor propio. Queda fuera de este cambio.
 
 ## Alternativas descartadas
 

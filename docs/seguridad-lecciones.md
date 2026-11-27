@@ -398,3 +398,32 @@ validador puede aprovecharlo, y pierde su turno. La solución completa es medir 
 frontera sin control, y hay que buscar la puerta, no la siguiente ventana. (2) Cualquier recurso que se limita por
 una medida indirecta (instrucciones por tiempo, bytes por forma, elementos por bytes) hay que medirlo también
 directamente, en el peor caso, con un atacante que elige la peor relación entre ambas.
+
+### Ronda 7 · mi arreglo de la ronda 6 no funcionaba: un cliente sin stake seguía parando la red
+
+Séptimo agente nuevo. Verificó que la lectura de JSON externo y el descarte de campos son sólidos, y que las
+versiones 1 y 2 no cambiaron de cómputo. Y demostró que la defensa de tiempo de la ronda 6 era decorativa.
+
+**F1 (crítico).** El reloj se miraba dentro del motor, que solo deja hacerlo cada 10.000 instrucciones. Un bucle de
+funciones nativas (`'ab'.repeat(250000)` tres mil veces) son muy pocas instrucciones y varios segundos: el reloj no
+se miraba nunca, y el cómputo marcaba 250. Doce operaciones de 308 bytes pararon una red real de cuatro nodos más
+de dos minutos; como el bloque no llegaba a decidirse, no se cobraron.
+**F2.** El cobro de las búsquedas en texto se esquivaba llamando a la función sobre algo que no es texto.
+**F3.** Pocas operaciones de esas por bloque sí se confirmaban, y cada arranque o sincronización las volvía a
+ejecutar, sin corte: 27 s por 8 operaciones.
+
+**Qué falló.** Yo mismo había calculado, antes de escribir el arreglo, que entre dos miradas al reloj cabían
+«10.000 instrucciones × lo que quepa en memoria»; medí un caso (2,6 s), me pareció suficiente y escribí en el ADR
+que la red ya no se podía parar. Afirmé una propiedad general a partir de los casos con los que diseñé la defensa.
+Es la tercera ronda seguida en que el agente siguiente rompe el arreglo del anterior.
+
+**Corrección.** La lógica de las apps, cuando hay límite de tiempo (proponer, votar una propuesta), corre en otro
+hilo y el principal lo mata si no termina a tiempo: es la única forma de cortar una función nativa. Además hay un
+límite por bloque (400 ms al proponer, 4 s al votar), para que lo que se confirma no pueda envenenar el libro. El
+cobro de búsquedas convierte a texto antes de medir. Medido en red real con el guion del atacante: los nodos
+responden en 1–2 ms durante el ataque y la operación honrada se confirma.
+
+**Cómo puede repetirse.** Siempre que una defensa dependa de que el atacante pase por el punto donde se comprueba.
+Preguntas de control: *¿qué tiene que hacer el código hostil para que mi comprobación se ejecute? ¿y si no lo
+hace?* Y sobre el método: una cota que he calculado en papel y que no me gusta no se «compensa» con una medición
+favorable; la medición tiene que ser del caso que el cálculo señala como peor.
