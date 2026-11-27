@@ -187,24 +187,46 @@ webchain grant <their-wallet> 1250000 --days 1460 --stake --on <their-node>
 Until they accept, you can withdraw the offer (`webchain grant-cancel <their-wallet>`). Once accepted it cannot be
 revoked: that is the point.
 
-**An example with the default 100 million**
+**A budget for the default 100 million**
 
-| Share | Tokens | Who | How |
+| Share | Tokens | For | How |
 | --- | --- | --- | --- |
-| 60 % | 60,000,000 | Founder, staked on the first node | Already there at birth. It is the starting majority. |
-| 20 % | 20,000,000 | Four trusted validators, 5 % each | *Must stay staked* on their own nodes. Half now in yearly tranches over 2–4 years; the other half later, once they have proved reliable. |
-| 10 % | 10,000,000 | Reserve for the future | Sent to a separate wallet of your own as *non-transferable* for a few years, so nobody — you included — can spend it early. |
-| 5 % | 5,000,000 | A key contributor, or future validators | Same pattern as the validators, when the moment comes. |
-| 3 % | 3,000,000 | Publishers and community | Small free amounts, as needed. |
-| 2 % | 2,000,000 | Operations | Fees, node balances, names and domains. |
+| 60 % | 60,000,000 | **Founder**, staked on the first node | Already there at birth. The starting majority. Lock it in yearly tranches (below). |
+| 20 % | 20,000,000 | **Initial validators**, at most 5 % each | *Must stay staked* on their own nodes, released in tranches over several years. Part now, the rest once they have proved reliable. |
+| 10 % | 10,000,000 | **Foundation reserve**, a safety net | In a separate "foundation" wallet, *non-transferable* for years. Nobody can spend it early — you included. |
+| 5 % | 5,000,000 | **Later validators** | For people who join after the start. Smaller amounts than the initial ones, same pattern. |
+| 3 % | 3,000,000 | **Community** | Small free amounts for whoever wants to use the network: publish an app, rent a name. |
+| 2 % | 2,000,000 | **Founder, free** | Fees, node balances, day-to-day operations. |
 
-What that does to control, once the 20 % is staked: total stake is 80 million, the founder holds 75 % of it (still
-decides alone) and the four validators 25 % together (no veto yet). If you later stake the key contributor's 5 %
-and the reserve, or hand over part of your own 60 %, you drop below 2/3: from then on, changes need someone else's
-vote. That is the moment to choose on purpose.
+What this does to control once the initial validators' 20 % is staked: total stake is 80 million; the founder
+holds 75 % of it (still decides alone) and the validators 25 % together (no veto yet). When the later validators'
+5 % is staked too, the founder holds about 70 %. Dropping below 2/3 only happens when you hand over part of your
+own 60 % — choose that moment on purpose.
 
-To reduce your own share later, withdraw part of your stake (it waits the unstaking period, 7 days by default) and
-grant it the same way.
+**Locking the founder's own stake**
+
+The founder can also tie their own hands: lock the 60 million as *must stay staked* until a date. It is the
+strongest signal you can give — anyone can check on the ledger that those tokens cannot be withdrawn or sold, and
+nobody can undo it. It keeps validating, voting and earning yield.
+
+Do it **in staggered tranches, not all until the same date** — for example 10 million expiring each year for six
+years. What is locked cannot be handed over either, and handing stake over is how governance passes to others. If
+you lock everything for ten years you keep a majority you cannot give away. With yearly tranches you can never
+flood the network at once, and every year a slice becomes free to hand over, or to lock again.
+
+Keep in mind:
+
+- Locking does not reduce your voting power; it guarantees you will not sell or withdraw.
+- Yield is not locked: at the default 3 % a year, 60 million staked produce about 1.8 million free tokens a year.
+- Today the initial stake is born unlocked and there is no operation to lock stake in place. You have to withdraw
+  a slice, wait the unstaking period (7 days by default, during which that slice does not vote or validate), and
+  stake it again by sending it to yourself with the restriction. Do it slice by slice, once other validators exist:
+
+```sh
+webchain unstake node 10000000                 # start withdrawing a slice from your own node
+webchain withdraw                              # a week later: collect it
+webchain grant <founder-address> 10000000 --days 365 --stake --on <your-node>   # back in stake, locked for a year
+```
 
 **Also**
 

@@ -102,5 +102,9 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 ## 5. Aplazado por el freeze
 
+- **Crear la red con el stake inicial ya bloqueado por tramos** (`webchain init --lock …`), o una operación para
+  bloquear stake ya aportado sin tener que retirarlo y esperar. Hoy el fundador tiene que retirar una parte, esperar
+  el plazo y volver a aportarla enviándosela a sí mismo con la restricción.
+
 - **Velocidad:** no recompilar la lógica en cada operación; guardar las firmas una sola vez; difundir por huellas.
 - **Interfaz:** `webchain block`; ayuda de la CLI.
