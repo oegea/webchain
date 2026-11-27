@@ -1,0 +1,138 @@
+// Peor caso de cómputo de cada operación del root.
+//
+// Varias operaciones leen y reescriben registros que contienen una lista entera (quién tiene stake en un nodo, qué
+// nodos hay). Su coste no depende de quien firma, sino de lo llena que esté la lista, y la puede llenar un tercero.
+// Tres veces se ha podido bloquear así algo de lo que dependía la red (aportar stake, denunciar una doble firma,
+// votar). Esta prueba llena TODAS las listas hasta el máximo que permiten las reglas y ejecuta cada operación:
+// ninguna puede quedarse sin cómputo, y todas deben tener margen.
+//
+//   node test/gas.js
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { Kernel, voteBody } from '../src/kernel.js';
+import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
+import { zipDir } from '../src/blobs.js';
+import { K, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
+
+const U = 1_000_000, H = 3_600_000, D = 24 * H;
+const ROOT_ZIP = zipDir(fileURLToPath(new URL('../root', import.meta.url)));
+const GUESTBOOK = zipDir(fileURLToPath(new URL('../examples/guestbook', import.meta.url)));
+
+const founder = newWallet(), node = newWallet();
+const k = new Kernel({
+  chain: 'gas', time: 1_800_000_000_000, founder: founder.address, protocol: K.PROTOCOL,
+  rootBlob: ROOT_ZIP.toString('base64'), meta: PARAMS_META,
+  params: { ...DEFAULT_PARAMS, minStake: 1000 * U }, alloc: { [founder.address]: 50_000_000 * U }, validators: { [node.address]: 9_000_000 * U },
+});
+const nonces = new Map();
+let now = k.time;
+const worst = {}; // operación → mayor cómputo visto
+function call(w, method, args = {}, { after = 1000, service = 'root', blob } = {}) {
+  const n = (nonces.get(w.address) ?? 0) + 1;
+  const tx = signTx('gas', { service, method, args, nonce: n, blob }, w);
+  now += after;
+  const { block, exec } = k.build([tx], node.address, now);
+  if (!exec.receipts.length) throw new Error(`${method}: la operación no entró en el bloque`);
+  nonces.set(w.address, n);
+  k.validate(block, { checkTime: false });
+  k.commit(block, exec, { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('gas', { t: 'precommit', height: block.height, round: 0, block: block.hash }), node) }] });
+  const r = exec.receipts[0];
+  if (service === 'root') worst[method] = Math.max(worst[method] ?? 0, r.gas);
+  return r;
+}
+const must = (r, what) => { assert.equal(r.ok, true, `${what}: ${r.error} ${JSON.stringify(r.detail ?? '')}`); return r; };
+const get = (key) => k.get('root', key);
+const funded = (amount = 50) => { const w = newWallet(); must(call(founder, 'transfer', { to: w.address, amount: amount * U }), 'transfer'); return w; };
+
+console.log('\n▸ Peor caso de cómputo: todas las listas al máximo que permiten las reglas');
+
+// 1) La red llena: 50 nodos, y dos de ellos con 100 personas cada uno.
+const full = newWallet(), other = newWallet(); // dos nodos concurridos
+must(call(founder, 'stake', { node: full.address, amount: 2000 * U }), 'stake');
+must(call(founder, 'stake', { node: other.address, amount: 2000 * U }), 'stake');
+const crowd = [];
+for (let i = 0; i < 98; i++) { const w = funded(40); crowd.push(w); must(call(w, 'stake', { node: full.address, amount: 2 * U }), 'stake'); } // 98 + el fundador: vip será la número 100
+for (let i = 0; i < 97; i++) must(call(funded(10), 'stake', { node: other.address, amount: 1 * U }), 'stake'); // 97 + el fundador + vip + ana
+while (Object.keys(get('validators')).length < k.params().maxValidators) must(call(founder, 'stake', { node: newWallet().address, amount: 1 * U }), 'stake');
+assert.deepEqual([Object.keys(get('stakers:' + full.address)).length, Object.keys(get('validators')).length], [99, 50]);
+
+// 2) Una wallet con todas SUS listas llenas: 32 cesiones vivas, 16 retiradas en cola, 4 traslados en tránsito y
+//    voto en 8 propuestas abiertas. Tiene stake en los dos nodos concurridos.
+const vip = funded(200_000);
+must(call(vip, 'stake', { node: other.address, amount: 3000 * U }), 'stake');
+for (let i = 0; i < 31; i++) must(call(vip, 'grant', { to: vip.address, amount: 100 * U, days: 3000 + i }), 'grant'); // sin transferir
+must(call(vip, 'grant', { to: vip.address, amount: 500 * U, days: 3650, stake: true, node: other.address }), 'grant'); // obligado a stake
+assert.equal(get('locks:' + vip.address).grants.length, 32);
+must(call(vip, 'stake_locked', { node: other.address, amount: 1500 * U }), 'stake_locked');
+for (let i = 0; i < 4; i++) must(call(vip, 'restake', { from: other.address, to: full.address, amount: 100 * U }), 'restake');
+assert.equal(get('moved:' + vip.address).length, 4);
+assert.deepEqual([Object.keys(get('stakers:' + full.address)).length, Object.keys(get('stakers:' + other.address)).length], [100, 99]);
+for (let i = 0; i < 16; i++) must(call(vip, 'unstake', { node: other.address, amount: 2 * U }), 'unstake');
+assert.equal(get('unbond:' + vip.address).length, 16);
+
+// 3) Propuestas: 8 abiertas con muchos votantes de poco stake, y vip con voto en todas.
+const reason = 'Motivo desarrollado para que la propuesta sea válida: se describe qué ocurre, a qué afecta y qué se pretende hacer con ello.';
+const ids = [];
+for (let i = 0; i < 8; i++) {
+  const r = must(call(vip, 'propose', { kind: 'hide', data: { targets: Array.from({ length: 20 }, (_, j) => ({ kind: 'name', id: `nombre-${i}-${j}` })), category: 'other', reason: reason.slice(0, 500) } }), 'propose');
+  assert.equal(r.result.status, 'open');
+  ids.push(r.result.id);
+}
+for (const w of crowd.slice(0, 60)) must(call(w, 'vote', { id: ids[0], yes: false }), 'vote');
+assert.equal(get('voted:' + vip.address).length, 8);
+must(call(vip, 'vote', { id: ids[0], yes: false }), 'vote'); // cambia su voto en la más concurrida
+
+// 4) El nodo concurrido hace doble firma con todo esto encima; y a vip se le liquidan sus cuatro traslados.
+const ev = (who, round) => { const v = (b) => { const x = { t: 'precommit', height: 2, round, block: b, from: who.address }; return { ...x, sig: sign(voteBody('gas', x), who) }; }; return { a: v('a'.repeat(64)), b: v('b'.repeat(64)) }; };
+must(call(founder, 'report', ev(other, 0)), 'report'); // el nodo que vip dejó: sus traslados responden de esto
+must(call(founder, 'report', ev(full, 0)), 'report'); // 100 personas, con votos abiertos que hay que ajustar
+must(call(vip, 'withdraw', {}, { after: 8 * D }), 'withdraw'); // liquida los 4 traslados (con penalización) y recoge las 16 retiradas (con parte bloqueada y penalización)
+assert.deepEqual([get('moved:' + vip.address), get('unbond:' + vip.address)], [undefined, undefined]);
+must(call(vip, 'unstake', { node: full.address, amount: 2 * U }), 'unstake');
+must(call(vip, 'restake', { from: full.address, to: other.address, amount: 50 * U }), 'restake');
+must(call(vip, 'stake', { node: full.address, amount: 5 * U }), 'stake');
+assert.equal(call(vip, 'unlock', {}).error, 'nothing_to_unlock'); // recorre las 32 cesiones aunque no libere nada
+
+// 5) Lo demás, con sus tamaños máximos.
+const ana = funded(5000);
+must(call(vip, 'grant', { to: ana.address, amount: 300 * U, days: 30, stake: true, node: other.address }), 'grant'); // ana será la número 100 de ese nodo
+must(call(ana, 'grant_accept', { from: vip.address }), 'grant_accept');
+must(call(vip, 'grant', { to: ana.address, amount: 300 * U, days: 30 }), 'grant');
+must(call(ana, 'grant_decline', { from: vip.address }), 'grant_decline');
+must(call(vip, 'grant', { to: ana.address, amount: 300 * U, days: 30 }), 'grant');
+must(call(vip, 'grant_cancel', { to: ana.address }), 'grant_cancel');
+const app = must(call(ana, 'deploy', { codeHash: sha256(GUESTBOOK), size: GUESTBOOK.length }, { blob: GUESTBOOK.toString('base64') }), 'deploy').result;
+// Un almacén compartido por 8 apps, cada una con 7 almacenes ya: lo máximo que admite.
+const apps8 = [app.service];
+for (let i = 0; i < 7; i++) { const z = zipDir(fileURLToPath(new URL('../examples/guestbook', import.meta.url))); apps8.push(must(call(ana, 'deploy', { codeHash: sha256(z), size: z.length }, { blob: z.toString('base64') }), 'deploy').result.service); }
+for (let i = 0; i < 6; i++) must(call(ana, 'store_create', { services: apps8 }), 'store_create');
+must(call(ana, 'store_create', { services: apps8 }), 'store_create');
+must(call(ana, 'name_rent', { name: 'a' + 'b'.repeat(31), days: 365, auto: true }), 'name_rent');
+must(call(ana, 'name_point', { name: 'a' + 'b'.repeat(31), target: app.service }), 'name_point');
+must(call(ana, 'name_auto', { name: 'a' + 'b'.repeat(31), auto: false }), 'name_auto');
+const host = `${'x'.repeat(60)}.${'y'.repeat(60)}.${'z'.repeat(40)}.example`; // lo más largo que cabe en una clave
+must(call(ana, 'domain_rent', { domain: host, days: 365, auto: true, target: app.service }), 'domain_rent');
+must(call(ana, 'domain_point', { domain: host, target: null }), 'domain_point');
+must(call(ana, 'domain_auto', { domain: host, auto: false }), 'domain_auto');
+must(call(ana, 'domain_check', { domain: host }), 'domain_check');
+must(call(founder, 'transfer', { to: node.address, amount: 10 * U }), 'transfer');
+must(call(node, 'domain_attest', { domain: host, wallet: ana.address, ok: true, seen: Array.from({ length: 8 }, () => 'w'.repeat(200)) }), 'domain_attest');
+for (let part = 1; part <= 8; part++) must(call(node, 'statement', { text: 'Declaración. ' + 'x'.repeat(3480), part, parts: 8 }), 'statement');
+must(call(node, 'statement', { text: null }), 'statement');
+const allParams = Object.fromEntries(Object.entries(k.params()).filter(([key]) => !['minStake', 'maxValidators'].includes(key)));
+must(call(founder, 'propose', { kind: 'params', data: allParams }), 'propose'); // todos los ajustes a la vez, y se aplica
+must(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
+must(call(founder, 'propose', { kind: 'halt_extend', data: { reason: reason.padEnd(1200, '.') } }), 'propose');
+must(call(founder, 'propose', { kind: 'erase', data: { targets: Array.from({ length: 10 }, (_, j) => ({ kind: 'record', id: app.store, key: 'clave-' + j })), category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
+must(call(founder, 'close', { id: ids[1] }, { after: 5 * D }), 'close'); // caducada: reparte el depósito entre los primeros votantes
+
+// Resultado: cada operación, frente a su límite.
+const limit = (m) => k.gasLimit('root', k.params(), m);
+const rows = Object.entries(worst).sort((a, b) => b[1] / limit(b[0]) - a[1] / limit(a[0]));
+for (const [m, g] of rows) console.log(`  ${m.padEnd(15)} ${String(g).padStart(7)} de ${String(limit(m)).padStart(7)}  ${'█'.repeat(Math.ceil((g / limit(m)) * 30))} ${(100 * g / limit(m)).toFixed(0)} %`);
+const tight = rows.filter(([m, g]) => g > limit(m) * 0.7);
+assert.deepEqual(tight.map(([m, g]) => `${m} (${g})`), [], 'operaciones a menos de un 30 % de quedarse sin cómputo en el peor caso');
+const seen = Object.keys(worst).sort();
+const all = ['close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'name_auto', 'name_point', 'name_rent', 'propose', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
+assert.deepEqual(seen, all, 'esta prueba debe cubrir todas las operaciones del root: si se añade una, hay que medirla aquí');
+console.log(`  ✓ las ${seen.length} operaciones caben en su límite con las listas al máximo, todas con más de un 30 % de margen`);
