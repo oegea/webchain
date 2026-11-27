@@ -4,6 +4,10 @@
 //! (`txBody` in `src/crypto.js` of the webchain repository). [`Tx::parse`] validates it and
 //! [`Tx::describe`] turns it into the list of `name / value` screens shown on the device.
 //!
+//! One presentation per effect: an operation of the `root` service whose method is in [`OPS`] is
+//! shown with its readable review or refused by [`Tx::parse`]. The raw review and blind signing
+//! only exist for other services and for root methods outside that table.
+//!
 //! Like `json.rs`, this file does not depend on the Ledger SDK: the rules deciding what is
 //! displayed are unit-tested on a host (see `host-tests/`).
 
@@ -31,6 +35,12 @@ pub enum TxError {
     Shape,
     /// The `from` field is not the address of the account asked to sign.
     WrongSender,
+    /// An operation of the `root` service whose method has a readable review, but that does not
+    /// fit it exactly (missing, extra or wrongly typed argument, attached payment) or holds text
+    /// the device cannot display. It is refused rather than shown some other way: the rules of
+    /// the network ignore arguments they do not know, so whoever builds the message would
+    /// otherwise choose how a given effect is presented to the user.
+    Unreviewable,
 }
 
 /// A validated operation. Fields borrow from the signed message.
@@ -315,12 +325,15 @@ fn emit(sink: &mut impl Sink, name: &str, value: &str) -> bool {
     // Only printable ASCII reaches the display, so any byte index is a character boundary.
     let parts = value.len().div_ceil(MAX_FIELD_LEN);
     for (i, chunk) in value.as_bytes().chunks(MAX_FIELD_LEN).enumerate() {
-        let mut title = String::from(name);
-        // Kept short: the device appends its own "(page/pages)" counter and truncates long titles.
-        title.push(' ');
+        // The part number comes first: the device appends its own "(page/pages)" counter and
+        // shortens a title that does not fit by cutting its middle, which must never be the
+        // number telling the user which part this is.
+        let mut title = String::new();
         push_uint(&mut title, i as u64 + 1);
         title.push('/');
         push_uint(&mut title, parts as u64);
+        title.push(' ');
+        title.push_str(name);
         let Ok(chunk) = core::str::from_utf8(chunk) else {
             return false;
         };
@@ -399,18 +412,28 @@ impl<'a> Tx<'a> {
         if from.string_body() != Some(address.as_slice()) {
             return Err(TxError::WrongSender);
         }
-        Ok(Tx {
+        let tx = Tx {
             chain,
             service,
             method,
             args,
             nonce,
             value,
-        })
+        };
+        // One presentation per effect: a root operation with a readable review is either shown
+        // with it, in full, or not signed at all. This is the only place deciding it.
+        if let Some(op) = tx.root_op() {
+            if !tx.fits(op) || !tx.is_displayable() {
+                return Err(TxError::Unreviewable);
+            }
+        }
+        Ok(tx)
     }
 
     /// Whether every signed field can be shown faithfully on the device. When it cannot (text
-    /// that is not printable ASCII), the operation can only be signed blind.
+    /// that is not printable ASCII), the operation can only be signed blind, which is offered
+    /// for third-party apps and root methods without a readable review, never for the root
+    /// operations of [`OPS`] (see [`Tx::parse`]).
     pub fn is_displayable(&self) -> bool {
         let label = |v: &Value| v.plain_str().is_some_and(|s| !s.is_empty());
         label(&self.chain)
@@ -419,36 +442,43 @@ impl<'a> Tx<'a> {
             && json::is_printable(self.args.raw)
     }
 
-    /// The readable review for this operation, if it is a known root operation whose arguments
-    /// are exactly the expected ones. Anything unexpected falls back to the raw review, so that
-    /// no argument is ever signed without having been displayed.
-    fn known_op(&self) -> Option<&'static Op> {
-        if self.service.plain_str() != Some(ROOT) || self.value.is_some() {
+    /// The entry of [`OPS`] for this operation: `service` is `root` and `method` has a readable
+    /// review. Canonical JSON has a single spelling for each string, so no other bytes can name
+    /// the same service or method.
+    fn root_op(&self) -> Option<&'static Op> {
+        if self.service.plain_str() != Some(ROOT) {
             return None;
         }
         let method = self.method.plain_str()?;
-        let op = OPS.iter().find(|op| op.method == method)?;
-        if self.args.kind != Kind::Object {
-            return None;
+        OPS.iter().find(|op| op.method == method)
+    }
+
+    /// Whether the operation is exactly what the readable review of `op` displays: no attached
+    /// payment, every argument known and of the expected type, none of the required ones missing.
+    fn fits(&self, op: &Op) -> bool {
+        if self.value.is_some() || self.args.kind != Kind::Object {
+            return false;
         }
         for (key, v) in json::members(self.args.raw) {
-            let arg = op.args.iter().find(|a| a.key.as_bytes() == key)?;
+            let Some(arg) = op.args.iter().find(|a| a.key.as_bytes() == key) else {
+                return false;
+            };
             if !type_matches(arg.ty, &v) {
-                return None;
+                return false;
             }
         }
         let has = |key: &str| find(self.args.raw, key).is_some();
         if op.args.iter().any(|a| a.required && !has(a.key)) {
-            return None;
+            return false;
         }
         if op.special == Special::Grant {
             // `node` only means something, and is then mandatory, when `stake` is true.
             let stake = find(self.args.raw, "stake").and_then(|v| v.boolean()) == Some(true);
             if stake != has("node") {
-                return None;
+                return false;
             }
         }
-        Some(op)
+        true
     }
 
     /// Sends the screens of the review to `sink`, in order. Returns `false` as soon as the sink
@@ -459,14 +489,22 @@ impl<'a> Tx<'a> {
     ///   displayable ([`Tx::is_displayable`]), in which case the caller must also have warned
     ///   the user that this is blind signing.
     pub fn describe(&self, own_address: &str, digest: &str, sink: &mut impl Sink) -> bool {
-        if !self.is_displayable() {
+        let op = self.root_op();
+        if let Some(op) = op {
+            // `Tx::parse` only lets through root operations that fit their readable review and
+            // can be displayed. Should one get here otherwise, it is rejected: there is no raw
+            // or blind review for these.
+            if !self.fits(op) || !self.is_displayable() {
+                return false;
+            }
+        } else if !self.is_displayable() {
             return self.describe_blind(digest, sink);
         }
         let chain = self.chain.plain_str().unwrap_or("");
         if !emit(sink, "Network", chain) {
             return false;
         }
-        let shown = match self.known_op() {
+        let shown = match op {
             Some(op) => self.describe_known(op, own_address, sink),
             None => self.describe_raw(sink),
         };

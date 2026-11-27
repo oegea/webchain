@@ -12,6 +12,8 @@ import { Kernel, blockHash, protectedKey, redactReceipt, redactTx } from './kern
 import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
+import { writeAtomic } from './files.js';
+import { holdDirectory } from './control.js';
 import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import zlib from 'node:zlib';
@@ -31,14 +33,6 @@ const CSP_APP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; c
 const CSP_ROOT = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-// Escribir un fichero de una vez: a uno temporal, asegurado en disco, y renombrado. Si el proceso muere a mitad,
-// queda el anterior entero, nunca uno a medias.
-function writeAtomic(file, text) {
-  const tmp = `${file}.tmp`;
-  const fd = fs.openSync(tmp, 'w', 0o600);
-  try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  fs.renameSync(tmp, file);
-}
 const push = (map, key, v) => { const l = map.get(key); if (l) l.push(v); else map.set(key, [v]); };
 // Los errores de la API son códigos estables (más datos); cada interfaz los traduce a su idioma.
 const fail = (status, code, detail) => Object.assign(new Error(code), { status, code, detail });
@@ -118,18 +112,8 @@ async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024)
 export async function startNode({ dir, log = console.log, wallet: opened }) {
   // Un solo proceso por directorio de nodo: dos a la vez compartirían la identidad del validador y podrían firmar
   // dos bloques distintos en la misma altura.
-  const lockFile = path.join(dir, 'lock');
-  for (let attempt = 0; ; attempt++) {
-    try { fs.writeFileSync(lockFile, String(process.pid), { mode: 0o600, flag: 'wx' }); break; } catch (e) { if (e.code !== 'EEXIST' || attempt > 2) throw e; }
-    // Ya existe: si su proceso sigue vivo, no se arranca; si no, es un resto de un apagado brusco y se retira.
-    let pid = 0;
-    try { pid = Number(fs.readFileSync(lockFile, 'utf8')); } catch { /* lo acaban de quitar */ }
-    let alive = false;
-    try { if (pid && pid !== process.pid) { process.kill(pid, 0); alive = true; } } catch (e) { alive = e.code === 'EPERM'; }
-    if (alive) throw new Error(`ya hay un nodo en marcha con este directorio (proceso ${pid}). Si no es así, borra ${lockFile}.`);
-    try { fs.unlinkSync(lockFile); } catch { /* otro arranque se adelantó: se reintenta */ }
-  }
-  process.on('exit', () => { try { if (Number(fs.readFileSync(lockFile, 'utf8')) === process.pid) fs.unlinkSync(lockFile); } catch { /* ya no está */ } });
+  // (src/control.js: quién es «el nodo de este directorio» y cómo se le pide que pare, sin fiarse de un número de proceso.)
+  await holdDirectory(dir, { onStop: () => process.exit(0) });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
   const config = readJson(path.join(dir, 'config.json'));
   // La clave del nodo llega ya abierta desde quien arranca (la CLI pide la contraseña); en disco está cifrada.

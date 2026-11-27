@@ -660,3 +660,92 @@ estas alturas un hallazgo menor apuntado es más seguro que un hallazgo menor «
 **Lo que catorce rondas no demuestran.** Que no queden fallos. Todo se ha probado en una sola máquina, sin uso
 real y sin una auditoría externa. Es software experimental: razonable para una red pequeña con tokens sin valor
 económico; no para dinero real todavía.
+
+### Ronda 15 · lo añadido después de cerrar la v1: operar el nodo y el Ledger
+
+Después de la ronda 14 se añadió código que no había pasado por ninguna ronda: claves cifradas en disco, nodo en
+segundo plano (`start --detach`, `stop`, `restart`), varios nombres por nodo, la app para Ledger y su integración en
+la web. Dos agentes en paralelo, sobre una copia congelada del repositorio (así el trabajo en curso no les movía el
+suelo): uno para la app del aparato, otro para la web del Ledger, las claves y la CLI.
+
+**La app del aparato aguantó lo que importa:** no se consiguió que firme algo distinto de lo que enseña, ni que
+firme sin confirmación, ni corromper su estado (fuzz diferencial de 2,4 millones de mensajes entre el analizador del
+aparato y el del nodo, sin una sola discrepancia de interpretación). **La web frente a una app alojada hostil
+también:** sin acceso al USB, sin firmas sin gesto, sin inyección. Lo grave estaba en lo más aburrido: la CLI.
+
+**1. `webchain stop` mataba al proceso que dijera un fichero (grave).**
+
+- *Qué falló.* `stop` y `restart` leían un número de `lock` y le enviaban SIGTERM. Tras un apagado brusco el
+  fichero queda; si el sistema reutiliza el número, se mata a otro programa y la CLI dice «Nodo parado». Un número
+  negativo era un grupo de procesos entero.
+- *Por qué se pudo abusar.* La identidad y la vida del nodo se deducían de un dato que sobrevive al proceso. Y
+  había dos lectores del mismo fichero con consecuencias distintas: el nodo se negaba a arrancar, la CLI mataba.
+- *Por qué no se vio.* Se probó el caso feliz (arrancar, parar). Nadie probó «el fichero miente».
+- *Arreglo de raíz.* Parar ya no pasa por un número de proceso: el nodo abre un canal de control que solo existe
+  mientras vive (puerto local al azar y contraseña al azar, en `lock`, 0600) y `stop` **se lo pide**. Si nadie
+  contesta con esa contraseña, no hay nodo. El número de proceso solo se usa para *negarse* a arrancar un segundo
+  nodo, que es el lado seguro; nunca para matar. Una sola función, `nodeState`, para el nodo y la CLI
+  (`src/control.js`). Validar «entero positivo» habría sido el arreglo-número: no cierra el reciclaje.
+- *Cómo puede repetirse.* Cualquier orden que actúe sobre «lo que diga un fichero» (un PID, una ruta, un puerto)
+  sin que el destinatario demuestre ser quien se cree.
+
+**2. Una clave podía perderse al reescribirla (grave) y el cambio de contraseña podía quedar a medias (medio).**
+
+- *Qué falló.* La CLI reescribía los ficheros de clave truncando y escribiendo después: un fallo entre medias
+  dejaba un fichero de 0 bytes y la clave solo en la memoria del proceso muerto. Y `webchain password` recifraba
+  clave a clave: interrumpido, dejaba unas con la contraseña vieja y otras con la nueva, sin salida desde la CLI.
+- *Causa de fondo.* **Dos caminos para lo mismo** (patrón ya listado): el nodo tenía una escritura atómica y la
+  usaba para su configuración; las claves, que son lo que menos se puede perder, iban por el otro camino.
+- *Arreglo de raíz.* Una única función de escritura para nodo y CLI (`src/files.js`: temporal, `fsync`, renombrado,
+  permisos 0600 siempre). El cambio de contraseña es todo o nada con dos tiempos (`src/keystore.js`): se escriben
+  las claves recifradas al lado, se escribe un fichero que lo da por decidido, y se sustituyen; si se interrumpe,
+  la siguiente orden lo termina o tira los restos. El camino normal y el de recuperación son el mismo código.
+- De paso: `restart` comprueba la contraseña **antes** de parar; la contraseña pasa al nodo en segundo plano por
+  una tubería y no por su entorno (donde la veía `ps`); un fichero de clave solo se abre si tiene exactamente la
+  forma que escribimos (uno manipulado podía pedir horas de cálculo); y `webchain https` valida los nombres.
+
+**3. La orden de instalación del Ledger daba al nodo de entrada ejecución en el ordenador del usuario (grave, de
+diseño).**
+
+- *Qué falló.* La web ofrecía `curl …/install.sh | sh`. El guion, la huella que comprobaba y el identificador que
+  se compara en el aparato salían los tres del mismo nodo: la huella solo protegía de una descarga corrupta. Frente
+  a «servir otra web», un nodo deshonesto ganaba ejecutar órdenes en la máquina del usuario.
+- *Por qué no se vio.* Se razonó «tiene la misma confianza que la web», y no es verdad: una web vive dentro del
+  navegador; un guion, no. Además dos textos de la interfaz afirmaban protecciones que no existían frente al nodo.
+- *Arreglo de raíz.* No se ejecuta nada servido por la red. La instalación normal es desde la propia web, por USB
+  (hace lo que la herramienta oficial; lo que se instala lo confirma el usuario en el aparato). La alternativa por
+  terminal son las órdenes de la herramienta oficial **a la vista**; de la red solo viene el fichero de la app, que
+  solo se le pasa al Ledger. Los guiones se han eliminado. El identificador de la app está también en el
+  repositorio, y la web lo dice.
+- *Lo que sigue siendo verdad y no tiene arreglo aquí:* quien usa un nodo de entrada deshonesto recibe la web que
+  ese nodo quiera. Lo único que no puede falsificar es lo que enseña el aparato.
+
+**4. En el aparato, quien prepara la operación elegía cómo se enseñaba (medio, de diseño).**
+
+- *Qué falló.* Las reglas de la red ignoran los argumentos que no conocen. La app usaba «¿hay un argumento que no
+  conozco?» para pasar de la vista legible («Enviar · A · Importe») a una vista en bruto, o a firma a ciegas si
+  había un acento. Una transferencia podía firmarse sin ver destino ni importe, tras un aviso genérico.
+- *Causa de fondo.* «Lo inesperado se degrada» en vez de «lo inesperado se rechaza». Es la familia «dos
+  representaciones de lo mismo» de la ronda 13, ahora entre lo firmado y lo mostrado.
+- *Arreglo de raíz.* Una sola presentación por efecto: una operación de la red que la app conoce, o encaja exactamente
+  en su vista legible, o no se firma. La vista en bruto y la firma a ciegas quedan para apps de terceros.
+- *Sin hacer (PENDIENTES):* que las reglas de la red rechacen argumentos desconocidos (cambio de protocolo), y que
+  el identificador de cadena salga de la huella del génesis (hoy dos redes con el mismo nombre aceptan la misma
+  firma).
+
+**Menores corregidos:** una cuenta de Ledger ya no entra por una copia de seguridad (la copia no puede demostrar que
+la dirección sea del aparato: se vuelve a añadir con el asistente); la web anunciaba «None» donde el aparato enseña
+«null»; el número de parte de un campo largo se perdía en el título; `PROTOCOL.md` afirmaba un descarte que no
+ocurría.
+
+**Lo que enseña esta ronda.**
+
+- El código «de operador» (ficheros, procesos, contraseñas) merece la misma desconfianza que el núcleo. Los tres
+  graves estaban ahí, y los tres eran patrones ya escritos en este documento.
+- «Tiene la misma confianza que X» es una afirmación que hay que probar como un ataque: ¿qué gana exactamente el
+  atacante por este camino que no ganaba por X?
+- Auditar sobre una copia congelada permite seguir trabajando sin romper la regla de no tocar el código auditado.
+
+**Sin probar:** nada de lo del Ledger se ha ejecutado en un aparato físico. El instalador de la web se ha probado
+contra un panel simulado al que también se conecta la herramienta oficial de Ledger (los dos envían lo mismo), no
+contra el firmware real.

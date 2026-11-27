@@ -187,10 +187,11 @@ async function importBackupFlow() {
   if (!v) throw cancel();
   const { password, vault } = await authorize(t('pw.for.save'));
   const before = vault.wallets.length;
-  const added = await V.merge(vault, incoming);
+  const { added, skipped } = await V.merge(vault, incoming);
   await V.save(password, vault);
   if (!st.active && vault.wallets.length) activate(vault.wallets[before] ?? vault.wallets[0]);
   note('ok', added ? t('importfile.done', { n: added }) : t('importfile.none'));
+  if (skipped) note('warn', t('restore.ledger_skipped', { n: skipped }));
 }
 
 async function showPhrase() {
@@ -671,7 +672,9 @@ export const acts = {
     const v = await ask({ title: t('validators.restake'), text: t('validators.restake.text', { amount: money(Number(mine)) }), ok: t('validators.restake.ok'),
       fields: [{ name: 'to', label: t('validators.restake.to'), type: 'select', value: options[0][0], options }] });
     if (!v) throw cancel();
-    await tx('root', 'restake', { from, to: v.to });
+    // Con un Ledger el importe va escrito: el aparato solo firma lo que puede enseñar entero (sin importe, la red
+    // movería «todo lo que se pueda», y eso no cabe en una pantalla que diga la cifra).
+    await tx('root', 'restake', { from, to: v.to, ...(st.active?.origin === 'ledger' ? { amount: Number(mine) } : {}) });
   },
   async stakeOut({ node: target, mine }) {
     await ensureActive();

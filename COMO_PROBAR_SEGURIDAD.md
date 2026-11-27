@@ -16,6 +16,8 @@ demostrarlo.
 ## Una ronda, paso a paso
 
 1. **Congelar.** Mientras dura la ronda no se toca el código. El agente trabaja en solo lectura.
+   Si hay que seguir trabajando mientras tanto, el agente audita una **copia congelada** del repositorio
+   (`git archive` a una carpeta aparte) y el trabajo nuevo queda fuera de esa ronda.
 2. **Encargo.** Se lanza un agente nuevo (o dos en paralelo, ver más abajo) con el encargo descrito en «El encargo».
 3. **Informe.** El agente entrega un informe con cada hallazgo, su gravedad, el guion que lo demuestra y su salida
    real. Distingue lo demostrado de lo sospechado, y dice qué probó sin encontrar nada y qué no llegó a probar.
@@ -122,4 +124,4 @@ ignorando.
 
 ## Historial
 
-Once rondas hasta la primera sin fallos graves. El detalle, ronda a ronda, en `docs/seguridad-lecciones.md`.
+Once rondas hasta la primera sin fallos graves; la 14 cerró la primera versión y la 15 cubrió lo añadido después (operar el nodo y el Ledger). El detalle, ronda a ronda, en `docs/seguridad-lecciones.md`.

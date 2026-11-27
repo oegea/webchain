@@ -154,7 +154,7 @@ try {
   // Una copia manipulada: la dirección que trae no es la de su clave. Esa entrada se descarta; la correcta entra.
   const forged = await p.ev(`import('/vault.js').then(async (V) => { const v = V.empty(); const n = await V.merge(v, { wallets: [
     { label: 'falsa', address: 'w' + 'a'.repeat(64), secret: ${JSON.stringify(root.secret)}, origin: 'clave' }, { label: 'rota', address: ${JSON.stringify(root.address)}, secret: 'no-es-una-clave', origin: 'clave' },
-    { label: 'buena', address: ${JSON.stringify(root.address)}, secret: ${JSON.stringify(root.secret)}, origin: 'clave' }] }); return n + ' · ' + v.wallets.map((w) => w.label).join(); })`);
+    { label: 'buena', address: ${JSON.stringify(root.address)}, secret: ${JSON.stringify(root.secret)}, origin: 'clave' }] }); return n.added + ' · ' + v.wallets.map((w) => w.label).join(); })`);
   if (forged !== '1 · buena') throw new Error('importar una copia acepta una dirección que no sale de su clave: ' + forged);
   log('copia con direcciones que no corresponden a su clave: entradas descartadas (entran ' + forged + ')');
 

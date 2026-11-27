@@ -36,6 +36,9 @@ console.log('La capa de registros da los mismos bytes que la herramienta oficial
 console.log('El guion publicado');
 {
   assert.equal(createHash('sha256').update(script).digest('hex'), app.sha256); ok('la huella de webchain.apdu es la de app.json');
+  // La web dice que el identificador está también en el repositorio: que sea verdad, y el mismo.
+  const readme = readFileSync(new URL('ledger/README.md', here), 'utf8');
+  assert.ok(readme.includes(app.identifier) && readme.includes(app.sha256) && readme.includes(`| ${app.version} |`)); ok('el identificador y la huella publicados en ledger/README.md son los de app.json');
   const lines = loader.parseScript(script);
   assert.equal(lines[0][0], 0x0c); assert.equal(lines.at(-1)[0], 0x09); ok(`${lines.length} órdenes: empieza borrando la versión anterior y acaba confirmando`);
   for (const bad of ['', 'zz', 'e0000000', 'b001000000', 'e000000002aa', 'e0010000' + '01aa', 'e0000000' + '02aa']) assert.throws(() => loader.parseScript(bad), (e) => e.code === 'bad_script', bad);

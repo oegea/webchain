@@ -361,66 +361,60 @@ debe preguntar siempre primero `B0 01` y decidir según el nombre.
 
 ---
 
-## Qué hay hecho en la web y qué falta para instalar desde ella
+## Qué hay hecho en la web (actualizado tras la ronda 15)
 
-Añadido al integrar el Ledger en la web (asistente «Usar un Ledger»). Leyenda como arriba.
+Lo de arriba es la investigación original, de cuando no había nada. Esto es lo que hay ahora.
 
-### Cómo queda hoy el paso de instalación
+### Instalación desde la web, con un botón
 
-Instalación **guiada con la herramienta oficial**: la web da una sola orden para copiar, según el sistema.
+`root/ledger-loader.js` hace lo que `ledgerblue.runScript --scp` (sección 2): valida el modelo (`E0 04`), intercambia
+números al azar (`E0 50`), presenta una clave maestra y una efímera creadas en el momento (`E0 51`), lee los
+certificados del aparato (`E0 52`), confirma (`E0 53`) y envía cada línea de `webchain.apdu` cifrada y autenticada.
+La curva secp256k1 está en `root/secp256k1.js` (sin dependencias; se compara con la de Node en las pruebas).
 
-- macOS y Linux: `curl -fsSL <red>/ledger-app/install.sh | sh -s -- <red> <huella>`
-- Windows (PowerShell): `$red='<red>'; $huella='<huella>'; irm "$red/ledger-app/install-windows.txt" | iex`
+El paso del asistente (`root/ledger-install.js`, instalador `web`):
 
-La orden prepara un Python aparte (`~/.webchain-ledger`) con `ledgerblue` 0.1.58 (versión fija), descarga
-`<red>/ledger-app/webchain.apdu`, comprueba su SHA-256 contra la huella que va en la propia orden y ejecuta
-`ledgerblue.runScript --scp --targetId 0x33100004 --fileName webchain.apdu`. Con `uninstall` en lugar de la huella,
-quita la app (`ledgerblue.deleteApp`).
+1. Conecta, comprueba modelo, que está desbloqueado y en el panel. Si la app ya está abierta en la versión publicada,
+   no instala nada.
+2. Descarga `webchain.apdu` y comprueba su huella contra `app.json`.
+3. Abre el canal: anuncia «permite el instalador» justo antes de la orden en la que el aparato pregunta.
+4. Envía el guion con barra de avance. Si una orden tarda más de 1,5 s, es que el aparato espera al usuario: enseña
+   qué mirar (app, identificador, PIN).
+5. Pide al panel que abra la app (`E0 D8`) y pasa a buscarla. Si el aparato no pregunta o el usuario no acepta, se
+   abre a mano y el asistente la encuentra igual.
 
-Decisiones y por qué:
+**Cómo se ha probado sin aparato.** Speculos no trae el panel, así que hay un panel simulado
+(`test/bolos-simulado.mjs`) escrito a partir del código de `ledgerblue`. Para que no sea «nuestro código contra
+nuestro código», **la herramienta oficial se conecta a ese mismo simulador** (`node test/ledger-oficial.mjs`, con
+Docker): abre el canal, y el simulador descifra de ella y de la web exactamente las mismas 229 órdenes. Además la
+capa de cifrado se compara byte a byte con vectores de `ledgerblue` (`research/scp-check/`).
 
-- **La app se publica como fichero estático de la web** (`root/ledger-app/webchain.apdu`, 95 KB, más `app.json` con
-  versión, huella del fichero e identificador que enseña el aparato). Basta el `.apdu`: con `--targetId` no hace
-  falta el ELF. Así el usuario no compila nada ni necesita Docker, y todos los nodos sirven lo mismo, porque forma
-  parte del servicio root (cambia solo por votación). `ledger/publish-web.sh` lo copia tras `./build.sh`.
-- **Una orden que descarga un guion servido por la red**, y no el ejecutable de la opción A de la sección 3: no
-  exige montar una cadena de publicación de binarios firmados, y su nivel de confianza es el de la propia web.
-- **La web no toca el aparato mientras se instala.** Las respuestas HID llegan a todos los programas que tienen el
-  aparato abierto: una pregunta de la web a destiempo rompería el canal seguro de `ledgerblue`. Por eso el paso mira
-  una sola vez al entrar (por si la app ya está abierta), suelta el aparato, y solo vuelve a sondear cuando el
-  usuario pulsa «Ya está instalada y abierta»; entonces pasa sola al paso siguiente al ver `Webchain` con `B0 01`.
-  **[razonado, sin comprobar en hardware]**
+**Lo que eso no demuestra:** que el firmware real se comporte como el modelo. En concreto, sin comprobar en hardware:
+en qué orden exacto pregunta el aparato; si responde algo a la orden de borrar una app que no está; el estado que
+devuelve al rechazar (`0x5501` o `0x6985`: se tratan igual); si `E0 D8` pregunta; la reconexión USB al abrir la app.
 
-No comprobado: la orden completa contra un aparato físico; el guion de Windows no se ha ejecutado nunca; qué
-enseña exactamente el aparato en cada aviso (los textos de la web lo advierten).
+### La alternativa por terminal
 
-### Qué falta exactamente para un instalador por WebHID
+Ya no hay guiones servidos por la red (`install.sh` e `install-windows.txt` se eliminaron en la ronda 15: daban al
+nodo de entrada ejecución en el ordenador del usuario). La web enseña las órdenes de la herramienta oficial, visibles:
 
-El paso está aislado en `root/ledger-install.js` (interfaz `load / view / mount`, con `api.release()` y
-`api.installed()`); sustituirlo es escribir otro objeto con esa forma y cambiar la última línea del fichero. El
-transporte (`root/ledger-hid.js`, entramado HID de 64 bytes) ya existe y es el mismo que usa la firma. Falta:
+```
+python3 -m venv ~/.webchain-ledger && ~/.webchain-ledger/bin/pip install ledgerblue==0.1.58 \
+  && curl -fsSL <red>/ledger-app/webchain.apdu -o ~/.webchain-ledger/webchain.apdu \
+  && ~/.webchain-ledger/bin/python -m ledgerblue.runScript --scp --targetId 0x33100004 --fileName ~/.webchain-ledger/webchain.apdu
+```
 
-1. **secp256k1 en el navegador** (ECDH y ECDSA): no está en WebCrypto. Hay que servir desde `root/` una copia de
-   `@noble/secp256k1` (MIT, ~10 KB), sin CDN (la CSP es `default-src 'self'`), o escribirla.
-2. **El canal seguro** (sección 2): `E0 04` validar `targetId`, `E0 50` nonces, `E0 51` certificados maestro y
-   efímero firmados con una clave aleatoria, `E0 52` cadena del aparato, `E0 53` confirmar; derivar las claves de
-   cifrado y MAC. La parte simétrica (AES-CBC, CBC-MAC de 14 bytes, vector encadenado) ya está reproducida y
-   comparada byte a byte con `ledgerblue` en `research/scp-check/`; falta portarla de `node:crypto` a WebCrypto +
-   noble y unirla al diálogo.
-3. **Reenvío del guion**: por cada línea de `webchain.apdu`, cifrar los datos y enviar `E0 00 00 00 Lc <cifrado>`,
-   descifrar la respuesta, barra de progreso (229 órdenes) y traducción de los estados de error (`0x5515`,
-   `0x6D00`/`0x6E00`, `0x511F`, `0x5120`, `0x6A84`/`0x6A85`, `0x6985`).
-4. **Tiempos de espera**: el aparato tarda lo que tarde el usuario en aceptar el gestor, el identificador y el PIN.
-   El transporte no tiene límite de tiempo; hay que comprobar en hardware que el aparato no corta la sesión.
-5. **Elegir la compilación por firmware**: leer `E0 01` en el panel (`targetId`, versión) y publicar un `.apdu` por
-   nivel de API; hoy `app.json` describe uno solo (nivel 27).
-6. **Abrir la app al terminar** (`E0 D8 00 00 08 "Webchain"`) y tratar la reconexión USB: al abrir una app el
-   aparato se reconecta y el navegador puede pedir permiso de nuevo. La web ya lo contempla (botón «Conectar mi
-   Ledger» en cuanto pierde el aparato). **[sin probar en hardware]**
-7. **Un Nano S Plus físico.** El emulador Speculos no implementa el panel ni el cargador (`E0 04`…`E0 53`), así que
-   nada de lo anterior se puede probar sin aparato. Es el único motivo por el que no se entrega ya.
-8. **Decidir cómo se verifica el identificador de la app** por una vía ajena a la web (hoy: `app.json`, servido por
-   la red, y `ledger/target/nanosplus/release/webchain.sha256` en el repositorio).
+Mientras esa orden trabaja, la web suelta el aparato y no le envía nada (las respuestas HID llegan a todos los
+programas que lo tienen abierto). La versión de Windows (PowerShell) no se ha ejecutado nunca.
+
+### Lo que falta
+
+1. **Un Nano S Plus físico.** Todo lo anterior, en el aparato.
+2. **Elegir la compilación por firmware**: hoy se publica una (un nivel de API). Si el aparato tiene otro firmware
+   responde `511F` y la web lo explica, pero no puede ofrecer otra.
+3. Verificar el certificado del aparato contra la clave de Ledger (hoy no se comprueba que sea auténtico; la
+   herramienta oficial tampoco).
+4. Botón para quitar la app desde la web (`loader.remove` existe y está probado).
 
 ### Qué se ha probado de la integración
 

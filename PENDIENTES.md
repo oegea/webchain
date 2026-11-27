@@ -16,17 +16,29 @@ sin recrear la red. Mientras tanto, quien funda la red decide a quién da tokens
 
 ## Ledger (app no oficial para Nano S Plus) — lo que falta
 
-Hecho: la app del dispositivo (`ledger/`), y en la web el tipo de wallet «Ledger», la firma en el aparato y el
-asistente de seis pasos con instalación guiada. Probado en el emulador oficial y con un dispositivo simulado.
+Hecho: la app del dispositivo (`ledger/`), el tipo de wallet «Ledger» en la web, la firma en el aparato, el asistente
+de seis pasos y **la instalación desde la propia web con un botón** (WebHID; `root/ledger-loader.js`). Pasó la ronda
+15 (`docs/seguridad-lecciones.md`). Probado en el emulador oficial, con un aparato simulado y con un panel simulado
+al que también se conecta la herramienta oficial de Ledger.
 
-- **Nada se ha ejecutado en un aparato físico.** Lo primero es instalarla en un Nano S Plus real: valida la app,
-  aclara qué firmware hace falta y confirma los avisos que el asistente describe.
-- **Instalar desde la propia web con un botón** (WebHID). Es viable (`ledger/INSTALL-RESEARCH.md`) pero no se puede
-  probar sin el aparato; los ocho puntos que faltan están al final de ese documento.
-- Los guiones de instalación de Windows y macOS no se han ejecutado hasta el final.
+- **Nada se ha ejecutado en un aparato físico.** Es lo primero. Qué hay que mirar al probarlo:
+  - si el instalador de la web llega al final, y en qué momento exacto pregunta el aparato cada cosa (la web anuncia
+    «permitir instalador» al enviar el certificado y «confirma la app / PIN» cuando una orden tarda más de 1,5 s);
+  - si el firmware del aparato es el del nivel de API con que se compiló la app (si no: error `511F`). Hoy se publica
+    **una sola compilación**; hará falta una por firmware en uso y que la web elija (`E0 01` da el firmware);
+  - si la orden de abrir la app (`E0 D8`) pregunta en el aparato; si no, el usuario la abre a mano (la web lo dice);
+  - si el navegador vuelve a pedir permiso cuando el aparato cambia de app;
+  - que el Nano S Plus real da las mismas direcciones que el emulador para la misma frase.
+- El instalador **no comprueba que el aparato sea un Ledger auténtico** (la herramienta oficial tampoco). Se podría
+  verificar el certificado del aparato contra la clave pública de Ledger; no se ha hecho por no poder probarlo.
+- La alternativa por terminal para Windows no se ha ejecutado nunca.
+- Quitar la app desde la web: el motor está (`loader.remove`, probado); falta el botón. Hoy se da la orden de terminal.
 - Stax y Flex (pantalla táctil) no están soportados; el Nano X no admite apps no oficiales.
-- La app y la integración web son código nuevo que maneja firmas: **merecen su propia ronda de ataque** antes de
-  usarse con claves que importen.
+- **La firma a ciegas** sigue disponible para apps de terceros con texto no ASCII, sin un ajuste que la habilite.
+  Opciones: un ajuste en el aparato apagado de fábrica, o enseñar el texto no ASCII con sus escapes. A decidir.
+- Con un Ledger no se pueden firmar operaciones de la red con texto no ASCII (una declaración de nodo con acentos,
+  un nombre) ni con argumentos que la app no espera: se rechazan (ronda 15). Es deliberado.
+- Dos pestañas con el mismo Ledger abierto pueden cruzarse respuestas (acabaría en firma inválida, no indebida). Sin probar.
 - Tras cada compilación de la app hay que ejecutar `ledger/publish-web.sh` y actualizar el root para que la web
   ofrezca esa versión.
 
@@ -49,6 +61,18 @@ Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, roba
 Estos límites se pueden levantar más adelante sin rehacer la red: las reglas del núcleo cambian por **versión de
 protocolo** y las de la red por actualización del root, con migración de datos por bloques. Ya se hizo una vez
 (versión 3, ADR 0043).
+
+- **El identificador de cadena lo elige quien crea la red** (`chain` en `genesis.json`; por defecto `webchain-` más
+  3 bytes al azar) y es lo único de la red que entra en lo que se firma. Dos redes con el mismo identificador aceptan
+  la misma firma si el nonce coincide: quien convenza a alguien de usar su red «de pruebas» con la misma clave obtiene
+  firmas válidas en la real. *Arreglo de fondo:* derivarlo de la huella del génesis y comprobarlo al cargar. Cambio de
+  núcleo, para redes nuevas: va solo, con su ADR y su ronda. (Ronda 15.)
+- **Las reglas de la red ignoran los argumentos que no conocen.** Una operación con un argumento de más hace lo
+  mismo que sin él. La app del Ledger ya no firma eso, pero una wallet de software sí. *Arreglo de fondo:* que las
+  reglas rechacen argumentos desconocidos, por versión de protocolo. (Ronda 15.)
+- **Quien usa un nodo de entrada deshonesto recibe la web que ese nodo quiera** (también la app del Ledger y el
+  identificador con que compararla). El identificador está además en el repositorio. Sin cliente ligero que verifique
+  lo servido contra el estado votado, no hay arreglo dentro de la web.
 
 ## 2. Mitigaciones que siguen en el código y no son arreglo de fondo
 
@@ -104,6 +128,15 @@ protocolo** y las de la red por actualización del root, con migración de datos
   propio daño.
 - **Conexiones HTTPS con nombres aleatorios**: cada una consulta disco y estado, sin tope propio. Medido: 34.000 en
   10 s sin efecto apreciable.
+
+- `webchain <orden> <alias>` toma la dirección de `wallets/<alias>.json` sin autenticar (va en claro junto a la
+  clave cifrada): quien pueda escribir en ese directorio puede desviar un `transfer <alias>`. Exige ya acceso al disco.
+- Un nodo arrancado con una versión anterior deja un `lock` con solo su número de proceso: la CLI nueva no lo para
+  (dice cómo hacerlo a mano) y no arranca otro encima. Desaparece al reiniciar ese nodo una vez.
+- La orden de las reglas udev de Linux que enseña el asistente baja un guion de la rama principal del repositorio
+  de Ledger (es la instrucción oficial de Ledger). `pip install ledgerblue==0.1.58` fija versión pero no huellas.
+- `webchain stop` no para un nodo que está arrancando y aún no atiende su canal de control (recargando el libro):
+  lo dice y hay que repetir.
 
 ## 4. No probado todavía
 

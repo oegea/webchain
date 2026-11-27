@@ -7,7 +7,8 @@ import { K, RE, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { walletFromSecret } from '../src/client.js';
 import { zipDir } from '../src/blobs.js';
-import { seal, unseal, isSealed } from '../src/keystore.js';
+import { seal, unseal, isSealed, prepareRekey, finishRekey } from '../src/keystore.js';
+import { writeJson } from '../src/files.js';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 
 const argv = process.argv.slice(2);
@@ -21,10 +22,12 @@ await setLang(typeof flags.lang === 'string' ? flags.lang : null, process.env.WE
 
 const dir = path.resolve(flags.dir ?? '.webchain');
 const die = (msg) => { console.error('Error: ' + msg); process.exit(1); };
+// Un cambio de contraseña que se interrumpió después de quedar decidido se termina antes de leer ninguna clave.
+if (fs.existsSync(dir)) finishRekey(dir);
 const say = (key, vars) => console.log(t(key, vars));
 const file = (...p) => path.join(dir, ...p);
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
-const saveJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2), { mode: 0o600 }); };
+const saveJson = writeJson; // de una vez (src/files.js): un fallo a mitad deja el fichero anterior, nunca uno vacío
 const keep = (f, make) => (fs.existsSync(f) ? readJson(f) : make()); // reutiliza claves existentes
 const hasNode = () => fs.existsSync(file('genesis.json'));
 const nodeUrl = () => (typeof flags.node === 'string' ? flags.node : hasNode() ? readJson(file('config.json')).url : 'http://localhost:8080').replace(/\/$/, '');
@@ -53,7 +56,16 @@ const ask = (text) => new Promise((resolve) => {
   input.resume();
   input.on('data', onData);
 });
-const given = () => (typeof flags['password-file'] === 'string' ? fs.readFileSync(flags['password-file'], 'utf8').replace(/\r?\n$/, '') : process.env.WEBCHAIN_PASSWORD);
+// WEBCHAIN_PASSWORD_FD es para el nodo en segundo plano: quien lo lanza (`start --detach`) le pasa la contraseña por
+// una tubería, que se lee una vez. Así no queda en el entorno del proceso, donde la verían `ps` y sus procesos hijos.
+let piped;
+const fromPipe = () => {
+  if (piped === undefined) { const fd = Number(process.env.WEBCHAIN_PASSWORD_FD); piped = Number.isInteger(fd) && fd > 2 ? fs.readFileSync(fd, 'utf8') : null; }
+  return piped;
+};
+const given = () => (typeof flags['password-file'] === 'string' ? fs.readFileSync(flags['password-file'], 'utf8').replace(/\r?\n$/, '') : fromPipe() ?? process.env.WEBCHAIN_PASSWORD);
+// Abre una clave del disco; un fichero que no es de los nuestros y una contraseña equivocada se dicen por separado.
+const open = (stored, pw, where) => { try { return unseal(stored, pw); } catch (e) { die(e.message === 'bad_format' ? t('cli.pw.format', { file: where }) : t('cli.pw.wrong')); } };
 let cachedPassword = null;
 const walletFiles = () => [file('node.json'), ...(fs.existsSync(file('wallets')) ? fs.readdirSync(file('wallets')).filter((x) => x.endsWith('.json')).map((x) => file('wallets', x)) : [])].filter((f) => fs.existsSync(f));
 // La contraseña con la que ya están cifradas las claves de este directorio (comprobada contra una de ellas).
@@ -61,8 +73,8 @@ async function password() {
   if (cachedPassword !== null) return cachedPassword;
   const pw = given() ?? await ask(t('cli.pw.ask'));
   if (pw == null) die(t('cli.pw.needed'));
-  const sample = walletFiles().map(readJson).find(isSealed);
-  if (sample) try { unseal(sample, pw); } catch { die(t('cli.pw.wrong')); }
+  const sample = walletFiles().find((f) => isSealed(readJson(f)));
+  if (sample) open(readJson(sample), pw, sample);
   return (cachedPassword = pw);
 }
 // La contraseña para cifrar: la de siempre si ya hay claves cifradas; si no, se elige ahora (dos veces).
@@ -83,10 +95,12 @@ const storedWallet = (alias) => (alias === 'node' && fs.existsSync(file('node.js
 async function loadWallet(alias) {
   const stored = storedWallet(alias);
   if (!isSealed(stored)) { console.error(t('cli.pw.plain')); return stored; }
-  return unseal(stored, await password());
+  return open(stored, await password(), alias);
 }
 const saveWallet = async (f, w) => saveJson(f, isSealed(w) ? w : seal(w, await passwordToSeal()));
 const toAddress = (s) => (RE.wallet.test(s) ? s : s === 'node' ? readJson(file('node.json')).address : storedWallet(s).address); // la dirección no está cifrada
+// Un nombre de máquina de Internet, tal cual: etiquetas de letras, cifras y guiones separadas por puntos.
+const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
 const int = (s, what) => { const n = Number(s); if (!Number.isSafeInteger(n) || n <= 0) die(t('cli.bad_value', { what: t('cli.what.' + what), value: s })); return n; };
 // Los importes se escriben en tokens (hasta 6 decimales) y viajan en unidades mínimas.
 const units = (s) => {
@@ -188,31 +202,44 @@ if (!cmd || flags.help) {
   // escribe en disco.
   if (!hasNode()) die(t('cli.not_here'));
   const logFile = file('node.log');
-  const running = () => { try { const pid = Number(fs.readFileSync(file('lock'), 'utf8')); process.kill(pid, 0); return pid; } catch { return 0; } };
+  const { nodeState, requestStop, readLock } = await import('../src/control.js');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (cmd === 'logs') {
     console.log(fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').slice(-(flags.lines ? int(flags.lines, 'amount') : 40)).join('\n') : '');
   } else {
+    // Antes de parar nada: si después hay que arrancar, la contraseña tiene que ser la buena (un `restart` con la
+    // contraseña equivocada dejaría el nodo parado).
+    if (cmd !== 'stop') await loadWallet('node');
     if (cmd !== 'start') {
-      const pid = running();
-      if (!pid && cmd === 'stop') die(t('cli.bg.not_running'));
-      if (pid) {
-        process.kill(pid, 'SIGTERM');
-        for (let i = 0; i < 100 && running(); i++) await sleep(100);
-        if (running()) die(t('cli.bg.still', { pid }));
-        say('cli.bg.stopped', { pid });
+      // Parar es PEDÍRSELO al nodo por su canal de control (src/control.js). Aquí no se mata ningún proceso: el
+      // número que hay en `lock` puede ser hoy de otro programa.
+      const before = await requestStop(dir);
+      if (before.state === 'unknown') die(t('cli.bg.unknown', { pid: before.pid }));
+      if (before.state === 'none' && cmd === 'stop') die(t('cli.bg.not_running'));
+      if (before.state === 'running') {
+        let now = before;
+        for (let i = 0; i < 150 && now.state !== 'none'; i++) { await sleep(100); now = await nodeState(dir); }
+        if (now.state !== 'none') die(t('cli.bg.still', { pid: before.pid }));
+        say('cli.bg.stopped', { pid: before.pid });
       }
     }
     if (cmd !== 'stop') {
-      if (running()) die(t('cli.bg.already', { pid: running() }));
+      const now = await nodeState(dir);
+      if (now.state === 'running') die(t('cli.bg.already', { pid: now.pid }));
+      if (now.state === 'unknown') die(t('cli.bg.unknown', { pid: now.pid }));
       if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
-      await loadWallet('node'); // comprueba la contraseña antes de lanzar nada
       const { spawn } = await import('node:child_process');
       const out = fs.openSync(logFile, 'a', 0o600);
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'start', '--dir', dir], { detached: true, stdio: ['ignore', out, out], env: { ...process.env, ...(cachedPassword !== null ? { WEBCHAIN_PASSWORD: cachedPassword } : {}) } });
+      // La contraseña pasa al nodo por una tubería (descriptor 3), no por su entorno.
+      const { WEBCHAIN_PASSWORD: _env, WEBCHAIN_NEW_PASSWORD: _new, ...env } = process.env;
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'start', '--dir', dir], { detached: true, stdio: ['ignore', out, out, 'pipe'], env: { ...env, ...(cachedPassword !== null ? { WEBCHAIN_PASSWORD_FD: '3' } : {}) } });
+      child.stdio[3].on('error', () => {});
+      child.stdio[3].end(cachedPassword ?? '');
       child.unref();
-      for (let i = 0; i < 100 && running() !== child.pid; i++) await sleep(100);
-      if (running() !== child.pid) die(t('cli.bg.failed', { log: logFile }));
+      // Ha arrancado cuando el fichero `lock` es el suyo (lo escribe al abrir su canal de control).
+      for (let i = 0; i < 150 && readLock(dir)?.pid !== child.pid; i++) await sleep(100);
+      if (readLock(dir)?.pid !== child.pid) die(t('cli.bg.failed', { log: logFile }));
+      child.stdio[3].destroy();
       say('cli.bg.started', { pid: child.pid, log: logFile });
     }
   }
@@ -256,6 +283,7 @@ if (!cmd || flags.help) {
   const host = clean(need(sub, 'domain'));
   // Más nombres para el mismo nodo (p. ej. el dominio sin «www»): webchain https www.ejemplo.com ejemplo.com
   const aliases = [...new Set(rest.map(clean).filter((h) => h && h !== host))];
+  for (const h of [host, ...aliases]) if (!HOSTNAME.test(h)) die(t('cli.bad_value', { what: t('cli.what.domain'), value: h }));
   const conf = { ...readJson(file('config.json')), aliases };
   const email = typeof flags.email === 'string' ? flags.email : conf.email;
   if (flags.proxy) {
@@ -305,7 +333,7 @@ http:// {
   if (!files.length) die(t('cli.not_here'));
   const stored = files.map(readJson);
   const current = stored.some(isSealed) ? await password() : null;
-  const open = stored.map((w) => unseal(w, current));
+  const opened = stored.map((w, i) => open(w, current, files[i]));
   cachedPassword = null;
   let next = process.env.WEBCHAIN_NEW_PASSWORD;
   if (next == null) {
@@ -314,7 +342,9 @@ http:// {
     if (next !== await ask(t('cli.pw.repeat'))) die(t('cli.pw.mismatch'));
   }
   if (next.length < 8) die(t('cli.pw.short'));
-  files.forEach((f, i) => saveJson(f, seal(open[i], next)));
+  // Todas o ninguna (src/keystore.js): si esto se interrumpe, quedan todas con la contraseña de antes o todas con la nueva.
+  prepareRekey(dir, files.map((f, i) => ({ file: path.relative(dir, f).split(path.sep).join('/'), stored: seal(opened[i], next) })));
+  finishRekey(dir);
   say('cli.pw.changed', { n: files.length });
 } else if (cmd === 'wallet' && sub === 'list') {
   await status();

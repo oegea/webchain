@@ -81,12 +81,14 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   if (sha256(apdu) !== app.sha256) throw new Error('la huella publicada no es la del fichero de la app que sirve la red');
   await p.click('[data-os=mac]');
   const unix = await p.text('#hw-cmd');
-  if (unix !== `curl -fsSL ${BASE}/ledger-app/install.sh | sh -s -- ${BASE} ${app.sha256}`) throw new Error('orden de instalación inesperada: ' + unix);
+  // Órdenes de la herramienta oficial, a la vista: lo único que viene de la red es el fichero de la app. Ningún guion.
+  const wantUnix = `python3 -m venv ~/.webchain-ledger && ~/.webchain-ledger/bin/pip install ledgerblue==0.1.58 && curl -fsSL ${BASE}/ledger-app/${app.file} -o ~/.webchain-ledger/${app.file} && ~/.webchain-ledger/bin/python -m ledgerblue.runScript --scp --targetId 0x33100004 --fileName ~/.webchain-ledger/${app.file}`;
+  if (unix !== wantUnix) throw new Error('orden de instalación inesperada: ' + unix);
   await p.click('[data-os=win]');
   const win = await p.text('#hw-cmd');
-  if (!win.includes(`irm "$red/ledger-app/install-windows.txt" | iex`) || !win.includes(app.sha256)) throw new Error('orden de Windows inesperada: ' + win);
+  if (!win.includes('ledgerblue.runScript --scp --targetId 0x33100004') || !win.includes(`iwr ${BASE}/ledger-app/${app.file}`) || /\| *(iex|sh)\b/.test(win + unix)) throw new Error('orden de Windows inesperada: ' + win);
   await p.click('[data-os=mac]');
-  for (const f of ['install.sh', 'install-windows.txt']) if (!(await fetch(`${BASE}/ledger-app/${f}`).then((r) => r.ok))) throw new Error('la red no sirve ' + f);
+  for (const f of ['install.sh', 'install-windows.txt']) if (await fetch(`${BASE}/ledger-app/${f}`).then((r) => r.ok)) throw new Error('la red sigue sirviendo un guion de instalación: ' + f);
   if ((await p.text('#hw-identifier')).replace(/\s/g, '').toLowerCase() !== app.identifier) throw new Error('el identificador de la app que enseña la web no es el publicado');
   await sleep(600); // la única mirada al entrar ya ha pasado
   await p.click('#hw-copy'); await p.until(`!document.querySelector('#hw-released').hidden`, 'aviso de que se ha soltado el aparato'); await p.shot('H06-instalar');
@@ -94,7 +96,7 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   await sleep(2600);
   if ((await sim(`return L.sent`)) !== sentBefore || await p.ev(`navigator.hid.getDevices().then((d) => d.some((x) => x.opened))`)) throw new Error('la web sigue usando el aparato mientras trabaja el instalador');
   if ((await p.ev(`navigator.clipboard.readText()`)) !== unix) throw new Error('la orden copiada no es la que se enseña');
-  log(`Ledger · instalar: orden «${unix.slice(0, 58)}…» copiada · app ${app.version} (${apdu.length} bytes, huella comprobada) · la web suelta el aparato y no le envía nada (${sentBefore} órdenes antes y después)`);
+  log(`Ledger · instalar: orden «${unix.slice(0, 58)}…» copiada · app ${app.version} (${apdu.length} bytes, huella comprobada), sin guiones remotos · la web suelta el aparato y no le envía nada (${sentBefore} órdenes antes y después)`);
   await noRawKeys('el paso 4');
   // «Ya está instalada»: ahora sí lo mira, dice qué falta en cada momento y pasa sola cuando la app está abierta.
   // D2 · Instalar con un botón, desde la web (el panel del aparato es el simulado de test/bolos-simulado.mjs).
@@ -166,20 +168,21 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   await p.until(`document.querySelectorAll('.wallet .tag.hw').length === 2 && document.querySelector('#who .hwtag')`, 'cuentas de Ledger en la página, con su distintivo'); await p.shot('H11-wallets');
   const stored = await p.ev(`JSON.parse(localStorage['wc.wallets']).filter((w) => w.origin === 'ledger')`);
   if (stored.length !== 2 || stored[0].address !== ledger1 || stored[1].address !== ledger2 || stored[0].index !== 0 || stored[1].index !== 1) throw new Error('las cuentas de Ledger guardadas no son las cuentas 0 y 1 del aparato: ' + JSON.stringify(stored));
-  // En la bóveda y en una copia de seguridad van como lo que son: sin clave. Al importarla siguen siendo de Ledger.
+  // En la bóveda y en una copia de seguridad van como lo que son: sin clave. Al importar una copia NO entran: una
+  // copia no puede demostrar que una dirección sea del aparato (una manipulada colaba una ajena como «tu Ledger»).
   const kept = await p.ev(`import('/vault.js').then(async (V) => {
     const v = await V.open(${JSON.stringify(PW)});
     const mine = v.wallets.filter((w) => w.origin === 'ledger');
     const copy = await V.readBackup(await V.backup('copia-ledger-1', v), 'copia-ledger-1');
     const fresh = V.empty();
-    await V.merge(fresh, copy);
+    const r = await V.merge(fresh, copy);
     const forged = V.empty();
-    const n = await V.merge(forged, { wallets: [{ label: 'con clave', address: mine[0].address, origin: 'ledger', index: 0, secret: 'x' }, { label: 'mala', address: 'w123', origin: 'ledger', index: 0 }, { label: 'sin cuenta', address: mine[0].address, origin: 'ledger' }] });
+    const f = await V.merge(forged, { wallets: [{ label: 'ajena', address: 'w' + 'e'.repeat(64), origin: 'ledger', index: 0 }, { label: 'con clave', address: mine[0].address, origin: 'ledger', index: 0, secret: 'x' }] });
     return { secrets: mine.filter((w) => 'secret' in w).length, inCopy: copy.wallets.filter((w) => w.origin === 'ledger' && !('secret' in w)).length,
-      restored: fresh.wallets.filter((w) => w.origin === 'ledger').map((w) => w.address + ':' + w.index), forged: n };
+      restored: fresh.wallets.filter((w) => w.origin === 'ledger').length, skipped: r.skipped, forged: forged.wallets.length + ':' + f.added + ':' + f.skipped };
   })`);
-  if (kept.secrets || kept.inCopy !== 2 || kept.restored.join() !== `${ledger1}:0,${ledger2}:1` || kept.forged !== 0) throw new Error('las cuentas de Ledger no se guardan o no se importan bien: ' + JSON.stringify(kept));
-  log(`Ledger · dirección comprobada en el aparato y añadida: ${stored.map((w) => `${w.label} (${w.origin} nº${w.index})`).join(', ')} · rechazo en el aparato: «${refusedAddr.slice(0, 70)}…» · en la bóveda y en la copia, sin clave; al importar la copia siguen siendo de Ledger; entradas falsas descartadas`);
+  if (kept.secrets || kept.inCopy !== 2 || kept.restored !== 0 || kept.skipped !== 2 || kept.forged !== '0:0:2') throw new Error('las cuentas de Ledger no se guardan bien, o una copia las mete sin preguntar al aparato: ' + JSON.stringify(kept));
+  log(`Ledger · dirección comprobada en el aparato y añadida: ${stored.map((w) => `${w.label} (${w.origin} nº${w.index})`).join(', ')} · rechazo en el aparato: «${refusedAddr.slice(0, 70)}…» · en la bóveda y en la copia, sin clave; al importar una copia no entran (hay que añadirlas con el aparato)`);
 
   // F · Enviar tokens firmando en el aparato. Entrar en la cuenta no pide contraseña.
   cli('a', 'transfer', ledger1, '60');

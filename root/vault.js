@@ -110,7 +110,7 @@ export async function readBackup(text, exportPassword) {
 }
 
 /**
- * Incorpora a la bóveda lo que trae una copia. Devuelve cuántas wallets nuevas han entrado.
+ * Incorpora a la bóveda lo que trae una copia. Devuelve { added: wallets nuevas, skipped: cuentas de Ledger que traía }.
  * La dirección de cada wallet se recalcula SIEMPRE desde su clave: la que trae el fichero no se da por buena. Si no
  * coincide con la que sale de la clave, o la clave no vale, esa entrada se descarta (una copia manipulada podía
  * mostrar una dirección y firmar con la clave de otra).
@@ -118,14 +118,12 @@ export async function readBackup(text, exportPassword) {
 export async function merge(v, incoming) {
   const samePhrase = !v.phrase || v.phrase === incoming.phrase;
   if (samePhrase && incoming.phrase) { v.phrase = incoming.phrase; v.next = Math.max(v.next, incoming.next ?? 0); }
-  let added = 0;
+  let added = 0, skipped = 0;
   for (const w of Array.isArray(incoming.wallets) ? incoming.wallets : []) {
-    // Una cuenta de Ledger no trae clave: entra como lo que es, una dirección y un número de cuenta. Si la copia
-    // mintiera, no se podría firmar con ella: antes de cada firma se comprueba que el aparato da esa misma dirección.
-    if (w?.origin === 'ledger') {
-      try { if (w.secret !== undefined) continue; addLedger(v, { label: String(w.label ?? '').slice(0, 30) || 'Ledger', address: w.address, index: w.index }); added += 1; } catch { /* repetida o mal formada */ }
-      continue;
-    }
+    // Una cuenta de Ledger no trae clave con la que recalcular su dirección, así que una copia no puede demostrar
+    // que esa dirección sea del aparato: una copia manipulada colaba una dirección ajena como «tu Ledger» (y se
+    // habría dado para recibir). No se copian: se vuelven a añadir con el asistente, que pregunta al aparato.
+    if (w?.origin === 'ledger') { skipped += 1; continue; }
     let real;
     try { real = await wc.walletFromSecret(w.secret); } catch { continue; }
     if (real.address !== w.address || v.wallets.some((x) => x.address === real.address)) continue;
@@ -133,7 +131,7 @@ export async function merge(v, incoming) {
     v.wallets.push({ label: String(w.label ?? '').slice(0, 30) || 'Wallet', address: real.address, secret: real.secret, origin: fromPhrase ? 'frase' : 'clave', ...(fromPhrase ? { index: w.index } : {}) });
     added += 1;
   }
-  return added;
+  return { added, skipped };
 }
 
 // ── Sello personal ──────────────────────────────────────────────────────────

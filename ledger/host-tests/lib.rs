@@ -50,6 +50,15 @@ mod tests {
         s.0
     }
 
+    /// The message is refused by the single gate, `Tx::parse`: nothing is displayed or signed.
+    fn refused(msg: &str) {
+        assert_eq!(
+            Tx::parse(msg.as_bytes(), &me()).unwrap_err(),
+            TxError::Unreviewable,
+            "{msg}"
+        );
+    }
+
     fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter()
             .map(|(a, b)| (a.to_string(), b.to_string()))
@@ -130,14 +139,15 @@ mod tests {
             screens(&msg)[5],
             ("Condition".into(), "non-transferable".into())
         );
-        // A node without stake:true (or stake:true without node) is not a known shape: raw review.
+        // A node without stake:true (or stake:true without node) is not a known shape: refused.
         for args in [
             format!(r#"{{"amount":250000000,"days":30,"node":"{NODE}","to":"{OTHER}"}}"#),
+            format!(
+                r#"{{"amount":250000000,"days":30,"node":"{NODE}","stake":false,"to":"{OTHER}"}}"#
+            ),
             format!(r#"{{"amount":250000000,"days":30,"stake":true,"to":"{OTHER}"}}"#),
         ] {
-            let s = screens(&body("root", "grant", &args, None));
-            assert_eq!(s[1], ("Service".into(), "root".into()));
-            assert_eq!(s[3], ("Args (raw)".into(), args));
+            refused(&body("root", "grant", &args, None));
         }
     }
 
@@ -188,11 +198,21 @@ mod tests {
                 ("Data", r#"{"minStake":5}"#)
             ])
         );
+        // Raw data is shown as its JSON text, `null` included ("None" is only for optional text).
+        let s = screens(&body(
+            "root",
+            "propose",
+            r#"{"data":null,"kind":"halt"}"#,
+            None,
+        ));
+        assert_eq!(s[3], ("Data".into(), "null".into()));
+        let s = screens(&body("root", "statement", r#"{"text":null}"#, None));
+        assert_eq!(s[2], ("Text".into(), "None".into()));
     }
 
     #[test]
-    fn unexpected_arguments_fall_back_to_raw() {
-        // An extra argument, a wrong type, or a missing one: everything is shown raw instead.
+    fn a_known_root_operation_that_does_not_fit_its_readable_review_is_refused() {
+        // An extra argument, a wrong type, or a missing one: never shown raw, never signed.
         for args in [
             format!(r#"{{"amount":1,"memo":"x","to":"{OTHER}"}}"#),
             format!(r#"{{"amount":"1","to":"{OTHER}"}}"#),
@@ -200,24 +220,112 @@ mod tests {
             format!(r#"{{"amount":-5,"to":"{OTHER}"}}"#),
             r#"{"amount":1,"to":"w123"}"#.to_string(),
             format!(r#"{{"to":"{OTHER}"}}"#),
+            "{}".to_string(),
             "[]".to_string(),
             "null".to_string(),
         ] {
-            let s = screens(&body("root", "transfer", &args, None));
-            assert_eq!(
-                s,
-                pairs(&[
-                    ("Network", "webchain-test"),
-                    ("Service", "root"),
-                    ("Method", "transfer"),
-                    ("Args (raw)", &args),
-                    ("Nonce", "7"),
-                ])
-            );
+            refused(&body("root", "transfer", &args, None));
         }
         // "vote" needs a real boolean.
-        let s = screens(&body("root", "vote", r#"{"id":12,"yes":1}"#, None));
-        assert_eq!(s[1].0, "Service");
+        refused(&body("root", "vote", r#"{"id":12,"yes":1}"#, None));
+        // "restake" without an amount (the rules of the network take it as "everything").
+        refused(&body(
+            "root",
+            "restake",
+            &format!(r#"{{"from":"{NODE}","to":"{OTHER}"}}"#),
+            None,
+        ));
+        // An attached payment (the network refuses it on root anyway).
+        let transfer = format!(r#"{{"amount":1,"to":"{OTHER}"}}"#);
+        refused(&body("root", "transfer", &transfer, Some(5)));
+        // A string written with an escape is not the plain text a readable review shows.
+        refused(&body(
+            "root",
+            "propose",
+            r#"{"data":1,"kind":"a\tb"}"#,
+            None,
+        ));
+    }
+
+    /// Attack round 15A, finding H1: the rules of the network ignore arguments they do not know,
+    /// so an inert argument used to let whoever built the message choose its presentation.
+    #[test]
+    fn the_same_transfer_cannot_be_downgraded_to_a_raw_or_blind_review() {
+        let transfer = |extra: &str| {
+            body(
+                "root",
+                "transfer",
+                &format!(r#"{{{extra}"amount":5000000000,"to":"{OTHER}"}}"#),
+                None,
+            )
+        };
+        // Case A: the plain transfer has its readable review.
+        assert_eq!(
+            screens(&transfer(""))[1..4],
+            pairs(&[("Operation", "Send"), ("To", OTHER), ("Amount", "5000")])
+        );
+        // Case B: an empty "memo" used to give the raw review (amount in millionths, split).
+        refused(&body(
+            "root",
+            "transfer",
+            &format!(r#"{{"amount":5000000000,"memo":"","to":"{OTHER}"}}"#),
+            None,
+        ));
+        // Case C: one accented letter used to give blind signing.
+        refused(&body(
+            "root",
+            "transfer",
+            &format!(r#"{{"amount":5000000000,"memo":"é","to":"{OTHER}"}}"#),
+            None,
+        ));
+        // Case D: padding used to push the destination 87 screens away.
+        let padding = "Gracias por tu compra. ".repeat(170);
+        refused(&body(
+            "root",
+            "transfer",
+            &format!(r#"{{"amount":5000000000,"memo":"{padding}","to":"{OTHER}"}}"#),
+            None,
+        ));
+        // t2b: padding sized to split the amount between two differently titled screens.
+        refused(&transfer(&format!(r#""a":"{}","#, "-".repeat(219))));
+    }
+
+    #[test]
+    fn a_known_root_operation_that_cannot_be_displayed_is_refused_not_signed_blind() {
+        for (method, args) in [
+            ("statement", r#"{"text":"declaración del nodo"}"#),
+            ("name_rent", r#"{"days":30,"name":"cançó"}"#),
+            ("domain_rent", r#"{"days":30,"domain":"año.example"}"#),
+            ("deploy", r#"{"codeHash":"ab12","service":"señal","size":1}"#),
+            ("propose", r#"{"data":{"text":"€"},"kind":"params"}"#),
+            ("propose", r#"{"data":1,"kind":"parámetros"}"#),
+        ] {
+            refused(&body("root", method, args, None));
+        }
+        // A network name that cannot be displayed: same rule.
+        let msg = body("root", "withdraw", "{}", None).replace("webchain-test", "red-ñ");
+        refused(&msg);
+        let msg = body("root", "withdraw", "{}", None).replace("webchain-test", "");
+        refused(&msg);
+    }
+
+    #[test]
+    fn root_methods_without_a_readable_review_keep_the_raw_and_blind_reviews() {
+        let args = r#"{"name":"shop","target":null}"#;
+        assert_eq!(
+            screens(&body("root", "name_point", args, None)),
+            pairs(&[
+                ("Network", "webchain-test"),
+                ("Service", "root"),
+                ("Method", "name_point"),
+                ("Args (raw)", args),
+                ("Nonce", "7"),
+            ])
+        );
+        let msg = body("root", "name_point", r#"{"name":"cançó"}"#, None);
+        let tx = Tx::parse(msg.as_bytes(), &me()).unwrap();
+        assert!(!tx.is_displayable());
+        assert_eq!(screens(&msg).last().unwrap().0, "SHA-256");
     }
 
     #[test]
@@ -244,8 +352,8 @@ mod tests {
         let args = format!(r#"{{"amount":1,"to":"{OTHER}"}}"#);
         let s = screens(&body("s0123456789abcdef01234567", "transfer", &args, None));
         assert_eq!(s[1].0, "Service");
-        // Nor does a root operation carrying a payment (the network refuses it anyway).
-        let s = screens(&body("root", "transfer", &args, Some(5)));
+        // A root method without a readable review shows its payment like any other service.
+        let s = screens(&body("root", "name_point", "{}", Some(5)));
         assert_eq!(s[1].0, "Service");
         assert_eq!(s[3], ("PAYMENT".into(), "0.000005".into()));
     }
@@ -257,11 +365,13 @@ mod tests {
         let s = screens(&body("s0123456789abcdef01234567", "post", &args, None));
         let parts: Vec<_> = s
             .iter()
-            .filter(|(n, _)| n.starts_with("Args (raw)"))
+            .filter(|(n, _)| n.ends_with("Args (raw)"))
             .collect();
         assert_eq!(parts.len(), 3);
-        assert_eq!(parts[0].0, "Args (raw) 1/3");
-        assert_eq!(parts[2].0, "Args (raw) 3/3");
+        // The part number comes first, where the device never cuts a long title.
+        assert_eq!(parts[0].0, "1/3 Args (raw)");
+        assert_eq!(parts[1].0, "2/3 Args (raw)");
+        assert_eq!(parts[2].0, "3/3 Args (raw)");
         let joined: String = parts.iter().map(|(_, v)| v.as_str()).collect();
         assert_eq!(joined, args);
     }
@@ -274,18 +384,10 @@ mod tests {
         let tx = Tx::parse(msg.as_bytes(), &me()).unwrap();
         assert!(tx.is_displayable());
         assert_eq!(screens(&msg)[3], ("Args (raw)".into(), args.into()));
-        // An escaped string is never used in a readable review.
-        let s = screens(&body(
-            "root",
-            "propose",
-            r#"{"data":1,"kind":"a\tb"}"#,
-            None,
-        ));
-        assert_eq!(s[1].0, "Service");
 
         // Non-ASCII text cannot be displayed: blind signing with the message digest.
         let msg = body(
-            "root",
+            "s0123456789abcdef01234567",
             "statement",
             r#"{"text":"declaración del nodo"}"#,
             None,
@@ -296,7 +398,7 @@ mod tests {
             screens(&msg),
             pairs(&[
                 ("Network", "webchain-test"),
-                ("Service", "root"),
+                ("Service", "s0123456789abcdef01234567"),
                 ("Method", "statement"),
                 ("Args (raw)", "(cannot be displayed)"),
                 ("Nonce", "7"),

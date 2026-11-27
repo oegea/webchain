@@ -117,6 +117,10 @@ webchain wallet new savings                  # another wallet in this directory
 webchain password                            # change the password (or set one on keys from an older version)
 ```
 
+Changing the password re-encrypts every key in the directory **all or nothing**: if it is interrupted (power cut,
+full disk), the next command either finishes the change or leaves every key under the old password. Key files are
+always written whole and readable only by their owner.
+
 To use any of those wallets from the web, export its key and add it with **Wallets → Add with a private key**.
 
 There is **no way to recover a forgotten password**. Keep the password, or the exported keys, somewhere safe.
@@ -185,7 +189,14 @@ webchain restart             # stop it and start it again in the background
 webchain stop
 ```
 
-With `--detach` the password is asked in the terminal and handed to the node in memory; it is not written to disk.
+With `--detach` the password is asked in the terminal and handed to the node through a pipe: it is not written to
+disk and it is not left in the process environment.
+
+`stop` and `restart` **ask the node to stop**; they never kill a process by number. While it runs, a node listens on
+a private local port protected by a random token, both written to `<dir>/lock`. If nothing answers there, there is
+no node, whatever the file says. If the file points at a live process that does not answer as a node (a node still
+loading its ledger, a node started by an older version, or an unrelated program that got the same process number),
+the CLI stops nothing, starts nothing, and tells you. `restart` checks your password before stopping anything.
 
 `--detach` is enough to try things out, but it is **not a supervisor**: if the process dies or the machine
 reboots, the node does not come back. And a node stops on purpose in a few situations:
@@ -437,25 +448,38 @@ existing data is migrated automatically, a few records per block.
 ## Using a Ledger (unofficial app)
 
 The web can sign with a **Ledger Nano S Plus** instead of a key kept in the browser: *Wallets → Use a Ledger*. A
-step-by-step assistant checks your browser (Chrome, Edge or Brave on a computer), asks which model you have,
-explains what you are installing, guides the installation and makes you confirm your address on the device. With
-the same 24-word phrase, the Ledger gives the same addresses as the web. Before signing, the device shows the
-operation and the web tells you what you should be seeing.
+step-by-step assistant checks your browser (Chrome, Edge, Brave or Opera on a computer), asks which model you have,
+explains what you are installing, **installs the app from the page itself with one button**, and makes you confirm
+your address on the device. With the same 24-word phrase, the Ledger gives the same addresses as the web. Before
+signing, the device shows the operation and the web tells you what you should be seeing.
+
+How the installation works: the page talks to the device over USB and does what Ledger's own loader does. Nothing
+is installed unless you accept it **on the device**: it asks whether you allow this installer, shows the app and its
+identifier, and asks for your PIN. If your browser cannot do it, the assistant also gives the equivalent commands of
+Ledger's official tool for a terminal. The network never asks you to run a script.
 
 Read this first:
 
 - **The app is not official and has not been reviewed by Ledger.** It is installed by sideloading, and the device
-  warns about it. It has been tested on Ledger's emulator, **not yet on a physical device**.
+  warns about it. It has been tested on Ledger's emulator and against a simulated device, **not yet on a physical
+  one**. The web installer in particular has only talked to a model of the device (the same model Ledger's official
+  loader was checked against).
+- **Compare the identifier.** The device shows the app's identifier before installing. The assistant shows the one
+  it expects, and it is also published in [`ledger/README.md`](ledger/README.md): compare it there if you do not
+  want to rely on the node you are connected to.
 - Only the Nano S Plus is supported. The Nano X cannot install apps from outside Ledger's catalogue; Stax and Flex
   are not supported yet.
 - The page must be served over HTTPS (or `localhost`): browsers only let secure pages talk to USB devices.
+- For operations of the network itself (send, stake, vote…), the device either shows a readable review or refuses
+  to sign: it will not sign them with unexpected data or with text it cannot display (non-ASCII). A backup does not
+  carry Ledger accounts: after importing one, add them again with the assistant.
 
 The device app, its protocol and how to build and install it by hand are in [`ledger/`](ledger/README.md).
 
 ## Tests
 
 ```sh
-npm test            # unit, rules, worst-case compute, languages and a real 4-node network
+npm test            # unit, Ledger installer, operator commands, rules, worst-case compute, languages and a real 4-node network
 npm run test:web    # the web interface in a real browser (do not run both at once)
 ```
 
@@ -463,7 +487,9 @@ npm run test:web    # the web interface in a real browser (do not run both at on
 
 The network has been through fourteen rounds of independent attack, each by a fresh reviewer. The last one found
 no way for someone without stake to create or steal tokens, halt the network, or write to the ledger without
-paying for it. What was found, why it
+paying for it. A fifteenth round covered what was added afterwards (encrypted keys, background commands, the Ledger
+app and its web integration): it found three serious problems in the operator tooling, all fixed, and none in what
+the device signs. What was found, why it
 could be abused and how it could happen again is written down in
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in

@@ -51,7 +51,7 @@ const pressAndWait = async (button, prev) => { await t.press(button); return wai
  * Walks a review on the device and returns what was displayed, as [name, value] pairs (values spread over several
  * pages are joined). Ends by approving (both buttons on the "Sign"/"Confirm" screen) or rejecting.
  */
-async function walkReview({ approve = true, blind = false, first = /^Review operation/, last = /^Sign operation/, reject = /^Reject/ } = {}) {
+async function walkReview({ approve = true, blind = false, first = /^Review operation/, last = /^Sign operation/, reject = /^Reject/, titles = null } = {}) {
   let s = await waitFor((x) => !HOME.test(x), 'the review to start');
   if (blind) {
     assert.match(s, /^Blind signing ahead/, 'a blind-signing warning comes first');
@@ -63,10 +63,13 @@ async function walkReview({ approve = true, blind = false, first = /^Review oper
     s = await pressAndWait('right', s);
     if (last.test(s)) break;
     const [title, ...lines] = s.split('\n');
+    titles?.push(title); // exactly as displayed, for the tests that check them
     const name = title.replace(/ \(\d+\/\d+\)$/, '');
     const value = lines.join('');
     const prev = fields[fields.length - 1];
-    if (prev && prev[0] === name && /\(\d+\/\d+\)$/.test(title) && !/\(1\/\d+\)$/.test(title)) prev[1] += value;
+    // A page other than the first one continues the previous field. Its title is not compared: when it does not
+    // fit, the device shortens it differently from one page to the next.
+    if (prev && /\(\d+\/\d+\)$/.test(title) && !/\(1\/\d+\)$/.test(title)) prev[1] += value;
     else fields.push([name, value]);
   }
   assert.match(s, last);
@@ -118,7 +121,7 @@ test('the emulator is on the home screen', async () => {
 });
 
 test('GET_VERSION', async () => {
-  assert.equal(await ledger.getVersion(t), '0.1.0');
+  assert.equal(await ledger.getVersion(t), '0.1.1');
 });
 
 test('GET_ADDRESS gives the same addresses as the web wallet (root/hd.js) for accounts 0, 1 and 5', async () => {
@@ -254,9 +257,11 @@ test('SIGN of a message sent in several chunks (more than 255 bytes)', async () 
   const { fields, message } = await signAndVerify({ service: APP, method: 'post', args, nonce: 7 });
   assert.ok(message.length > 255 * 2, `message of ${message.length} bytes`);
   // Long values are shown in numbered parts: joined, they are the complete raw arguments.
-  const parts = fields.filter(([name]) => name.startsWith('Args (raw)'));
+  const parts = fields.filter(([name]) => name.endsWith('Args (raw)'));
   assert.ok(parts.length > 1);
   assert.equal(parts.map(([, v]) => v).join(''), canonical(args));
+  // Each part is titled with its number first: "1/3 Args (raw)".
+  assert.deepEqual(parts.map(([name]) => name), parts.map((_, i) => `${i + 1}/${parts.length} Args (raw)`));
   console.log(`  ${message.length} bytes, ${Math.ceil((message.length + 4) / 255)} APDUs, arguments shown in ${parts.length} parts`);
 });
 
@@ -274,11 +279,49 @@ test('SIGN of the longest message accepted (blind: it holds non-ASCII text)', as
   console.log(`  ${message.length} bytes signed`);
 });
 
-test('SIGN of a root operation with text the device cannot display: blind-signing warning and SHA-256', async () => {
-  const tx = { service: 'root', method: 'statement', args: { text: 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.' }, nonce: 10 };
+test('SIGN of a long message in 17 parts: every screen title starts with the number of its part, even when the device shortens it', async () => {
+  // Attack round 15A, H5: "Args (raw) 2/17 (2/5)" did not fit and was displayed "Args (r.../17 (2/5)".
+  const args = { memo: 'Gracias por tu compra. '.repeat(170), n: 1 };
+  const raw = canonical(args);
+  const count = Math.ceil(raw.length / 240);
+  assert.equal(count, 17);
+  const titles = [];
+  const { fields } = await signAndVerify({ service: APP, method: 'post', args, nonce: 14 }, { titles });
+  const shown = titles.filter((x) => !/^(Network|Service|Method|Nonce)$/.test(x));
+  assert.ok(shown.length > count, `${shown.length} screens for ${count} parts`);
+  // Screens come in order: part 1 (all its pages), part 2... and each title says which part it belongs to.
+  let part = 0;
+  for (const title of shown) {
+    const m = /^(\d+)\/17 /.exec(title);
+    assert.ok(m, `title without its part number: ${JSON.stringify(title)}`);
+    // The device adds "(page/pages)" when a part takes several pages; a part starts at its first page.
+    const page = / \((\d+)\/\d+\)$/.exec(title);
+    if (!page || page[1] === '1') part += 1;
+    assert.equal(Number(m[1]), part, `screens out of order at ${JSON.stringify(title)}`);
+  }
+  assert.equal(part, count);
+  // Nothing is lost: the text read from the screens is the signed one (spaces at line edges are not rendered).
+  const strip = (x) => x.replace(/ /g, '');
+  assert.equal(strip(fields.slice(3, -1).map(([, v]) => v).join('')), strip(raw));
+  console.log(`  titles as displayed: ${JSON.stringify(shown.slice(0, 2))} … ${JSON.stringify(shown.at(-1))}`);
+});
+
+test('a root operation with a readable view that holds text the device cannot display is refused, not signed blind: 0x6A80, nothing shown', async () => {
+  const from = await webAddress(0);
+  const op = (method, args, extra = {}) => canonical({ chain: CHAIN, service: 'root', method, args, from, nonce: 10, ...extra });
+  await expectNoSignature(0, op('statement', { text: 'Declaración del nodo: operamos desde Barcelona — 100 % renovable.' }), 0x6a80);
+  await expectNoSignature(0, op('name_rent', { name: 'cançó', days: 30 }), 0x6a80);
+  await expectNoSignature(0, op('domain_rent', { domain: 'año.example', days: 30 }), 0x6a80);
+  await expectNoSignature(0, op('deploy', { codeHash: 'ab12', size: 1, service: 'señal' }), 0x6a80);
+  await expectNoSignature(0, op('propose', { kind: 'params', data: { text: '€' } }), 0x6a80);
+  await expectNoSignature(0, op('withdraw', {}, { chain: 'red-ñ' }), 0x6a80);
+});
+
+test('a root method without a readable view, and a third-party app, can still be signed blind', async () => {
+  const tx = { service: 'root', method: 'name_point', args: { name: 'cançó', target: null }, nonce: 10 };
   const { fields, message } = await signAndVerify(tx, { blind: true });
   assert.deepEqual(fields.at(-1), ['SHA-256', crypto.createHash('sha256').update(message).digest('hex')]);
-  assert.deepEqual(fields[3], ['Args (raw)', '(cannot be displayed)']);
+  assert.deepEqual(fields.slice(1, 4), [['Service', 'root'], ['Method', 'name_point'], ['Args (raw)', '(cannot be displayed)']]);
 });
 
 test('a blind-signing request can be refused at the warning', async () => {
@@ -293,16 +336,57 @@ test('a blind-signing request can be refused at the warning', async () => {
   await waitFor((x) => HOME.test(x), 'the home screen');
 });
 
-test('a root operation with unexpected arguments is shown raw, never with a partial readable view', async () => {
-  const args = { to: OTHER, amount: 1000000, memo: 'hidden?' };
-  const { fields } = await signAndVerify({ service: 'root', method: 'transfer', args, nonce: 12 });
-  assert.deepEqual(fields.slice(1, 3), [['Service', 'root'], ['Method', 'transfer']]);
-  assert.equal(fields.filter(([n]) => n.startsWith('Args (raw)')).map(([, v]) => v).join(''), canonical(args));
+test('a root operation with a readable view and anything unexpected in it is refused, never shown raw: 0x6A80, nothing shown', async () => {
+  const from = await webAddress(0);
+  const op = (method, args, extra = {}) => canonical({ chain: CHAIN, service: 'root', method, args, from, nonce: 12, ...extra });
+  await expectNoSignature(0, op('transfer', { to: OTHER, amount: 1000000, memo: 'hidden?' }), 0x6a80); // an extra argument
+  await expectNoSignature(0, op('transfer', { to: OTHER, amount: '1000000' }), 0x6a80); // a wrong type
+  await expectNoSignature(0, op('transfer', { to: OTHER }), 0x6a80); // a missing argument
+  await expectNoSignature(0, op('transfer', { to: OTHER, amount: 1000000 }, { value: 5 }), 0x6a80); // an attached payment
+  await expectNoSignature(0, op('transfer', []), 0x6a80);
+  await expectNoSignature(0, op('restake', { from: NODE, to: OTHER }), 0x6a80); // no amount: the rules move everything
+  await expectNoSignature(0, op('grant', { to: OTHER, amount: 1000000, days: 30, stake: false, node: NODE }), 0x6a80);
+  await expectNoSignature(0, op('grant', { to: OTHER, amount: 1000000, days: 30, stake: true }), 0x6a80);
+  await expectNoSignature(0, op('vote', { id: 12, yes: 1 }), 0x6a80);
+});
+
+test('attack round 15A (H1): the same transfer cannot be downgraded to a raw or blind review by adding an inert argument', async () => {
+  // The rules of the network read {to, amount} and ignore the rest, so each of these would move the same 5000
+  // tokens. Only the first one can be signed: it is the one that shows destination and amount.
+  const from = await webAddress(0);
+  const transfer = (extra) => canonical({ chain: CHAIN, service: 'root', method: 'transfer', args: { to: OTHER, amount: 5000000000, ...extra }, from, nonce: 12 });
+  // A · as the wallet sends it: readable review.
+  const { fields } = await signAndVerify({ service: 'root', method: 'transfer', args: { to: OTHER, amount: 5000000000 }, nonce: 12 });
+  assert.deepEqual(fields, [['Network', CHAIN], ['Operation', 'Send'], ['To', OTHER], ['Amount', '5000'], ['Nonce', '12']]);
+  // B · an empty memo used to give the raw review (amount in millionths, split between lines).
+  await expectNoSignature(0, transfer({ memo: '' }), 0x6a80);
+  // C · one accented letter used to give blind signing: no destination, no amount.
+  await expectNoSignature(0, transfer({ memo: 'é' }), 0x6a80);
+  // D · padding used to give 90 screens with the destination on the 87th.
+  const padded = transfer({ memo: 'Gracias por tu compra. '.repeat(170) });
+  assert.ok(Buffer.byteLength(padded) > 4000);
+  await expectNoSignature(0, padded, 0x6a80);
+  // t2b · padding sized so that the amount was split between two screens with different titles.
+  await expectNoSignature(0, transfer({ a: '-'.repeat(219) }), 0x6a80);
+});
+
+test('a root method without a readable view is still shown raw', async () => {
+  const args = { name: 'shop', target: null };
+  const { fields } = await signAndVerify({ service: 'root', method: 'name_point', args, nonce: 12 });
+  assert.deepEqual(fields, [['Network', CHAIN], ['Service', 'root'], ['Method', 'name_point'], ['Args (raw)', canonical(args)], ['Nonce', '12']]);
+});
+
+test('a proposal whose data is null shows "null" (raw JSON), and an empty statement shows "None"', async () => {
+  let { fields } = await signAndVerify({ service: 'root', method: 'propose', args: { kind: 'halt', data: null }, nonce: 12 });
+  assert.deepEqual(fields, [['Network', CHAIN], ['Operation', 'Propose'], ['Type', 'halt'], ['Data', 'null'], ['Nonce', '12']]);
+  ({ fields } = await signAndVerify({ service: 'root', method: 'statement', args: { text: null }, nonce: 12 }));
+  assert.deepEqual(fields, [['Network', CHAIN], ['Operation', 'Node statement'], ['Text', 'None'], ['Nonce', '12']]);
 });
 
 test('protocol errors: class, instruction, parameters, lengths, sequence', async () => {
   const acct = [0, 0, 0, 0];
   assert.equal(hexSw(await raw([0xe1, 0x01, 0, 0, 0])), '0x6e00', 'unknown class');
+  assert.equal(hexSw(await raw([0x00, 0x03, 0, 0, 0])), '0x6e00', 'unknown class, known instruction');
   assert.equal(hexSw(await raw([0xe0, 0x04, 0, 0, 0])), '0x6d00', 'unknown instruction');
   assert.equal(hexSw(await raw([0xe0, 0x01, 1, 0, 0])), '0x6a86', 'GET_VERSION P1');
   assert.equal(hexSw(await raw([0xe0, 0x02, 2, 0, 4, ...acct])), '0x6a86', 'GET_ADDRESS P1');
@@ -317,12 +401,61 @@ test('protocol errors: class, instruction, parameters, lengths, sequence', async
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7b])), '0xb007', 'continuation without a first chunk');
   // Any other command in the middle of a message abandons it.
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
-  assert.equal(await ledger.getVersion(t), '0.1.0');
+  assert.equal(await ledger.getVersion(t), '0.1.1');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7d])), '0xb007', 'continuation after another command');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
   assert.equal(hexSw(await raw([0xe0, 0x09, 0, 0, 0])), '0x6d00');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7d])), '0xb007', 'continuation after a refused command');
   assert.match(await stableScreen(), HOME);
+});
+
+/** Sends `message` in two SIGN chunks with the raw APDU `between` in the middle; returns the three status words. */
+async function signWithIntruder(message, between) {
+  const half = Math.floor(message.length / 2);
+  const first = await raw([0xe0, 0x03, 0x00, 0x80, 4 + half, 0, 0, 0, 0, ...message.subarray(0, half)]);
+  const intruder = await raw(between);
+  const rest = message.subarray(half);
+  const pending = raw([0xe0, 0x03, 0x80, 0x00, rest.length, ...rest]);
+  // If the message survived, the last chunk opens the review, which is rejected by hand here.
+  const reviewed = await Promise.race([pending.then(() => false), sleep(1500).then(() => true)]);
+  const fields = reviewed ? await walkReview({ approve: false }) : null;
+  return { first: hexSw(first), intruder: hexSw(intruder), last: hexSw(await pending), fields };
+}
+
+test('any command the app refuses between chunks, a command of another class included, discards the message in progress', async () => {
+  // Attack round 15A, H3: commands of another class used to be answered by the SDK without the app seeing them,
+  // and the next chunk completed the message.
+  const message = Buffer.from(body(await webAddress(0)));
+  const cases = {
+    'another class, same instruction (E1 03)': [[0xe1, 0x03, 0x80, 0x00, 0], '0x6e00'],
+    'class 00': [[0x00, 0x00, 0, 0, 0], '0x6e00'],
+    'unknown instruction': [[0xe0, 0x09, 0, 0, 0], '0x6d00'],
+    'bad P1': [[0xe0, 0x01, 1, 0, 0], '0x6a86'],
+    'GET_ADDRESS with a bad length': [[0xe0, 0x02, 0, 0, 3, 0, 0, 0], '0x6700'],
+    'GET_ADDRESS (accepted)': [[0xe0, 0x02, 0, 0, 4, 0, 0, 0, 0], '0x9000'],
+  };
+  for (const [name, [apdu, sw]] of Object.entries(cases)) {
+    const r = await signWithIntruder(message, apdu);
+    assert.deepEqual({ first: r.first, intruder: r.intruder, last: r.last, reviewed: r.fields !== null }, { first: '0x9000', intruder: sw, last: '0xb007', reviewed: false }, name);
+  }
+  assert.match(await stableScreen(), HOME);
+});
+
+test('a system command (class B0) or an APDU with a malformed length between chunks is answered by the SDK and does not discard the message: what is then reviewed is exactly the chunks the app accepted', async () => {
+  const message = Buffer.from(body(await webAddress(0)));
+  const cases = {
+    'system command B0 01 (which app is open)': [[0xb0, 0x01, 0, 0, 0], '0x9000'],
+    'system command the SDK does not know (B0 03)': [[0xb0, 0x03, 0, 0, 0], '0x6e01'],
+    'APDU of 3 bytes': [[0xe0, 0x03, 0x00], '0x6e03'],
+    'Lc larger than the data': [[0xe0, 0x03, 0x80, 0x00, 50, 0x7b], '0x6e03'],
+    'Lc smaller than the data': [[0xe0, 0x03, 0x80, 0x00, 1, 0x7b, 0x7b], '0x6e03'],
+  };
+  for (const [name, [apdu, sw]] of Object.entries(cases)) {
+    const r = await signWithIntruder(message, apdu);
+    assert.deepEqual({ first: r.first, intruder: r.intruder, last: r.last }, { first: '0x9000', intruder: sw, last: '0x6985' }, name);
+    // The review is the one of the message sent in the two chunks: nothing of the intruder is in it.
+    assert.deepEqual(r.fields, [['Network', CHAIN], ['Operation', 'Send'], ['To', OTHER], ['Amount', '1'], ['Nonce', '1']], name);
+  }
 });
 
 test('the app still signs after all of the above', async () => {

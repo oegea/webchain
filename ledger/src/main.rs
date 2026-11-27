@@ -60,11 +60,11 @@ pub enum AppSW {
     /// Rejected by the user on the device.
     Deny = 0x6985,
     /// Invalid data: account out of range, malformed or non-canonical JSON, not a webchain
-    /// operation, `from` that is not the signing account.
+    /// operation, `from` that is not the signing account, known root operation that does not
+    /// fit its readable review or cannot be displayed.
     InvalidData = 0x6A80,
     WrongP1P2 = 0x6A86,
     InsNotSupported = 0x6D00,
-    #[allow(dead_code)] // Sent by the SDK itself for a wrong CLA.
     ClaNotSupported = 0x6E00,
     /// Communication or internal error.
     Internal = 0x6F00,
@@ -98,9 +98,13 @@ pub enum Instruction {
 impl TryFrom<ApduHeader> for Instruction {
     type Error = AppSW;
 
-    /// All INS/P1/P2 validation lives here. CLA is checked by the SDK
-    /// (`Comm::set_expected_cla`), which answers `0x6E00` by itself.
+    /// All CLA/INS/P1/P2 validation lives here. The class is checked by the app and not by the
+    /// SDK (`Comm::set_expected_cla`), so that a command of another class is refused through
+    /// the same path as any other and also discards a message being received.
     fn try_from(value: ApduHeader) -> Result<Self, Self::Error> {
+        if value.cla != CLA {
+            return Err(AppSW::ClaNotSupported);
+        }
         match (value.ins, value.p1, value.p2) {
             (INS_GET_VERSION, 0, 0) => Ok(Instruction::GetVersion),
             (INS_GET_ADDRESS, 0 | 1, 0) => Ok(Instruction::GetAddress {
@@ -119,7 +123,6 @@ impl TryFrom<ApduHeader> for Instruction {
 #[no_mangle]
 extern "C" fn sample_main(_arg0: u32) {
     let comm = init_comm(&COMM);
-    comm.set_expected_cla(CLA);
 
     // SAFETY: called once, here.
     let mut ctx = unsafe { SignContext::new() };
@@ -130,7 +133,9 @@ extern "C" fn sample_main(_arg0: u32) {
         let command = comm.next_command();
         let decoded = command.decode::<Instruction>();
         // Any rejected command ends a pending SIGN: no later chunk can be appended to, or signed
-        // with, what was sent before the error.
+        // with, what was sent before the error. This covers every command the SDK hands over.
+        // It answers two kinds by itself, which therefore leave a pending SIGN untouched: system
+        // commands (class 0xB0) and APDUs whose length is malformed (see PROTOCOL.md).
         let Ok(ins) = decoded else {
             ctx.clear();
             let _ = comm.send(&[], decoded.unwrap_err());

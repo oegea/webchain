@@ -25,7 +25,7 @@ export function ledgerErr(e) {
   return e instanceof L.LedgerError ? t('hw.err.unknown', { sw: e.code }) : String(e?.message ?? e);
 }
 // Los fallos que tienen su propio texto (hw.err.<código>).
-const ERR_CODES = ['no_hid', 'no_device', 'in_use', 'wrong_model', 'locked', 'dashboard', 'other_app', 'wrong_account', 'rejected', 'addr_rejected', 'too_big', 'not_checkable', 'too_deep',
+const ERR_CODES = ['no_hid', 'no_device', 'in_use', 'wrong_model', 'locked', 'dashboard', 'other_app', 'wrong_account', 'rejected', 'addr_rejected', 'too_big', 'not_checkable', 'too_deep', 'unexpected',
   'invalid', 'disconnected', 'unknown',
   'install_rejected', 'firmware', 'no_sideload', 'no_space', 'not_dashboard', 'wrong_target', 'channel', 'bad_script'];
 
@@ -142,7 +142,7 @@ export function ledgerSign(w, { service, method, args = {}, value }) {
               <li>${screen('Reject operation')}${buttons('both')}<span>${t('hw.sign.reject')}</span></li></ul>`);
           const sig = await L.signMessage(transport, w.index, message);
           end(resolve, { ...tx, sig });
-        } catch (e) { problem(e, !['too_big', 'not_checkable', 'too_deep'].includes(e.code)); }
+        } catch (e) { problem(e, !['too_big', 'not_checkable', 'too_deep', 'unexpected'].includes(e.code)); }
       } });
     };
     retry.onclick = start;

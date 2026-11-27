@@ -67,7 +67,7 @@ function fail(sw) {
   if (sw === SW.LOCKED) return new LedgerError('locked');
   if (sw === SW.DENIED) return new LedgerError('rejected');
   if (sw === SW.WRONG_LENGTH) return new LedgerError('too_big', { max: MAX_MESSAGE_LEN });
-  if (sw === SW.INVALID_DATA) return new LedgerError('invalid');
+  if (sw === SW.INVALID_DATA) return new LedgerError('invalid'); // lo previsible se dice antes, en `precheck`
   return new LedgerError('unknown', { sw: sw.toString(16).padStart(4, '0') });
 }
 
@@ -168,13 +168,18 @@ function shape(v, depth = 0) {
   return out;
 }
 
-/** Lanza si el aparato rechazaría la operación sin enseñar nada: demasiado larga, o con números que no puede comprobar. */
+/**
+ * Lanza si el aparato rechazaría la operación sin enseñar nada: demasiado larga, con números que no puede comprobar,
+ * o una operación de la red (root) con vista legible que no encaja en ella o no se puede enseñar (`unexpected`).
+ */
 export function precheck(chain, tx) {
   const message = txMessage(chain, tx);
   if (message.length > MAX_MESSAGE_LEN) throw new LedgerError('too_big', { size: message.length, max: MAX_MESSAGE_LEN });
-  const s = shape(txBody(chain, tx));
+  const body = txBody(chain, tx);
+  const s = shape(body);
   if (s.badNumber) throw new LedgerError('not_checkable');
   if (s.depth > MAX_DEPTH) throw new LedgerError('too_deep', { max: MAX_DEPTH });
+  if (unreviewable(body)) throw new LedgerError('unexpected');
   return message;
 }
 
@@ -220,26 +225,50 @@ const fits = (type, v) => ({
   text: label(v), textnull: v === null || label(v), raw: true,
 }[type]);
 
-function knownOp(body) {
-  if (body.service !== 'root' || body.value !== undefined) return null;
-  const op = Object.hasOwn(OPS, body.method) ? OPS[body.method] : null;
+// Una sola presentación por efecto (ronda 15A, las mismas tres reglas que `root_op`, `fits` e `is_displayable` de
+// ledger/src/tx.rs). Las reglas de la red ignoran los argumentos que no conocen: si lo inesperado se enseñara «en
+// bruto» o se firmara a ciegas, quien prepara la operación elegiría cómo se ve una transferencia. Por eso una
+// operación del root con vista legible, o encaja exactamente en ella y se puede enseñar, o el aparato no la firma.
+
+/** La operación del root con vista legible que nombra `body` (por servicio y método), o null. */
+const rootOp = (body) => (body.service === 'root' && typeof body.method === 'string' && Object.hasOwn(OPS, body.method) ? OPS[body.method] : null);
+
+/** ¿Es `body` exactamente lo que enseña la vista legible de `op`? Sin pago, sin argumentos de más, de menos o de otro tipo. */
+function fitsOp(body, op) {
   const a = body.args;
-  if (!op || !a || typeof a !== 'object' || Array.isArray(a)) return null;
+  if (body.value !== undefined || !a || typeof a !== 'object' || Array.isArray(a)) return false;
   const keys = Object.keys(a).filter((k) => a[k] !== undefined);
-  for (const k of keys) { const arg = op[1].find((x) => x[0] === k); if (!arg || !fits(arg[2], a[k])) return null; }
-  if (op[1].some((x) => x[3] && !keys.includes(x[0]))) return null;
-  if (op[2] === 'grant' && (a.stake === true) !== keys.includes('node')) return null;
-  return op;
+  for (const k of keys) { const arg = op[1].find((x) => x[0] === k); if (!arg || !fits(arg[2], a[k])) return false; }
+  if (op[1].some((x) => x[3] && !keys.includes(x[0]))) return false;
+  if (op[2] === 'grant' && (a.stake === true) !== keys.includes('node')) return false;
+  return true;
+}
+
+/** ¿Puede la pantalla enseñar todo lo firmado? Red, servicio y método legibles, y argumentos sin nada que no sea ASCII. */
+const displayable = (body) => label(body.chain) && label(body.service) && label(body.method) && printable(canonical(body.args));
+
+/**
+ * ¿Rechazará el aparato esta operación (0x6A80, sin pantallas) por ser del root, tener vista legible y no encajar
+ * en ella o no poder enseñarse? `body` es el cuerpo firmado (`txBody`). La usan `precheck`, `review` y el aparato
+ * simulado de las pruebas.
+ */
+export function unreviewable(body) {
+  const op = rootOp(body);
+  return !!op && !(fitsOp(body, op) && displayable(body));
 }
 
 /**
  * Lo que el aparato enseñará al firmar esta operación, pantalla a pantalla, con los mismos textos (en inglés, como
  * los escribe la app). Devuelve { blind, fields: [[título, valor]…], digest }.
  * `blind`: lleva texto que la pantalla no puede mostrar; el aparato avisa y enseña la huella SHA-256 del mensaje.
- * Un valor de más de 240 caracteres sale en varias partes («Args (raw) 1/3»…), igual que en el aparato.
+ * Solo pasa con apps de terceros y con métodos del root sin vista legible: para los demás, lanza `unexpected`
+ * (el aparato no enseñará nada: no firma).
+ * Un valor de más de 240 caracteres sale en varias partes («1/3 Args (raw)»…, el número delante para que el recorte
+ * del título no se lo coma), igual que en el aparato.
  */
 export async function review(chain, tx) {
   const body = txBody(chain, tx);
+  if (unreviewable(body)) throw new LedgerError('unexpected');
   const message = txMessage(chain, tx);
   const digest = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', message)));
   const rawArgs = canonical(body.args);
@@ -247,11 +276,11 @@ export async function review(chain, tx) {
   const emit = (name, value) => {
     if (value.length <= 240) return fields.push([name, value]);
     const parts = Math.ceil(value.length / 240);
-    for (let i = 0; i < parts; i++) fields.push([`${name} ${i + 1}/${parts}`, value.slice(i * 240, (i + 1) * 240)]);
+    for (let i = 0; i < parts; i++) fields.push([`${i + 1}/${parts} ${name}`, value.slice(i * 240, (i + 1) * 240)]);
   };
   const HIDDEN = '(cannot be displayed)';
   const payment = () => { if (body.value !== undefined) emit('PAYMENT', deviceAmount(body.value)); };
-  if (!(label(body.chain) && label(body.service) && label(body.method) && printable(rawArgs))) {
+  if (!displayable(body)) {
     for (const [name, v] of [['Network', body.chain], ['Service', body.service], ['Method', body.method]]) emit(name, label(v) ? v : HIDDEN);
     payment();
     emit('Args (raw)', printable(rawArgs) ? rawArgs : HIDDEN);
@@ -260,7 +289,7 @@ export async function review(chain, tx) {
     return { blind: true, fields, digest };
   }
   emit('Network', body.chain);
-  const op = knownOp(body);
+  const op = rootOp(body); // si la hay, encaja y se puede enseñar: lo contrario ya se ha rechazado arriba
   if (op) {
     const a = body.args;
     emit('Operation', op[0]);
@@ -268,7 +297,7 @@ export async function review(chain, tx) {
       if (op[2] === 'grant' && (key === 'stake' || key === 'node')) continue;
       const v = a[key];
       if (v === undefined) { if (op[2] === 'own' && key === 'node') emit('Own node', body.from); continue; }
-      emit(title, type === 'amount' ? deviceAmount(v) : type === 'bool' ? (v ? 'Yes' : 'No') : v === null ? 'None' : type === 'raw' ? canonical(v) : String(v));
+      emit(title, type === 'amount' ? deviceAmount(v) : type === 'bool' ? (v ? 'Yes' : 'No') : type === 'raw' ? canonical(v) : v === null ? 'None' : String(v));
     }
     if (op[2] === 'grant') emit('Condition', a.node !== undefined ? 'must stay staked on ' + a.node : 'non-transferable');
   } else {

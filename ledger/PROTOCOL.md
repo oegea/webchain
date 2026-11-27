@@ -1,6 +1,6 @@
 # Webchain Ledger app: APDU protocol
 
-Version of this document: app `0.1.0`. The reference host implementation is
+Version of this document: app `0.1.1`. The reference host implementation is
 [`lib/webchain-ledger.mjs`](lib/webchain-ledger.mjs); the device side is `src/main.rs`
 (dispatch), `src/keys.rs` (GET_ADDRESS) and `src/sign.rs` (SIGN). Every statement below about
 status words and behaviour is exercised by `tests/e2e.test.mjs` on the Speculos emulator.
@@ -13,7 +13,7 @@ Ledger transport library provides. At most 255 data bytes per command.
 
 | Field | Value |
 | --- | --- |
-| `CLA` | `0xE0` for every command. Any other class: `0x6E00`. |
+| `CLA` | `0xE0` for every command. Any other class: `0x6E00`, except `0xB0`, which is not the app's: those are system commands answered by the SDK the app is built with (see "Commands the app never sees"). |
 
 | INS | Command | P1 | P2 | Data | Response |
 | --- | --- | --- | --- | --- | --- |
@@ -85,11 +85,26 @@ Rules enforced by the device:
 * The first chunk must hold at least the 4 account bytes (`0x6700` otherwise). It always starts a
   new message; an unfinished one is discarded.
 * A following chunk without a message in progress: `0xB007`.
-* Any error, and any other command (even a refused one) received between chunks, discards the
-  message in progress.
+* Any error, and any other command that reaches the app (even a refused one, and whatever its
+  class) received between chunks, discards the message in progress. The exception is what the
+  app never sees, below.
 * **Maximum message length: 16384 bytes.** A chunk that would exceed it is refused with `0x6700`
   and the message is discarded; nothing is signed. (Webchain nodes accept operations up to 32 KB;
   those between 16 and 32 KB cannot be signed with the device.)
+
+### Commands the app never sees
+
+The SDK answers two kinds of commands by itself, without handing them to the app. They change
+nothing in the app: in particular, received between two chunks they do **not** discard the
+message in progress, and the following chunk continues it.
+
+* System commands, class `0xB0`: `B0 01 00 00` (name and version of the open app) answers
+  `0x9000`; others answer an error of the SDK (`0x6E01` for an unknown instruction).
+* APDUs whose length is malformed: fewer than 4 bytes, or an `Lc` that is not the number of data
+  bytes that follow. Answer: `0x6E03`.
+
+Neither adds anything to the message: what is reviewed and signed is exactly the concatenation
+of the chunks the app accepted.
 
 ### What the device checks before showing anything
 
@@ -111,6 +126,15 @@ All of these are refused with `0x6A80`, without any screen and without signing:
    `nonce`, `service` and, optionally, `value`. `chain`, `from`, `method` and `service` must be
    strings; `nonce` a non-negative integer; `value` a positive integer; `args` any JSON value.
 3. `from` must be, byte for byte, the address of the account sent in the first chunk.
+4. If `service` is `root` and `method` is one of the known operations listed below, the
+   operation must fit its readable view exactly and be displayable in full: no `value`, `args` an
+   object holding the expected arguments with the expected types and nothing else, and `chain`
+   and `args` in printable ASCII. **There is no raw review and no blind signing for these
+   methods**: the rules of the network ignore arguments they do not know, so one effect must
+   have one presentation. Consequences, accepted on purpose: with the device one cannot sign
+   `statement`, `name_rent`, `domain_rent`, `deploy` or `propose` holding non-ASCII text,
+   `restake` without `amount`, or `grant` with `stake: false` and a `node`, although the network
+   accepts them.
 
 ### What the user reviews
 
@@ -118,8 +142,10 @@ The review starts with "Review operation" and ends with "Sign operation" (both b
 followed by "Reject operation". Between them, one screen per field; a value too long for one
 screen is paged by the device, which adds `(page/pages)` to the title. Nothing can be skipped.
 
-**Known operations of the `root` service** (when `service` is `root`, there is no `value`, and
-`args` holds exactly the expected arguments with the expected types):
+**Known operations of the `root` service.** A message with `service` `root` and one of these
+methods is only ever reviewed this way (check 4 above refuses it otherwise). Text arguments are
+non-empty printable ASCII without `"` or `\`; amounts are positive integers; a `?` marks an
+optional argument:
 
 | Method | "Operation" shown | Other screens, in order |
 | --- | --- | --- |
@@ -137,25 +163,29 @@ screen is paged by the device, which adds `(page/pages)` to the title. Nothing c
 | `stake_locked {node, amount}` | Stake locked | Node, Amount |
 | `vote {id, yes}` | Vote | Proposal, Vote (Yes/No) |
 | `close {id}` | Close proposal | Proposal |
-| `propose {kind, data}` | Propose | Type, Data (raw JSON) |
+| `propose {kind, data}` | Propose | Type, Data (the raw JSON text of `data`, whatever its type: `null` reads `null`) |
 | `name_rent {name, days, auto?}` | Rent name | Name, Days, Auto-renew |
-| `domain_rent {domain, days, auto?, target?}` | Rent domain | Domain, Days, Auto-renew, Target |
+| `domain_rent {domain, days, auto?, target?}` | Rent domain | Domain, Days, Auto-renew, Target (`None` when `null`) |
 | `deploy {codeHash, size, service?}` | Deploy app | Code hash, Size (bytes), Service |
-| `statement {text, part?, parts?}` | Node statement | Text, Part, Of parts |
+| `statement {text, part?, parts?}` | Node statement | Text (`None` when `null`), Part, Of parts |
 
 Every such review is: `Network` (the chain), `Operation`, the screens above, `Nonce`. Amounts are
 shown in tokens (the integer divided by 1 000 000, without trailing zeros: `12500000` is `12.5`).
 Addresses are shown in full.
 
-**Anything else** (third-party apps, root methods without a readable view, or a known method
-with a missing, extra or wrongly typed argument): `Network`, `Service`, `Method`, `PAYMENT` (the
-attached `value`, in tokens, only if present), `Args (raw)` (the complete JSON text of `args`
-exactly as signed, split into parts titled `Args (raw) 1/3`, `2/3`... when longer than 240
-characters), `Nonce`. A readable view is never mixed with arguments it does not know.
+**Anything else** (third-party apps, and root methods that are not in the table): `Network`,
+`Service`, `Method`, `PAYMENT` (the attached `value`, in tokens, only if present), `Args (raw)`
+(the complete JSON text of `args` exactly as signed), `Nonce`.
 
-**Blind signing.** The Nano screen can only render printable ASCII. If `chain`, `service` or
-`method` is empty or holds anything else (non-ASCII text, or an escape sequence), or if `args`
-holds any non-ASCII character, the operation cannot be shown in full. Then:
+**Long values.** A value longer than 240 characters, in any review, is split into parts titled
+with the part number first: `1/3 Args (raw)`, `2/3 Args (raw)`... The device adds its own
+`(page/pages)` counter at the end and, when the title does not fit, shortens it by its middle:
+the part number and the page counter are always visible.
+
+**Blind signing** (never for the known operations of `root`). The Nano screen can only render
+printable ASCII. If `chain`, `service` or `method` is empty or holds anything else (non-ASCII
+text, or an escape sequence), or if `args` holds any non-ASCII character, the operation cannot
+be shown in full. Then:
 
 1. the review opens with the device's warning "Blind signing ahead / To accept risk, press both
    buttons" (the next screen to the right is "Reject operation");
@@ -177,10 +207,11 @@ answered `0x6901` and is not executed: retry it (the reference library does).
 | `0x6700` | Wrong length: GET_ADDRESS data is not 4 bytes; first SIGN chunk shorter than 4 bytes; message longer than 16384 bytes. |
 | `0x6901` | Busy: a screen is waiting for the user or a result is being displayed. Sent by the SDK; nothing was executed. Retry. |
 | `0x6985` | Rejected by the user on the device (address verification or signature). Nothing is returned. |
-| `0x6A80` | Invalid data: account number with the top bit set; message that is not canonical JSON, is not a webchain operation, or whose `from` is not the signing account. |
+| `0x6A80` | Invalid data: account number with the top bit set; message that is not canonical JSON, is not a webchain operation, or whose `from` is not the signing account; known `root` operation that does not fit its readable view or cannot be displayed in full. |
 | `0x6A86` | Unsupported P1/P2 for this instruction. |
 | `0x6D00` | Unknown instruction. |
-| `0x6E00` | Unknown class (sent by the SDK). |
+| `0x6E00` | Unknown class. |
+| `0x6E01`, `0x6E03` | Sent by the SDK, not by the app: unknown system command (class `0xB0`); APDU with a malformed length. |
 | `0x6F00` | Internal or communication error. |
 | `0xB007` | SIGN continuation chunk while no message is in progress. |
 | `0xB008` | The secure element failed to derive the key, hash or sign. |

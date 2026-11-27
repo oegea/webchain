@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node bin/webchain.js start",
-    "test": "node test/unit.js && node test/ledger-instalador.js && node test/root.js && node test/gas.js && node test/i18n.js && node test/repair.js && node test/e2e.js",
+    "test": "node test/unit.js && node test/ledger-instalador.js && node test/operador.js && node test/root.js && node test/gas.js && node test/i18n.js && node test/repair.js && node test/e2e.js",
     "test:web": "node test/browser.js",
     "bench": "node test/bench.js"
   },

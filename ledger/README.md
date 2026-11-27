@@ -13,13 +13,29 @@ showing them on its screen.
   webchain web wallet: account `n` is the SLIP-0010 Ed25519 key at `m/44'/7765'/n'/0'`.
 * Before signing, the device parses the operation and shows the network, the operation and its
   data: destination and amount of a transfer, the condition of a grant, the proposal and choice
-  of a vote, and so on. For anything it has no readable view for, it shows service, method,
-  attached payment and the complete raw arguments.
+  of a vote, and so on. For anything it has no readable view for (third-party apps, and the
+  methods of the network's `root` service outside its table), it shows service, method, attached
+  payment and the complete raw arguments.
+* One presentation per effect: an operation of the network (`root`) that has a readable view is
+  either shown with it, in full, or **not signed at all**. It is never shown raw and never
+  signed blind (see "Limits").
 * It refuses to sign anything that is not the exact canonical JSON of a webchain operation sent
   by the account asked to sign.
 
 Protocol between computer and device: [PROTOCOL.md](PROTOCOL.md). Research on how to make the
 installation easy for end users (in Spanish): [INSTALL-RESEARCH.md](INSTALL-RESEARCH.md).
+
+
+## Published build
+
+The build the network's website offers (`root/ledger-app/`), for anyone who wants to check it without trusting
+the node they are connected to. The device shows the **identifier** before installing.
+
+| Version | Device | Identifier (shown by the device) | SHA-256 of `webchain.apdu` |
+| --- | --- | --- | --- |
+| 0.1.1 | Nano S Plus (API level 27) | `d12a01d32a5f1d717744088cf7e2431aafaac4b58a3e5266561a9188b505b84e` | `c11f4900a7822f00cf0792a89e769ffd23b224415265b48fd05a8180b45a98d8` |
+
+`test/ledger-instalador.js` fails if this table and `root/ledger-app/app.json` disagree.
 
 ## Supported devices
 
@@ -92,7 +108,16 @@ The end-to-end tests press the emulator's buttons, read every screen and check, 
 * an operation whose `from` is another address, JSON with spaces, unsorted keys or duplicate
   keys, and a message over the maximum length are refused without showing anything;
 * messages sent in several chunks, up to the 16384-byte maximum, are signed correctly;
-* text the device cannot display leads to the blind-signing warning and the message's SHA-256.
+* text the device cannot display, in a third-party app or a root method without a readable view,
+  leads to the blind-signing warning and the message's SHA-256;
+* a root operation with a readable view is refused (`0x6A80`, nothing shown) when it carries an
+  extra, missing or wrongly typed argument, an attached payment, or text the device cannot
+  display; the five messages of attack round 15A that moved the same 5000 tokens with five
+  different presentations now give one review and four refusals;
+* a long value is shown in parts whose titles start with the part number (`2/17 Args (raw)`),
+  which the device keeps when it shortens the title;
+* a command the app refuses between two chunks, of another class included, discards the message
+  being sent; a system command or an APDU with a malformed length, answered by the SDK, does not.
 
 ## Install on a Nano S Plus (USB)
 
@@ -193,11 +218,26 @@ is unchanged.
   heaviest paths (blind review of a maximum-size message, multi-part raw review, grant review,
   address review) still worked with only about 3.7 KB of stack and failed with 1.7 KB, so the
   chosen size leaves four times the measured need. Longer messages are refused (`0x6700`).
-* **Blind signing.** The screen only renders printable ASCII. An operation holding any other
-  character in its arguments, for example a node `statement` or an app message written with
+* **Blind signing, only outside the network's known operations.** The screen only renders
+  printable ASCII. An operation of a third-party app (or of a `root` method without a readable
+  view) holding any other character in its arguments, for example an app message written with
   accents, cannot be displayed: the device warns, shows what it can (network, service, method,
   payment, nonce) and the SHA-256 of the message, and asks to accept the risk. Compare the hash
   with the one your computer shows, or do not sign.
+* **Known operations of the network are shown readably or not signed.** When `service` is `root`
+  and the method is one of the table in [PROTOCOL.md](PROTOCOL.md), the device signs only if the
+  operation fits that view exactly and all of it can be displayed. The rules of the network
+  ignore arguments they do not know, so any other policy would let whoever prepares the message
+  decide that a transfer is signed without its destination and amount being shown. The price,
+  accepted on purpose, is that **these valid operations cannot be signed with the device**:
+  * `statement`, `name_rent`, `domain_rent`, `deploy` and `propose` holding non-ASCII text (a
+    node statement written with accents, a proposal whose data has them), or any known operation
+    on a network whose name (`chain`) is not printable ASCII;
+  * `restake` without `amount` (the rules then move everything: send the amount);
+  * `grant` with `stake: false` and a `node` (send it without `node`);
+  * any of them with an argument the table does not list, or with an attached payment.
+
+  Sign those with another wallet. The web says so before sending anything to the device.
 * **Numbers must be integers** within JavaScript's safe range. An operation with a fractional or
   exponent number anywhere is refused, because the device cannot check that it is canonical.
 * **Nesting** of arrays and objects is limited to 32 levels.

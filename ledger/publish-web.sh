@@ -1,6 +1,6 @@
 #!/bin/sh
-# Copies the built app into the web of the network (root/ledger-app/), where the "Use a Ledger" assistant and its
-# install script fetch it from:
+# Copies the built app into the web of the network (root/ledger-app/), where the "Use a Ledger" assistant fetches
+# it from (these two files and nothing else: no install script is served):
 #   root/ledger-app/webchain.apdu   the installation script produced by ./build.sh (one loader command per line)
 #   root/ledger-app/app.json        what the web needs to know about it: version, checksum of the file, and the
 #                                   identifier the device shows while installing (webchain.sha256)

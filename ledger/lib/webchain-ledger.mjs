@@ -11,7 +11,7 @@ export const SW = {
   OK: 0x9000,
   WRONG_LENGTH: 0x6700, // wrong data length, or message longer than the device can hold
   DENIED: 0x6985, // rejected by the user on the device
-  INVALID_DATA: 0x6a80, // malformed / non-canonical JSON, not an operation, `from` is not the signing account
+  INVALID_DATA: 0x6a80, // malformed / non-canonical JSON, not an operation, `from` is not the signing account, known root operation that does not fit its readable view
   WRONG_P1P2: 0x6a86,
   INS_NOT_SUPPORTED: 0x6d00,
   CLA_NOT_SUPPORTED: 0x6e00,

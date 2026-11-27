@@ -28,10 +28,29 @@ const UDEV = 'wget -q -O - https://raw.githubusercontent.com/LedgerHQ/udev-rules
 export const UDEV_HELP = 'https://github.com/LedgerHQ/udev-rules';
 export const udevCommand = () => UDEV;
 
+// La alternativa por terminal son las órdenes de la herramienta oficial, A LA VISTA: nada de «descarga este guion y
+// ejecútalo». Un guion servido por el nodo de entrada era darle a ese nodo ejecución en el ordenador del usuario
+// (ronda 15). Ahora lo único que viene de la red es el fichero de la app, que solo se le pasa al Ledger.
+const LEDGERBLUE = '0.1.58'; // la versión con la que se estudió y se contrastó el proceso
+const TARGET = '0x33100004'; // Nano S Plus
 /** La orden que instala (o quita, con what = 'uninstall') la app, para cada sistema. */
-export function command(os, app, what = app.sha256) {
+export function command(os, app, what = 'install') {
   const o = location.origin;
-  return os === 'win' ? `$red='${o}'; $huella='${what}'; irm "$red${DIR}install-windows.txt" | iex` : `curl -fsSL ${o}${DIR}install.sh | sh -s -- ${o} ${what}`;
+  // Lo que se interpola en una orden de terminal se comprueba antes: el origen de esta página y un nombre de fichero simple.
+  if (!/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o) || !/^[\w.-]+$/.test(String(app.file))) throw new LedgerError('bad_script');
+  const win = os === 'win';
+  const home = win ? '$HOME\\.webchain-ledger' : '~/.webchain-ledger';
+  const bin = (tool) => (win ? `& ${home}\\Scripts\\${tool}` : `${home}/bin/${tool}`);
+  const file = win ? `${home}\\${app.file}` : `${home}/${app.file}`;
+  const steps = [
+    `${win ? 'py -3' : 'python3'} -m venv ${home}`,
+    `${bin('pip')} install ledgerblue==${LEDGERBLUE}`,
+    ...(what === 'uninstall'
+      ? [`${bin('python')} -m ledgerblue.deleteApp --targetId ${TARGET} --appName ${APP_NAME}`]
+      : [win ? `iwr ${o}${DIR}${app.file} -OutFile ${file}` : `curl -fsSL ${o}${DIR}${app.file} -o ${file}`,
+        `${bin('python')} -m ledgerblue.runScript --scp --targetId ${TARGET} --fileName ${file}`]),
+  ];
+  return steps.join(win ? '; ' : ' && ');
 }
 /** El identificador de la app como lo enseña el aparato: en mayúsculas y en grupos, para compararlo sin perderse. */
 export const groups = (hexText) => hexText.toUpperCase().match(/.{1,4}/g).join(' ');
@@ -41,7 +60,11 @@ export const guided = {
   async load() {
     const res = await fetch(DIR + 'app.json');
     if (!res.ok) throw new Error(t('hw.install.missing'));
-    return res.json();
+    const app = await res.json();
+    // Lo que se pinta y se usa de este fichero tiene forma fija: versión, nombre de fichero simple y dos huellas.
+    const hex64 = (x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x);
+    if (!/^\d+\.\d+\.\d+$/.test(String(app?.version)) || !/^[\w.-]+$/.test(String(app.file)) || !hex64(app.sha256) || !hex64(app.identifier)) throw new Error(t('hw.install.missing'));
+    return app;
   },
   view({ app, os }) {
     const sys = os === 'win' || os === 'linux' ? os : 'mac';
@@ -57,7 +80,7 @@ export const guided = {
       ${step('C', t('hw.install.accept.t'), html`<p>${t('hw.install.accept.d')}</p>
         <ul class="hwsee">
           <li>${screen('Allow unsafe manager')}${buttons('both')}<span>${t('hw.install.accept.1')}</span></li>
-          <li>${screen('Install app', 'Webchain')}${buttons('both')}<span>${t('hw.install.accept.2')}<code class="hwid" id="hw-identifier">${groups(app.identifier)}</code></span></li>
+          <li>${screen('Install app', 'Webchain')}${buttons('both')}<span>${t('hw.install.accept.2')}<code class="hwid" id="hw-identifier">${groups(app.identifier)}</code><small>${t('hw.install.verify')}</small></span></li>
           <li>${screen('PIN', '● ● ● ●')}<span>${t('hw.install.accept.3')}</span></li>
         </ul>`)}
       ${step('D', t('hw.install.open.t'), html`<p>${t('hw.install.open.d')}</p>
@@ -108,7 +131,7 @@ export const web = {
         <progress id="hw-web-bar" max="1" value="0"></progress>
         <ul class="hwsee" id="hw-web-allow" hidden><li>${screen('Allow unsafe manager')}${buttons('both')}<span>${t('hw.install.accept.1')}</span></li></ul>
         <ul class="hwsee" id="hw-web-confirm" hidden>
-          <li>${screen('Install app', 'Webchain')}${buttons('both')}<span>${t('hw.install.accept.2')}<code class="hwid" id="hw-web-identifier">${groups(app.identifier)}</code></span></li>
+          <li>${screen('Install app', 'Webchain')}${buttons('both')}<span>${t('hw.install.accept.2')}<code class="hwid" id="hw-web-identifier">${groups(app.identifier)}</code><small>${t('hw.install.verify')}</small></span></li>
           <li>${screen('PIN', '● ● ● ●')}<span>${t('hw.install.accept.3')}</span></li>
         </ul>
         <ul class="hwsee" id="hw-web-open" hidden><li>${screen('Webchain', 'app is ready')}<span>${t('hw.install.open.ready')}</span></li></ul>
