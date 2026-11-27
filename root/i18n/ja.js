@@ -1909,4 +1909,5 @@ export default {
   'stake.claim': '受け取る',
   'stake.claimed': '受け取りました：{amount}',
   'err.upgrade_pending': 'ネットワークがステークのデータを新しい形式に移行中です。数分後にもう一度お試しください',
+  'cli.upgrade_needs_protocol': 'ネットワークはまだカーネル規則のバージョン {version} を適用しておらず、この root にはそれが必要です。まず：webchain propose protocol {version} <ブロック>。有効になったら、このコマンドをもう一度実行してください。',
 };

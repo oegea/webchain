@@ -1909,4 +1909,5 @@ Tout, sauf démarrer des nœuds, peut aussi se faire depuis le site du nœud.`,
   'stake.claim': 'Percevoir',
   'stake.claimed': 'Perçu : {amount}',
   'err.upgrade_pending': 'le réseau transfère les données de stake vers son nouveau format : réessayez dans quelques minutes',
+  'cli.upgrade_needs_protocol': 'Le réseau n\'applique pas encore la version {version} des règles du noyau, et ce root en a besoin. D\'abord : webchain propose protocol {version} <bloc>. Une fois en vigueur, répétez cette commande.',
 };

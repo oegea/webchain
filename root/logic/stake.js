@@ -66,7 +66,8 @@ function settleRewards(node, staker, pos) {
 // Fija el importe de una aportación (0 la elimina), con su cuenta de rendimiento al día.
 // owed: rendimiento que se le debe y aún no se le ha pagado (en unidades × SCALE); se conserva en su cuenta.
 function setPos(node, staker, amount, acc, existed, owed = 0n) {
-  if (amount === 0) { db.del(posKey(node, staker)); if (existed) bump('stkn:' + node, -1); return; }
+  // Una aportación que se queda a cero pero a la que aún se le debe rendimiento se conserva hasta que lo cobra.
+  if (amount === 0 && owed < SCALE) { db.del(posKey(node, staker)); if (existed) bump('stkn:' + node, -1); return; }
   db.set(posKey(node, staker), { a: amount, d: String(BigInt(amount) * acc - owed) });
   if (!existed) bump('stkn:' + node, 1);
 }
@@ -111,7 +112,7 @@ export function claim({ node }) {
   const pos = db.get(posKey(node, ctx.sender));
   if (!pos) fail('not_your_stake', { have: 0 });
   const before = bal(ctx.sender);
-  setPos(node, ctx.sender, pos.a, settleRewards(node, ctx.sender, pos), true);
+  setPos(node, ctx.sender, pos.a, settleRewards(node, ctx.sender, pos), true); // si estaba a cero, desaparece
   return { node, claimed: bal(ctx.sender) - before };
 }
 
@@ -198,7 +199,7 @@ export function withdraw() {
 // la operación tiene un límite de cómputo propio, medido para ese máximo (test/gas.js).
 export function report({ a }) {
   if (!ctx.evidence) fail('bad_evidence');
-  ready();
+  if (db.get('validators') !== undefined) return reportLegacy(a); // datos aún en el formato anterior: no se espera
   const node = a.from;
   const key = `slashed:${node}:${a.height}:${a.round}:${a.t}`;
   if (db.get(key)) fail('already_reported');
@@ -212,8 +213,7 @@ export function report({ a }) {
     if (part <= 0) continue;
     // Lo que rindió hasta ahora, sobre lo que tenía, sigue siendo suyo; pero no se le paga aquí (un pago por staker
     // no cabe en una sola operación con el nodo lleno): queda anotado en su cuenta y lo cobra como siempre. Si la
-    // penalización se lo lleva todo, sí se le paga, porque su aportación desaparece.
-    if (pos.a - part === 0) settleRewards(node, staker, pos);
+    // penalización se lo lleva todo, la aportación queda a cero con su rendimiento por cobrar.
     setPos(node, staker, pos.a - part, acc, true, BigInt(pos.a) * acc - BigInt(pos.d));
     const old = db.get('staked:' + staker) ?? 0;
     unvote(staker, old - part);
@@ -228,6 +228,46 @@ export function report({ a }) {
     setNodeTotal(node, before, before - cut);
     // Con un tope pequeño: si no, penalizarse a uno mismo con un cómplice serviría para sacar al saldo libre una
     // parte de un stake que está bloqueado.
+    const reward = Math.min(Math.floor(cut / 10), MIN_STAKE);
+    move('stake:' + node, ctx.sender, reward, 'slash');
+    move('stake:' + node, 'burn', cut - reward, 'slash');
+  }
+  db.set('slashes:' + node, [...(db.get('slashes:' + node) ?? []).slice(-49), { time: ctx.time, pct: rate }]);
+  db.set(key, ctx.height);
+  emit('slash', { node, pct: rate, amount: cut });
+  return { node, slashed: cut };
+}
+
+// La misma penalización sobre los datos del formato anterior (una lista de stakers por nodo). Una red que instala
+// esta lógica antes de activar la versión 3, o que está a media conversión, tiene que poder penalizar igualmente:
+// si no, quien hizo trampa recogería su stake de la cola mientras tanto.
+function reportLegacy(a) {
+  const node = a.from;
+  const key = `slashed:${node}:${a.height}:${a.round}:${a.t}`;
+  if (db.get(key)) fail('already_reported');
+  const who = db.get('stakers:' + node);
+  if (who === undefined && nodeTotal(node) > 0) fail('upgrade_pending'); // ese nodo ya está convertido: en unos bloques, por la vía normal
+  const rate = params().slashPct ?? 5;
+  let cut = 0;
+  let sq = BigInt(db.get('staked_sq') ?? '0');
+  for (const staker of Object.keys(who ?? {}).sort()) {
+    const part = Math.floor((who[staker] * rate) / 100);
+    if (part <= 0) continue;
+    who[staker] -= part;
+    if (who[staker] === 0) delete who[staker];
+    const old = db.get('staked:' + staker) ?? 0;
+    unvote(staker, old - part);
+    sq += BigInt(old - part) ** 2n - BigInt(old) ** 2n;
+    db.set('staked:' + staker, old - part);
+    cut += part;
+  }
+  if (cut) {
+    const vals = db.get('validators');
+    db.set('staked_sq', String(sq));
+    db.set('stakers:' + node, who);
+    bump('staked_total', -cut);
+    vals[node] -= cut;
+    db.set('validators', vals);
     const reward = Math.min(Math.floor(cut / 10), MIN_STAKE);
     move('stake:' + node, ctx.sender, reward, 'slash');
     move('stake:' + node, 'burn', cut - reward, 'slash');

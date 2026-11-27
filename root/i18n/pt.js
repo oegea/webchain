@@ -1909,4 +1909,5 @@ Tudo, exceto arrancar nós, também pode ser feito a partir do site do nó.`,
   'stake.claim': 'Cobrar',
   'stake.claimed': 'Cobrado: {amount}',
   'err.upgrade_pending': 'a rede está a passar os dados de stake para o novo formato: tenta de novo dentro de alguns minutos',
+  'cli.upgrade_needs_protocol': 'A rede ainda não aplica a versão {version} das regras do núcleo, e este root precisa dela. Primeiro: webchain propose protocol {version} <bloco>. Quando estiver em vigor, repete este comando.',
 };

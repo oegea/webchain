@@ -30,6 +30,7 @@ export const K = {
   //       cuenta de qué nodos no firman; tope ajustable al rendimiento acumulado; la versión entra en vigor por
   //       altura Y por hora.
   PROTOCOL: 3,
+  MAX_DEPTH: 32, // niveles de anidamiento admitidos en los argumentos y el resultado de una operación (versión 3)
   ACC_SCALE: 10n ** 18n, // precisión del rendimiento acumulado por unidad de stake (igual que SCALE en root/logic/stake.js)
   MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)
   LATE_SIG_MS: 10_000, // margen para sumar a un bloque las firmas que llegan después de confirmarlo

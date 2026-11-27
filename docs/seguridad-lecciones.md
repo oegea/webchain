@@ -305,3 +305,40 @@ nodo lleno, que firma, cuyos 100 stakers tienen voto en 8 propuestas grandes.
 plazas de nodo (cuenta cualquier dirección con stake, no solo las que validan), y con 100 tokens las 100 plazas de
 staker de un nodo ajeno. Nadie pierde fondos y el gobierno puede subir el máximo de nodos, pero bloquea la entrada
 de validadores nuevos por muy poco. Ya ocurría antes del rediseño.
+
+### Ronda 4 · la capa de nodo: un dato demasiado anidado dejaba el libro irrecorrible
+
+Cuarto agente nuevo, esta vez también con redes reales propias. La contabilidad volvió a aguantar (15.000 bloques
+de fuzz con el invariante de los votos, 1.742 penalizaciones, migración con 500 nodos, y un nodo reiniciado desde
+disco y otro unido desde cero que coinciden con el resto). Los dos fallos graves estaban fuera de las reglas.
+
+**B (crítico).** La función que da forma canónica a un dato para firmarlo y calcular su huella era recursiva, y
+nadie limitaba cuántas listas anidadas podía llevar una operación. Con unos miles de niveles la función agota la
+pila; pero cuántos niveles aguanta depende de la máquina y de cuánto lleve encendido el proceso. El atacante
+«calentaba» los nodos con peticiones gratuitas, enviaba una operación válida de 4.800 niveles, entraba en un
+bloque… y un nodo recién arrancado ya no podía leer ese bloque: ni reiniciar ni sincronizar. Coste: una comisión.
+*Qué falló:* un límite de tamaño en bytes sin límite de forma, y un resultado (¿desborda o no?) que dependía del
+estado de la máquina: lo contrario de determinista. *Por qué no lo vi:* nunca probé entradas válidas pero
+degeneradas en su estructura; y todas las pruebas arrancan procesos frescos. *Corrección:* la forma canónica ya no
+puede desbordar (si la versión rápida agota la pila, se calcula sin recursión, con el mismo resultado); los nodos
+no admiten operaciones con más de 32 niveles; y desde la versión 3 una operación así no es válida en un bloque, ni
+un resultado así.
+
+**C (grave).** Un mensaje sin firma con una «altura» grande hacía que el nodo preguntase a todos sus pares, sin
+límite: miles por segundo dejaban a los nodos sin responder. *Qué falló:* trabajo caro provocado por un dato sin
+autenticar. *Corrección:* un solo latido a la vez y, provocado desde fuera, como mucho uno cada dos segundos.
+
+**Migración (medios).** Instalar la lógica nueva antes de activar la versión 3 dejaba el stake en espera *y
+tampoco se podía penalizar*: quien hubiese hecho trampa recogía su stake mientras tanto. *Corrección:* la
+penalización funciona también sobre los datos antiguos; la CLI no deja proponer el root nuevo antes de la versión
+3; con datos antiguos presentes se mantienen los límites de cómputo de la versión 2; los votos en el formato
+anterior quedan anotados en la lista de cada votante al convertirse.
+
+**A1 (medio).** La rama que dejé pagando en la ronda 3 (multa del 100 %) seguía fallando con 62 personas. Ahora una
+aportación que se queda a cero conserva su rendimiento por cobrar y desaparece al cobrarlo.
+
+**Cómo puede repetirse.** (1) Cualquier función recursiva sobre datos que vienen de fuera; cualquier límite que
+mida tamaño pero no forma. (2) Cualquier comportamiento que dependa de la máquina (pila, memoria, tiempo) en un
+camino que decide si un bloque es válido. (3) Cualquier trabajo que un mensaje sin firma pueda provocar más de una
+vez. (4) Al arreglar un fallo, dejar una rama «que casi nunca pasa» con el comportamiento antiguo: A1 era
+exactamente F0.

@@ -3,13 +3,50 @@ import crypto from 'node:crypto';
 export const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
 // JSON canónico (claves ordenadas) para que firma y hash sean reproducibles en cualquier nodo y en el navegador.
-export function canonical(v) {
-  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+function canonicalRec(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonicalRec).join(',') + ']';
   if (v && typeof v === 'object') {
     return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort()
-      .map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+      .map((k) => JSON.stringify(k) + ':' + canonicalRec(v[k])).join(',') + '}';
   }
   return JSON.stringify(v ?? null);
+}
+// Lo mismo sin recursión, para datos tan anidados que la versión recursiva agotaría la pila. Que un dato así
+// llegue o no a desbordar dependía de la máquina y de cuánto llevase encendido el proceso: una operación con miles
+// de listas anidadas podía entrar en un bloque en un nodo y hacer imposible leer ese bloque en otro.
+function canonicalFlat(root) {
+  const out = [];
+  const stack = [[root]]; // [valor] por escribir, o un texto ya escrito
+  while (stack.length) {
+    const it = stack.pop();
+    if (typeof it === 'string') { out.push(it); continue; }
+    const v = it[0];
+    if (Array.isArray(v)) {
+      stack.push(']');
+      for (let i = v.length - 1; i >= 0; i--) { stack.push([v[i]]); if (i > 0) stack.push(','); }
+      stack.push('[');
+    } else if (v && typeof v === 'object') {
+      const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+      stack.push('}');
+      for (let i = keys.length - 1; i >= 0; i--) { stack.push([v[keys[i]]]); stack.push((i > 0 ? ',' : '') + JSON.stringify(keys[i]) + ':'); }
+      stack.push('{');
+    } else out.push(JSON.stringify(v ?? null));
+  }
+  return out.join('');
+}
+export function canonical(v) {
+  try { return canonicalRec(v); } catch (e) { if (e instanceof RangeError) return canonicalFlat(v); throw e; }
+}
+/** ¿Tiene el valor más niveles de listas u objetos anidados que `max`? (Sin recursión.) */
+export function tooDeep(root, max) {
+  const stack = [[root, 1]];
+  while (stack.length) {
+    const [v, d] = stack.pop();
+    if (!v || typeof v !== 'object') continue;
+    if (d > max) return true;
+    for (const x of Array.isArray(v) ? v : Object.values(v)) if (x && typeof x === 'object') stack.push([x, d + 1]);
+  }
+  return false;
 }
 
 const pubX = (address) => Buffer.from(address.slice(1), 'hex').toString('base64url');

@@ -1909,4 +1909,5 @@ export default {
   'stake.claim': 'Получить',
   'stake.claimed': 'Получено: {amount}',
   'err.upgrade_pending': 'сеть переносит данные стейка в новый формат: повторите попытку через несколько минут',
+  'cli.upgrade_needs_protocol': 'Сеть ещё не применяет версию {version} правил ядра, а этому root она необходима. Сначала: webchain propose protocol {version} <блок>. Когда она вступит в силу, повторите эту команду.',
 };

@@ -284,7 +284,11 @@ http:// {
   let out;
   if (sub === 'params') out = await send('root', 'propose', { kind: 'params', data: JSON.parse(need(rest[0], 'json')) });
   else if (sub === 'token') out = await send('root', 'propose', { kind: 'token', data: { name: need(rest[0], 'tokenName'), symbol: need(rest[1], 'symbol').toUpperCase() } });
-  else if (sub === 'upgrade') { const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
+  else if (sub === 'upgrade') {
+    // El root de este software guarda el stake en el formato de la versión 3: primero se activa esa versión.
+    const st = await (await fetch(`${nodeUrl()}/_/api/status`)).json();
+    if ((st.protocol?.version ?? 1) < K.PROTOCOL && !flags.force) die(t('cli.upgrade_needs_protocol', { version: K.PROTOCOL }));
+    const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
   else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: rest[0] === 'cancel' ? { cancel: true } : { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height'), ...(flags.urgent ? { urgent: true } : {}) } }); // nueva versión de las reglas del núcleo, desde un bloque
   else if (['halt', 'halt_extend', 'erase'].includes(sub)) out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // parada de emergencia y borrado
   else if (sub === 'hide' || sub === 'unhide') out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // retirar o volver a mostrar contenido

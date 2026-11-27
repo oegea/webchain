@@ -11,7 +11,7 @@ import { K, RE } from './params.js';
 import { Kernel, blockHash, protectedKey, redactReceipt, redactTx } from './kernel.js';
 import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
-import { sha256, txHash, verifyTx, signTx } from './crypto.js';
+import { sha256, txHash, verifyTx, signTx, tooDeep } from './crypto.js';
 import { Book, BlobStore } from './book.js';
 import zlib from 'node:zlib';
 
@@ -324,10 +324,12 @@ export async function startNode({ dir, log = console.log }) {
     if (why) throw new Error('la copia del libro de este nodo no es válida: ' + why);
   }
 
+  let stakeCache = { height: -1, view: null };
   // ── Cola de operaciones ───────────────────────────────────────────────────
   function admit(tx) {
     if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
     if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
+    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx'); // este nodo no admite ni difunde operaciones anidadas sin medida
     if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
     const hash = txHash(tx);
     if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
@@ -452,7 +454,17 @@ export async function startNode({ dir, log = console.log }) {
     } catch { /* no responde o no es de esta red */ } finally { checking.delete(clean); }
   }
 
-  async function heartbeat() {
+  // Un latido cada vez, y como mucho uno cada dos segundos cuando lo provoca un mensaje ajeno: cualquiera podía
+  // provocar uno por mensaje, sin firma, y dejar al nodo ocupado preguntando a sus pares.
+  let beating = false;
+  let lastBeat = 0;
+  async function heartbeat(nudged = false) {
+    if (beating || (nudged && Date.now() - lastBeat < 2000)) return;
+    beating = true;
+    lastBeat = Date.now();
+    try { await beat(); } finally { beating = false; }
+  }
+  async function beat() {
     for (const p of [...peers]) {
       try {
         const r = await fetchJson(`${p}/_/p2p/hello`, { url: myUrl });
@@ -736,7 +748,7 @@ export async function startNode({ dir, log = console.log }) {
           let fresh = false;
           try { fresh = consensus.handle(msg); } catch { /* mensaje mal formado */ }
           if (fresh) gossip(msg);
-          else if (msg?.height > kernel.height + 1) heartbeat();
+          else if (Number.isSafeInteger(msg?.height) && msg.height > kernel.height + 1) heartbeat(true);
         }
         return json(res, 200, { ok: true });
       }
@@ -766,7 +778,12 @@ export async function startNode({ dir, log = console.log }) {
       });
     }
     if (a === 'supply') return json(res, 200, supply());
-    if (a === 'stake') { const who = url.searchParams.get('address'); return json(res, 200, kernel.stakeView(RE.wallet.test(who) ? who : null)); }
+    if (a === 'stake') {
+      // El resumen se calcula una vez por bloque; lo pendiente de una wallet, aparte (es barato).
+      if (stakeCache.height !== kernel.height) stakeCache = { height: kernel.height, view: kernel.stakeView() };
+      const who = url.searchParams.get('address');
+      return json(res, 200, { ...stakeCache.view, pending: RE.wallet.test(who) ? kernel.pendingOf(who) : {} });
+    }
     if (a === 'apps') {
       return json(res, 200, { apps: kernel.list(K.ROOT, 'svc:', 1000).filter((s) => s.key !== 'svc:root').map(({ key, value }) => {
         const id = key.slice(4);

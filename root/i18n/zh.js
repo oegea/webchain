@@ -1910,4 +1910,5 @@ export default {
   'stake.claim': '领取',
   'stake.claimed': '已领取：{amount}',
   'err.upgrade_pending': '网络正在把质押数据转换为新格式：请几分钟后重试',
+  'cli.upgrade_needs_protocol': '网络尚未采用内核规则的第 {version} 版，而此 root 需要它。请先执行：webchain propose protocol {version} <区块>。生效后再重复此命令。',
 };

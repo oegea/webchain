@@ -1909,4 +1909,5 @@ Tot, exceptat alugar nòdes, se pòt hèr tanben des dera web deth nòde.`,
   'stake.claim': 'Cobrar',
   'stake.claimed': 'Cobrat: {amount}',
   'err.upgrade_pending': 'lo ret es a passar las donadas de stake a son format novèl: tornatz ensajar dins qualques minutas',
+  'cli.upgrade_needs_protocol': 'Lo ret aplica pas encara la version {version} de las règlas del nuclèu, e aqueste root la demanda. Primièr: webchain propose protocol {version} <blòt>. Quand serà en vigor, tornatz far aquesta comanda.',
 };

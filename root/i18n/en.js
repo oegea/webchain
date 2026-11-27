@@ -1910,4 +1910,5 @@ Everything except starting nodes can also be done from the node's web page.`,
   'stake.claim': 'Collect',
   'stake.claimed': 'Collected: {amount}',
   'err.upgrade_pending': 'the network is moving its stake data to the new format: try again in a few minutes',
+  'cli.upgrade_needs_protocol': 'The network does not yet apply version {version} of the kernel rules, and this root needs it. First: webchain propose protocol {version} <block>. Once it is in force, repeat this command.',
 };

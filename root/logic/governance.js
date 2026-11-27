@@ -282,6 +282,9 @@ function cast(p, yes) {
       for (const w of Object.keys(p.votes).sort().slice(0, 200)) {
         const pw = power(w);
         db.set(`vote:${p.id}:${w}`, { yes: !!p.votes[w], power: pw });
+        // Y queda anotado en la lista de cada votante: sin eso, su voto no bajaría al bajar su stake.
+        const mineOpen = db.get('voted:' + w) ?? [];
+        if (mineOpen.indexOf(p.id) < 0) db.set('voted:' + w, [...mineOpen, p.id]);
         if (p.votes[w]) p.yes += pw; else p.no += pw;
         p.voters += 1;
         if (p.first.length < MAX_REVIEWERS) p.first.push(w);

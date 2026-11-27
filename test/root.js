@@ -659,6 +659,50 @@ console.log('\n▸ Ninguna operación de la que depende la red puede bloquearse 
     assert.deepEqual([again.result.yes, get('prop:' + q.result.id).yes, get('tally:' + q.result.id)], [11 * U, 11 * U, { yes: 0, no: 0 }], 'recuento con el descuento aplicado');
     assert.equal(get('tally:' + r.result.id), undefined, 'una propuesta cerrada no deja registro de descuentos');
   }
+  // Una operación con argumentos anidados sin medida no entra en un bloque (versión 3).
+  {
+    const { k, founder, node, call } = net({ protocol: 3 });
+    let deep = 1;
+    for (let i = 0; i < 40; i++) deep = [deep];
+    assert.equal(call(founder, 'transfer', { to: node.address, amount: 1, memo: deep }).error, 'not_included');
+    let fine = 1;
+    for (let i = 0; i < 20; i++) fine = [fine];
+    assert.equal(call(founder, 'transfer', { to: node.address, amount: 1, memo: fine }).ok, true);
+    const h = k.height;
+    let huge = 1;
+    for (let i = 0; i < 20_000; i++) huge = [huge];
+    assert.equal(call(founder, 'transfer', { to: node.address, amount: 1, memo: huge }).error, 'not_included', 'ni desborda ni entra');
+    assert.equal(k.height, h);
+  }
+  // Multa del 100 % a un nodo con 70 personas con rendimiento pendiente: cabe, y lo rendido se cobra después.
+  {
+    const D = 86_400_000;
+    const { k, founder, node, call, get } = net({ protocol: 3 });
+    const safe = newWallet();
+    assert.equal(call(founder, 'stake', { node: safe.address, amount: 2000 * U }).ok, true); // la red no se queda sin validadores
+    assert.equal(call(founder, 'propose', { kind: 'params', data: { slashPct: 100 } }).result.status, 'passed');
+    const crowd = [];
+    for (let i = 0; i < 70; i++) { const w = newWallet(); crowd.push(w); call(founder, 'transfer', { to: w.address, amount: 30 * U }); assert.equal(call(w, 'stake', { node: node.address, amount: 20 * U }).ok, true); }
+    call(founder, 'transfer', { to: crowd[0].address, amount: 1 }, { after: D });
+    const owed = k.stakeView(crowd[3].address).pending[node.address];
+    const dv = (b) => { const x = { t: 'precommit', height: 3, round: 0, block: b, from: node.address }; return { ...x, sig: sign(voteBody('test', x), node) }; };
+    const rp = call(crowd[1], 'report', { a: dv('a'.repeat(64)), b: dv('b'.repeat(64)) });
+    assert.equal(rp.ok, true, 'denuncia con multa total: ' + rp.error);
+    assert.deepEqual([get('staked:' + crowd[3].address), k.get('root', 'val:' + node.address), k.stakeView().stakers[node.address]], [0, undefined, {}], 'el stake se pierde entero');
+    assert.equal(k.stakeView(crowd[3].address).pending[node.address], owed, 'lo que ya había rendido, no');
+    // El nodo penalizado ya no valida: los bloques siguientes los propone y firma el otro.
+    let n = 1;
+    const via = (method, args) => {
+      const tx = signTx('test', { service: 'root', method, args, nonce: ++n }, crowd[3]);
+      const { block, exec } = k.build([tx], safe.address, k.time + 1000);
+      k.validate(block, { checkTime: false });
+      k.commit(block, exec, { round: 0, sigs: [{ from: safe.address, sig: sign(voteBody('test', { t: 'precommit', height: block.height, round: 0, block: block.hash }), safe) }] });
+      return exec.receipts[0];
+    };
+    assert.equal(via('unstake', { node: node.address, amount: 1 }).error, 'not_your_stake');
+    assert.equal(via('claim', { node: node.address }).result.claimed, owed);
+    assert.deepEqual([k.get('root', `stk:${node.address}:${crowd[3].address}`), via('claim', { node: node.address }).error], [undefined, 'not_your_stake'], 'cobrado, la aportación vacía desaparece');
+  }
   // Penalizar a un nodo con mucha gente que firma (todos con rendimiento pendiente): cabe en una operación, no
   // paga a nadie en ese momento y nadie pierde lo que había rendido.
   {
@@ -739,6 +783,18 @@ console.log('\n▸ Una red anterior pasa sus datos de stake al formato de un reg
   assert.equal(call(a, 'stake', { node: node.address, amount: 5 * U }).error, 'upgrade_pending');
   assert.equal(call(a, 'unstake', { node: node.address, amount: 5 * U }).error, 'upgrade_pending');
   assert.notEqual(k.get('root', 'validators'), undefined);
+  // …pero una doble firma se penaliza igualmente, sobre los datos antiguos: no se puede esperar a la conversión.
+  {
+    const dv = (b) => { const x = { t: 'precommit', height: 2, round: 0, block: b, from: node.address }; return { ...x, sig: sign(voteBody('test', x), node) }; };
+    const rp = call(b, 'report', { a: dv('a'.repeat(64)), b: dv('b'.repeat(64)) });
+    assert.equal(rp.ok, true, rp.error);
+    const cut = (x) => x - Math.floor((x * 5) / 100);
+    assert.deepEqual(k.get('root', 'stakers:' + node.address), Object.fromEntries(Object.entries(before.who[0]).map(([w, x]) => [w, cut(x)])));
+    before.who[0] = k.get('root', 'stakers:' + node.address);
+    before.vals = k.get('root', 'validators');
+    before.total = get('staked_total');
+    before.set = [...k.validators];
+  }
   // Con la versión 3 en vigor, el mantenimiento convierte los datos; no se pierde ni se crea nada.
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 3, height: k.height + 25 } }).result.status, 'passed');
   for (let i = 0; i < 30; i++) assert.equal(call(founder, 'transfer', { to: b.address, amount: 1 }, { after: i === 0 ? D : 1000 }).ok, true);

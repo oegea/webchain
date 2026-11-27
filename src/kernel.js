@@ -1,7 +1,7 @@
 // Núcleo: estado de la red y transición de estado. Es la parte mínima que no vive en el servicio root:
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
-import { sha256, canonical, verify, verifyTx, txHash } from './crypto.js';
+import { sha256, canonical, verify, verifyTx, txHash, tooDeep } from './crypto.js';
 import { parseBlob } from './blobs.js';
 import { runLogic } from './vm.js';
 
@@ -142,8 +142,10 @@ export class Kernel {
   /** Cómputo máximo de una operación: el del ajuste, salvo las dirigidas al root, que tienen el suyo. */
   gasLimit(service, p = this.params(), method, protocol = this.protocolAt(this.height + 1, undefined, this.time)) {
     if (service !== ROOT) return p.gasLimit;
-    const table = protocol >= 3 ? K.ROOT_GAS_V3 : protocol >= 2 ? K.ROOT_GAS_BY_METHOD : {};
-    const own = Object.hasOwn(table, method ?? '') ? table[method] : 0;
+    const pick = (table) => (Object.hasOwn(table, method ?? '') ? table[method] : 0);
+    // Mientras la red conserve datos de stake en el formato anterior (root sin actualizar, o migración en curso), las
+    // operaciones siguen reescribiendo listas enteras y necesitan el límite de la versión 2.
+    const own = Math.max(protocol >= 3 ? pick(K.ROOT_GAS_V3) : 0, protocol === 2 || (protocol >= 3 && this.kv.has(`${ROOT}/validators`)) ? pick(K.ROOT_GAS_BY_METHOD) : 0);
     return Math.max(p.gasLimit, K.ROOT_GAS, own);
   }
   maxFee(p = this.params(), service, method, protocol) { return p.baseFee + this.gasLimit(service, p, method, protocol) * p.gasPrice; }
@@ -165,14 +167,22 @@ export class Kernel {
     const stakers = {};
     for (const n of Object.keys(validators)) { const old = this.get(ROOT, 'stakers:' + n); if (old) stakers[n] = old; } // formato anterior a la versión 3
     for (const n of this.valIdx) validators[n] = this.get(ROOT, 'val:' + n);
-    const pending = {};
     for (const [n, set] of this.stkIdx) {
       const each = (stakers[n] = {});
-      for (const w of set) each[w] = this.get(ROOT, `stk:${n}:${w}`).a;
-      const pos = who && set.has(who) ? this.get(ROOT, `stk:${n}:${who}`) : null;
-      if (pos) { const due = (BigInt(pos.a) * BigInt(this.get(ROOT, 'acc:' + n) ?? '0') - BigInt(pos.d)) / K.ACC_SCALE; if (due > 0n) pending[n] = Number(due); }
+      for (const w of set) { const a = this.get(ROOT, `stk:${n}:${w}`).a; if (a > 0) each[w] = a; }
     }
-    return { validators, stakers, pending };
+    return { validators, stakers, pending: who ? this.pendingOf(who) : {} };
+  }
+  /** Rendimiento acumulado y sin cobrar de una wallet, por nodo. */
+  pendingOf(who) {
+    const pending = {};
+    for (const [n, set] of this.stkIdx) {
+      if (!set.has(who)) continue;
+      const pos = this.get(ROOT, `stk:${n}:${who}`);
+      const due = (BigInt(pos.a) * BigInt(this.get(ROOT, 'acc:' + n) ?? '0') - BigInt(pos.d)) / K.ACC_SCALE;
+      if (due > 0n) pending[n] = Number(due);
+    }
+    return pending;
   }
   /** Rehace los índices de stake a partir del estado (tras cargar o alterar el estado sin pasar por commit). */
   reindex() { this.valIdx = new Set(); this.stkIdx = new Map(); for (const [k, v] of this.kv) this.#note(k, v); this.validators = this.#validators(); }
@@ -386,6 +396,8 @@ export class Kernel {
     for (const tx of txs) {
       try {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
+        // Desde la versión 3, una operación con argumentos anidados sin medida no es válida.
+        if (protocol >= 3 && tooDeep(tx.args, K.MAX_DEPTH)) throw invalid('bad_tx');
         const hash = txHash(tx);
         if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw invalid('tx_too_big');
         if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === ROOT)) throw invalid('bad_tx');
@@ -423,6 +435,7 @@ export class Kernel {
         const r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
           : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+        if (r.ok && protocol >= 3 && tooDeep([r.result, r.events], K.MAX_DEPTH + 2)) { r.ok = false; r.error = 'value_too_big'; r.writes = new Map(); r.events = []; delete r.result; }
         if (r.ok) {
           for (const [k, v] of paid) W.set(k, v);
           merge(r);

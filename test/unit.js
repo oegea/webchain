@@ -200,3 +200,17 @@ console.log('');
   ok('se puede ver qué trae un .zip antes de publicarlo');
   console.log('');
 }
+
+console.log('\n▸ Datos anidados sin medida');
+{
+  const { canonical, tooDeep } = await import('../src/crypto.js');
+  const sample = { b: [1, { z: null, a: 'x', u: undefined }, [], {}], a: { c: [[['d']]], 'k"': 2 } };
+  assert.equal(canonical(sample), '{"a":{"c":[[["d"]]],"k\\"":2},"b":[1,{"a":"x","z":null},[],{}]}');
+  let deep = 'fin';
+  for (let i = 0; i < 200_000; i++) deep = i % 2 ? [deep] : { a: deep };
+  const text = canonical({ x: deep }); // la versión recursiva agotaría la pila: no puede fallar ni depender de la máquina
+  assert.ok(text.startsWith('{"x":[{"a":[{"a":') && text.length > 600_000);
+  assert.deepEqual([tooDeep(sample, 32), tooDeep(sample, 4), tooDeep(sample, 5), tooDeep({ x: deep }, 32), tooDeep('x', 0)], [false, true, false, true, false]);
+  ok('la forma canónica de un dato no depende de cuánto esté anidado, y el anidamiento se mide sin recursión');
+}
+

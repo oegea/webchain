@@ -68,7 +68,6 @@ function migrateStake() {
   if (Object.keys(legacy).length) db.set('validators', legacy); else db.del('validators');
 }
 function migrateData() {
-  migrateStake();
   // Redes anteriores a la medida de concentración: se calcula una vez a partir de quién tiene stake en cada nodo.
   if (db.get('staked_sq') === undefined) {
     const each = {};
@@ -82,6 +81,7 @@ function migrateData() {
     for (const e of old) db.set('unbond:' + e.staker, [...(db.get('unbond:' + e.staker) ?? []), { node: e.node, amount: e.amount, from: e.at - (params().unstakeDays ?? 3) * DAY, at: e.at }]);
     db.del('unbonding');
   }
+  migrateStake(); // al final: lo anterior aún lee el formato antiguo
 }
 
 // Mantenimiento al inicio de cada bloque.

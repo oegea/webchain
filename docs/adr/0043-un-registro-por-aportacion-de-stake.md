@@ -64,3 +64,14 @@ después actualizar el root.
 - El libro anota la emisión hacia la cuenta «Rendimiento por cobrar» y, al cobrar, el paso a la wallet.
 - Un software anterior a la versión 3 se detiene al activarse, en vez de separarse de la red.
 - Lo que el redondeo no reparte (fracciones de la unidad mínima) queda en `rewards_pool`.
+
+## Revisión tras las rondas 3 y 4 de ataque
+
+- La penalización no paga el rendimiento pendiente: lo conserva en la cuenta de cada aportación (también cuando la
+  aportación queda a cero, que se mantiene hasta que se cobra).
+- Bajar un voto no reescribe la propuesta: el descuento va a `tally:<id>` y se suma con el siguiente voto o al cerrar.
+- El rendimiento se emite sobre el menor entre el stake con que el nodo firmó y el que conserva.
+- Con datos en el formato anterior, `report` penaliza sobre ellos, y rigen los límites de cómputo de la versión 2.
+- La CLI no propone el root nuevo mientras la red no aplique la versión 3.
+- Versión 3 incluye además: argumentos y resultados con más de 32 niveles de anidamiento no son válidos.
+
