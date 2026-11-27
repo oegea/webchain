@@ -1,0 +1,96 @@
+# webchain · guía de trabajo
+
+Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake. Node.js ≥ 22.7, ESM.
+
+## Antes de tocar nada: lee esto
+
+- **`docs/seguridad-lecciones.md`** — once rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
+  puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
+  algo de ese documento, el fallo ya está descrito ahí.
+- **`docs/adr/`** — una decisión por documento, con contexto, alternativas descartadas y límites conocidos. Toda
+  decisión nueva lleva su ADR; si corrige una anterior, se añade una sección «Revisión» a la anterior.
+
+## Regla principal: arreglos de raíz, no ajustes
+
+Un fallo es un síntoma. Antes de arreglarlo hay que decidir, **por escrito** (en el ADR o en el mensaje del commit):
+
+1. **¿Cuál es la causa de fondo?** ¿Es un caso suelto, o un problema de diseño que produce una familia de casos?
+2. **¿El arreglo es un número?** Subir un límite, añadir un tope, ajustar un parámetro o tapar el campo señalado es
+   sospechoso por definición. En las rondas 4–10, cada arreglo así lo rompió la ronda siguiente; los que cambiaron el
+   diseño (un registro por aportación, una única puerta de entrada, un único entorno para las apps) aguantaron.
+3. **Si es de diseño, se replantea el diseño**, ponderando sus efectos: qué más depende de eso, qué pasa en el uso
+   normal más aburrido (un corte de red, un reinicio, un usuario sin saldo, una red grande y una pequeña) y qué
+   puerta nueva abre. Un cambio que *relaja* algo (acepta un campo, quita un coste, borra un dato) exige preguntarse
+   quién más puede usar ahora esa puerta.
+4. **Si el arreglo de fondo es demasiado grande para ahora**, no se disfraza: se deja el fallo documentado como
+   límite conocido, con la solución de fondo descrita, y se decide con el autor cuándo se aborda. Una mitigación
+   temporal se etiqueta como tal en el código y en el ADR.
+5. **Un cambio de fondo en una pieza central reabre el riesgo.** Va solo (no mezclado con otros), con su ADR, sus
+   pruebas y su propia ronda de ataque antes de darlo por bueno.
+
+Patrones que ya han fallado aquí y no se repiten:
+
+- Poner el control «donde se vio el fallo» en vez de en la frontera por la que entra o sale el dato (éxito **y** error).
+- Dos caminos de código para lo mismo (proponer / votar / sincronizar / recargar; hilo / en línea): o uno solo, o una
+  prueba que los compara.
+- Dar por supuesta una propiedad de un componente ajeno (que aísla, que limita, que es determinista) sin una prueba
+  escrita como ataque.
+- Guardar, reenviar o procesar algo antes de autenticarlo.
+- Afirmar en un documento algo que no tiene una prueba con ese mismo enunciado.
+- Listas de cosas de varias personas dentro de un solo registro.
+- Pruebas de peor caso con el estado «lleno» pero no «vivo» (nodos que no firman, colas vacías).
+
+## Mapa
+
+| Parte | Dónde |
+| --- | --- |
+| Núcleo (estado, ejecución de bloques, versiones de protocolo) | `src/kernel.js`, `src/params.js` |
+| Sandbox de la lógica y su alojamiento en un hilo | `src/vm.js`, `src/vmhost.js`, `src/vmworker.js` |
+| Consenso | `src/consensus.js` |
+| Nodo: HTTP, red entre nodos, sincronización, índices | `src/node.js` |
+| Libro y zips en disco | `src/book.js`, `src/blobs.js` |
+| Firma, huellas, lectura de JSON externo | `src/crypto.js` |
+| Reglas de la red (servicio «root», corren en el sandbox) | `root/logic/*.js` |
+| Web del root y textos en 13 idiomas | `root/*.js`, `root/i18n/` |
+| CLI | `bin/webchain.js` |
+
+Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás de una **versión de protocolo**
+(`K.PROTOCOL`, `protocolAt`): un bloque antiguo tiene que seguir dando lo mismo.
+
+## Pruebas
+
+- `npm test` — unitarias, reglas, peor caso de cómputo, idiomas y red real de 4 nodos. **Obligatoria antes de dar
+  nada por hecho**: la validación es siempre con varios nodos.
+- `npm run test:web` — la web en navegador. No lanzarla a la vez que `npm test`.
+- Cada fallo corregido deja una prueba de regresión que reproduce el ataque, y el guion del atacante se vuelve a
+  ejecutar contra el arreglo.
+- Las pruebas llaman a las cosas por lo que comprueban, en español.
+
+## Seguridad: cómo se trabaja
+
+- Los cambios en núcleo, nodo, sandbox o reglas pasan por una ronda de ataque de un agente independiente, con
+  `docs/seguridad-lecciones.md` como mapa. Lo que encuentre se anota allí: qué falló, por qué se pudo abusar, cómo
+  puede repetirse.
+- No se modifica el código mientras una auditoría está en marcha.
+- Los agentes de ataque trabajan en solo lectura, levantan sus propios nodos en puertos y directorios propios, y
+  **nunca** matan procesos por patrón (`pkill`, `killall`): solo los PID que lanzaron.
+- No se saltan comprobaciones de seguridad del entorno (claves de host de SSH, etc.).
+
+## Convenciones
+
+- Todo en español: código comentado, mensajes, documentación, commits. Commits sin línea de coautoría.
+- Todo texto de interfaz existe en los 13 idiomas (`root/i18n/`; `node test/i18n.js` lo comprueba).
+- Simplicidad: una transferencia, una condición. Nada coercitivo en manos de la red: avisos, y el usuario decide.
+- Estilo explicativo en páginas técnicas y legales; se dice «aportar stake».
+- Hay *freeze* de mecanismos nuevos: mientras dure, solo se tocan fallos detectados.
+
+## Límites conocidos (decididos, no olvidados)
+
+- Plazas de nodo (50) y de personas por nodo (100) se ocupan por orden de llegada y con poco dinero. La solución de
+  fondo es de diseño: que validen los N nodos con más stake, y multa aplicada al fondo del nodo.
+- Los índices de historial del nodo viven en memoria y crecen con la cadena; arrancar vuelve a ejecutar el libro.
+  Solución de fondo: historial servido desde disco e instantáneas de estado.
+- El contador de cómputo cuenta instrucciones, no tiempo. La defensa real es poder parar el hilo del motor; no hay
+  cota determinista para un bloque ya decidido. Solución de fondo: un motor que mida su propio trabajo.
+- Mitigaciones que siguen en el código y no son arreglo de fondo: el cobro de búsquedas en texto por tamaño
+  (`HARDEN` en `src/vm.js`) y los límites de cómputo por tipo de operación (`ROOT_GAS_V3` en `src/params.js`).
