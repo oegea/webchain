@@ -1,6 +1,6 @@
 // Núcleo: estado de la red y transición de estado. Es la parte mínima que no vive en el servicio root:
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
-import { runTimed } from './vmhost.js';
+import { runApp } from './vmhost.js';
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
 import { sha256, canonical, verify, verifyTx, txHash, tooDeep, jsonSize, extraFields } from './crypto.js';
 import { parseBlob } from './blobs.js';
@@ -277,9 +277,9 @@ export class Kernel {
       code, method, args, gasLimit, system, stores: svc.stores, hard: !!hard && service !== ROOT,
       ctx: { value: 0, ...ctx, service, owner: svc.owner, store: svc.stores[0], stores: svc.stores },
     };
-    // Con límite de tiempo real (proponer, votar una propuesta), la lógica de una app corre en un hilo que se puede
-    // parar. El root (código de la red, con sus operaciones medidas) y los bloques ya decididos, aquí mismo.
-    if (budgetMs > 0 && service !== ROOT) return runTimed(job, read, budgetMs);
+    // La lógica de una app corre siempre en el hilo del motor, con o sin límite de tiempo (vmhost.js). El root, que
+    // es el código de la propia red, aquí mismo.
+    if (service !== ROOT) return runApp(job, read, budgetMs);
     return runLogic({ ...job, read, list });
   }
 
@@ -409,6 +409,7 @@ export class Kernel {
         // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
         // firmados), no es válida.
         if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1))) throw invalid('bad_tx');
+        if (!strict && included.length >= K.MAX_BLOCK_TXS) break; // el resto, al siguiente bloque
         // Al proponer: agotado el tiempo del bloque para apps, las que quedan esperan al siguiente (siguen en la cola).
         if (!strict && blockBudgetMs && appMs >= blockBudgetMs && tx.service !== ROOT) { deferred.push(tx); continue; }
         // Al proponer, este nodo no incluye operaciones de una app que acaba de resultar demasiado lenta aquí.
@@ -448,9 +449,19 @@ export class Kernel {
           }
         }
         const t0 = budgetMs && tx.service !== ROOT ? performance.now() : 0;
-        const r = pre
+        let r;
+        try {
+          r = pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
           : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+        } catch (e) {
+          // El motor falló (no la operación). Al proponer, esa operación no entra y la app queda apartada; al votar
+          // o al aplicar, el error sigue hacia arriba: este nodo no vota ese bloque, o se detiene antes de anotar
+          // un resultado que no puede garantizar.
+          if (!e.hostFailure || strict) throw e;
+          r = { slow: true };
+        }
+        if (r.heavy && budgetMs) r = { slow: true }; // antes de la versión 3: demasiada memoria, este nodo ni la propone ni la vota
         if (t0) appMs += performance.now() - t0;
         if (strict && blockBudgetMs && appMs > blockBudgetMs) throw new Error('la propuesta tarda demasiado en comprobarse'); // este nodo no la vota
         if (r.slow) {
@@ -536,8 +547,10 @@ export class Kernel {
   build(txs, proposer, now = Date.now()) {
     const picked = [];
     let blobBytes = 0;
+    // Se recorre toda la cola, no solo las primeras: si las de delante no caben (el tiempo del bloque para apps se
+    // agotó, una app está apartada), las de detrás no tienen por qué esperar. El tope de operaciones por bloque se
+    // aplica a las que entran (en #execute).
     for (const tx of txs) {
-      if (picked.length >= K.MAX_BLOCK_TXS) break;
       blobBytes += tx.blob?.length ?? 0;
       if (blobBytes > 8 * 1024 * 1024 && picked.length) break;
       picked.push(tx);
@@ -588,7 +601,12 @@ export class Kernel {
     this.lastCommit = commit;
     // El turno de proponer avanza tantos pasos como rondas hicieron falta para este bloque, con el conjunto que
     // validaba; después se ajusta al conjunto nuevo: quien sale pierde su sitio y quien entra empieza al final.
-    for (let i = 0; i <= (commit?.round ?? 0); i++) Kernel.turn(this.prio, this.validators);
+    // Hasta la versión 2 se usaba la ronda de las firmas con que ESTE nodo vio decidirse el bloque, que no forma
+    // parte del bloque: dos nodos podían verlo decidirse en rondas distintas y discrepar para siempre de a quién le
+    // toca. Desde la 3 se usa un dato que todos tienen igual: un paso por bloque, más la ronda de las firmas del
+    // bloque anterior, que este bloque lleva dentro.
+    const steps = this.protocolAt(block.height, undefined, block.time) >= 3 ? 1 + (Number.isSafeInteger(block.lastCommit?.round) ? block.lastCommit.round : 0) : (commit?.round ?? 0) + 1;
+    for (let i = 0; i < steps; i++) Kernel.turn(this.prio, this.validators);
     this.prevValidators = this.validators;
     this.validators = this.#validators();
     let total = 0;

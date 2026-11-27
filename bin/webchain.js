@@ -129,7 +129,8 @@ if (!cmd || flags.help) {
   if (!hasNode()) die(t('cli.not_here'));
   if (flags.port || flags.url) saveJson(file('config.json'), { ...readJson(file('config.json')), ...config() });
   const { startNode } = await import('../src/node.js');
-  await startNode({ dir });
+  // Un fichero del nodo dañado (libro, configuración, registro de firmas) no arranca: se dice cuál y por qué.
+  try { await startNode({ dir }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
 } else if (cmd === 'statement') {
   // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.
   if (!hasNode()) die(t('cli.https.no_node'));

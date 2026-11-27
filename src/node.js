@@ -321,8 +321,12 @@ export async function startNode({ dir, log = console.log }) {
     const rootZip = Buffer.from(kernel.genesis.rootBlob, 'base64');
     blobStore.offload(kernel.blobs.get(sha256(rootZip)), sha256(rootZip), () => rootZip);
     loading = true;
+    let lineNo = 0;
     lines.load((text) => {
-      const { block, commit: cm, fx } = JSON.parse(text);
+      lineNo += 1;
+      let rec;
+      try { rec = JSON.parse(text); } catch { throw new Error(`el libro de este nodo (${blocksFile}) tiene la línea ${lineNo} ilegible. No se arranca con un libro dañado: restaura una copia o borra el fichero para volver a sincronizar desde la red.`); }
+      const { block, commit: cm, fx } = rec;
       commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
     });
     loading = false;
@@ -369,24 +373,38 @@ export async function startNode({ dir, log = console.log }) {
   let syncing = false;
   let vetted = 0; // hasta qué altura se ha comprobado ya, entera, una copia con huecos
   const holes = ({ block, fx }) => block.txs.some((t) => t.erased || t.blobHash) || !!fx?.writes?.some(([, v]) => v && typeof v === 'object');
-  async function fetchAll(peer, from) {
-    const out = [];
-    for (let next = from; ;) {
-      const batch = (await fetchJson(`${peer}/_/p2p/blocks?from=${next}`, null, 15_000)).filter((r) => r?.block?.height >= next);
-      if (!batch.length) return out;
-      for (const r of batch) { if (r.block.height !== next) return out; out.push(r); next += 1; }
-    }
-  }
-  // Reproduce, sobre un núcleo aparte, el libro propio más los bloques ofrecidos, y dice si queda algo sin justificar.
-  function stagedCheck(recs) {
+  // Descarga lo que ofrece un nodo a partir de una altura y lo comprueba SEGÚN LLEGA sobre un núcleo aparte: cada
+  // bloque tiene que venir firmado por más de 2/3 del stake antes de guardar nada de él. (Antes se descargaba todo
+  // a memoria y se comprobaba después: cualquiera, sin stake, podía presentarse como nodo, ofrecer bloques sin fin
+  // y dejar sin memoria a toda la red.) De lo ya comprobado solo se conservan las líneas con contenido borrado, que
+  // es lo que hace falta para ver si cada hueco tiene su orden.
+  const VET_BYTES = 64 * 1024 * 1024;
+  async function vetFrom(peer, from) {
     try {
       const k = kernel.fork();
-      for (const { block, commit: cm, fx } of recs) {
-        if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return `bloque ${block.height} sin firmas válidas`;
-        k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
+      const kept = [];
+      let bytes = 0, last = from - 1;
+      for (let next = from, more = true; more;) {
+        const batch = (await fetchJson(`${peer}/_/p2p/blocks?from=${next}`, null, 15_000)).filter((r) => r?.block?.height >= next);
+        more = false;
+        for (const r of batch) {
+          const { block, commit: cm, fx } = r;
+          if (block.height !== next) break;
+          if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return { why: `bloque ${block.height} sin firmas válidas` };
+          k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
+          const line = JSON.stringify({ block, commit: cm, fx });
+          if (line.includes('"erased":true') || line.includes('"blobHash"') || line.includes('{"h":"')) {
+            bytes += line.length;
+            if (bytes > VET_BYTES) return { why: 'demasiado contenido borrado para comprobarlo de una vez' };
+            kept.push(line);
+          }
+          last = next;
+          next += 1;
+          more = true;
+        }
       }
-      return unjustified(k, (function* all() { yield* lines; for (const r of recs) yield JSON.stringify({ block: r.block, commit: r.commit, fx: r.fx }); })());
-    } catch (e) { return e.message; }
+      return { why: unjustified(k, (function* all() { yield* lines; yield* kept; })()), last };
+    } catch (e) { return { why: e.message }; }
   }
   async function syncFrom(peer) {
     if (syncing) return;
@@ -404,10 +422,9 @@ export async function startNode({ dir, log = console.log }) {
           // nodo y se comprueba entero sobre una copia aparte; si queda un hueco sin orden, se descarta y se deja de
           // sincronizar con él. (Sin esto, un nodo malicioso podía dejar a otro con una copia recortada.)
           if (holes(rec) && vetted < block.height) {
-            const rest = await fetchAll(peer, block.height);
-            const why = stagedCheck(rest);
+            const { why, last } = await vetFrom(peer, block.height);
             if (why) { peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
-            vetted = rest.at(-1).block.height;
+            vetted = last;
           }
           if (blockHash(block) !== block.hash || !kernel.verifyCommit(block.hash, block.height, cm, kernel.validators)) throw new Error(`bloque ${block.height} sin firmas válidas`);
           commit(block, kernel.validate(block, { checkTime: false, fx }), cm);
@@ -424,11 +441,17 @@ export async function startNode({ dir, log = console.log }) {
     }
   }
 
+  let localNet = false; // este nodo vive en una red local (pruebas): entonces sus pares también pueden
+  // Un nodo es su servidor (protocolo, máquina y puerto), no una dirección completa: si no, un solo servidor ocupaba
+  // todas las plazas de la lista con rutas distintas. Y de una misma máquina se aceptan como mucho dos (salvo en una
+  // red local de pruebas, donde todos los nodos están en la misma).
+  const peerId = (u) => (localNet || u.pathname === '/' ? u.origin + u.pathname.replace(/\/$/, '') : u.origin);
+  const roomFor = (u) => localNet || [...peers].filter((p) => { try { return new URL(p).hostname === u.hostname; } catch { return false; } }).length < 2;
   function addPeer(url) {
     try {
       const u = new URL(url);
-      const clean = u.origin + u.pathname.replace(/\/$/, '');
-      if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64 && !peers.has(clean)) {
+      const clean = peerId(u);
+      if (/^https?:$/.test(u.protocol) && clean !== myUrl && peers.size < 64 && !peers.has(clean) && roomFor(u)) {
         peers.add(clean);
         // Se recuerdan entre reinicios: un nodo que vuelve a arrancar no debe esperar a que lo encuentren.
         try { writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ...config, peers: [...peers] }, null, 2)); } catch { /* no es crítico */ }
@@ -441,11 +464,10 @@ export async function startNode({ dir, log = console.log }) {
   const checking = new Set();
   const tried = new Map(); // dirección → cuándo se comprobó por última vez
   let probes = 0, probeWindow = 0;
-  let localNet = false; // este nodo vive en una red local (pruebas): entonces sus pares también pueden
   isPublicUrl(myUrl).then((pub) => { localNet = !pub || !!config.localPeers; });
   async function verifyPeer(url) {
     let clean;
-    try { const u = new URL(url); clean = u.origin + u.pathname.replace(/\/$/, ''); } catch { return; }
+    try { const u = new URL(url); clean = peerId(u); if (!roomFor(u)) return; } catch { return; }
     if (clean === myUrl || peers.has(clean) || checking.has(clean) || peers.size >= 64 || checking.size >= 16) return;
     // Cualquiera puede decirle a este nodo «soy un nodo, estoy en tal dirección». Para que eso no sirva para sondear
     // redes internas ni para generar tráfico contra terceros: solo se comprueban direcciones de internet (salvo que

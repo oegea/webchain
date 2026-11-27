@@ -54,6 +54,26 @@ operación «tardaba 5 s con un límite de 250 ms», y doce operaciones de 308 b
 de dos minutos, gratis. El error fue medir la defensa solo con los casos con los que la había diseñado. La decisión
 4 de arriba es la corregida.
 
+## Revisión (ronda 8 de ataque): un solo entorno para las apps
+
+Ejecutar en un hilo solo al proponer y votar creó dos entornos, y no daban lo mismo: el límite de anidamiento que
+saltaba era el de la pila del hilo de la máquina (distinto en cada hilo, y distinto en frío y en caliente), no el
+del motor. Una operación salía bien al votarse y fallaba al recargar el libro: red sin poder reiniciarse. Además,
+cada desbordamiento dejaba dañado el motor, que se reutilizaba; y el límite de memoria solo rechazaba una reserva
+suelta mayor que él (seiscientas de 1 MB «cabían» en 1 MB).
+
+Queda así:
+
+- **Las apps se ejecutan siempre en el hilo del motor**: al proponer, al votar y al aplicar (aquí, sin reloj).
+- **El hilo tiene 256 MB de pila**, para que el límite que salte sea siempre el del motor, que es exacto. Medido:
+  mismos umbrales con 64 y con 512 MB, en frío y en caliente.
+- **Un motor nuevo para cada operación** (2,4 ms): lo que hizo una no altera la siguiente.
+- **La memoria se mide en el propio motor** al terminar: desde la versión 3, una operación de app que lo hace crecer
+  por encima de 64 MB falla (igual para todos, porque el motor nace siempre igual); antes de la 3, el nodo no la
+  propone ni la vota.
+- **Un fallo del motor nunca es un resultado**: al proponer, la operación no entra; al votar, no se vota; al
+  aplicar un bloque decidido, el nodo se detiene en vez de anotar algo que no puede garantizar.
+
 ## Límite conocido
 
 - Un bloque ya decidido se aplica sin reloj. Lo que puede haber dentro está acotado por lo que aceptaron quienes lo

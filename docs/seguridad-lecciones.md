@@ -427,3 +427,43 @@ responden en 1–2 ms durante el ataque y la operación honrada se confirma.
 Preguntas de control: *¿qué tiene que hacer el código hostil para que mi comprobación se ejecute? ¿y si no lo
 hace?* Y sobre el método: una cota que he calculado en papel y que no me gusta no se «compensa» con una medición
 favorable; la medición tiene que ser del caso que el cálculo señala como peor.
+
+### Ronda 8 · dos agentes: el hilo vigilante abrió una divergencia, y un nodo falso dejaba sin memoria a la red
+
+Dos agentes nuevos en paralelo: uno contra el arreglo de la ronda 7 y el consenso; otro dedicado solo a carga
+hostil por HTTP y a cortes en disco, que llevaban cuatro rondas sin probarse.
+
+**Un nodo falso tumba la red por memoria (crítico, sin stake, gratis).** Cualquiera podía presentarse como nodo con
+un mensaje sin firma. Si decía tener una cadena larguísima con contenido borrado, el nodo real lo descargaba todo a
+memoria *para comprobarlo después*. Cuatro nodos muertos en 34 s.
+*Qué falló:* guardar antes de autenticar. Lo que distingue un bloque real de uno inventado (las firmas de 2/3 del
+stake) se podía comprobar bloque a bloque, y se dejaba para el final.
+*Corrección:* cada bloque se comprueba según llega y solo se conserva lo imprescindible.
+
+**Dos entornos, dos resultados (crítico).** Mi arreglo de la ronda 7 ejecutaba las apps en un hilo al proponer y
+votar, y en el hilo principal al aplicar. El límite de anidamiento que saltaba era el de la pila de cada hilo, no
+el del motor: una operación «salía bien» al votarse y fallaba al recargar. Con 0,003 tokens, ningún validador
+podía reiniciarse.
+**El motor quedaba dañado (crítico).** Cada desbordamiento de la pila de la máquina corrompía el motor, que se
+reutilizaba: tras 34, todas las operaciones de todas las apps fallaban.
+**El límite de memoria nunca limitó (grave).** Solo rechazaba una reserva suelta mayor que él.
+*Qué falló:* traté el motor como si fuera una máquina determinista y aislada, y no lo es por sí solo: hereda la
+pila del hilo que lo aloja, guarda estado entre ejecuciones y su contador de memoria no cuenta lo que yo creía. Lo
+di por hecho sin una sola prueba que lo comprobase (ni «reservar N veces y exigir fallo», ni «misma operación en
+los dos caminos»).
+*Corrección (ADR 0044, revisión):* un solo entorno para las apps, con pila de sobra para que el límite sea el del
+motor; un motor nuevo por operación; memoria medida en el motor; y un fallo del motor nunca se anota como
+resultado.
+
+**Medios.** El turno de proponer dependía de un dato que no va en el bloque (corregido en la versión 3). Las
+operaciones aplazadas por tiempo retenían a las de detrás (ahora se recorre toda la cola). Un servidor llenaba la
+lista de nodos conocidos con direcciones suyas (ahora un nodo es su servidor, y dos por máquina como mucho).
+
+**Lo que aguantó, probado en vivo por primera vez:** rutas tramposas al servir apps, suplantación de dominio,
+peticiones de 32 MB y lentas, matar un nodo diez veces mientras se publican apps, libro o zips dañados, borrado de
+contenido con el nodo muerto a mitad, y sincronizar desde un nodo con bloques sin firmar.
+
+**Cómo puede repetirse.** (1) Toda cosa que se guarda, se reenvía o se procesa antes de autenticarla. (2) Dos
+caminos de código para «lo mismo» (aquí: ejecutar una operación): o hay uno solo, o hay una prueba que los compara.
+(3) Cualquier propiedad de un componente ajeno (un motor, una librería) que la seguridad da por supuesta —que
+aísla, que limita, que es determinista— necesita su propia prueba, escrita como ataque.

@@ -20,6 +20,10 @@ export const K = {
   // Desde la versión 3, para las apps (no para el root): menos memoria, porque el contador de cómputo cuenta
   // instrucciones y una sola instrucción puede trabajar sobre todo lo que quepa en memoria.
   VM_MEMORY_APP: 1024 * 1024,
+  // El límite anterior solo rechaza una reserva suelta mayor que él: muchas reservas menores pasan. La memoria total
+  // se mide de verdad en la instancia del motor (una nueva por operación, que nace con 16 MB): desde la versión 3,
+  // una operación de app que la hace crecer por encima de esto falla.
+  APP_MEM_BYTES: 64 * 1024 * 1024,
   NATIVE_UNIT: 1024, // una unidad de cómputo por cada tantos caracteres recorridos por una búsqueda nativa en texto
   // No es una regla de la red, sino una defensa de cada nodo al PROPONER: una operación de una app que tarda más
   // que esto no entra en su bloque, y esa app queda apartada un rato en este nodo.

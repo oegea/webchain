@@ -70,7 +70,7 @@ function parseError(message) {
  * Ejecuta una operación de la lógica de un servicio.
  * read(clave) lee el estado; las escrituras y los eventos se devuelven sin aplicar.
  */
-export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false }) {
+export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false, engine = QuickJS }) {
   const writes = new Map();
   const events = [];
   // ÚNICA salida del sandbox. Todo lo que una operación deja en su recibo (resultado, o código y detalle del error)
@@ -85,13 +85,18 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
   if (!exported.has(method) || (method.startsWith('_') && !system)) return done(false, { error: 'no_method', detail: { method } }, 0);
 
   let gas = 0;
-  const spend = (n) => { gas += n; if (gas > gasLimit) throw new Error('out_of_gas'); };
-  const rt = QuickJS.newRuntime();
+  const spend = (n) => { gas += n; if (gas > gasLimit) throw fromLogic('out_of_gas'); };
+  // Un error que no viene de la lógica ejecutada sino del propio motor o de la máquina (pila del proceso agotada,
+  // fallo interno) NO es el resultado de la operación: depende de la máquina, y convertirlo en recibo haría que
+  // unos nodos anotasen una cosa y otros otra. Se lanza tal cual (hostFailure) y quien llama decide.
+  const fromLogic = (message) => Object.assign(new Error(message), { fromLogic: true });
+  let rt, vm;
+  try { rt = engine.newRuntime(); } catch (e) { throw Object.assign(e, { hostFailure: true }); }
   rt.setMemoryLimit(hard ? K.VM_MEMORY_APP : K.VM_MEMORY);
   rt.setMaxStackSize(K.VM_STACK);
   rt.setInterruptHandler(() => { gas += K.GAS_TICK; return gas > gasLimit; }); // corte no capturable (el de tiempo real está en vmhost.js)
-  const vm = rt.newContext();
   try {
+    vm = rt.newContext();
     // Una app escribe solo en sus almacenes. Leer, puede leer además el almacén del root, que es el estado público
     // de la red (quién tiene stake, los ajustes, los nombres): así una app puede, por ejemplo, dejar votar según el stake.
     const keyOf = (s, k, write = true) => {
@@ -181,7 +186,7 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
       if (r.error) {
         const e = vm.dump(r.error);
         r.error.dispose();
-        throw new Error(gas > gasLimit ? 'out_of_gas' : String(e?.message ?? e));
+        throw fromLogic(gas > gasLimit ? 'out_of_gas' : String(e?.message ?? e));
       }
       const v = vm.dump(r.value);
       r.value.dispose();
@@ -196,12 +201,13 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
     evalOrThrow(PRELUDE, 'prelude.js');
     evalOrThrow(code.replace(/^export\s+(?=function\s)/gm, ''), 'logic.js');
     const out = evalOrThrow(`__run(${method})`, 'call.js');
-    if (gas > gasLimit) throw new Error('out_of_gas');
-    if (typeof out !== 'string' || out.length > K.MAX_RESULT) throw new Error('bad_result');
+    if (gas > gasLimit) throw fromLogic('out_of_gas');
+    if (typeof out !== 'string' || out.length > K.MAX_RESULT) throw fromLogic('bad_result');
     return done(true, { result: JSON.parse(out) }, gas);
   } catch (e) {
+    if (!e?.fromLogic) throw Object.assign(e instanceof Error ? e : new Error(String(e)), { hostFailure: true });
     return done(false, parseError(String(e.message)), gas);
   } finally {
-    try { vm.dispose(); rt.dispose(); } catch { /* el runtime se descarta igualmente */ }
+    try { vm?.dispose(); rt.dispose(); } catch { /* el runtime se descarta igualmente */ }
   }
 }

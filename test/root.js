@@ -1101,7 +1101,69 @@ export function relook({ n }) { const s = 'a'.repeat(n); let x = 0; for (;;) x +
   t0 = performance.now();
   k.validate(full.block, { checkTime: false, budgetMs: KK.SLOW_VOTE_MS, blockBudgetMs: KK.SLOW_VOTE_BLOCK_MS });
   assert.ok(performance.now() - t0 < KK.SLOW_VOTE_BLOCK_MS, 'y quien lo vota lo comprueba dentro de su margen');
+  // Las operaciones de detrás no esperan a las que no caben: un envío puesto al final de la cola entra igual.
+  const sender = newWallet();
+  call(founder, 'transfer', { to: sender.address, amount: 5 * U });
+  const mixed = [...Array.from({ length: 30 }, (_, i) => signTx('test', { service: svc, method: 'render', args: { n: 100_000, k: kk }, nonce: 7 + i }, founder)),
+    signTx('test', { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 }, nonce: 1 }, sender)];
+  const mb = k.build(mixed, node.address, k.time + 1000);
+  assert.ok(mb.exec.receipts.length < 31 && mb.exec.included.some((x) => x.from === sender.address), 'el envío del final entra en el mismo bloque');
   ok('búsquedas en texto cobradas por tamaño y memoria acotada (versión 3); una operación lenta no entra en el bloque propio ni se vota la ajena');
+}
+
+// El entorno en que corren las apps es uno solo (proponer, votar, aplicar) y cada operación estrena motor: el
+// resultado no depende de la máquina ni de lo que se ejecutó antes, y la memoria se mide de verdad.
+{
+  const src = `export function paren({ n }) { try { return eval('('.repeat(n) + '1' + ')'.repeat(n)); } catch (e) { return 'catch:' + e.message; } }
+export function rec({ n }) { const f = (i) => (i ? 1 + f(i - 1) : 0); try { return f(n); } catch (e) { return 'catch:' + e.message; } }
+export function nest({ n }) { let v = 1; for (let i = 0; i < n; i++) v = [v]; try { return JSON.stringify(v).length; } catch (e) { return 'catch:' + e.message; } }
+export function hog({ n }) { const a = []; for (let i = 0; i < n; i++) a.push(new Uint8Array(900000)); return a.length; }
+export function fine() { return 'ok'; }`;
+  const zip = Buffer.from(zipSync({ 'logic.js': strToU8(src), 'index.html': strToU8('<!doctype html>x') }));
+  const seen = {};
+  for (const protocol of [2, 3]) {
+    const { k, founder, node, call } = net({ protocol });
+    const svc = call(founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') }).result.service;
+    // Anidamiento y recursión en el borde: dos veces cada una (motor «frío» y «caliente»), y al proponer y al
+    // comprobar el bloque (call hace las dos cosas y compara). Lo que salta es el límite del motor, que es exacto.
+    for (const [method, n] of [['paren', 500], ['paren', 3000], ['paren', 6000], ['rec', 1000], ['rec', 5000], ['nest', 1500]]) {
+      const first = call(founder, method, { n }, { service: svc });
+      const again = call(founder, method, { n }, { service: svc });
+      assert.equal(first.ok, true, `${method}(${n}): ${first.error}`);
+      assert.deepEqual([again.result, again.gas], [first.result, first.gas], `${method}(${n}) no da siempre lo mismo`);
+      assert.ok(!String(first.result).includes('Maximum call stack'), `${method}(${n}): ha saltado el límite de la máquina, no el del motor`);
+      seen[`${method}(${n})`] ??= first.result;
+      assert.equal(first.result, seen[`${method}(${n})`]);
+    }
+    assert.equal(call(founder, 'fine', {}, { service: svc }).result, 'ok', 'y lo anterior no deja dañado el motor para la siguiente');
+    // Memoria: muchas reservas que por separado pasan el límite del motor.
+    const hog = call(founder, 'hog', { n: 300 }, { service: svc });
+    if (protocol >= 3) assert.deepEqual([hog.ok, hog.error], [false, 'out_of_memory'], 'versión 3: falla, igual para todos');
+    else assert.equal(hog.error, 'not_included', 'antes de la 3: este nodo no la propone');
+    assert.equal(call(founder, 'hog', { n: 3 }, { service: svc }).error === 'not_included', protocol < 3 ? true : false);
+    k.slowApps.clear();
+    assert.equal(call(founder, 'fine', {}, { service: svc }).result, 'ok');
+  }
+  ok('las apps dan el mismo resultado al proponer, votar y aplicar; cada operación estrena motor; la memoria total se mide');
+}
+
+// A quién le toca proponer depende solo de lo que va dentro de los bloques (versión 3): dos nodos que ven decidirse
+// el mismo bloque con firmas de rondas distintas siguen de acuerdo.
+{
+  for (const protocol of [2, 3]) {
+    const a = net({ protocol }), who = [];
+    const other = newWallet();
+    a.call(a.founder, 'stake', { node: other.address, amount: 3000 * U });
+    for (const round of [0, 3]) {
+      const k2 = a.k.fork();
+      const tx = signTx('test', { service: 'root', method: 'transfer', args: { to: other.address, amount: 1 }, nonce: 2 }, a.founder);
+      const { block, exec } = k2.build([tx], k2.proposer(0), k2.time + 1000);
+      k2.commit(block, exec, { round, sigs: [] });
+      who.push([k2.proposer(0), k2.proposer(1), k2.proposer(2)].join());
+    }
+    if (protocol >= 3) assert.equal(who[0], who[1], 'mismas previsiones de turno con firmas de ronda 0 y de ronda 3');
+  }
+  ok('el turno de proponer no depende de con qué firmas vio cada nodo decidirse el bloque (versión 3)');
 }
 
 // Lo que una app deja en el recibo de una operación (resultado, o detalle del error) tiene medida de tamaño y de
