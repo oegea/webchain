@@ -148,8 +148,11 @@ export function newSeal() {
 export const mySeal = () => store.get('wc.seal', null) ?? newSeal();
 
 // ── Sesión ──────────────────────────────────────────────────────────────────
-// La wallet en uso sigue desbloqueada en esta pestaña durante un rato sin actividad, para no pedir la
-// contraseña en cada recarga. Se guarda solo en la pestaña (sessionStorage) y se borra al bloquear o cerrarla.
+// La wallet en uso sigue desbloqueada en esta pestaña durante un rato sin usarla, para no pedir la contraseña en
+// cada operación ni en cada recarga. Se guarda solo en la pestaña (sessionStorage) y se borra al bloquear o cerrarla.
+// El plazo se hace cumplir en dos sitios, no solo al cargar la página: cada vez que se va a usar la wallet
+// (`ensureActive`) y con un temporizador mientras la pestaña sigue abierta (`app.js`). Antes solo se miraba al
+// cargar: con la pestaña abierta, la wallet seguía firmando sin contraseña indefinidamente.
 const SESSION = 'wc.session';
 export const SESSION_MINUTES = 15;
 export function saveSession(w) {
@@ -157,6 +160,10 @@ export function saveSession(w) {
     if (w) sessionStorage.setItem(SESSION, JSON.stringify({ w, until: Date.now() + SESSION_MINUTES * 60_000 }));
     else sessionStorage.removeItem(SESSION);
   } catch { /* sin almacenamiento de sesión */ }
+}
+/** ¿Ha pasado el plazo de la wallet desbloqueada en esta pestaña? (También si no hay ninguna.) */
+export function sessionExpired() {
+  try { const s = JSON.parse(sessionStorage.getItem(SESSION)); return !s || s.until < Date.now(); } catch { return true; }
 }
 export function loadSession() {
   try {

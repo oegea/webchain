@@ -128,6 +128,14 @@ try {
   await p.dlgTitle('¿Todo correcto?'); await p.shot('n04-revision'); await p.dlg(); await p.noteHas('Hecho');
   log('envío con revisión: ' + (await p.text('#note')).replace(/\n/g, ' ') + ' · saldo de Ahorros en otro nodo: ' + (await api('account/' + ahorros.address)).balance / 1e6);
   await p.click('.wallet.on [data-act=send]'); await p.dlgTitle('Enviar'); await p.dlg({ to: principal.address, amount: '300' }); await p.dlgTitle('¿Todo correcto?'); await p.dlg(); await p.noteHas('Hecho');
+  // La wallet «se bloquea sola»: pasado su plazo, la siguiente acción vuelve a pedir la contraseña AUNQUE la pestaña
+  // siga abierta (antes el plazo solo se miraba al cargar la página, y seguía firmando sin contraseña).
+  await p.ev(`(() => { const s = JSON.parse(sessionStorage.getItem('wc.session')); s.until = Date.now() - 1000; sessionStorage.setItem('wc.session', JSON.stringify(s)); })()`);
+  await p.click('.wallet.on [data-act=send]'); await p.dlgTitle('Contraseña maestra');
+  if (await p.ev(`JSON.parse(sessionStorage.getItem('wc.session') ?? 'null') !== null`)) throw new Error('pasado el plazo, la wallet sigue desbloqueada en la pestaña');
+  await p.dlg({ a: PW }); await p.dlgTitle('Enviar');
+  await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'diálogo de envío cerrado');
+  log('pasado el plazo de la wallet desbloqueada, la siguiente acción pide la contraseña maestra con la pestaña abierta');
   await sleep(600); await p.shot('n05-wallets');
 
   // 4 · Copia cifrada: exportar, y comprobar que el fichero solo se abre con su contraseña

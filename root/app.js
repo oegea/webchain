@@ -5,7 +5,7 @@ import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
 import { when, node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
-import { forms, acts, signAndSend, publishFiles, filesFromDrop, filesFromInput } from './flows.js';
+import { forms, acts, signAndSend, publishFiles, filesFromDrop, filesFromInput, lockIfExpired } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
@@ -349,6 +349,8 @@ if (new URLSearchParams(location.search).has('sign')) {
   const seg = location.pathname.slice(1);
   if (seg) history.replaceState(null, '', `/#/${RE.wallet.test(seg) ? 'address' : /^\d+$/.test(seg) ? 'block' : RE.hash.test(seg) ? 'tx' : 'none'}/${seg}`);
   st.active = V.loadSession(); // si esta pestaña la tenía desbloqueada hace poco, sigue así
+  // «Se bloquea sola»: con la pestaña abierta, alguien tiene que mirarlo. Si no hay un diálogo abierto, se repinta.
+  setInterval(() => { if (lockIfExpired() && !document.querySelector('#dialog')?.open) refresh(); }, 20_000);
   window.addEventListener('hashchange', () => refresh());
   refresh();
   // El indicador de red se actualiza solo; la portada y el libro, también, si no estás escribiendo.

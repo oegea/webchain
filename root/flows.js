@@ -58,7 +58,15 @@ async function unlock(address) {
   return w;
 }
 
+/** Bloquea la wallet en uso si ha pasado su plazo. Devuelve true si la ha bloqueado. */
+export function lockIfExpired() {
+  if (!st.active || !V.sessionExpired()) return false;
+  activate(null);
+  return true;
+}
+
 export async function ensureActive() {
+  lockIfExpired();
   if (st.active) return st.active;
   const list = V.wallets();
   if (!list.length) { location.hash = '#/'; throw new Error(t('wallets.need_one')); }
