@@ -16,8 +16,9 @@ const API = [
   ['GET', 'resolve/<nombre>', 'resolve'], ['GET', 'domain/<dominio>', 'domain'], ['GET', 'blocks?limit=&before=', 'blocks'], ['GET', 'block/<n>', 'block'],
   ['GET', 'tx/<huella>', 'tx'], ['GET', 'activity?address=|service=', 'activity'], ['GET', 'ledger?account=&before=', 'ledger'], ['POST', 'tx', 'send'],
 ];
-// Las páginas de consulta comparten una barra: ayuda, cómo funciona por dentro, crear una app y la API.
-export const docTabs = (cur) => html`<div class="tabs">${[['help', 'help.title'], ['principles', 'prin.title'], ['tech', 'tech.title'], ['dev', 'dev.title'], ['api', 'api.title']].map(([id, key]) => html`<a href="#/${id}" class="${id === cur ? 'on' : ''}">${t(key)}</a>`)}</div>`;
+// Las páginas de consulta anteriores comparten una barra, que empieza por la vuelta a la documentación.
+// «#/help» a secas lleva a la documentación (app.js); la ayuda de antes queda en «#/help/faq».
+export const docTabs = (cur) => html`<div class="tabs">${[['docs', 'docs.title'], ['help', 'help.title', 'help/faq'], ['principles', 'prin.title'], ['tech', 'tech.title'], ['dev', 'dev.title'], ['api', 'api.title']].map(([id, key, to = id]) => html`<a href="#/${to}" class="${id === cur ? 'on' : ''}">${t(key)}</a>`)}</div>`;
 const sec = (n, title, body) => html`<section class="doc"><h2><span class="n">${n}</span>${title}</h2>${body}</section>`;
 const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
 const li = (prefix, n, vars) => html`<ul class="list">${Array.from({ length: n }, (_, i) => html`<li>${th(`${prefix}.${i + 1}`, vars)}</li>`)}</ul>`;
@@ -28,7 +29,7 @@ async function ledgerHelp() {
   const os = environment().os;
   return html`
     ${docTabs('help')}
-    ${crumbs([[t('help.title'), '#/help'], [t('hw.help.title')]])}
+    ${crumbs([[t('docs.title'), '#/docs'], [t('hw.help.title')]])}
     <h1>${t('hw.help.title')}</h1><p class="lead">${t('hw.help.lead')}</p>
     <div class="card tip">${deviceArt('nanosp')}<span>${t('hw.help.start')}</span><button class="primary" data-act="ledgerSetup">${icon('ledger')} ${t('hw.opt.use')}</button></div>
     ${sec(1, t('hw.help.what'), ps('hw.help.what', 2))}

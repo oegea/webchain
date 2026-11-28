@@ -55,6 +55,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0045](0045-adjuntos-conexiones-hora-y-reparacion.md) | Lo que viaja con una operación; conexiones; la hora de un bloque; reparación de un nodo en otra rama | Vigente |
 | [0046](0046-operar-el-nodo-e-instalar-en-el-ledger.md) | Parar un nodo, guardar sus claves e instalar la app del Ledger sin fiarse de lo que no puede demostrarse | Vigente |
 | [0047](0047-actualizacion-automatica-del-software.md) | El software del nodo se actualiza solo, desde el registro, por una cartera que el stake autoriza | Vigente |
+| [0048](0048-documentacion-en-markdown.md) | La documentación son páginas en Markdown que la web convierte tratándolas como dato; marcadores con los valores vigentes de la red | Vigente; pendiente de su ronda de ataque |
 
 ## Cómo añadir uno
 

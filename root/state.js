@@ -15,6 +15,7 @@ const locale = getLocale;
 const nf = (max) => new Intl.NumberFormat(locale(), { maximumFractionDigits: max });
 export const sym = () => st.S.token.symbol;
 export const num = (n) => nf(0).format(n ?? 0);
+export const dec = (n) => nf(2).format(n ?? 0); // un número con decimales si los tiene (2,5), en el formato del idioma
 export const cred = (units) => nf(Math.abs(units) >= 1000 * UNIT ? 2 : 6).format((units ?? 0) / UNIT);
 export const amt = (units) => html`<span class="amt">${cred(units)} <small>${sym()}</small></span>`;
 export const money = (units) => `${cred(units)} ${sym()}`;

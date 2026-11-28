@@ -25,8 +25,10 @@ const CLIENT_JS = fs.readFileSync(fileURLToPath(new URL('./client.js', import.me
 const TYPES = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
-  ico: 'image/x-icon', wasm: 'application/wasm', txt: 'text/plain; charset=utf-8', woff2: 'font/woff2', map: 'application/json',
+  ico: 'image/x-icon', wasm: 'application/wasm', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', woff2: 'font/woff2', map: 'application/json',
 };
+// Direcciones convencionales en la raíz del sitio que sirven un fichero de la web de la red guardado en otra carpeta.
+const ROOT_ALIAS = { '/llms.txt': '/docs/llms.txt' };
 // Las apps se sirven por ruta (nodo/<nombre>/) en el mismo dominio que la wallet. Para que aun así no puedan
 // tocarla, el navegador las ejecuta en un origen aislado (sandbox): sin acceso al almacenamiento ni a las
 // páginas del nodo. Tampoco ven el exterior: solo pueden hablar con la propia red.
@@ -1066,7 +1068,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       if (!own) for (const f of rootFiles.keys()) if (f.startsWith(seg + '/')) { own = true; break; }
     }
     const app = seg && seg !== K.ROOT && !own ? resolveService(seg) : null;
-    if (!app) return serveFile(res, K.ROOT, url.pathname, CSP_ROOT);
+    if (!app) return serveFile(res, K.ROOT, Object.hasOwn(ROOT_ALIAS, url.pathname) ? ROOT_ALIAS[url.pathname] : url.pathname, CSP_ROOT);
     if (isHidden('service', app)) return GONE(res);
     if (rest.length === 0) { res.writeHead(308, { location: `/${seg}/${url.search}` }); return res.end(); }
     return serveFile(res, app, '/' + rest.join('/'), CSP_APP, true);

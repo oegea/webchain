@@ -1,0 +1,35 @@
+{
+  "parts": [
+    {
+      "id": "start",
+      "pages": [
+        { "file": "01-que-es", "title": { "es": "Qué es webchain" } },
+        { "file": "02-el-token", "title": { "es": "El token" } },
+        { "file": "03-como-se-obtienen", "title": { "es": "Cómo se obtienen, se generan y se destruyen los tokens" } },
+        { "file": "04-seguridad-practica", "title": { "es": "Seguridad práctica: cómo cuidar tu wallet" } },
+        { "file": "05-primeros-pasos", "title": { "es": "Primeros pasos" } }
+      ]
+    },
+    {
+      "id": "project",
+      "pages": [
+        { "file": "10-valores", "title": { "es": "Por qué existe y qué defiende" } },
+        { "file": "11-como-funciona", "title": { "es": "Cómo funciona la red" } },
+        { "file": "12-reparto-y-gobierno", "title": { "es": "Reparto y gobierno: cómo pasaría la red a otras manos" } },
+        { "file": "13-ser-validador", "title": { "es": "Ser validador" } },
+        { "file": "14-seguridad-del-proyecto", "title": { "es": "Seguridad del proyecto: cómo se ha puesto a prueba y cómo avisar de un fallo" } },
+        { "file": "15-el-token-y-la-ley", "title": { "es": "El token y la ley: por qué, en esta fase, no se aplican las obligaciones de MiCA" } },
+        { "file": "16-datos-personales", "title": { "es": "Datos personales: qué es público, qué no escribir y cómo pedir que algo se retire" } }
+      ]
+    },
+    {
+      "id": "dev",
+      "pages": [
+        { "file": "20-desarrolladores", "title": { "es": "Guía para desarrolladores: el modelo" } },
+        { "file": "21-la-logica", "title": { "es": "La lógica: el código que ejecutan los validadores" } },
+        { "file": "22-la-web-y-la-api", "title": { "es": "La web, la firma y la API" } },
+        { "file": "23-ejemplo-y-buenas-practicas", "title": { "es": "Un ejemplo completo, errores frecuentes y lista de comprobación" } }
+      ]
+    }
+  ]
+}

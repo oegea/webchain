@@ -294,7 +294,7 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'comprobación cerrada');
   await p.go(BASE + '/#/help/ledger'); await p.until(`document.querySelectorAll('.doc').length === 7 && document.querySelector('[data-act=ledgerSetup]')`, 'ayuda del Ledger'); await p.shot('H19-ayuda');
   if (/\bhw\.[a-z0-9_.]+/.test(await p.text('#view')) || await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('la ayuda del Ledger muestra claves sin texto o desborda');
-  await p.go(BASE + '/#/help'); await p.until(`document.querySelector('a.option[href="#/help/ledger"]')`, 'entrada del Ledger en la Ayuda');
+  await p.go(BASE + '/#/help/faq'); await p.until(`document.querySelector('a.option[href="#/help/ledger"]')`, 'entrada del Ledger en la Ayuda');
   log('Ledger · comprobar: ' + checks + ' · ayuda: ' + (await p.ev(`(() => { location.hash = '#/help/ledger'; return 1; })()`), await p.until(`document.querySelectorAll('.doc').length === 7`, 'ayuda'), await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/^\\d+\\s*/, '')).join(' · ')`)));
 
   // Vuelve a la wallet que estaba en uso: lo que sigue no depende del Ledger.

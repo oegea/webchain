@@ -321,12 +321,81 @@ try {
   await p.click('.domain [data-act=domainCheck]');
   await p.until(`!!document.querySelector('.domain .tag.ok')`, 'dominio en marcha', 300); await p.shot('N01-dominio');
   log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · comprobaciones: ' + (await p.ev(`[...document.querySelectorAll('.domain .checks > li')].map((li) => (li.classList.contains('ok') ? '✓ ' : '· ') + li.querySelector('b').innerText).join(' ‖ ')`)));
-  await p.go(BASE + '/#/help'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
+  await p.go(BASE + '/#/help/faq'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
   log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));
   await p.go(BASE + '/#/principles'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página de principios'); await p.shot('T02-principios');
   log('principios: ' + (await p.ev(`[...document.querySelectorAll('.doc h2')].map((h) => h.innerText.replace(/^\\d+\\s*/, '')).join(' ‖ ')`)));
   await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 8`, 'página técnica'); await p.shot('N03-tecnico');
   log('técnico: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · puntos de la API: ' + (await p.ev(`document.querySelectorAll('.doc:nth-of-type(5) table tr').length`)));
+  // 9b · Documentación: se entra desde la cabecera; portada por públicos; páginas en Markdown con los valores vigentes
+  // de la red, navegación lateral, índice de la página, anterior y siguiente; en móvil no desborda; llms.txt como texto.
+  {
+    const docIndex = JSON.parse(fs.readFileSync(path.join(REPO, 'root/docs/index.json'), 'utf8'));
+    const docPages = docIndex.parts.flatMap((x) => x.pages);
+    await p.go(BASE + '/#/'); await p.until(`document.querySelector('#nav a[data-nav=docs]')?.textContent === 'Documentación'`, 'Documentación en la cabecera');
+    if (await p.ev(`!!document.querySelector('#helpbtn')`)) throw new Error('sigue el botón de ayuda escondido en la cabecera');
+    await p.click('#nav a[data-nav=docs]'); await p.until(`location.hash === '#/docs' && document.querySelectorAll('.docpart').length === 3 && document.querySelector('#nav a[data-nav=docs]').classList.contains('on')`, 'portada de la documentación'); await p.shot('D01-docs-portada');
+    const cover = await p.ev(`[...document.querySelectorAll('.docpart')].map((s) => ({ title: s.querySelector('h2').innerText, lead: s.querySelector('h2 + p').innerText.length, pages: [...s.querySelectorAll('.doclist a')].map((a) => a.getAttribute('href')), llms: s.querySelector('.llms a')?.getAttribute('href') ?? null }))`);
+    if (JSON.stringify(cover.map((c) => c.pages)) !== JSON.stringify(docIndex.parts.map((x) => x.pages.map((y) => '#/docs/' + y.file)))) throw new Error('la portada no lista las páginas del índice en su orden: ' + JSON.stringify(cover));
+    if (cover.some((c) => c.lead < 20) || JSON.stringify(cover.map((c) => c.llms)) !== JSON.stringify([null, null, '/llms.txt'])) throw new Error('la portada no dice para quién es cada parte o no enlaza llms.txt donde toca');
+    const older = await p.ev(`[...document.querySelectorAll('#docs-old ~ .options a')].map((a) => a.getAttribute('href'))`);
+    if (JSON.stringify(older) !== JSON.stringify(['#/help/faq', '#/principles', '#/tech', '#/dev', '#/about']) || !(await p.ev(`!!document.querySelector('.dochome a[href="#/legal"]') && !!document.querySelector('.dochome a[href="#/api"]')`))) throw new Error('faltan las páginas anteriores, Legal o la API en la portada: ' + older);
+    log('documentación · portada: ' + cover.map((c) => `${c.title} (${c.pages.length})`).join(' ‖ ') + ' · páginas anteriores: ' + older.join(', '));
+
+    await p.click('.doclist a[href="#/docs/02-el-token"]'); await p.until(`location.hash === '#/docs/02-el-token' && document.querySelector('.prose h1')?.innerText === 'El token'`, 'página «El token»'); await p.shot('D02-docs-pagina');
+    const net = await fetch(BASE + '/_/api/status').then((r) => r.json());
+    const stakeText = `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 6 }).format(net.params.minStake / 1e6)} ${net.token.symbol}`;
+    const seen = await p.ev(`(() => { const v = document.querySelector('#view'); return { text: v.innerText, missing: v.querySelectorAll('.md-missing').length, on: [...v.querySelectorAll('.docside a.on')].map((a) => a.getAttribute('href') + '|' + a.getAttribute('aria-current')), toc: v.querySelectorAll('.doctoc a').length, h2: v.querySelectorAll('.prose h2').length, title: document.title, navs: [...v.querySelectorAll('nav')].every((n) => n.getAttribute('aria-label')) }; })()`);
+    if (seen.text.includes('{{') || seen.text.includes('}}') || seen.missing) throw new Error('quedan marcadores sin sustituir en «El token»');
+    if (!seen.text.includes(`ahora mismo es de ${stakeText}`) || !seen.text.includes(`**${net.token.name}**`.replace(/\*/g, '')) || !seen.text.includes(`(${net.token.symbol})`)) throw new Error(`«El token» no muestra los valores vigentes de la red (${stakeText}, ${net.token.name})`);
+    if (JSON.stringify(seen.on) !== JSON.stringify(['#/docs/02-el-token|page'])) throw new Error('la navegación lateral no marca la página actual: ' + seen.on);
+    if (seen.toc !== seen.h2 || seen.toc < 3 || !seen.navs || seen.title !== 'El token · webchain') throw new Error('índice de la página, etiquetas de navegación o título de la pestaña: ' + JSON.stringify({ ...seen, text: '' }));
+    // «En esta página»: lleva al apartado y lo deja en la dirección; esa dirección, abierta de nuevas, llega al mismo sitio.
+    const third = await p.ev(`document.querySelectorAll('.doctoc a')[2].getAttribute('href')`);
+    await p.ev(`document.querySelectorAll('.doctoc a')[2].click()`);
+    await p.until(`location.hash === ${JSON.stringify(third)} && Math.abs(document.getElementById(document.querySelectorAll('.doctoc a')[2].dataset.scroll).getBoundingClientRect().top) < 140`, 'salto a un apartado');
+    await p.go(BASE + '/#/'); await p.go(BASE + '/' + third); await p.until(`document.querySelector('.prose [data-land]') && Math.abs(document.querySelector('.prose [data-land]').getBoundingClientRect().top) < 140 && scrollY > 200`, 'dirección de un apartado');
+    await p.click('.docpager a.next'); await p.until(`location.hash === '#/docs/03-como-se-obtienen' && document.querySelector('.prose h1')?.innerText === ${JSON.stringify(docPages[2].title.es)} && scrollY === 0`, '«Siguiente»');
+    if ((await p.ev(`document.querySelector('.docpager a.prev').getAttribute('href')`)) !== '#/docs/02-el-token') throw new Error('«Anterior» no vuelve a la página de antes');
+    const inner = await p.ev(`(() => { const a = [...document.querySelectorAll('.prose > p a[href^="#/docs/"], .prose li a[href^="#/docs/"]')].find((x) => x.getAttribute('href') !== location.hash); a.click(); return a.getAttribute('href'); })()`);
+    await p.until(`location.hash === ${JSON.stringify(inner)} && document.querySelector('.prose')?.dataset.page === ${JSON.stringify(inner.split('/')[2])} && document.querySelector('.docside a.on')?.getAttribute('href') === ${JSON.stringify(inner)}`, 'enlace interno');
+    log(`documentación · «El token»: ${seen.h2} apartados, mínimo de stake vigente «${stakeText}», lateral marcado, apartado ${third}, siguiente → 03, enlace interno → ${inner}`);
+    // Todas las páginas: ni un marcador a la vista, ni HTML del fichero ejecutado, ni desborde.
+    for (const pg of docPages) {
+      await p.go(BASE + '/#/docs/' + pg.file); await p.until(`document.querySelector('.prose')?.dataset.page === ${JSON.stringify(pg.file)} && document.querySelector('.prose h1')?.innerText === ${JSON.stringify(pg.title.es)}`, 'página ' + pg.file);
+      const bad = await p.ev(`(() => { const v = document.querySelector('.prose'); return [v.innerText.includes('{{') && 'marcador', v.querySelector('.md-missing') && 'valor no disponible', v.querySelector('script, iframe, img, style, [onclick], [onerror], [onload]') && 'HTML activo', document.documentElement.scrollWidth > innerWidth + 1 && 'desborde', [...v.querySelectorAll('a')].some((a) => !a.innerText.trim()) && 'enlace sin texto'].filter(Boolean); })()`);
+      if (bad.length) throw new Error(`documentación, ${pg.file}: ${bad.join(', ')}`);
+    }
+    if (!(await p.ev(`(async () => { location.hash = '#/docs/20-desarrolladores'; await new Promise((r) => setTimeout(r, 800)); return document.querySelectorAll('.prose .codebox [data-act=copy]').length > 3 && [...document.querySelectorAll('.prose .codebox')].every((c) => c.querySelector('[data-act=copy]').dataset.value === c.querySelector('code').textContent); })()`))) throw new Error('los bloques de código no tienen su botón de copiar');
+    // Móvil: la página no desborda; las tablas anchas se desplazan dentro de su propia caja; la navegación va plegada arriba.
+    await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    const narrow = [];
+    for (const file of ['', '02-el-token', '15-el-token-y-la-ley', '22-la-web-y-la-api']) {
+      await p.go(BASE + '/#/docs' + (file ? '/' + file : '')); await p.until(file ? `document.querySelector('.prose')?.dataset.page === ${JSON.stringify(file)}` : `document.querySelectorAll('.docpart').length === 3`, 'móvil ' + file); await sleep(300);
+      const m = await p.ev(`({ wide: document.documentElement.scrollWidth > innerWidth, out: [...document.querySelectorAll('.tablewrap, .codebox, .prose > p, .docpager, .docpart')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length, tables: document.querySelectorAll('.tablewrap').length, scroll: [...document.querySelectorAll('.tablewrap')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'auto').length })`);
+      if (m.wide || m.out) throw new Error('la documentación desborda en móvil: ' + (file || 'portada') + ' ' + JSON.stringify(m));
+      narrow.push(`${file || 'portada'}: ${m.tables} tablas, ${m.scroll} con desplazamiento propio`);
+      if (file === '15-el-token-y-la-ley') { await p.shot('D03-docs-movil-tablas'); if (!m.scroll) throw new Error('las tablas anchas de la página 15 no se desplazan dentro de su caja'); }
+    }
+    if (await p.ev(`document.querySelector('#doctree').offsetParent !== null`)) throw new Error('en móvil, la navegación de la documentación no está plegada');
+    await p.click('.docside .docfold');
+    if (!(await p.ev(`document.querySelector('#doctree').offsetParent !== null && document.querySelector('.docside .docfold').getAttribute('aria-expanded') === 'true' && document.querySelectorAll('#doctree a').length === ${docPages.length + 1} && document.documentElement.scrollWidth <= innerWidth`))) throw new Error('en móvil, la navegación de la documentación no se despliega');
+    await p.shot('D04-docs-movil-menu');
+    await p.send('Emulation.clearDeviceMetricsOverride');
+    log('documentación · ' + docPages.length + ' páginas sin marcadores a la vista ni desborde · móvil → ' + narrow.join(' ‖ '));
+    // Otro idioma: la página no está traducida; se enseña la española y se avisa en el idioma del usuario.
+    await p.go(BASE + '/?lang=en#/docs/02-el-token'); await p.until(`document.querySelector('.docnote') && document.querySelector('.prose h1')?.innerText === 'El token'`, 'aviso de página sin traducir');
+    const en = (await import('../root/i18n/en.js')).default;
+    if ((await p.text('.docnote')).trim() !== en['docs.untranslated'] || (await p.ev(`document.querySelector('.prose').lang`)) !== 'es' || (await p.text('#nav a[data-nav=docs]')) !== en['nav.docs']) throw new Error('el aviso de página sin traducir no sale en el idioma del usuario');
+    await p.go(BASE + '/?lang=es#/help'); await p.until(`location.hash === '#/docs' && document.querySelectorAll('.docpart').length === 3 && !document.querySelector('.docnote')`, '#/help lleva a la documentación');
+    // El nodo: llms.txt en la raíz como texto, y las páginas como Markdown.
+    const got = async (u) => { const r = await fetch(BASE + u); return { status: r.status, type: r.headers.get('content-type'), sniff: r.headers.get('x-content-type-options'), body: await r.text() }; };
+    const [llms, llms2, md, idx] = [await got('/llms.txt'), await got('/docs/llms.txt'), await got('/docs/es/02-el-token.md'), await got('/docs/index.json')];
+    if (llms.status !== 200 || llms.type !== 'text/plain; charset=utf-8' || llms2.type !== llms.type || llms.body !== llms2.body || llms.body !== fs.readFileSync(path.join(REPO, 'root/docs/llms.txt'), 'utf8') || llms.sniff !== 'nosniff') throw new Error('/llms.txt no se sirve como texto: ' + llms.status + ' ' + llms.type);
+    if (md.type !== 'text/markdown; charset=utf-8' || !md.body.startsWith('# El token') || idx.type !== 'application/json') throw new Error('las páginas de /docs no se sirven como Markdown: ' + md.type);
+    if (!(await p.ev(`document.querySelector('link[rel=alternate][type="text/plain"]')?.getAttribute('href') === '/llms.txt'`))) throw new Error('la página no anuncia llms.txt');
+    log(`documentación · en inglés avisa «${en['docs.untranslated']}» · #/help → #/docs · /llms.txt: ${llms.type}, ${llms.body.length} caracteres · .md: ${md.type}`);
+  }
   await p.go(BASE + '/?recarga=1'); await p.until(`document.querySelector('#who')?.innerText.includes('Principal')`, 'sesión tras recargar');
   log('tras recargar la página, la wallet sigue desbloqueada (sesión de pestaña): ' + (await p.text('#who')).replace(/\n/g, ' '));
   await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('.seal.big span')`, 'sello');
@@ -689,11 +758,12 @@ try {
   await p.go(BASE + '/#/');
   log('portada del root, última noticia: ' + (await p.text('a.newsline')).replace(/\s+/g, ' ') + ' → ' + (await p.ev(`document.querySelector('a.newsline').getAttribute('href')`)));
 
-  // 10d · Pie reducido, ayuda en la cabecera, explorador de la API y declaración del operador en la página legal
-  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#foot a') && document.querySelector('#helpbtn svg')`, 'pie y ayuda');
-  log('pie: ' + (await p.ev(`[...document.querySelectorAll('#foot a')].map((a) => a.innerText).join(' · ')`)) + ' · ayuda en la cabecera: ' + (await p.ev(`document.querySelector('#helpbtn').getAttribute('href')`)));
-  if ((await p.ev(`document.querySelectorAll('#foot a').length`)) !== 4 || (await p.ev(`document.querySelector('#foot a').getAttribute('href')`)) !== '#/legal') throw new Error('el pie no empieza por Legal o tiene enlaces de más');
-  await p.click('#helpbtn'); await p.until(`location.hash === '#/help' && document.querySelector('.tabs a.on')`, 'ayuda con pestañas');
+  // 10d · Pie reducido, documentación en el pie y en la cabecera, explorador de la API y declaración del operador en la página legal
+  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#foot a') && document.querySelector('#nav a[data-nav=docs]')`, 'pie y documentación');
+  log('pie: ' + (await p.ev(`[...document.querySelectorAll('#foot a')].map((a) => a.innerText).join(' · ')`)) + ' · documentación en la cabecera: ' + (await p.ev(`document.querySelector('#nav a[data-nav=docs]').getAttribute('href')`)));
+  if ((await p.ev(`document.querySelectorAll('#foot a').length`)) !== 5 || (await p.ev(`[...document.querySelectorAll('#foot a')].slice(0, 2).map((a) => a.getAttribute('href')).join()`)) !== '#/legal,#/docs') throw new Error('el pie no empieza por Legal o tiene enlaces de más');
+  await p.click('#foot a[href="#/docs"]'); await p.until(`location.hash === '#/docs' && document.querySelector('#docs-old')`, 'documentación desde el pie');
+  await p.go(BASE + '/#/help/faq'); await p.until(`document.querySelector('.tabs a.on')?.getAttribute('href') === '#/help/faq' && document.querySelector('.tabs a').getAttribute('href') === '#/docs'`, 'ayuda anterior con pestañas');
   log('pestañas de consulta: ' + (await p.ev(`[...document.querySelectorAll('.tabs a')].map((a) => a.innerText).join(', ')`)));
   await p.go(BASE + '/#/api'); await p.until(`document.querySelectorAll('#endpoints .ep').length >= 16`, 'explorador de la API'); await p.shot('S01-api');
   await p.ev(`(() => { const ep = [...document.querySelectorAll('#endpoints .ep')].find((e) => e.dataset.path === 'account/{wallet}'); ep.open = true; ep.querySelector('[data-act=tryApi]').click(); })()`);

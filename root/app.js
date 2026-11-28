@@ -13,8 +13,9 @@ import { views as dev } from './views-dev.js';
 import { views as helpViews } from './views-help.js';
 import { views as findViews } from './views-find.js';
 import { views as apiViews } from './views-api.js';
+import { views as docsViews } from './views-docs.js';
 
-const views = { ...home, ...ledger, ...network, ...dev, ...helpViews, ...findViews, ...apiViews };
+const views = { ...home, ...ledger, ...network, ...dev, ...helpViews, ...findViews, ...apiViews, ...docsViews };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
@@ -85,8 +86,17 @@ document.addEventListener('click', (ev) => {
   }
   if (!menu.hidden) menu.hidden = true;
   if (ev.target.closest('#theme')) { prefs.set('wc.theme', isDark() ? 'light' : 'dark'); applyTheme(); return paintChrome(); }
+  // Plegar y desplegar un bloque (la navegación de la documentación en móvil).
+  const fold = ev.target.closest('[data-toggle]');
+  if (fold) { const open = document.getElementById(fold.dataset.toggle)?.classList.toggle('open'); return fold.setAttribute('aria-expanded', String(!!open)); }
   const jump = ev.target.closest('[data-scroll]');
-  if (jump) { ev.preventDefault(); return document.getElementById(jump.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (jump) {
+    ev.preventDefault();
+    // En la documentación, el apartado queda en la dirección (se puede copiar y compartir) sin repintar la página.
+    const href = jump.getAttribute('href') ?? '';
+    if (href.startsWith('#/docs/')) { history.replaceState(null, '', href); lastRoute = location.hash; }
+    return document.getElementById(jump.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   // Filas de actividad: toda la fila abre la operación, salvo que se pulse un enlace de dentro.
   const row = ev.target.closest('[data-href]');
   if (row && !ev.target.closest('a')) location.hash = row.dataset.href;
@@ -171,12 +181,13 @@ let news; // ¿hay un blog de novedades publicado en esta red?
 const blogHref = (hash = '') => `/blog/?lang=${getLang()}${prefs.get('wc.theme') ? '&theme=' + prefs.get('wc.theme') : ''}${hash}`;
 window.blogHref = blogHref;
 const READING = new Set(['dev', 'legal', 'help', 'tech', 'about', 'principles']);
-const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', principles: 'prin.title', domain: 'nav.names', about: 'about.title', legal: 'legal.title', find: 'find.title', api: 'api.title' };
+const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger', help: 'docs', tech: 'docs', principles: 'docs', api: 'docs' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', principles: 'prin.title', domain: 'nav.names', about: 'about.title', legal: 'legal.title', find: 'find.title', api: 'api.title', docs: 'docs.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a[data-nav]')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
-  document.title = `${t(TITLE[view] ?? TITLE[NAV[view]] ?? 'nav.home')} · webchain`;
+  // Una página de la documentación lleva su propio título en la pestaña del navegador.
+  document.title = `${(view === 'docs' && $('#view .prose h1')?.textContent) || t(TITLE[view] ?? TITLE[NAV[view]] ?? 'nav.home')} · webchain`;
   $('#pulse').innerHTML = out(html`<i></i>${t('chrome.block', { n: num(st.S.height) })}`);
   $('#pulse').title = t('chrome.pulse');
   // Parada de emergencia en curso: se avisa en todas las páginas.
@@ -185,9 +196,6 @@ function paintChrome(view = paintChrome.view) {
   if (halt) $('#haltbar').innerHTML = out(html`${icon('shield')}<span><b>${t('halt.bar.title')}</b> ${t('halt.bar.text', { date: when(halt.until) })} <a href="#/network/gov/${halt.case}">${t('halt.bar.why')}</a></span>`);
   $('#find').innerHTML = out(icon('search'));
   $('#find').title = t('find.title');
-  $('#helpbtn').innerHTML = out(icon('help'));
-  $('#helpbtn').title = t('help.title');
-  $('#helpbtn').classList.toggle('on', ['help', 'tech', 'api', 'dev'].includes(view));
   $('#lang').textContent = getLang().toUpperCase();
   $('#lang').title = t('chrome.lang');
   $('#theme').innerHTML = out(icon(isDark() ? 'sun' : 'moon'));
@@ -197,7 +205,7 @@ function paintChrome(view = paintChrome.view) {
   if (news) $('#nav').insertAdjacentHTML('beforeend', out(html`<a href="${blogHref()}" id="navnews">${t('foot.news')}</a>`));
   if (news === undefined) { news = false; node.api('resolve/blog').then((r) => { news = !!r.service && !r.hidden; if (news) paintChrome(); }).catch(() => {}); }
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    <a href="#/legal">${t('legal.title')}</a><a href="#/about">${t('about.title')}</a><a href="#/api">${t('api.title')}</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
+    <a href="#/legal">${t('legal.title')}</a><a href="#/docs">${t('docs.title')}</a><a href="#/about">${t('about.title')}</a><a href="#/api">${t('api.title')}</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');
   const me = st.active;
@@ -221,6 +229,8 @@ async function refresh(animate = true) {
   if (entering) document.body.classList.add('loading');
   try {
     st.S = await node.status();
+    // La ayuda de antes, sin más, es ahora la documentación. Sus subpáginas (#/help/ledger…) siguen donde estaban.
+    if (/^#\/help\/?$/.test(location.hash)) history.replaceState(null, '', '#/docs');
     const [, view = '', ...args] = location.hash.replace(/^#/, '').split('?')[0].split('/');
     let content;
     try { content = await (views[view] ?? notFound)(...args.map(decodeURIComponent)); } catch (e) { content = html`<div class="card tip warn">${icon('shield')}<span>${t('common.load_failed')} ${errOf(e)}</span></div>`; }
@@ -229,11 +239,13 @@ async function refresh(animate = true) {
     lastRoute = location.hash;
     el.innerHTML = out(content);
     el.classList.toggle('reading', READING.has(view));
+    el.classList.toggle('wide', view === 'docs');
     filterProps(); // páginas de lectura: una sola columna de texto y el índice al lado
     paintChrome(view);
     if (entering) {
       el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
       scrollTo(0, 0);
+      $('[data-land]', el)?.scrollIntoView({ block: 'start' }); // la dirección apunta a un apartado de la página
       $$('[data-count]', el).forEach((c) => countUp(c, cred));
     }
   } finally {

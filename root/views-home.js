@@ -162,7 +162,7 @@ export const views = {
           <div><b>${t('welcome.fact3.title', { fee: money(feeHint()) })}</b><span>${t('welcome.fact3.text')}</span></div>
         </div>
         <h2>${t('welcome.look')}</h2><p class="hint">${t('welcome.look_hint')}</p>${search}${appGrid}
-        <p class="hint"><a href="#/help">${t('welcome.help')}</a> · <a href="#/about">${t('about.title')}</a></p>`;
+        <p class="hint"><a href="#/help/faq">${t('welcome.help')}</a> · <a href="#/about">${t('about.title')}</a></p>`;
     }
 
     const me = st.active;
