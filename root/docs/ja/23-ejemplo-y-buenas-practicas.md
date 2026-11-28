@@ -238,4 +238,4 @@ webchain name point guestbook s1f…        # deploy が表示した識別子
 - タイトル、説明、アイコンを入れた `app.json` がある。
 - 動いているネットワークに公開する前に、ローカルのネットワークで試した。
 
-**次へ:** [`llms.txt`](../llms.txt)。AI エージェント向けに英語でまとめたコンパクトな要約です。最初に戻りたい場合は: [webchain とは](01-que-es.md)。
+**次へ:** [ノードのインストールと維持](24-operar-un-nodo.md)

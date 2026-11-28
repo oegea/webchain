@@ -238,4 +238,4 @@ Es errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) les ve era 
 - Pòrte un `app.json` damb títol, descripcion e icòna.
 - L’as provada en un hilat locau abans de publicar-la en hilat en marcha.
 
-**Seguent:** [`llms.txt`](../llms.txt), eth resumit compacte en anglés entà agents d’IA. E se vòs tornar ath començament: [Qué ei webchain](01-que-es.md).
+**Seguent:** [Installar e mantier un nòde](24-operar-un-nodo.md)

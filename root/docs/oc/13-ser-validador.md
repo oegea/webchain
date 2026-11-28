@@ -65,7 +65,7 @@ Com te’n sabes de que i a quauquarren entà blocar: perque quauqu’un t’avi
 
 ## Com se monte, en resumit
 
-Eth fichèr `README.md` deth repositòri a eth pas a pas. A grani trèts:
+Eth fichèr `README.md` deth repositòri a eth pas a pas. Era guida practica, comanda per comanda, ei en [Installar e mantier un nòde](24-operar-un-nodo.md). A grani trèts:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

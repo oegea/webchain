@@ -238,4 +238,4 @@ webchain name point guestbook s1f…        # deploy 打印的那个标识符
 - 带有一个包含标题、描述和图标的 `app.json`。
 - 在把它发布到运行中的网络之前，你已经在本地网络里测试过它。
 
-**下一页：**[`llms.txt`](../llms.txt)，为 AI 代理准备的英文精简摘要。如果你想回到开头：[什么是 webchain](01-que-es.md)。
+**下一页：**[安装并维护节点](24-operar-un-nodo.md)

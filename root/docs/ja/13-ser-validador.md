@@ -65,7 +65,7 @@
 
 ## 立て方の概要
 
-リポジトリの `README.md` ファイルに、順を追った説明があります。おおまかには次のとおりです。
+リポジトリの `README.md` ファイルに、順を追った説明があります。コマンドごとの実践ガイドは、[ノードのインストールと維持](24-operar-un-nodo.md)にあります。おおまかには次のとおりです。
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

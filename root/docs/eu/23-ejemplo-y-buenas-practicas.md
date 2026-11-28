@@ -238,4 +238,4 @@ Bidalketa-erroreak (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) pertsonak zorroa
 - `app.json` bat dakar, tituluarekin, deskribapenarekin eta ikonoarekin.
 - Sare lokal batean probatu duzu, martxan dagoen sarean argitaratu aurretik.
 
-**Hurrengoa:** [`llms.txt`](../llms.txt), AAko agenteentzako ingelesezko laburpen trinkoa. Eta hasierara itzuli nahi baduzu: [Zer da webchain](01-que-es.md).
+**Hurrengoa:** [Nodo bat instalatzea eta mantentzea](24-operar-un-nodo.md)

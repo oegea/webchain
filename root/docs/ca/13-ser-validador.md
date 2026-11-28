@@ -65,7 +65,7 @@ Com t’assabentes que hi ha alguna cosa per bloquejar: perquè algú t’avisa 
 
 ## Com es munta, en resum
 
-El fitxer `README.md` del repositori té el pas a pas. A grans trets:
+El fitxer `README.md` del repositori té el pas a pas. La guia pràctica, ordre per ordre, és a [Instal·lar i mantenir un node](24-operar-un-nodo.md). A grans trets:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

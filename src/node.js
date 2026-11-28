@@ -698,7 +698,31 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     return blocked.has(ref) || kernel.get(K.ROOT, 'hidden:' + ref) !== undefined;
   };
   const storeHidden = (storeId) => (kernel.get(K.ROOT, 'store:' + storeId)?.services ?? []).some((s) => isHidden('service', s));
-  const GONE = (res) => { res.writeHead(451, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end('<!doctype html><meta charset="utf-8"><title>451</title><body style="font:16px system-ui;max-width:520px;margin:80px auto;padding:0 16px"><h1>Contenido retirado</h1><p>Este contenido ya no se sirve en esta red: lo han retirado sus validadores o el operador de este nodo.</p><p>This content is no longer served on this network: it was withdrawn by its validators or by this node&rsquo;s operator.</p><p><a href="/#/network/mod">Ver / See</a></p>'); };
+  // La página que ve quien abre un contenido retirado (HTTP 451). Es fija: no lleva ningún dato del contenido ni de
+  // la petición, solo la dirección de este nodo (de su propia configuración, y aun así escapada), y ni guiones ni
+  // recursos externos. Dice qué ha pasado y enlaza a quién lo decide, a las peticiones y a por qué la red lo permite.
+  const GONE_PAGE = (() => {
+    const home = myUrl.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const block = (lang, title, lead, who, links) => `<section lang="${lang}"><h1>${title}</h1><p class="lead">${lead}</p><p>${who}</p><ul>${links.map(([href, text]) => `<li><a href="${home}/#/${href}">${text}</a></li>`).join('')}</ul></section>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>451 · Contenido retirado · Content withdrawn</title><style>
+:root{color-scheme:light dark;--bg:#f4f3f8;--card:#fff;--fg:#17151f;--muted:#5d596b;--line:#dcd9e6;--accent:#6d4aff;--warn:#b42318;--warn-soft:#fdecea}
+@media(prefers-color-scheme:dark){:root{--bg:#121019;--card:#1b1825;--fg:#f1eff8;--muted:#a7a2b8;--line:#2f2b3d;--accent:#a08bff;--warn:#ff8a7a;--warn-soft:#3a1d1b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:640px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--warn);border-radius:16px;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:22px 26px;background:var(--warn-soft)}
+.sign{flex:none;width:52px;height:52px;border-radius:50%;border:5px solid var(--warn);position:relative}
+.sign::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:5px;margin-top:-2.5px;background:var(--warn);transform:rotate(-45deg)}
+.code{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);font-weight:700}.code b{display:block;font-size:30px;letter-spacing:0;line-height:1.1}
+section{padding:22px 26px}section+section{border-top:1px solid var(--line)}
+h1{font-size:22px;line-height:1.25;margin:0 0 8px}p{margin:0 0 10px;color:var(--muted)}.lead{color:var(--fg)}
+ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}a{color:var(--accent);text-decoration:none;font-weight:600}a:hover{text-decoration:underline}li::before{content:"→ ";color:var(--muted)}
+footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+</style></head><body><main><header><div class="sign" aria-hidden="true"></div><div class="code"><b>451</b>webchain</div></header>${
+      block('es', 'Este contenido se ha retirado', 'Ya no se sirve desde este nodo.', 'Lo ha retirado quien tiene stake en la red, por votación, o quien mantiene este nodo, en su propio nodo. No es una decisión de una empresa ni de un tribunal: es una decisión de la red o de este nodo, y las de la red quedan a la vista de cualquiera, con su motivo y sus votos.', [['network/mod', 'Ver las retiradas y sus motivos'], ['docs/10-valores', 'Cuándo y cómo se retira o se borra un contenido'], ['docs/10b-libertades-y-limites', 'Libertades y límites: por qué la red puede hacerlo'], ['docs/16-datos-personales', 'Datos personales: cómo pedir que algo se retire'], ['legal', 'Legal y contacto de quien mantiene este nodo']])}${
+      block('en', 'This content has been withdrawn', 'It is no longer served from this node.', 'It was withdrawn by those who hold stake in the network, by vote, or by whoever runs this node, on their own node. This is not a decision by a company or a court: it is a decision of the network or of this node, and the network’s decisions are open for anyone to read, with their reason and their votes.', [['network/mod', 'See the withdrawals and their reasons'], ['docs/10-valores', 'When and how content is withdrawn or erased'], ['docs/10b-libertades-y-limites', 'Freedoms and limits: why the network can do this'], ['docs/16-datos-personales', 'Personal data: how to ask for something to be withdrawn'], ['legal', 'Legal notice and contact for this node’s operator']])
+    }<footer>HTTP 451 · ${home}</footer></main></body></html>`;
+  })();
+  const GONE = (res) => { res.writeHead(451, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }); res.end(GONE_PAGE); };
 
   function resolveService(label) {
     if (RE.service.test(label)) return kernel.get(K.ROOT, 'svc:' + label) ? label : null;

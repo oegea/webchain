@@ -65,7 +65,7 @@ Wie du erfährst, dass es etwas zu blockieren gibt: weil dich jemand über den K
 
 ## Wie man ihn aufsetzt, kurz gefasst
 
-Die Datei `README.md` des Repositorys enthält die Schritt-für-Schritt-Anleitung. In groben Zügen:
+Die Datei `README.md` des Repositorys enthält die Schritt-für-Schritt-Anleitung. Die praktische Anleitung, Befehl für Befehl, steht in [Einen Knoten installieren und pflegen](24-operar-un-nodo.md). In groben Zügen:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

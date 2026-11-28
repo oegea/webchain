@@ -15,5 +15,6 @@
   "20-desarrolladores": "Guia per a desenvolupadors: el model",
   "21-la-logica": "La lògica: el codi que executen els validadors",
   "22-la-web-y-la-api": "La web, la signatura i l’API",
-  "23-ejemplo-y-buenas-practicas": "Un exemple complet, errors freqüents i llista de comprovació"
+  "23-ejemplo-y-buenas-practicas": "Un exemple complet, errors freqüents i llista de comprovació",
+  "24-operar-un-nodo": "Instal·lar i mantenir un node"
 }

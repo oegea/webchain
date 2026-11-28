@@ -65,7 +65,7 @@ Blokeatzeko zerbait dagoela nola jakiten duzun: norbaitek argitaratu duzun konta
 
 ## Nola muntatzen den, laburbilduz
 
-Repositorioko `README.md` fitxategiak urratsez urratseko azalpena dakar. Oro har:
+Repositorioko `README.md` fitxategiak urratsez urratseko azalpena dakar. Gida praktikoa, aginduz agindu, [Nodo bat instalatzea eta mantentzea](24-operar-un-nodo.md) orrian dago. Oro har:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

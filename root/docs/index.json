@@ -318,6 +318,24 @@
             "ru": "Полный пример, частые ошибки и контрольный список",
             "zh": "完整示例、常见错误与检查清单"
           }
+        },
+        {
+          "file": "24-operar-un-nodo",
+          "title": {
+            "es": "Instalar y mantener un nodo",
+            "ca": "Instal·lar i mantenir un node",
+            "de": "Einen Knoten installieren und pflegen",
+            "en": "Installing and maintaining a node",
+            "eu": "Nodo bat instalatzea eta mantentzea",
+            "fr": "Installer et maintenir un nœud",
+            "gl": "Instalar e manter un nodo",
+            "it": "Installare e mantenere un nodo",
+            "ja": "ノードのインストールと維持",
+            "oc": "Installar e mantier un nòde",
+            "pt": "Instalar e manter um nó",
+            "ru": "Установка и поддержка узла",
+            "zh": "安装并维护节点"
+          }
         }
       ]
     }

@@ -65,7 +65,7 @@ How you find out that there is something to block: because someone notifies you 
 
 ## How it is set up, in brief
 
-The repository’s `README.md` file has the step-by-step. In broad terms:
+The repository’s `README.md` file has the step-by-step. The practical guide, command by command, is in [Installing and maintaining a node](24-operar-un-nodo.md). In broad terms:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

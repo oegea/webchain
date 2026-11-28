@@ -15,5 +15,6 @@
   "20-desarrolladores": "Developer guide: the model",
   "21-la-logica": "The logic: the code validators run",
   "22-la-web-y-la-api": "The web, signing and the API",
-  "23-ejemplo-y-buenas-practicas": "A complete example, common mistakes and a checklist"
+  "23-ejemplo-y-buenas-practicas": "A complete example, common mistakes and a checklist",
+  "24-operar-un-nodo": "Installing and maintaining a node"
 }

@@ -238,4 +238,4 @@ Gli errori di invio (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) li vede la pers
 - Contiene un `app.json` con titolo, descrizione e icona.
 - L’hai provata in una rete locale prima di pubblicarla nella rete in funzione.
 
-**Successiva:** [`llms.txt`](../llms.txt), il riassunto compatto in inglese per agenti di IA. E se vuoi tornare all’inizio: [Che cos’è webchain](01-que-es.md).
+**Successiva:** [Installare e mantenere un nodo](24-operar-un-nodo.md)

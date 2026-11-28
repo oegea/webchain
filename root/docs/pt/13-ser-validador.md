@@ -65,7 +65,7 @@ Como ficas a saber que há algo para bloquear: porque alguém te avisa pelo cont
 
 ## Como se monta, em resumo
 
-O ficheiro `README.md` do repositório tem o passo a passo. Em traços gerais:
+O ficheiro `README.md` do repositório tem o passo a passo. O guia prático, comando a comando, está em [Instalar e manter um nó](24-operar-un-nodo.md). Em traços gerais:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

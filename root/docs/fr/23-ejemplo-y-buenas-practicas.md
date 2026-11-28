@@ -238,4 +238,4 @@ Les erreurs d’envoi (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…), la personne 
 - Elle contient un `app.json` avec titre, description et icône.
 - Tu l’as testée sur un réseau local avant de la publier sur le réseau en service.
 
-**Suivant :** [`llms.txt`](../llms.txt), le résumé compact en anglais pour les agents d’IA. Et si tu veux revenir au début : [Qu’est-ce que webchain](01-que-es.md).
+**Suivant :** [Installer et maintenir un nœud](24-operar-un-nodo.md)

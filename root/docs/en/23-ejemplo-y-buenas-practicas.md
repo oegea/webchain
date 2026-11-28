@@ -238,4 +238,4 @@ Sending errors (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) are seen by the pers
 - It comes with an `app.json` with title, description and icon.
 - You have tested it on a local network before publishing it on the running network.
 
-**Next:** [`llms.txt`](../llms.txt), the compact summary in English for AI agents. And if you want to go back to the beginning: [What webchain is](01-que-es.md).
+**Next:** [Installing and maintaining a node](24-operar-un-nodo.md)

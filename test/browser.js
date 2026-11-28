@@ -677,6 +677,11 @@ try {
   const gone = await fetch(BASE + '/' + club + '/');
   log('la app retirada responde ' + gone.status + ' en el nodo y ' + (await fetch(`http://localhost:${PORT + 1}/${club}/`)).status + ' en otro');
   if (gone.status !== 451) throw new Error('la app retirada se sigue sirviendo');
+  // La página de contenido retirado: explica y enlaza a la documentación, sin guiones ni nada de fuera, y sin nada del contenido.
+  const goneHtml = await gone.text();
+  for (const link of ['/#/network/mod', '/#/docs/10-valores', '/#/docs/10b-libertades-y-limites', '/#/docs/16-datos-personales', '/#/legal']) if (!goneHtml.includes(`href="${BASE}${link}"`)) throw new Error('la página de contenido retirado no enlaza a ' + link);
+  if (/<script|<img|<link|<iframe|\son\w+=/i.test(goneHtml) || goneHtml.includes(club) || !/default-src 'none'/.test(gone.headers.get('content-security-policy') ?? '')) throw new Error('la página de contenido retirado lleva guiones, recursos de fuera o datos del contenido, o no declara su política');
+  await p.go(BASE + '/' + club + '/'); await sleep(400); await p.shot('P03b-pagina-retirada');
   await p.go(BASE + '/#/apps'); await sleep(900);
   log('directorio tras la retirada: ' + (await p.ev(`[...document.querySelectorAll('.app b, .appcard b')].map((b) => b.innerText).join(', ')`)));
   await p.go(BASE + '/#/app/' + club); await p.until(`document.querySelector('.tip.warn')`, 'aviso de app retirada'); await p.shot('P04-app-retirada');
@@ -955,7 +960,8 @@ try {
   await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('.wallet')`, 'móvil'); await p.shot('L13-movil');
   log('móvil sin desbordar: ' + await p.ev(`document.documentElement.scrollWidth <= innerWidth`));
 } catch (e) { console.log('✗ ' + e.message); process.exitCode = 1; }
-const real = [...new Set(errors)].filter((e) => !e.includes('example.com')); // el intento de salir a internet es parte de la prueba
+// El intento de salir a internet es parte de la prueba, y abrir la página de un contenido retirado da, a propósito, un 451.
+const real = [...new Set(errors)].filter((e) => !e.includes('example.com') && !/status of 451 /.test(e));
 console.log(real.length ? 'ERRORES DE CONSOLA:\n' + real.join('\n') : 'sin errores de consola');
 if (real.length) process.exitCode = 1;
 console.log(process.exitCode ? '\nHAY FALLOS' : '\nTODO CORRECTO');

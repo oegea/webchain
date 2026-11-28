@@ -65,7 +65,7 @@ Come vieni a sapere che c’è qualcosa da bloccare: perché qualcuno ti avvisa 
 
 ## Come si mette su, in sintesi
 
-Il file `README.md` del repository contiene la procedura passo per passo. A grandi linee:
+Il file `README.md` del repository contiene la procedura passo per passo. La guida pratica, comando per comando, è in [Installare e mantenere un nodo](24-operar-un-nodo.md). A grandi linee:
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

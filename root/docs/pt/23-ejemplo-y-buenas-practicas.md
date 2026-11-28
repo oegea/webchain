@@ -238,4 +238,4 @@ Os erros de envio (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) são vistos pela 
 - Traz um `app.json` com título, descrição e ícone.
 - Testaste-a numa rede local antes de a publicares na rede em funcionamento.
 
-**Seguinte:** [`llms.txt`](../llms.txt), o resumo compacto em inglês para agentes de IA. E se quiseres voltar ao princípio: [O que é a webchain](01-que-es.md).
+**Seguinte:** [Instalar e manter um nó](24-operar-un-nodo.md)

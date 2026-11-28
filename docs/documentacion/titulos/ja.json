@@ -15,5 +15,6 @@
   "20-desarrolladores": "開発者ガイド: モデル",
   "21-la-logica": "ロジック: バリデーターが実行するコード",
   "22-la-web-y-la-api": "ウェブ、署名、API",
-  "23-ejemplo-y-buenas-practicas": "完全な例、よくあるエラー、チェックリスト"
+  "23-ejemplo-y-buenas-practicas": "完全な例、よくあるエラー、チェックリスト",
+  "24-operar-un-nodo": "ノードのインストールと維持"
 }

@@ -15,5 +15,6 @@
   "20-desarrolladores": "开发者指南：模型",
   "21-la-logica": "逻辑：验证者执行的代码",
   "22-la-web-y-la-api": "网页、签名与 API",
-  "23-ejemplo-y-buenas-practicas": "完整示例、常见错误与检查清单"
+  "23-ejemplo-y-buenas-practicas": "完整示例、常见错误与检查清单",
+  "24-operar-un-nodo": "安装并维护节点"
 }

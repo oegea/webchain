@@ -65,7 +65,7 @@
 
 ## 如何搭建，简述
 
-仓库的 `README.md` 文件里有逐步说明。大致如下：
+仓库的 `README.md` 文件里有逐步说明。逐条命令的实用指南在[安装并维护节点](24-operar-un-nodo.md)。大致如下：
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

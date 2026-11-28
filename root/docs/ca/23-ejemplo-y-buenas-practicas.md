@@ -238,4 +238,4 @@ Els errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) els veu la
 - Porta un `app.json` amb títol, descripció i icona.
 - L’has provada en una xarxa local abans de publicar-la a la xarxa en marxa.
 
-**Següent:** [`llms.txt`](../llms.txt), el resum compacte en anglès per a agents d’IA. I si vols tornar al principi: [Què és webchain](01-que-es.md).
+**Següent:** [Instal·lar i mantenir un node](24-operar-un-nodo.md)

@@ -65,7 +65,7 @@ Comment tu apprends qu’il y a quelque chose à bloquer : parce que quelqu’u
 
 ## Comment on le monte, en résumé
 
-Le fichier `README.md` du dépôt contient le pas-à-pas. Dans les grandes lignes :
+Le fichier `README.md` du dépôt contient le pas-à-pas. Le guide pratique, commande par commande, se trouve dans [Installer et maintenir un nœud](24-operar-un-nodo.md). Dans les grandes lignes :
 
 ```sh
 git clone https://github.com/oegea/webchain.git && cd webchain

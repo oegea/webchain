@@ -238,4 +238,4 @@ Die Fehler beim Senden (`bad_tx`, `cannot_pay_fee`, `bad_nonce` …) sieht die P
 - Sie bringt eine `app.json` mit Titel, Beschreibung und Icon mit.
 - Du hast sie in einem lokalen Netz getestet, bevor du sie im laufenden Netz veröffentlichst.
 
-**Weiter:** [`llms.txt`](../llms.txt), die kompakte Zusammenfassung auf Englisch für KI-Agenten. Und wenn du zum Anfang zurückwillst: [Was webchain ist](01-que-es.md).
+**Weiter:** [Einen Knoten installieren und pflegen](24-operar-un-nodo.md)
