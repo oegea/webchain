@@ -379,3 +379,84 @@ console.log('\n▸ Claves cifradas en disco');
   ok('la clave de una wallet se guarda cifrada con contraseña; la dirección queda ligada a ella');
 }
 
+
+console.log('\n▸ El libro en disco: reescribirlo con el proceso muriendo en cada punto, y recortarlo');
+{
+  // `Book.rewrite` (limpiar un borrado, pasar el libro a la forma única al recargar) escribe a un fichero aparte y lo
+  // cambia de una vez. Se mata de verdad al proceso que reescribe (SIGKILL: no hay `finally` que valga) en cada punto:
+  // antes de escribir nada, a mitad, con todo escrito, antes y después de asegurar en disco, y antes y después de
+  // renombrar. En el fichero queda SIEMPRE el libro anterior entero o el nuevo entero, y el siguiente lo lee y termina.
+  const fs = (await import('node:fs')).default; const os = await import('node:os'); const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { Book } = await import('../src/book.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wc-libro-'));
+  const file = path.join(dir, 'blocks.jsonl');
+  const N = 300;
+  const line = (i, mark) => JSON.stringify({ n: i, mark, relleno: `${i}-`.repeat(1000 + (i % 7) * 300), 'ñ': 'año €' });
+  const OLD = Array.from({ length: N }, (_, i) => line(i, 'anterior')).join('\n') + '\n';
+  const NEW = Array.from({ length: N }, (_, i) => line(i, i % 3 ? 'nueva' : 'anterior')).join('\n') + '\n'; // dos de cada tres líneas cambian
+  const worker = path.join(dir, 'reescribe.mjs');
+  fs.writeFileSync(worker, `
+    import fs from 'node:fs';
+    const { Book } = await import(${JSON.stringify(new URL('../src/book.js', import.meta.url).href)});
+    const [file, at] = process.argv.slice(2);
+    const die = () => process.kill(process.pid, 'SIGKILL');
+    const real = { fsync: fs.fsyncSync, rename: fs.renameSync };
+    if (at === 'antes-de-asegurar') fs.fsyncSync = die;
+    if (at === 'tras-asegurar') fs.fsyncSync = (fd) => { real.fsync(fd); die(); };
+    if (at === 'antes-de-renombrar') fs.renameSync = die;
+    if (at === 'tras-renombrar') fs.renameSync = (a, b) => { real.rename(a, b); die(); };
+    const book = new Book(file);
+    book.load(() => {});
+    book.rewrite((i) => { if (at === 'linea-' + i) die(); const rec = JSON.parse(book.get(i)); return i % 3 ? JSON.stringify({ ...rec, mark: 'nueva' }) : undefined; });
+    process.exit(0);
+  `);
+  const run = (at) => spawnSync('node', [worker, file, at], { encoding: 'utf8' });
+  const points = ['linea-0', 'linea-1', `linea-${N >> 1}`, `linea-${N - 1}`, 'antes-de-asegurar', 'tras-asegurar', 'antes-de-renombrar', 'tras-renombrar', 'nunca'];
+  for (const at of points) {
+    fs.writeFileSync(file, OLD);
+    const r = run(at);
+    assert.equal(r.signal, at === 'nunca' ? null : 'SIGKILL', `${at}: ${r.stderr}`);
+    const now = fs.readFileSync(file, 'utf8');
+    assert.equal(now, ['tras-renombrar', 'nunca'].includes(at) ? NEW : OLD, `proceso muerto en «${at}»: el libro no es ni el anterior ni el nuevo, o no es el que toca`);
+    const book = new Book(file); let seen = 0;
+    book.load((text) => { assert.equal(JSON.parse(text).n, seen); seen += 1; });
+    assert.equal(seen, N, `proceso muerto en «${at}»: el libro no se puede recorrer entero`);
+    book.close();
+    // Y el que viene detrás (con el temporal a medias del anterior todavía ahí) termina la reescritura.
+    assert.equal(run('nunca').status, 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), NEW, `tras morir en «${at}», la reescritura siguiente no deja el libro nuevo`);
+    assert.ok(!fs.existsSync(file + '.tmp'), 'queda el temporal después de una reescritura completa');
+  }
+  ok(`el proceso que reescribe el libro muere en ${points.length - 1} puntos (antes, a mitad, al asegurar y al renombrar): queda siempre el anterior entero o el nuevo entero, y el siguiente termina`);
+
+  // Dos procesos reescribiendo a la vez el mismo libro NO es un caso admitido: un directorio es de un solo nodo
+  // (src/control.js) y solo el nodo toca su libro. Aquí se comprueba lo que sí se promete: que varios procesos SEGUIDOS,
+  // cada uno muerto a mitad, no acumulan daño.
+  fs.writeFileSync(file, OLD);
+  for (let i = 0; i < 12; i++) assert.equal(run(`linea-${(i * 37) % N}`).signal, 'SIGKILL');
+  assert.equal(fs.readFileSync(file, 'utf8'), OLD);
+  assert.equal(run('nunca').status, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), NEW);
+  ok('doce procesos seguidos muertos a mitad de reescribir no dejan rastro: el decimotercero termina');
+
+  // `cut(n)`: dejar el libro en sus primeras n líneas (deshacer un tramo a medio incorporar, ADR 0052; reparar una rama).
+  const lines = NEW.trimEnd().split('\n');
+  const book = new Book(file);
+  book.load(() => {});
+  book.cut(N + 5); book.cut(N); book.cut(-1); book.cut(1.5);
+  assert.equal(book.length, N, 'cortar por encima del final, o con un número que no es una posición, no hace nada');
+  book.cut(200);
+  assert.equal(fs.readFileSync(file, 'utf8'), lines.slice(0, 200).join('\n') + '\n');
+  book.append('{"n":"añadida tras cortar"}'); book.flush();
+  assert.deepEqual([book.length, book.get(199), book.get(200)], [201, lines[199], '{"n":"añadida tras cortar"}']);
+  book.dropLast(); book.dropLast();
+  assert.deepEqual([book.length, book.get(198), book.get(199)], [199, lines[198], undefined]);
+  book.cut(0);
+  assert.deepEqual([book.length, fs.readFileSync(file, 'utf8')], [0, '']);
+  book.close();
+  const again = new Book(file); let count = 0; again.load(() => { count += 1; });
+  assert.equal(count, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+  ok('el libro se recorta a sus primeras n líneas, se sigue pudiendo escribir en él y releer');
+}

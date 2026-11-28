@@ -1076,3 +1076,57 @@ otra vez, en el arreglo.
 **Lo que enseña.** Por cuarta vez el hallazgo grave es el arreglo anterior. Y la regla que faltaba en la lista: **un
 lector que exige una forma solo es correcto si hay un único escritor que la garantiza, o si la exige también quien
 autentica.**
+
+### Ronda 23 · la comprobación miraba una descarga y el libro guardaba otra
+
+Ronda de confirmación del ADR 0051. Confirmó lo que tenía que confirmar y encontró algo grave en una pieza que nadie
+había tocado: la que decide si a una copia del libro le falta contenido «con permiso».
+
+- *Qué confirmó.* El fallo de la ronda 22 está cerrado: el mismo bloque con las claves en otro orden, con espacios,
+  con campos de más o con escapes se lee igual que con `JSON.parse`, y una clave repetida se rechaza. Apartar el zip
+  de una operación sigue sin diferencias explotables y sin contaminar prototipos. La forma de los mensajes de consenso
+  conserva todo lo firmado.
+- *Qué halló.* Un servidor **sin stake** que se presenta como nodo y sirve el libro REAL de la red, con sus firmas de
+  2/3, pero con el contenido recortado (el zip de una app, una operación, un recibo, un valor), deja a un nodo honrado
+  que sincroniza de él con una copia sin ese contenido, **sin que exista ninguna orden de borrado**. El nodo queda en
+  la misma altura y con el mismo `results` que la red, no registra ninguna queja, sirve 404 donde la red sirve 200, y
+  al reiniciarse no arranca («la copia del libro de este nodo no es válida»). Basta recortar el zip de UNA app: sin
+  su código, ningún bloque posterior que la llame se puede volver a ejecutar, y todos ellos se pueden recortar.
+  Estaba en la versión publicada.
+- *Por qué se pudo abusar.* Recortar no cambia la huella de un bloque (es lo que permite borrar por orden de los
+  stakers), así que un bloque recortado se acepta si más adelante hay una orden que lo ampare. Para saberlo, el nodo
+  «descargaba todo lo que ofrece ese par y lo comprobaba entero sobre una copia aparte» (`vetFrom`)… **volviendo a
+  pedírselo**. Y guardaba la primera descarga. El servidor respondía recortado a la primera petición y entero a la
+  segunda: se comprobó una copia y se guardó otra. Con una sola cara (siempre recortado) se rechazaba.
+- *Por qué no se vio.* La prueba que lo cubría (`test/e2e.js`) usaba un servidor **coherente**: mentía siempre igual.
+  Eso prueba que la comprobación detecta el recorte, no que lo comprobado sea lo guardado. La ronda 22 dejó ese caso
+  a medias («C3») y aquí y en `PENDIENTES.md` se escribió que estaba cubierto: otra afirmación sin una prueba con ese
+  enunciado. Y los tres patrones ya estaban en `CLAUDE.md` («comprobar y luego actuar», «dar por supuesta una
+  propiedad de un componente ajeno», «guardar antes de autenticar»), pensados para ficheros y para el motor de las
+  apps; nadie los había leído pensando en «la respuesta de un par».
+- *Arreglo de raíz (ADR 0052).* No un tope ni una comparación más: **no hay segunda descarga.** Desde el primer bloque
+  que no se puede volver a ejecutar no se guarda nada en el libro: los bytes que ya se tienen, y los que siguen (cada
+  altura se pide una vez), se comprueban sobre un núcleo aparte y se dejan en un fichero aparte; la comprobación de
+  «cada hueco tiene su orden» se hace sobre ESE fichero y es ESE fichero el que se incorpora, de una vez. Lo anterior
+  se lee del libro propio. De paso desaparece el tope de memoria de `vetFrom` (un número, de la ronda 8) y un límite
+  conocido: un apagón a mitad ya no deja un libro que el propio nodo rechaza (el tramo se anota antes y se deshace al
+  arrancar). Un nodo que ya quedó dañado no se toca: no arranca, y dice el `mv` exacto con que recuperarlo.
+- *Lo que la ronda no llegó a probar, hecho después con nodos reales:* la reescritura del libro al recargar con
+  apagones en cada punto, dos arranques a la vez y un libro de 207 MB; la red mixta con la versión publicada, la
+  intermedia, la actual y un validador malicioso, bajo el ataque de la ronda 21; y el uso normal con apps de 9,5 MB,
+  publicación de versiones, retirada, borrado y uniones posteriores. Sin hallazgos. Cifras en el ADR 0052.
+- *Cómo puede repetirse.*
+  1. Cada vez que el código **vuelva a pedir** algo que ya pidió —otra petición, otra lectura de un fichero que no es
+     solo suyo, otra consulta— y trate la respuesta como «lo mismo». La pregunta: *¿sobre qué bytes exactos he hecho
+     la comprobación, y son esos mismos los que voy a usar?* Señal en el código: dos llamadas a la misma dirección, o
+     una función de comprobar que recibe «de dónde sacarlo» en vez de «el dato».
+  2. Cada vez que una prueba de «rechaza la copia mala» use una fuente que es mala siempre. La fuente hostil más
+     barata es la que es honrada exactamente cuando se la mira: caras por petición, por rango pedido, por conexión,
+     por «primera vez o relectura».
+  3. Cada vez que comprobar algo exija ver «el resto» (aquí, la orden de borrado que viene después): lo que se guarda
+     mientras tanto, o no se guarda, o se guarda donde se pueda deshacer entero.
+  4. Cada vez que un documento diga «cubierto por la prueba X»: abrir X y leer contra qué adversario.
+
+**Lo que enseña.** La ronda puesta para confirmar un arreglo encontró lo grave en lo que el arreglo daba por bueno.
+Y la regla que faltaba en la lista: **lo que se comprueba tiene que ser exactamente lo que se usa; dos lecturas de
+algo ajeno son dos cosas distintas.**

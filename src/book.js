@@ -74,13 +74,24 @@ export class Book {
   }
 
   /** Quita la última línea del fichero (tras haberlo recorrido con load). */
-  dropLast() {
-    if (!this.off.length) return;
+  dropLast() { this.cut(this.off.length - 1); }
+
+  /** Deja el fichero en sus primeras `n` líneas (tras haberlo recorrido con load). Si no tiene más, no hace nada. */
+  cut(n) {
+    if (!Number.isSafeInteger(n) || n < 0 || n >= this.off.length) return;
+    this.close();
+    fs.truncateSync(this.file, this.off[n]);
+    this.size = this.off[n];
+    this.off.length = n;
+    this.len.length = n;
+  }
+
+  /** Asegura en disco lo añadido con `append` (que no lo hace en cada línea). */
+  flush() { if (this.wfd != null) fs.fsyncSync(this.wfd); }
+
+  close() {
     if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
     if (this.wfd != null) { fs.closeSync(this.wfd); this.wfd = null; }
-    fs.truncateSync(this.file, this.off.at(-1));
-    this.size = this.off.pop();
-    this.len.pop();
   }
 
   get(i) {

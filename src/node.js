@@ -165,6 +165,18 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     else { domokIndex.get(host)?.delete(who); if (domokIndex.get(host)?.size === 0) domokIndex.delete(host); }
   }
   let repair = readRepair(dir); // { floor } y, si la hay, una reparación pendiente
+  // Sincronizar un tramo con contenido borrado (ver `takeStretch`): dónde se deja lo descargado mientras se comprueba,
+  // y la marca de que se está incorporando al libro: { keep: bloques que había, upTo: hasta cuál llega el tramo }.
+  const stretchFile = blocksFile + '.tramo';
+  const stretchMark = path.join(dir, 'tramo.json');
+  function readStretch() {
+    let text;
+    try { text = fs.readFileSync(stretchMark, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+    let m = null;
+    try { m = JSON.parse(text); } catch { /* se comprueba abajo */ }
+    if (!m || !Number.isSafeInteger(m.keep) || !Number.isSafeInteger(m.upTo) || m.keep < 0 || m.upTo <= m.keep) throw new Error(`${stretchMark} no es válido (dice hasta dónde llegaba una sincronización que quedó a medias). No se arranca sin saberlo: si el libro de este nodo no arranca tampoco sin ese fichero, sigue las instrucciones que dé entonces.`);
+    return m;
+  }
   const lines = new Book(blocksFile); // bloque + firmas + acta, una línea por altura: en disco, no en memoria
   const blobStore = new BlobStore(path.join(dir, 'blobs')); // los zips de las apps, por su huella
   const index = {
@@ -273,6 +285,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // una app, de sus zips. De cada cosa borrada queda su huella, con la que el bloque sigue pudiendo comprobarse.
   // Solo alcanza a contenido de apps (protectedKey): la contabilidad no se toca nunca.
   let loading = false; // mientras se carga el libro, los borrados se apuntan y se limpian juntos al terminar
+  let stretching = false; // y mientras se incorpora un tramo sincronizado (ver `takeStretch`), lo mismo
   const pendingScrubs = [];
   // batch: [{ targets, upTo }], donde upTo es el número de bloques a los que alcanza esa orden (los anteriores a ella).
   function scrub(batch, announce) {
@@ -362,7 +375,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
     }
     for (const targets of eraseOrders(block, exec)) {
-      if (loading) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
+      if (loading || stretching) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
     }
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
@@ -390,6 +403,22 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       repair = { floor: repair.floor };
       writeRepair(dir, repair);
     }
+    // Un tramo que quedó a medio incorporar (ver `takeStretch`): el proceso murió entre guardar sus primeros bloques y
+    // los últimos. Esos bloques pueden tener huecos cuya orden de borrado venía más adelante, en lo que no llegó a
+    // guardarse; se quitan y se vuelven a pedir a la red. Solo si de verdad quedó a medias: con el tramo entero en el
+    // libro no se toca nada.
+    const half = readStretch();
+    if (half) {
+      const probe = new Book(blocksFile);
+      probe.load(() => {});
+      if (probe.length > half.keep && probe.length < half.upTo) {
+        log(`sincronización: el nodo se apagó mientras incorporaba los bloques ${half.keep + 1} a ${half.upTo} (guardó hasta el ${probe.length}); se descartan los de ese tramo y se vuelven a pedir`);
+        probe.cut(half.keep);
+      }
+      probe.close();
+      fs.rmSync(stretchMark, { force: true });
+    }
+    fs.rmSync(stretchFile, { force: true }); // lo descargado y aún no comprobado no vale nada tras un reinicio
     loading = true;
     let lineNo = 0;
     const reformed = new Map(); // líneas que no estaban en la forma única (un libro escrito por una versión anterior)
@@ -408,7 +437,8 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
-    if (why) throw new Error('la copia del libro de este nodo no es válida: ' + why);
+    // No se arranca con ella y no se borra: es del operador. Se dice exactamente qué hacer.
+    if (why) throw new Error(`la copia del libro de este nodo no es válida: ${why}. A ${blocksFile} le falta contenido que ninguna orden de borrado de la red justifica (se sincronizó de un nodo que la servía recortada, con una versión del programa anterior a la que lo impide, o el fichero se ha tocado). El nodo no arranca con esa copia y no borra nada. Para recuperarlo, con el nodo parado: 1) aparta el fichero, sin borrarlo:  mv "${blocksFile}" "${blocksFile}.apartado"  2) arranca el nodo: volverá a pedir el libro entero a sus pares («peers» en config.json) y lo comprobará bloque a bloque. Hazlo solo si otros nodos de la red tienen el libro; si este fuera el único, restaura una copia de seguridad. Cuando esté al día, puedes borrar el fichero apartado.`);
   }
 
   let stakeCache = { height: -1, view: null };
@@ -508,7 +538,6 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   };
 
   let syncing = false;
-  let vetted = 0; // hasta qué altura se ha comprobado ya, entera, una copia con huecos
   const junk = (why) => Object.assign(new Error(why), { junk: true }); // datos que un nodo honrado no serviría
   const askBlocks = async (peer, from) => blockReader(await fetchBytes(`${peer}/_/p2p/blocks?from=${from}`, { timeout: 15_000, maxBytes: SYNC_REPLY }));
   // Autentica una línea ANTES de interpretar su bloque. De sus bytes ya se han leído la huella que dice tener y sus
@@ -526,44 +555,72 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (!same) throw junk(`bloque ${line.height} sin firmas válidas`);
     return { block, commit: cm };
   }
-  // Descarga lo que ofrece un nodo a partir de una altura y lo comprueba SEGÚN LLEGA sobre un núcleo aparte: cada
-  // bloque tiene que venir firmado por más de 2/3 del stake antes de guardar nada de él. (Antes se descargaba todo
-  // a memoria y se comprobaba después: cualquiera, sin stake, podía presentarse como nodo, ofrecer bloques sin fin
-  // y dejar sin memoria a toda la red.) De lo ya comprobado solo se conservan las líneas con contenido borrado, que
-  // es lo que hace falta para ver si cada hueco tiene su orden.
-  const VET_BYTES = 64 * 1024 * 1024;
-  async function vetFrom(peer, from) {
+  // Un tramo con contenido que falta. Cuando un bloque no se puede volver a ejecutar (le falta contenido borrado, o lo
+  // lee) se aplica desde el acta del otro nodo: es el ÚNICO caso en que se toma de él algo que este nodo no ha
+  // calculado. Un hueco solo es legítimo si más adelante hay una orden de borrado que lo ampare, y eso no se sabe hasta
+  // ver el resto. Así que desde ese bloque NO se guarda nada en el libro: todo lo que ofrece ese nodo se comprueba
+  // SEGÚN LLEGA sobre un núcleo aparte (cada bloque, firmado por más de 2/3 del stake antes de interpretarlo) y se
+  // deja, ya en la forma en que se guardaría, en un fichero aparte. Al acabar se mira si cada hueco tiene su orden
+  // —sobre ESE fichero—, y solo entonces se incorpora al libro ESE fichero, entero.
+  //
+  // Lo que se comprueba es exactamente lo que se guarda (ADR 0052). Antes, la comprobación VOLVÍA A PEDIR los bloques
+  // al mismo nodo y miraba esa segunda descarga, mientras al libro iba la primera: un servidor sin stake que respondía
+  // recortado a una petición y entero a la otra dejaba a este nodo con una copia sin su contenido (ronda 23). Dos
+  // lecturas de algo ajeno son dos cosas distintas. Aquí no hay segunda lectura: cada altura se pide UNA vez, los bytes
+  // recibidos son los que se comprueban, y lo anterior al tramo se lee del libro propio.
+  //
+  // Incorporar el tramo es de una vez también ante un apagón: se anota antes en disco (`tramo.json`) qué bloques se van
+  // a añadir; si el proceso muere a medias, al arrancar se quitan los que llegó a escribir (un hueco sin su orden
+  // dejaría un libro que este nodo rechaza) y se vuelven a pedir. Los borrados que ordene el tramo se aplican al
+  // terminar, no por el camino: así lo que había antes del tramo no cambia hasta que el tramo está entero en disco.
+  async function takeStretch(peer, batch, first) {
+    const base = kernel.height;
+    const k = kernel.fork();
+    fs.rmSync(stretchFile, { force: true });
+    const staged = new Book(stretchFile);
     try {
-      const k = kernel.fork();
-      const kept = [];
-      let bytes = 0, last = from - 1;
-      for (let next = from, more = true; more;) {
-        const lines = await askBlocks(peer, next);
-        more = false;
-        for (let line; (line = lines.next());) {
-          if (line.height !== next) break;
+      for (let reader = batch, line = first; ;) {
+        let got = false;
+        for (; line && line.height === k.height + 1; line = reader.next()) {
+          if (line.prev !== k.lastHash) throw junk(`su bloque ${line.height} no continúa su propio bloque ${line.height - 1}`);
           const { block, commit: cm } = authentic(line, k);
           const exec = k.validate(block, { checkTime: false, fx: line.fx });
           k.commit(block, exec, cm);
-          if (exec.replayed) { // este bloque no se ha podido volver a ejecutar: se ha tomado del acta del otro nodo
-            const fx = line.fx();
-            // De un bloque con huecos se conserva solo lo que hace falta para buscar su orden de borrado (qué falta),
-            // no su contenido: guardar la línea entera hacía imposible sincronizar una red con mucho borrado.
-            const summary = JSON.stringify({
-              block: { height: block.height, txs: block.txs.map((t) => ({ ...(t.erased ? { erased: true } : {}), ...(t.blobHash ? { blobHash: t.blobHash } : {}) })) },
-              fx: { writes: fx.writes.filter(([, v]) => v && typeof v === 'object').map(([key, v]) => [key, { h: v.h }]), receipts: fx.receipts.map((x, j) => (block.txs[j].erased || block.txs[j].blobHash ? { w: x.w, result: { service: x.result?.service } } : {})) },
-            });
-            bytes += summary.length;
-            if (bytes > VET_BYTES) return { why: 'demasiados huecos para comprobarlos de una vez', keep: true };
-            kept.push(summary);
-          }
-          last = next;
-          next += 1;
-          more = true;
+          staged.append(writeLine(block, cm, exec.fx));
+          got = true;
         }
+        if (!got) break;
+        reader = await askBlocks(peer, k.height + 1); // lo que sigue: alturas que aún no se le han pedido
+        line = reader.next();
       }
-      return { why: unjustified(k, (function* all() { yield* lines; yield* kept; })()), last };
-    } catch (e) { return { why: e.message }; }
+      const why = unjustified(k, (function* all() { yield* lines; yield* staged; })());
+      if (why) { peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
+      // Mientras llegaba el resto, el consenso puede haber confirmado un bloque: lo comprobado ya no parte de donde
+      // está este nodo. No se incorpora nada; el latido siguiente vuelve a empezar.
+      if (kernel.height !== base || lines.length !== base) throw new Error('mientras se comprobaba su copia este nodo ha avanzado; se vuelve a intentar');
+      writeAtomic(stretchMark, JSON.stringify({ keep: base, upTo: k.height }));
+      stretching = true;
+      try {
+        // Sin pausas: nada más puede pasar en este nodo entre el primer bloque del tramo y el último.
+        for (const text of staged) {
+          const { block, commit: cm, fx } = JSON.parse(text);
+          commit(block, kernel.validate(block, { checkTime: false, fx }), cm);
+        }
+        lines.flush();
+      } catch (e) {
+        // No debería pasar (son los mismos bloques, ya validados sobre el mismo estado). Si pasa, este proceso tiene en
+        // memoria medio tramo: se detiene, y al arrancar lo deshará con la marca que dejó en disco.
+        log(`NODO DETENIDO: no se pudo incorporar un tramo ya comprobado (${e.message}). Al arrancar de nuevo descartará lo que quedó a medias y volverá a sincronizar.`);
+        process.exit(75);
+      } finally { stretching = false; }
+      fs.rmSync(stretchMark, { force: true });
+      if (pendingScrubs.length) scrub(pendingScrubs.splice(0), true);
+      consensus.reset();
+      log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, con contenido borrado por orden de los stakers, tras comprobar que cada hueco tiene su orden`);
+    } finally {
+      staged.close();
+      fs.rmSync(stretchFile, { force: true });
+    }
   }
   // El otro nodo va por una rama que no continúa el último bloque de este. Si cumple las condiciones de repair.js,
   // se anota la reparación y el nodo se detiene: al arrancar quitará ese bloque y seguirá a la red.
@@ -605,20 +662,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           if (line.height !== kernel.height + 1) { progressed = kernel.height + 1 !== asked; break; }
           if (line.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${line.height} no continúa el último de este nodo`); }
           const { block, commit: cm } = authentic(line, kernel);
-          // Si el bloque no se puede volver a ejecutar (le falta contenido borrado, o lo lee), se aplica desde el acta
-          // del otro nodo (`replayed`). Es el ÚNICO caso en que se toma de él algo que este nodo no ha calculado, y se
-          // sabe con exactitud: lo dice el núcleo, no una mirada a los bytes del acta. Un hueco solo es legítimo si
-          // más adelante hay una orden de borrado que lo ampare, y eso no se sabe hasta ver el resto: antes de
-          // guardar nada así se descarga todo lo que ofrece ese nodo y se comprueba entero sobre una copia aparte; si
-          // queda un hueco sin orden, se descarta y se deja de sincronizar con él. (Sin esto, un nodo malicioso podía
-          // dejar a otro con una copia recortada.)
-          let exec = kernel.validate(block, { checkTime: false, fx: line.fx });
-          if (exec.replayed && vetted < block.height) {
-            const { why, last, keep } = await vetFrom(peer, block.height);
-            if (why) { if (!keep) peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
-            vetted = last;
-            exec = kernel.validate(block, { checkTime: false, fx: line.fx }); // mientras se comprobaba, el consenso puede haber avanzado
-          }
+          const exec = kernel.validate(block, { checkTime: false, fx: line.fx });
+          // No se ha podido volver a ejecutar: desde aquí es un tramo que se comprueba entero antes de guardar nada de
+          // él (`takeStretch`), con estos mismos bytes y lo que siga. Después se continúa pidiendo desde donde quede.
+          if (exec.replayed) { await takeStretch(peer, batch, line); progressed = true; break; }
           commit(block, exec, cm);
           consensus.reset();
           progressed = true;

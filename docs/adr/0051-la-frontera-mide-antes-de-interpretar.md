@@ -1,6 +1,7 @@
 # 0051 · La frontera mide antes de interpretar: ninguna entrada lee datos de forma libre mayores que lo que las reglas permiten, y lo grande se autentica primero
 
-**Estado:** vigente; **pendiente de su ronda de ataque** (toca la entrada del nodo y el consenso: `CLAUDE.md`). No
+**Estado:** vigente. Sus rondas de ataque fueron la 22 (un fallo grave en el propio arreglo: ver «Revisión (ronda 22)»)
+y la 23, que lo confirmó cerrado (ver «Revisión (ronda 23)», al final). No
 cambia el resultado de ningún bloque ni el formato de nada que se envíe: **no necesita versión de protocolo**.
 
 ## Contexto
@@ -373,3 +374,19 @@ arreglo de fondo es que la medida sea regla de validez del bloque (versión de p
   libro a un honrado, al malicioso y al anterior; un nodo anterior nuevo sincroniza desde uno de esta versión; un
   validador parado se pone al día; y el nodo anterior, al actualizarse, reescribe su libro.
 - Los guiones del auditor (`h1_func.mjs`, `h1_orden.mjs`) contra este código, con su copia maliciosa rehecha.
+
+## Revisión (ronda 23): este ADR daba por cubierto un caso que no lo estaba
+
+La ronda 23 confirmó cerrado el fallo de la ronda 22 (el mismo bloque escrito de cualquier manera se lee igual que con
+`JSON.parse`; una clave repetida se rechaza) y no encontró diferencias explotables en `readTxBody` ni en los mensajes
+de consenso. Pero dos frases de este documento afirmaban más de lo que probaban:
+
+- En «Pruebas»: «`test/e2e.js` cubre […] un servidor que ofrece una copia recortada con firmas válidas». Lo cubría
+  contra un servidor que miente **siempre igual**.
+- En la revisión de la ronda 22, punto 4: «Entonces, y antes de guardar nada, se comprueba su copia entera». La copia
+  que se comprobaba se **volvía a pedir** al mismo nodo, y la que se guardaba era la primera: un servidor sin stake de
+  dos caras dejaba al nodo con contenido recortado sin orden de borrado. Era anterior a este ADR (está en la versión
+  publicada), y este cambio no lo tocó.
+
+Lo corrige el [ADR 0052](0052-lo-que-se-comprueba-es-lo-que-se-guarda.md): no hay segunda descarga; lo que se comprueba
+es exactamente lo que se guarda. La parte 5 de `test/frontera.js` lo prueba con servidores de dos caras.

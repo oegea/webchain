@@ -2,13 +2,17 @@
 // reglas permiten a ese dato, y lo grande se autentica antes de interpretarlo.
 //   node test/frontera.js
 //
-// Tres partes:
+// Cinco partes:
 //  1. Las funciones de la frontera (src/wire.js), solas: leen lo mismo que JSON.parse y rechazan sin interpretar.
 //  2. Un nodo real dentro de este proceso: CADA entrada con su peor caso, midiendo cuánto tiempo seguido deja ocupado
 //     el hilo del nodo (que es el del consenso). Son las medidas de la tabla del ADR, con su umbral.
 //  3. Una red real de 3 validadores, con las tasas de fábrica: el ataque de la ronda 21 (peticiones sin firma de
 //     25 MB por HTTP y entre nodos, propuestas inventadas, un servidor que se hace pasar por nodo) no frena la red, y
 //     lo legítimo sigue entrando (apps de casi 10 MB, un bloque con varios zips, un nodo que se une, uno que se reinicia).
+//  4. Un validador minoritario que escribe los bloques a su manera, con un nodo de la versión anterior (ronda 22); y la
+//     reescritura del libro al recargar, con apagones a mitad y dos arranques a la vez.
+//  5. Servidores sin stake de DOS CARAS que sirven el libro real recortado (ronda 23, docs/adr/0052): lo que un nodo
+//     comprueba al sincronizar tiene que ser exactamente lo que guarda.
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +21,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Kernel, blockHash, blockForm, voteBody, txBytes, resultsOf } from '../src/kernel.js';
+import { Kernel, blockHash, blockForm, voteBody, txBytes, resultsOf, redactTx, redactReceipt } from '../src/kernel.js';
 import { messageForm } from '../src/consensus.js';
 import { K, DEFAULT_PARAMS } from '../src/params.js';
 import { newWallet, sign, signTx, sha256, txHash } from '../src/crypto.js';
@@ -32,6 +36,8 @@ const ROOT_ZIP = zipDir(fileURLToPath(new URL('../root', import.meta.url)));
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'webchain-frontera-'));
 const PORT = Number(process.env.FRONT_PORT ?? 9620);
 const U = 1_000_000;
+// Para repetir solo la parte 5 mientras se trabaja en ella: FRONTERA_SOLO=5 node test/frontera.js
+const SOLO = process.env.FRONTERA_SOLO;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const step = (s) => console.log(`\n▸ ${s}`);
 const ok = (s) => console.log(`  ✓ ${s}`);
@@ -57,7 +63,7 @@ const bigZip = (mb, seed = 'x') => zipFiles({ 'index.html': Buffer.from(`<h1>app
 // 1. Las funciones de la frontera
 // ═════════════════════════════════════════════════════════════════════════════
 step('Una operación con su zip: se aparta el zip sin interpretarlo y se lee lo mismo que leería JSON.parse');
-{
+if (!SOLO) {
   const zip = crypto.randomBytes(16 * 1024 * 1024).toString('base64'); // el mayor que admite el ajuste (16 MB)
   const tx = { ...junkTx({ codeHash: 'b'.repeat(64), size: 16 * 1024 * 1024 }), method: 'deploy', blob: zip };
   for (const body of [{ tx }, { t: 'tx', tx }]) assert.deepEqual(readTxBody(Buffer.from(JSON.stringify(body))), body);
@@ -89,7 +95,7 @@ step('Una operación con su zip: se aparta el zip sin interpretarlo y se lee lo 
 }
 
 step('Lo que no cabe en una operación no se interpreta: se rechaza midiendo bytes');
-{
+if (!SOLO) {
   const text24 = Buffer.from(JSON.stringify({ tx: junkTx({ r: 'x'.repeat(24_000_000) }) }));
   const escaped = Buffer.from(`{"tx":{"blob":"${'AB\\/'.repeat(5_000_000)}"}}`);
   const zip = 'A'.repeat(1_000_000);
@@ -124,7 +130,7 @@ step('Lo que no cabe en una operación no se interpreta: se rechaza midiendo byt
 }
 
 step('Medir sin interpretar: dónde acaba un valor, cuántas piezas tiene y cuánto anida');
-{
+if (!SOLO) {
   let seed = 11;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const any = (d) => { const x = rnd(); if (d > 5 || x < 0.3) return [0, -1.5e-7, 'x', '', 'a\\"b', '\\\\', '\\', '"', '}{][', null, false, 'ñ€😀'][Math.floor(rnd() * 12)]; if (x < 0.65) return Array.from({ length: Math.floor(rnd() * 5) }, () => any(d + 1)); return Object.fromEntries(Array.from({ length: Math.floor(rnd() * 5) }, (_, i) => [['a', 'b"', '\\', '{', 'k' + i][i], any(d + 1)])); };
@@ -162,7 +168,7 @@ const SMALL_ZIP = zipFiles({ 'index.html': Buffer.from('<h1>hola</h1>') });
 const MID_ZIP = bigZip(2, 'mediana');
 
 step('El sobre de una propuesta se lee de sus bytes, anclado a los dos extremos, antes de interpretar el bloque');
-{
+if (!SOLO) {
   const k = mkKernel();
   let nonce = 0;
   const txs = [
@@ -199,7 +205,7 @@ step('El sobre de una propuesta se lee de sus bytes, anclado a los dos extremos,
 }
 
 step('Los bloques que sirve otro nodo se recorren de uno en uno: altura, huella y firmas antes de interpretar nada');
-{
+if (!SOLO) {
   const k = mkKernel();
   const lines = [], recs = [];
   let nonce = 0;
@@ -379,7 +385,7 @@ const note = (entry, who, what, limit) => {
 step('Un nodo real, cada una de sus entradas con su peor caso: cuánto tiempo seguido ocupa su hilo');
 let lone; // { kernel, url, dir, wallet, founder }
 const fakes = []; // servidores que se hacen pasar por nodo
-{
+if (!SOLO) {
   const dir = path.join(TMP, 'solo');
   cli(dir, 'init', '--port', String(PORT), '--supply', '1000000000', '--stake', '1000000');
   const genesis = JSON.parse(fs.readFileSync(path.join(dir, 'genesis.json'), 'utf8'));
@@ -515,7 +521,7 @@ const fakes = []; // servidores que se hacen pasar por nodo
 }
 
 step('Lo legítimo sigue entrando por las mismas puertas: una app de 9,5 MB (el máximo de fábrica son 10) enviada como la envía la web');
-{
+if (!SOLO) {
   const zip = bigZip(9.5, 'grande');
   const api = wc.connect(lone.url);
   const out = await measured('legítimo · publicar una app de 9,5 MB', () => api.call(lone.founder, 'root', 'deploy', { codeHash: sha256(zip), size: zip.length }, zip.toString('base64')));
@@ -548,7 +554,7 @@ async function start(n) {
   await until(async () => (await api(n, 'status')).chain, `arranque de ${n.name}`);
   n.address = (await api(n, 'status')).node;
 }
-async function stop(n) { if (!n.proc) return; const gone = new Promise((r) => n.proc.once('exit', r)); n.proc.kill(); await gone; n.proc = null; }
+async function stop(n) { if (!n.proc) return; if (n.proc.exitCode !== null || n.proc.signalCode) { n.proc = null; return; } const gone = new Promise((r) => n.proc.once('exit', r)); n.proc.kill(); await gone; n.proc = null; }
 const converged = (list, what) => until(async () => { const s = await Promise.all(list.map((n) => api(n, 'status'))); return s.every((x) => x.height === s[0].height && x.results === s[0].results && x.height > 0) && s[0]; }, `convergencia: ${what}`, 60_000);
 
 async function network() {
@@ -832,6 +838,7 @@ async function hostile() {
     step('El nodo de la versión anterior se actualiza: su libro, escrito como le llegó, queda en la forma única');
     await stop(O);
     const before = book(O).filter((l) => !inLineForm(JSON.parse(l))).length;
+    const viejo = fs.readFileSync(path.join(O.dir, 'blocks.jsonl'), 'utf8'); // el libro tal como lo dejó la versión anterior
     O.bin = BIN;
     await start(O);
     await send();
@@ -841,11 +848,234 @@ async function hostile() {
     const blocksOf = (n) => book(n).map((l) => JSON.stringify(JSON.parse(l).block));
     assert.deepEqual(blocksOf(O), blocksOf(A).slice(0, book(O).length), 'y sus bloques son, byte a byte, los de un nodo que siempre corrió este programa');
     ok(`${before} bloques guardados a la manera del malicioso, reescritos al arrancar; sus bloques son idénticos, byte a byte, a los de un nodo de este programa`);
+
+    // Esa reescritura toca el disco (`Book.rewrite`): se prueba con procesos de verdad. Se repone el libro anterior y
+    // se mata al nodo (SIGKILL) en distintos momentos del arranque; y se lanzan dos nodos a la vez sobre el directorio.
+    step('Apagones a mitad de esa reescritura, y dos arranques a la vez: el libro queda siempre entero, el anterior o el nuevo');
+    await stop(O);
+    const file = path.join(O.dir, 'blocks.jsonl');
+    const want = viejo.split('\n').filter(Boolean).map((l) => JSON.parse(l).block.hash);
+    const whole = () => {
+      const now = fs.readFileSync(file, 'utf8');
+      if (now === viejo) return 'anterior';
+      const ls = now.slice(0, now.lastIndexOf('\n') + 1).split('\n').filter(Boolean); // un último bloque a medio añadir no cuenta: lo descarta la carga
+      return ls.length >= want.length && ls.every((l, i) => { const rec = JSON.parse(l); return inLineForm(rec) && (i >= want.length || rec.block.hash === want[i]); }) ? 'nuevo' : null;
+    };
+    const bare = () => spawn('node', [BIN, 'start', '--dir', O.dir, '--child'], { stdio: 'ignore' }); // el nodo, sin lanzador: se mata a él
+    const dead = (p) => new Promise((r) => { if (p.exitCode !== null || p.signalCode) r(); else p.once('exit', r); });
+    const left = { anterior: 0, nuevo: 0 };
+    const moments = [100, 250, 400, 550, 700, 850, 1000, 1200, 1500];
+    for (const at of moments) {
+      fs.writeFileSync(file, viejo);
+      const p = bare();
+      await sleep(at);
+      p.kill('SIGKILL');
+      await dead(p);
+      const w = whole();
+      assert.ok(w, `apagón a los ${at} ms del arranque: el libro no es ni el anterior ni el nuevo`);
+      left[w] += 1;
+    }
+    for (let i = 0; i < 3; i++) {
+      fs.writeFileSync(file, viejo);
+      const two = [bare(), bare()];
+      await until(async () => (await api(O, 'status')).chain, 'uno de los dos arranca');
+      await sleep(1500);
+      assert.equal(two.filter((p) => p.exitCode === null && !p.signalCode).length, 1, 'dos arranques a la vez sobre el mismo directorio: tiene que quedar uno');
+      assert.equal(whole(), 'nuevo', 'dos arranques a la vez: el libro no quedó reescrito y entero');
+      for (const p of two) { p.kill(); await dead(p); }
+    }
+    await start(O);
+    await send();
+    s = await converged([...vals, J1], 'tras los apagones y los arranques dobles');
+    for (const [i, l] of book(O).entries()) { const rec = JSON.parse(l); assert.ok(inLineForm(rec) && writeLine(rec.block, rec.commit, rec.fx) === l, `bloque ${i + 1}`); }
+    ok(`${moments.length} apagones durante el arranque (el libro quedó ${left.anterior} veces el anterior y ${left.nuevo} el nuevo, nunca a medias) y 3 arranques dobles (queda un solo nodo y el libro entero); después arranca, reescribe y coincide con la red en el bloque ${s.height}`);
   }
 }
 
+// ═════════════════════════════════════════════════════════════════════════════
+// 5. Un servidor de dos caras: lo que se comprueba tiene que ser exactamente lo que se guarda (ronda 23, ADR 0052)
+// ═════════════════════════════════════════════════════════════════════════════
+// El ataque de la ronda 23. Un servidor SIN STAKE se presenta como nodo y sirve el libro real de la red (con sus
+// firmas de 2/3) con contenido recortado: el zip de una app, una operación, un recibo, un valor. Recortar no cambia
+// la huella de un bloque, y es legítimo cuando lo ampara una orden de borrado; aquí no hay ninguna. Antes, el nodo
+// que sincronizaba, al topar con un bloque que no podía volver a ejecutar, VOLVÍA A PEDIR los bloques al mismo
+// servidor para comprobar su copia entera… y guardaba la primera descarga. Un servidor que responde recortado a una
+// petición y entero a la otra pasaba la comprobación: el nodo quedaba «al día» sin el contenido, y al reiniciarse no
+// arrancaba. La prueba anterior (test/e2e.js) usaba un servidor que miente siempre igual.
+const GUESTBOOK = fileURLToPath(new URL('../examples/guestbook', import.meta.url));
+async function dosCaras() {
+  step('Red de 3 validadores con una app y sus datos; NINGUNA orden de borrado');
+  const A = make('ta', 20), B = make('tb', 21), C = make('tc', 22);
+  cli(A.dir, 'init', '--port', String(A.port), '--supply', '1000000000', '--stake', '1000000');
+  conf(A.dir, (c) => ({ ...c, autoUpdate: false }));
+  await start(A);
+  for (const n of [B, C]) { cli(n.dir, 'join', A.url, '--port', String(n.port)); conf(n.dir, (c) => ({ ...c, autoUpdate: false })); await start(n); }
+  for (const n of [B, C]) cli(A.dir, 'stake', n.address, '1000000');
+  const all = [A, B, C];
+  const s0 = await until(async () => { const s = await Promise.all(all.map((n) => api(n, 'status'))); return s.every((x) => x.height === s[0].height && x.validators.length === 3) && s[0]; }, 'tres validadores', 60_000);
+  const gb = /s[0-9a-f]{24}/.exec(cli(A.dir, 'deploy', GUESTBOOK, '--node', A.url))[0];
+  await converged(all, 'app publicada');
+  const store = (await wc.connect(A.url).get('svc:' + gb, 'root')).stores[0];
+  const alice = newWallet(), bob = newWallet();
+  const SECRETO = 'MENSAJE-DE-ALICE-QUE-NADIE-ORDENO-BORRAR';
+  for (const w of [alice, bob]) cli(A.dir, 'transfer', w.address, '100');
+  await until(async () => (await api(A, 'account/' + bob.address)).balance > 0, 'saldo de quienes firman');
+  const firma = async (w, name, msg) => { const r = await api(A, 'tx', { tx: signTx(s0.chain, { service: gb, method: 'sign', args: { name, msg }, nonce: 1 }, w) }); assert.equal(r.receipt?.ok, true, JSON.stringify(r)); return r; };
+  const rA = await firma(alice, 'Alice', SECRETO);
+  cli(A.dir, 'transfer', alice.address, '1');
+  const rB = await firma(bob, 'Bob', 'otro mensaje, en un bloque posterior');
+  for (let i = 0; i < 3; i++) cli(A.dir, 'transfer', alice.address, '1');
+  const s = await converged(all, 'red lista');
+  const book = (n) => { try { return fs.readFileSync(path.join(n.dir, 'blocks.jsonl'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+  const good = book(A).slice(0, s.height);
+  const hDeploy = good.findIndex((l) => l.includes('"blob":"')) + 1;
+  assert.ok(hDeploy > 0 && rA.height > hDeploy && rB.height > rA.height && good.length === s.height);
+  const entradas = async (n) => (await wc.connect(n.url).list('entry:', store)).map((x) => x.value?.msg);
+  assert.deepEqual([(await fetch(`${A.url}/${gb}/`)).status, (await entradas(A)).includes(SECRETO)], [200, true]);
+  ok(`altura ${s.height}, protocolo ${s.protocol.version}: la app ${gb} se publica en el bloque ${hDeploy}, Alice firma en el ${rA.height} y Bob en el ${rB.height}; los tres nodos sirven la app y el dato`);
+
+  // ── Qué recorta el servidor falso (la huella de cada bloque no cambia; ninguna orden lo justifica) ──
+  const HUECO = /"blobHash"|"erased":true|\{"h":"/;
+  const recorte = (what) => good.map((l, i) => {
+    const rec = JSON.parse(l);
+    let dirty = false;
+    rec.block.txs = rec.block.txs.map((tx, j) => {
+      const r = rec.fx.receipts[j];
+      if (what.zip && tx.blob && tx.method === 'deploy') { dirty = true; const { blob, ...rest } = tx; return { ...rest, blobHash: sha256(blob) }; }
+      if (i + 1 !== rA.height || tx.service !== gb) return tx;
+      if (what.valor) { dirty = true; rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && (r.w ?? []).includes(k) ? [k, { h: sha256(v) }] : [k, v])); }
+      if (what.recibo) { dirty = true; rec.fx.receipts[j] = redactReceipt(r); }
+      if (what.operacion) { dirty = true; return redactTx(tx); }
+      return tx;
+    });
+    return dirty ? JSON.stringify(rec) : l;
+  });
+  const RECORTES = {
+    'todo (zip, operación, recibo y valor)': { zip: 1, operacion: 1, recibo: 1, valor: 1 },
+    'solo el zip de la app': { zip: 1 },
+    'un valor de un almacén (y el zip)': { zip: 1, valor: 1 },
+    'un recibo (y el zip)': { zip: 1, recibo: 1 },
+    'una operación con su recibo y su valor (el zip, entero)': { operacion: 1, recibo: 1, valor: 1 },
+  };
+  const TODO = Object.keys(RECORTES)[0];
+  // ── A qué petición le enseña cada cara. q: { n: nº de petición de bloques de esa víctima, from, enSocket: nº de
+  //    petición de bloques por esa conexión, visto: mayor altura ya servida, primerHueco } → true = recortado ──
+  const CARAS = {
+    'por rango pedido (el guion del auditor: recortado al lote, entero a la comprobación)': (q) => q.from < q.primerHueco,
+    'alterna en cada petición': (q) => q.n % 2 === 1,
+    'solo la primera petición': (q) => q.n === 1,
+    'recortado la primera vez que sirve cada altura, entero al releerla': (q) => q.from > q.visto,
+    // Las peticiones de un nodo llevan todas las mismas cabeceras: lo único que las distingue es la conexión por la que
+    // llegan, y eso no lo elige el servidor (por eso a este caso y al siguiente no se les exige haber servido el hueco).
+    'por conexión (recortado a la primera petición de cada conexión)': (q) => q.enSocket === 1,
+    'entero al lote, recortado a cualquier relectura': (q) => q.from <= q.visto,
+    'una sola cara: siempre recortado (control: ya se rechazaba)': () => true,
+    'ninguna: siempre entero (control: el servidor falso es una fuente válida)': () => false,
+  };
+  const [RANGO, ALTERNA, PRIMERA, RELEE, CONEXION, RELECTURA, UNA, NINGUNA] = Object.keys(CARAS);
+  const casos = [
+    ...[RANGO, ALTERNA, PRIMERA, RELEE, CONEXION, RELECTURA].map((cara) => ({ cara, what: TODO, page: 200 })),
+    { cara: ALTERNA, what: TODO, page: 2 }, // en trozos de dos bloques: el hueco aparece en un lote posterior al primero
+    { cara: RELEE, what: TODO, page: 1 },
+    ...Object.keys(RECORTES).slice(1).map((what) => ({ cara: RANGO, what, page: 200 })),
+    ...Object.keys(RECORTES).slice(1).map((what) => ({ cara: RELEE, what, page: 3 })),
+    { cara: UNA, what: TODO, page: 200 },
+    { cara: NINGUNA, what: TODO, page: 200 },
+  ];
+  const genesis = fs.readFileSync(path.join(A.dir, 'genesis.json'), 'utf8');
+  const sockets = new WeakMap();
+  const liar = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    const [, id, ...rest] = u.pathname.split('/');
+    const c = casos[Number(id)], p = '/' + rest.join('/');
+    req.resume();
+    const send = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(body); };
+    if (!c) { res.writeHead(404); return res.end(); }
+    if (p === '/_/p2p/genesis') return send(genesis);
+    if (p === '/_/p2p/hello') return send(JSON.stringify({ height: good.length, peers: [] }));
+    if (p === '/_/api/status') return send(JSON.stringify({ chain: s.chain, height: good.length }));
+    if (p === '/_/p2p/blocks') {
+      const from = Math.max(1, Number(u.searchParams.get('from')) || 1);
+      const enSocket = (sockets.get(req.socket) ?? 0) + 1;
+      sockets.set(req.socket, enSocket);
+      c.n += 1;
+      const trimmed = CARAS[c.cara]({ n: c.n, from, enSocket, visto: c.visto, primerHueco: c.holes[0] });
+      const out = (trimmed ? c.bad : good).slice(from - 1, from - 1 + c.page);
+      c.visto = Math.max(c.visto, from - 1 + out.length);
+      if (trimmed && out.some((l) => HUECO.test(l))) c.servedHole += 1;
+      c.asks.push(`${from}:${trimmed ? 'recortado' : 'entero'}`);
+      return send(`[${out.join(',')}]`);
+    }
+    return send('{"ok":true}');
+  });
+  await new Promise((r) => liar.listen(NET + 19, r));
+
+  step(`${casos.length} nodos nuevos, cada uno con un servidor falso distinto como único par`);
+  const alive = (n) => n.proc && n.proc.exitCode === null;
+  const launch = (n) => { n.log = ''; n.proc = spawn('node', [n.bin, 'start', '--dir', n.dir], { stdio: ['ignore', 'pipe', 'pipe'] }); n.proc.stdout.on('data', (d) => { n.log += d; }); n.proc.stderr.on('data', (d) => { n.log += d; }); };
+  const up = (n, what) => until(async () => !alive(n) || (await api(n, 'status').catch(() => null))?.chain, what, 60_000);
+  casos.forEach((c, i) => {
+    Object.assign(c, { n: 0, visto: 0, servedHole: 0, asks: [], bad: recorte(RECORTES[c.what]), node: make('tv' + i, 23 + i) });
+    c.holes = c.bad.map((l, j) => (l !== good[j] ? j + 1 : 0)).filter(Boolean);
+    assert.ok(c.holes.length && c.bad.every((l, j) => JSON.parse(l).block.hash === JSON.parse(good[j]).block.hash), 'el recorte no recorta, o cambia la huella de un bloque');
+    cli(c.node.dir, 'join', A.url, '--port', String(c.node.port));
+    conf(c.node.dir, (x) => ({ ...x, autoUpdate: false, peers: [`http://localhost:${NET + 19}/${i}`] }));
+    launch(c.node);
+  });
+  const fallos = [];
+  await Promise.all(casos.map(async (c) => {
+    const G = c.node;
+    await up(G, `arranque de ${G.name}`);
+    // Hasta que el nodo decide: o descarta al servidor, o llega a su altura. Y dos latidos más, por si vuelve a pedir.
+    await until(async () => /fallida/.test(G.log) || (await api(G, 'status')).height >= good.length, `${G.name} decide`, 60_000).catch(() => {});
+    await sleep(7000);
+  }));
+  for (const c of casos) {
+    const G = c.node;
+    const gs = await api(G, 'status');
+    const own = book(G);
+    const holes = own.filter((l) => HUECO.test(l)).length;
+    const differ = own.findIndex((l, i) => l !== good[i]) + 1;
+    const app = (await fetch(`${G.url}/${gb}/`)).status, data = (await entradas(G).catch(() => [])).includes(SECRETO);
+    const upToDate = gs.height === good.length && gs.results === s.results;
+    c.out = `altura ${gs.height} de ${good.length}${upToDate ? ' (se cree al día)' : ''} · bloques con contenido recortado en su libro: ${holes} · app → ${app} · dato de Alice: ${data ? 'sí' : 'no'} · ${/huecos sin orden/.test(G.log) ? 'descartó al servidor' : 'ninguna queja'}`;
+    const bad = [];
+    if (holes) bad.push(`guarda ${holes} bloque(s) con contenido recortado que ninguna orden justifica`);
+    if (differ) bad.push(`su bloque ${differ} no es, byte a byte, el de la red`);
+    if (gs.height >= hDeploy && app !== 200) bad.push(`tiene el bloque que publica la app y responde ${app}`);
+    if (gs.height >= rA.height && !data) bad.push('tiene el bloque en que firmó Alice y no tiene su dato');
+    if (own.length !== gs.height) bad.push(`dice altura ${gs.height} y guarda ${own.length} bloques`);
+    if (c.cara === NINGUNA) { if (!upToDate || app !== 200 || !data) bad.push('no sincronizó de un servidor que sirve el libro entero: la prueba no prueba nada'); }
+    else if (c.cara !== RELECTURA && c.cara !== CONEXION && !c.servedHole) bad.push('el servidor no llegó a servirle nada recortado: la prueba no prueba nada');
+    if (c.cara === UNA && !/huecos sin orden/.test(G.log)) bad.push('no descartó a un servidor que siempre sirve la copia recortada');
+    c.bad1 = bad;
+  }
+
+  step('Se reinicia cada uno, ya con los nodos honrados como pares: arranca, se pone al día y sirve lo mismo que la red');
+  for (const c of casos) { await stop(c.node); conf(c.node.dir, (x) => ({ ...x, peers: all.map((n) => n.url) })); launch(c.node); }
+  await Promise.all(casos.map(async (c) => {
+    const G = c.node;
+    await up(G, `reinicio de ${G.name}`);
+    if (!alive(G)) { c.bad1.push(`al reiniciarlo NO ARRANCA: «${(/Error: (.*)/.exec(G.log)?.[1] ?? G.log.trim().split('\n').at(-1)).slice(0, 160)}»`); return; }
+    const done = await until(async () => { const x = await api(G, 'status'), a = await api(A, 'status'); return x.height === a.height && x.results === a.results; }, `${G.name} se pone al día`, 40_000).catch(() => false);
+    if (!done) { c.bad1.push('reiniciado, no se pone al día con la red'); return; }
+    const app = (await fetch(`${G.url}/${gb}/`)).status, data = (await entradas(G).catch(() => [])).includes(SECRETO);
+    if (app !== 200 || !data) c.bad1.push(`reiniciado y al día, responde ${app} en la app y ${data ? 'tiene' : 'no tiene'} el dato de Alice`);
+    if (book(G).some((l) => HUECO.test(l))) c.bad1.push('reiniciado y al día, guarda bloques con contenido recortado');
+  }));
+  liar.close();
+  for (const [i, c] of casos.entries()) {
+    console.log(`  ${c.bad1.length ? '✗' : '✓'} [${i}] cara: ${c.cara} · recorta: ${c.what} · ${c.page} bloque(s) por respuesta\n      peticiones (desde:cara): ${c.asks.slice(0, 10).join(' ')}${c.asks.length > 10 ? ' …' : ''}\n      ${c.out}${c.bad1.map((b) => `\n      ✗ ${b}`).join('')}`);
+    if (c.bad1.length) fallos.push(i);
+  }
+  for (const c of casos) await stop(c.node);
+  for (const n of all) await stop(n);
+  assert.equal(fallos.length, 0, `${fallos.length} de ${casos.length} nodos guardaron o sirvieron algo distinto de lo que comprobaron (casos ${fallos.join(', ')})`);
+  ok(`${casos.length} servidores falsos (caras por rango pedido, por petición, por relectura y por conexión; recortes de zip, operación, recibo y valor; lotes de 1, 2, 3 y 200 bloques): ningún nodo guarda un byte que no haya comprobado, y todos arrancan después`);
+}
+
 let failed = null;
-try { await network(); await hostile(); } catch (e) { failed = e; }
+try { if (!SOLO) { await network(); await hostile(); } await dosCaras(); } catch (e) { failed = e; }
 for (const n of nodes) await stop(n).catch(() => {});
 if (failed) {
   console.error('\n✗', failed.stack ?? failed);

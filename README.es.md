@@ -62,8 +62,10 @@ webchain vote 7 yes
 ```
 
 Detalle en [docs/adr/0024](docs/adr/0024-retirada-de-contenido.md); el marco legal, en la página **Legal** de la
-web y en [docs/adr/0025](docs/adr/0025-marco-legal.md); la revisión de seguridad, en
-[docs/adr/0026](docs/adr/0026-endurecimiento.md).
+web y en [docs/adr/0025](docs/adr/0025-marco-legal.md); la primera revisión de seguridad, en
+[docs/adr/0026](docs/adr/0026-endurecimiento.md). Después ha habido 23 rondas de ataque independiente (19 con algún
+fallo grave, 4 limpias): qué falló en cada una está en [docs/seguridad-lecciones.md](docs/seguridad-lecciones.md) y,
+resumido por familias, en [SECURITY.md](SECURITY.md).
 
 ### Economía
 

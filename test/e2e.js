@@ -706,6 +706,46 @@ async function main() {
   s = await converged([...todos, F], 'copia restaurada');
   ok('una copia a la que le falta un dato sin orden, le falta un saldo o tiene un saldo cambiado, no arranca');
 
+  // Sincronizar un tramo con contenido borrado es todo o nada (ADR 0052). F se unió después del borrado: los bloques
+  // con huecos y su orden le llegaron juntos, se comprobaron aparte y se incorporaron de una vez.
+  assert.match(F.log, /incorporados los bloques \d+ a \d+, con contenido borrado/, 'el nodo nuevo no pasó por la comprobación del tramo');
+  await stop(F);
+  const enteras = intacto.split('\n').filter(Boolean);
+  const primerHueco = enteras.findIndex((l) => /"erased":true|"blobHash"|\{"h":"/.test(l));
+  assert.ok(primerHueco > 0 && primerHueco < enteras.length - 1);
+  const aMedias = enteras.slice(0, primerHueco + 1).join('\n') + '\n'; // el bloque con el hueco, sin la orden que lo ampara
+  // 1) Un apagón justo ahí, a mitad de incorporar el tramo: al arrancar deshace lo que quedó a medias y lo vuelve a pedir.
+  fs.writeFileSync(path.join(F.dir, 'blocks.jsonl'), aMedias);
+  fs.writeFileSync(path.join(F.dir, 'tramo.json'), JSON.stringify({ keep: primerHueco, upTo: enteras.length }));
+  F.log = '';
+  await start(F);
+  s = await converged([...todos, F], 'tras un apagón a mitad de incorporar un tramo');
+  assert.match(F.log, /se apagó mientras incorporaba los bloques/);
+  assert.ok(!fs.existsSync(path.join(F.dir, 'tramo.json')) && !fs.existsSync(path.join(F.dir, 'blocks.jsonl.tramo')));
+  assert.deepEqual((await wc.connect(F.url).list('entry:', store)).map((x) => x.key), [kept.key]);
+  await stop(F);
+  // 2) Un nodo que quedó con una copia recortada sin orden (la sincronizó de un servidor de dos caras con una versión
+  //    anterior, o murió a medias sin la marca): no arranca, no borra nada, y dice exactamente qué hacer. Se hace.
+  for (const [what, text] of [['un tramo a medias sin su marca', aMedias], ['una copia recortada sin orden', hole]]) {
+    const said = boot(text);
+    assert.match(said, /no es válida/, what);
+    const mv = /mv "([^"]+)" "([^"]+)"/.exec(said);
+    assert.ok(mv && mv[1] === path.join(F.dir, 'blocks.jsonl'), `el nodo no dice qué hacer con ${what}: ${said.slice(-400)}`);
+    assert.equal(fs.readFileSync(mv[1], 'utf8'), text, 'el nodo ha tocado una copia que no era válida');
+    fs.rmSync(mv[2], { force: true });
+    fs.renameSync(mv[1], mv[2]);
+    await start(F);
+    s = await converged([...todos, F], `recuperación de ${what}`);
+    assert.equal(fs.readFileSync(mv[2], 'utf8'), text, 'lo apartado sigue ahí: no se borra nada del operador');
+    assert.deepEqual((await wc.connect(F.url).list('entry:', store)).map((x) => x.key), [kept.key], 'recuperado, tiene el dato que la copia recortada no tenía');
+    assert.ok(!book(F).includes(SECRET));
+    await stop(F);
+  }
+  fs.writeFileSync(path.join(F.dir, 'blocks.jsonl'), intacto);
+  await start(F);
+  s = await converged([...todos, F], 'copia restaurada');
+  ok('un apagón a mitad de incorporar un tramo se deshace solo al arrancar; una copia recortada sin orden no arranca, no se borra, y siguiendo lo que dice el nodo (apartar el fichero) vuelve a sincronizar entera');
+
   // Un nodo malicioso ofrece esa misma copia recortada a uno nuevo. Los bloques llevan firmas válidas y sus huellas
   // cuadran, pero falta un dato que nadie ordenó borrar: el nodo nuevo lo detecta ANTES de guardar nada.
   const badLines = hole.split('\n').filter(Boolean);

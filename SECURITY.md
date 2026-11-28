@@ -1,7 +1,7 @@
 # Seguridad
 
 Para quien quiere buscar fallos en este proyecto (una persona o un agente) y para el autor al planificar rondas de
-ataque. Resume dónde han aparecido los fallos y por qué, a partir de las 22 rondas anotadas en
+ataque. Resume dónde han aparecido los fallos y por qué, a partir de las 23 rondas anotadas en
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md). No sustituye a ese documento ni a
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md) (el método), [`PENDIENTES.md`](PENDIENTES.md) (lo conocido y
 no hecho) y [`docs/adr/`](docs/adr/) (las decisiones): los ordena para quien llega de fuera.
@@ -50,7 +50,7 @@ que ocupa.** No es «cero hallazgos».
 | **Usuario con tokens** | Pagar operaciones, publicar apps, llenar listas propias, votar si tiene stake. | Crear tokens, tocar lo de otro, bloquear operaciones ajenas, dejar en el libro mucho más de lo que paga (ADR 0050). |
 | **App maliciosa** | Ejecutar lógica hostil en el sandbox (resultado, error, detalle, cómputo, memoria, preguntas a la máquina); servir una web hostil junto a la de la red. | Parar nodos, hacerlos divergir, salir de su almacén, leer las claves del usuario o firmar sin su gesto (ADR 0009, 0044). |
 | **Validador minoritario** | Proponer bloques válidos escritos como quiera, elegir su hora dentro del margen, callar, firmar dos veces. | Dejar el libro irrecargable o sin sincronizar (ronda 22), quedarse el turno, librarse de la penalización. |
-| **Par que se hace pasar por nodo** | Presentarse como nodo sin firma alguna y servir «bloques», saludos y respuestas inventadas. | Que un nodo real guarde, reenvíe o interprete algo antes de exigir firmas de 2/3 (rondas 8 y 21). |
+| **Par que se hace pasar por nodo** | Presentarse como nodo sin firma alguna y servir «bloques», saludos y respuestas inventadas. | Que un nodo real guarde, reenvíe o interprete algo antes de exigir firmas de 2/3 (rondas 8 y 21), ni que guarde una copia distinta de la que comprobó (ronda 23). |
 | **Nodo de entrada deshonesto** | Servir la web que quiera a quien entra por él. | Falsificar lo que enseña la pantalla de un Ledger. **El resto es un riesgo asumido** (abajo). |
 | **Quien controla la wallet publicadora** | Publicar versiones del software que los nodos instalan solos. | **Nada: ejecuta código en esos nodos. Riesgo asumido** (ADR 0047). |
 | **Usuario local en la máquina del nodo**, sin acceso a su directorio | Ocupar puertos, hablar al canal de control. | Parar el nodo, suplantarlo o aprender su secreto (rondas 15–17). |
@@ -77,7 +77,7 @@ que ocupa.** No es «cero hallazgos».
 
 ## 3. Dónde han aparecido los fallos
 
-De las 22 rondas, 18 encontraron algo grave y 4 salieron limpias (11, 14, 18 y 20; la 20 sin levantar nodos). Antes
+De las 23 rondas, 19 encontraron algo grave y 4 salieron limpias (11, 14, 18 y 20; la 20 sin levantar nodos). Antes
 del registro numerado hubo otra tanda (ADR 0038 a 0042), resumida al principio de las lecciones: aquí son las
 «previas». Un mismo hallazgo suele pertenecer a varias familias; se cuenta en todas las que lo explican.
 
@@ -89,12 +89,12 @@ del registro numerado hubo otra tanda (ADR 0038 a 0042), resumida al principio d
 | D. Procesar antes de autenticar; medir peticiones en vez de trabajo | 4, 8, 12, 21 | `src/node.js`, `src/wire.js`, `src/consensus.js` |
 | E. Operaciones gratuitas o baratas | 10, 12, 13, 19 (y la medida que originó la 21) | `src/kernel.js`, `src/node.js`, `root/logic/` |
 | F. El cómputo como arma: «la operación se queda sin presupuesto» | previas, 1, 3, 6, 7 (medio en 4) | `root/logic/`, `src/vm*.js`, `src/params.js` |
-| G. Dar por supuesta una propiedad de un componente ajeno; lo que depende de la máquina | 4, 8, 9, 12 | `src/vm*.js`, `src/crypto.js`, `src/consensus.js` |
-| H. Actuar sobre un fichero o dato ajeno; comprobar y luego actuar; concurrencia en disco | 15, 16, 17 | `src/control.js`, `src/files.js`, `src/keystore.js`, `bin/webchain.js`, instalación del Ledger |
+| G. Dar por supuesta una propiedad de un componente ajeno; lo que depende de la máquina | 4, 8, 9, 12, 23 | `src/vm*.js`, `src/crypto.js`, `src/consensus.js`, `src/node.js` |
+| H. Actuar sobre un fichero o dato ajeno; comprobar y luego actuar (comprobar una lectura y usar otra); concurrencia en disco | 15, 16, 17, 23 | `src/control.js`, `src/files.js`, `src/keystore.js`, `bin/webchain.js`, instalación del Ledger, `src/node.js` (sincronización) |
 | I. Listas de cosas de varias personas dentro de un registro | previas (dos veces), 1, 3 | `root/logic/` |
 | J. Fiarse de un dato que elige el adversario; imponer algo a un tercero | previas | consenso, reglas, zips, rutas del nodo |
 | K. Arreglos que eran un número | previas, 1→3, antes de la 6, 8→9 | transversal |
-| L. Afirmaciones en documentos sin prueba | 7, 9, 15, 16, 17, 19, 21, 22 | ADR, comentarios, textos de interfaz |
+| L. Afirmaciones en documentos sin prueba | 7, 9, 15, 16, 17, 19, 21, 22, 23 | ADR, comentarios, textos de interfaz |
 | M. Arreglos que introducen el siguiente fallo | previas, 3, 5, 6, 7, 8, 9, 10, 13, 16, 17, 22 | transversal |
 
 ### A. Manga ancha con un dato firmado, encadenado o externo
@@ -208,6 +208,8 @@ que queda:** `HARDEN`, `ROOT_GAS_V3` y los topes de tiempo y memoria son mitigac
   Cierre: en el hilo de las apps la máquina responde siempre lo mismo; la ronda 10 inventarió sus 19 preguntas.
 - **Ronda 12 (grave, sin atacante):** la hora del bloque formaba parte de su validez y depende del reloj de quien
   mira: un corte de más de dos minutos paraba la red. Cierre: la puntualidad se juzga una vez (ADR 0045).
+- **Ronda 23 (grave):** el componente ajeno era un par. La comprobación de una copia con huecos daba por hecho que
+  el par responde lo mismo a dos peticiones seguidas (familia H).
 
 ### H. Fichero o dato ajeno; comprobar y luego actuar; concurrencia en disco
 
@@ -220,8 +222,17 @@ que queda:** `HARDEN`, `ROOT_GAS_V3` y los topes de tiempo y memoria son mitigac
 - **Ronda 17 (grave, del arreglo anterior):** el ganador retiraba los números menores, justo lo que garantizaba que
   un número no se reutilizase; un arranque rezagado entraba con un nodo vivo.
 
+- **Ronda 23 (grave, anterior a todo lo demás: estaba en la versión publicada).** El mismo patrón fuera del disco:
+  el «nombre compartido» era la respuesta de un par. Al sincronizar un bloque que no se puede volver a ejecutar, el
+  nodo **volvía a pedir** los bloques al mismo par para comprobar su copia entera, y guardaba la primera descarga. Un
+  servidor **sin stake** que sirve el libro real recortado a una petición y entero a la otra dejaba al nodo «al día»
+  sin zips ni datos que ninguna orden de borrado justificaba, y sin poder arrancar después. Cierre: no hay segunda
+  descarga; se comprueba y se incorpora, de una vez, el mismo fichero (ADR 0052).
+
 **Por qué volvió.** Las pruebas de la 15 eran secuenciales; las de la 16 lanzaban procesos *a la vez* y el fallo
-de la 17 necesitaba *momentos distintos*. Todo en código «de operador», añadido tras cerrar la primera versión.
+de la 17 necesitaba *momentos distintos*. Todo en código «de operador», añadido tras cerrar la primera versión. La
+de la 23 llevaba ahí desde que existe el borrado: su prueba usaba un servidor que miente **siempre igual**, y el
+patrón se había leído pensando en ficheros, no en lo que responde un par.
 
 ### I, J y K. Listas de varios, datos que elige el adversario y arreglos-número
 
@@ -239,16 +250,18 @@ de la 17 necesitaba *momentos distintos*. Todo en código «de operador», añad
 
 ### L. Afirmaciones en documentos sin prueba
 
-Ocho rondas: el ADR 0044 decía que la red ya no se podía parar (7); que el código de error estaba medido (9); dos
+Nueve rondas: el ADR 0044 decía que la red ya no se podía parar (7); que el código de error estaba medido (9); dos
 textos de interfaz y `PROTOCOL.md` afirmaban protecciones que no existían (15); «un fallo a mitad deja el fichero
 entero», falso con dos escritores (16); «un número no se reutiliza» y «una propuesta no tiene efecto hasta que se
 vota», esta en tres ficheros (17); «la forma es exacta» en el ADR 0049 (19); 4,6 MB por token medido con letras de
-tres bytes cuando son 8,2 (21); «el lector lee lo que escribe cualquier nodo» en el ADR 0051 (22). En las rondas 17
-y 22 la afirmación sin prueba fue la raíz del fallo grave.
+tres bytes cuando son 8,2 (21); «el lector lee lo que escribe cualquier nodo» en el ADR 0051 (22); «la copia recortada está cubierta por
+`test/e2e.js`» en las lecciones, en `PENDIENTES.md` y en el ADR 0051, cuando solo lo estaba contra un servidor que
+miente siempre igual (23). En las rondas 17 y 22 la afirmación sin prueba fue la raíz del fallo grave; en la 23, lo
+que impidió verlo.
 
 ### M. Arreglos que introducen el siguiente fallo
 
-Es el patrón más repetido. Recuento sobre el registro: en **11 de las 18 rondas con hallazgo grave** (3, 5, 6, 7,
+Es el patrón más repetido. Recuento sobre el registro: en **11 de las 19 rondas con hallazgo grave** (3, 5, 6, 7,
 8, 9, 10, 13, 16, 17 y 22) al menos uno salió del arreglo o del rediseño anterior, además de los cinco casos de las
 previas. Ejemplos: el rediseño del stake introdujo F0 (3); medir «argumentos y resultado» dejó el detalle del error
 (5); el hilo vigilante abrió una divergencia (8); el tope de memoria dejó fuera a nodos nuevos (9); la denuncia
@@ -259,9 +272,9 @@ diseño: un registro por aportación, una única puerta, un único entorno.
 
 ### Recuento
 
-Por número de rondas con hallazgo grave: **M** (11, más las previas), **C** (8), **L** (8), **A** (5), **F** (4,
-más las previas), **D** (4), **E** (4, más la medida de la 21), **G** (4), **B** (3), **H** (3, seguidas), **I** (2,
-más dos veces en las previas). Dos graves no tuvieron atacante (los cortes de red de las rondas 10 y 12) y otros
+Por número de rondas con hallazgo grave: **M** (11, más las previas), **L** (9), **C** (8), **A** (5), **G** (5),
+**F** (4, más las previas), **D** (4), **E** (4, más la medida de la 21), **H** (4), **B** (3), **I** (2, más dos
+veces en las previas). Dos graves no tuvieron atacante (los cortes de red de las rondas 10 y 12) y otros
 dos no lo necesitaban (F0 en la 3, la zona horaria en la 9).
 
 Lo que **no** ha fallado en ninguna ronda: los invariantes contables bajo fuzz (rondas 3, 4, 10, 13, 14, 19, 21),
@@ -274,14 +287,14 @@ La atribución a ficheros sigue el mapa de `CLAUDE.md`; las lecciones no siempre
 
 | Pieza | Qué hace | Fallos graves (rondas) | Qué mirar primero |
 | --- | --- | --- | --- |
-| `src/node.js`, `src/wire.js` | HTTP, red entre nodos, sincronización, cola; la frontera que mide antes de interpretar | 4, 6, 8, 9, 10, 12, 21, 22 | La tabla de entradas del ADR 0051 y los lectores por bytes que quedan; cuánto trabaja el nodo antes de saber quién envía; cupos por origen; sincronizar con contenido borrado; red mixta |
+| `src/node.js`, `src/wire.js` | HTTP, red entre nodos, sincronización, cola; la frontera que mide antes de interpretar | 4, 6, 8, 9, 10, 12, 21, 22, 23 | La tabla de «descargar → comprobar → usar» del ADR 0052 y la sincronización de un tramo con contenido borrado (`takeStretch`, `tramo.json`); la tabla de entradas del ADR 0051 y los lectores por bytes que quedan; cuánto trabaja el nodo antes de saber quién envía; cupos por origen; red mixta |
 | `src/vm.js`, `src/vmhost.js`, `src/vmworker.js` | Sandbox de la lógica y su hilo | 5, 6, 7, 8 (tres), 9 (dos) | La única salida del sandbox (éxito **y** error); qué pregunta el motor a la máquina; funciones nativas caras; `HARDEN` |
 | `src/kernel.js`, `src/crypto.js`, `src/params.js` | Estado, ejecución de bloques, versiones; firma, huellas, forma canónica, JSON externo | 4, 6, 10, 12, 13, 19 | Datos con más de una escritura; lo gratuito; el bloque exacto del cambio de versión; `verifyCommit` permisivo por defecto (aviso de la ronda 20) |
 | `root/logic/*.js` | Reglas de la red (stake, gobierno, nombres) | previas, 1 (tres), 2, 3 | Bucles sobre listas ajenas, `db.set` en un bucle, registros que se reescriben enteros; `test/gas.js` con estado vivo; argumentos desconocidos (se ignoran) |
 | `src/control.js`, `src/files.js`, `src/keystore.js`, `bin/webchain.js` | Operar el nodo: bloqueo, canal de control, claves | 15 (dos), 16 (dos), 17 | Varios procesos en momentos distintos; `votes.log` reescrito al arrancar; `config.json` con dos escritores |
 | `src/consensus.js` | Consenso estilo Tendermint | previas (turno de proponer, dos veces), 12 (hora del bloque), 21 (propuestas interpretadas antes de autenticar) | Propuestas para rondas futuras; el sobre de una propuesta; apagón simultáneo |
 | `ledger/`, `root/ledger*.js`, `root/secp256k1.js` | App del aparato, protocolo, instalador | 15 (instalación), 17 (texto con pérdida); medios en 15 y 16 | Diferencias entre lo firmado y lo mostrado; métodos nuevos sin vista (`test/ledger-tabla.js`) |
-| `src/book.js`, `src/blobs.js` | Libro y zips en disco | previas (suplantación de apps al pasar los zips a disco; reinicio a medias que recortaba el libro) | Caída a mitad de sincronizar con contenido borrado; abrir zips sin medidor de tiempo |
+| `src/book.js`, `src/blobs.js` | Libro y zips en disco | previas (suplantación de apps al pasar los zips a disco; reinicio a medias que recortaba el libro) | Deshacer un tramo a medio incorporar (`cut`); la reescritura al recargar con el disco lleno o un libro de gigas (probada con 207 MB y apagones: sin hallazgos); abrir zips sin medidor de tiempo |
 | `src/update.js`, `src/launcher.js`, `src/release.js`, `src/version.js` | Actualización automática | ninguno (17 por lectura; 18 con procesos reales) | La vuelta atrás; `stop` frente al lanzador; es «la pieza más sensible del proyecto» (`PENDIENTES.md`) |
 | `root/*.js`, `root/md.js` | Web del root, documentación | ninguno en las rondas que la atacaron (11, 13, 18 y 20) | El puente con las apps; la ventana de firma; el título sin escapar de `root/md.js` |
 
@@ -290,6 +303,8 @@ La atribución a ficheros sigue el mapa de `CLAUDE.md`; las lecciones no siempre
 - **Todo, en más de una máquina:** máquinas de distinto tipo y sistema ejecutando el mismo libro; el atacante en
   otra máquina (aquí el ancho de banda no cuesta y el origen se comparte); más de tres validadores bajo ataque.
 - **Consenso:** particiones 2+2, mensajes duplicados o reordenados.
+- **Sincronización:** el servidor de dos caras en otra máquina o con latencia; varios servidores falsos combinados con
+  pares honrados; un tramo de gigas; el disco lleno a mitad de un tramo o de la reescritura del libro.
 - **Pasos de versión con nodos reales:** el de la 2 a la 3 con carga aguantó (ronda 12); el de la 3 a la 4 y el de
   la 4 a la 5 solo están probados en el núcleo.
 - **La ronda 20 no levantó nodos**; la página de contenido retirado no se ha atacado por HTTP.
@@ -303,7 +318,9 @@ La atribución a ficheros sigue el mapa de `CLAUDE.md`; las lecciones no siempre
 ## 5. Consejos para buscar fallos nuevos
 
 **Empieza por el último arreglo.** Es el primer criterio de `COMO_PROBAR_SEGURIDAD.md` y lo confirma la familia M.
-Hoy lo último es la revisión de la ronda 22 del ADR 0051 (la forma única y los lectores por bytes).
+Hoy lo último es el ADR 0052 (sincronizar un tramo con contenido borrado: el fichero aparte, la marca `tramo.json`
+y lo que hace el arranque con ella), y antes la revisión de la ronda 22 del ADR 0051 (la forma única y los lectores
+por bytes).
 
 **Preguntas que han encontrado fallos de verdad:**
 
@@ -325,6 +342,8 @@ Hoy lo último es la revisión de la ronda 22 del ADR 0051 (la forma única y lo
 - **¿Y tras un reinicio a mitad?** Un nodo muerto entre dos escrituras; un proceso fresco frente a uno «caliente» (4).
 - **¿Y en el caso más aburrido, sin atacante?** Un corte de red de dos minutos, un usuario sin saldo (10, 12).
 - **¿Qué pasa si otro hace lo mismo entre mi comprobación y mi acción? ¿Y si el fichero miente?** (15, 16).
+- **¿Sobre qué bytes exactos se hace esta comprobación, y son esos mismos los que se usan después?** Busca dos
+  peticiones a la misma dirección, o una función de comprobar que recibe «de dónde sacarlo» y no «el dato» (23).
 - **¿Hay una frase en un ADR o un comentario («siempre», «nunca», «está acotado») sin prueba con ese enunciado?**
 
 **Técnicas que han funcionado:**
@@ -333,7 +352,8 @@ Hoy lo último es la revisión de la ronda 22 del ADR 0051 (la forma única y lo
   canónica (200.000 valores, ronda 5); un lector por bytes frente a `JSON.parse` (ronda 22); aparato frente a web.
 - **Fuzz contable con invariantes exactos** y valores mal tipados, con un segundo núcleo validando; fuzz de plazos.
 - **Validador minoritario con una copia modificada del código**, que escribe bloques válidos de otra manera (22).
-- **Red mixta** con un nodo del commit anterior; **servidores que se hacen pasar por nodo**; reenviadores para
+- **Red mixta** con un nodo del commit anterior; **servidores que se hacen pasar por nodo**, y que responden distinto
+  a cada petición (por rango pedido, por turno, por conexión, primera vez o relectura: ronda 23); reenviadores para
   cortar la red; varios procesos sobre el mismo directorio, a la vez y en momentos distintos (rondas 16 y 17).
 - **Medir en vez de leer** (hilo ocupado, bytes de libro por token) e **inventarios completos** (rondas 6, 10, 21).
 - **Ejecutar el guion del atacante contra el arreglo**, mirando los datos y no la frase que imprime.
@@ -341,6 +361,8 @@ Hoy lo último es la revisión de la ronda 22 del ADR 0051 (la forma única y lo
 **Errores de método que hicieron que una ronda no viera algo:**
 
 - **Probar un lector contra su propio escritor** (ronda 22).
+- **Probar que se rechaza una copia mala con una fuente que miente siempre igual** (ronda 23): prueba que la
+  comprobación detecta, no que lo comprobado sea lo que se guarda.
 - **Medir con letras de tres bytes y afirmar el peor caso** (ronda 21); o megas de texto como «petición grande».
 - **Rondas que no levantaron nodos**, o hechas por lectura (17 en la actualización automática; 20 entera).
 - **Zonas sin probar por tiempo:** la carga hostil por HTTP y los cortes en disco pasaron cuatro rondas sin
@@ -369,11 +391,11 @@ documentación, reparación, actualización automática, frontera y red real de 
 | A. Forma exacta y tipos | `root.js` (tipos equivocados; adjunto canónico; firma, ronda 19), `unit.js` (forma de la firma), `ledger-tabla.js` (ronda 17) |
 | B. Dos caminos | `root.js` (mismo resultado al proponer, votar y aplicar; fuzz proponer = votar = recargar; un libro por las cinco versiones), `frontera.js` (lector frente a `JSON.parse`; forma única) |
 | C. Frontera de datos | `unit.js` («Datos anidados sin medida»), `root.js` (campo desconocido, operación «borrada», resultado, detalle y código de error, adjuntos) |
-| D. Antes de autenticar | `frontera.js` (cada entrada con su peor caso; el ataque de la ronda 21 en red real), `e2e.js` (copia recortada o con huecos) |
+| D. Antes de autenticar | `frontera.js` (cada entrada con su peor caso; el ataque de la ronda 21 en red real), `e2e.js` (copia recortada o con huecos, de un servidor coherente) |
 | E. Gratis o barato | `root.js` (cuánto libro compra un token; denuncia sin saldo; peticiones), `e2e.js` (relleno de 30 KB; 200 wallets pidiendo a la vez) |
 | F. Cómputo | `gas.js` (listas al máximo, estado vivo), `root.js` (operaciones lentas, memoria) |
 | G. Componente ajeno | `root.js` (reloj y zona horaria; motor nuevo por operación), `unit.js` (el root no usa reloj, zona, idioma ni azar) |
-| H. Operador y concurrencia | `operador.js` (rondas 15, 16 y 17, con varios procesos) |
+| H. Operador, concurrencia, y comprobar lo mismo que se usa | `operador.js` (rondas 15, 16 y 17, con varios procesos), `frontera.js` parte 5 (18 servidores de dos caras, ronda 23) y parte 4 (apagones y arranques dobles durante la reescritura del libro), `unit.js` (el proceso que reescribe el libro, muerto en cada punto), `e2e.js` (apagón a mitad de incorporar un tramo; recuperar una copia recortada) |
 | Ledger | `ledger-tabla.js`, `ledger-instalador.js`, `ledger-web.js` (lo lanza `browser.js`); fuera de las baterías, con Docker: `ledger-emulador.mjs`, `ledger-oficial.mjs` |
 | Actualización, reparación, Markdown, web | `actualizacion.js`, `repair.js`, `docs.js`, `browser.js` |
 
@@ -389,6 +411,9 @@ Todo está en [`PENDIENTES.md`](PENDIENTES.md), con su arreglo de fondo. Lo más
   zips de un bloque no pasa por ningún medidor.
 - **Apagón simultáneo de todos los validadores:** al reiniciar olvidan su compromiso y pueden quedar dos bloques
   válidos en la misma altura. El nodo afectado se repara solo (ADR 0045); la bifurcación no se previene.
+- **Sincronización (ADR 0052, aún sin su ronda):** los nodos de la versión publicada siguen siendo vulnerables al
+  servidor de dos caras hasta que se actualicen; un nodo ya dañado lo recupera su operador con un `mv`; incorporar un
+  tramo ocupa el hilo (2,3 s con 207 MB); y la comprobación de huecos no mira cuándo se dio la orden de borrado.
 - **Frontera de red (ADR 0051):** un sobre auténtico con un cuerpo inventado cuesta interpretar un bloque (unos
   90 ms); un validador puede enviar propuestas para rondas futuras; y, mientras la red no esté actualizada, puede
   dejar fuera a los nodos de la versión nueva con un bloque desmedido (pendiente de decisión del autor).

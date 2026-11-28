@@ -1,6 +1,6 @@
 # 0050 · Lo que una operación mete en el libro se paga: su tamaño, por KB al precio del zip; y lo que saca, del cómputo
 
-**Estado:** vigente; **pendiente de su ronda de ataque** (toca el núcleo y el nodo: `CLAUDE.md`). Protocolo 5.
+**Estado:** vigente. Su ronda de ataque fue la 21 (sin fallos graves en este cambio: ver «Revisión»). Protocolo 5.
 
 ## Contexto
 
@@ -233,9 +233,10 @@ de protocolo de siempre.
 - **Escrituras, borrados y avisos pagan por carácter, no por byte, y una clave queda anotada dos veces** (en las
   escrituras del bloque y en la lista de claves del recibo). Con letras de tres bytes, lo guardado es hasta seis
   veces lo pagado en claves y tres en valores y avisos. Está acotado por el límite de cómputo de la operación.
-  Medido en la versión 5 con los valores de fábrica, buscando el mejor caso para quien quiere llenar el libro: **4,6
-  MB por token** con escrituras o borrados de claves largas, 2,6 con avisos; por el resultado o el error, lo mismo
-  que una operación mínima. Antes eran 292. No se cambia aquí (ver alternativas). *Arreglo de fondo:* cobrar por
+  Medido en la versión 5 con los valores de fábrica, buscando el mejor caso para quien quiere llenar el libro: **8,2
+  MB por token** con escrituras o borrados de claves largas hechas de caracteres de control (4,6 con letras de tres
+  bytes, que es lo que se midió al principio: ver la revisión de la ronda 21, abajo), 2,6 con avisos; por el
+  resultado o el error, lo mismo que una operación mínima. Antes eran 292. No se cambia aquí (ver alternativas). *Arreglo de fondo:* cobrar por
   bytes lo que de verdad queda en el acta, subiendo a la vez los límites de las operaciones del root que escriben
   texto, con su medida de peor caso; por versión de protocolo.
 - **Un bloque ocupa algo que nadie paga:** su cabecera y las firmas de quienes lo confirman (unos 200 bytes por

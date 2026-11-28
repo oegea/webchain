@@ -675,7 +675,15 @@ processes at once. A seventeenth found no serious problem in the automatic updat
 so it is not a confirmation), one more gap in that lock for a late starter, and a case where the Ledger showed a
 value with an effect in simplified form; both were fixed. An eighteenth, this time attacking with real processes (killing
 nodes and launchers at every stage of an installation, tampering with what the node serves to the web), found
-nothing serious in the automatic updates or in the web's "propose the published rules" button. What was found, why it
+nothing serious in the automatic updates or in the web's "propose the published rules" button. Five more rounds
+followed, twenty-three in all (nineteen found something serious; four came out clean: 11, 14, 18 and 20). The
+nineteenth found that the free "claim tokens" operation let anyone write to the ledger for free through the signature
+field; the twentieth confirmed the fix. The twenty-first attacked the new charge by size, which held, and found that
+a client with no stake could slow the network to 5 % with 25 MB request bodies that the node parsed before rejecting.
+The twenty-second found that the fix for that had left new nodes unable to sync after a single oddly-written block.
+The twenty-third confirmed that fix and found, in older code, that a server with no stake answering differently to
+two requests could leave a syncing node with a ledger copy missing content; the node now checks exactly the bytes it
+stores. A summary by family of failure is in [`SECURITY.md`](SECURITY.md). What was found, why it
 could be abused and how it could happen again is written down in
 [`docs/seguridad-lecciones.md`](docs/seguridad-lecciones.md); the method is in
 [`COMO_PROBAR_SEGURIDAD.md`](COMO_PROBAR_SEGURIDAD.md); and what is known and not yet done is in

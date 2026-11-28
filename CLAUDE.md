@@ -4,7 +4,7 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
 
 ## Antes de tocar nada: lee esto
 
-- **`docs/seguridad-lecciones.md`** — veintidós rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
+- **`docs/seguridad-lecciones.md`** — veintitrés rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
   puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
   algo de ese documento, el fallo ya está descrito ahí.
 - **`COMO_PROBAR_SEGURIDAD.md`** — el método: rondas de ataque independiente hasta que salen limpias, cómo se
@@ -53,6 +53,9 @@ Patrones que ya han fallado aquí y no se repiten:
   prueba con el mismo dato escrito de otra manera (otro orden, claves repetidas, escapes, campos de más), no con lo
   que escribe su propio escritor.
 - Guardar, reenviar o procesar algo antes de autenticarlo.
+- Comprobar una lectura y usar otra. Lo que se comprueba tiene que ser exactamente lo que se usa: dos lecturas de
+  algo ajeno (dos peticiones al mismo par, dos lecturas de un fichero compartido) son dos cosas distintas. Y la
+  prueba de «rechaza la copia mala» necesita una fuente que mienta distinto cada vez, no una que mienta siempre igual.
 - Comprobar un límite después de un trabajo que crece con lo que el límite acota (interpretar megas y luego decir
   «demasiado grande»), o defenderse con un cupo sin haber medido lo que cuesta cada unidad que deja pasar. Lo que
   cuesta **rechazar** se mide igual que lo que cuesta aceptar; y una **respuesta** que el nodo pide es una entrada.
@@ -83,7 +86,7 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 
 ## Pruebas
 
-- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada y el ataque de la ronda 21 contra 3 nodos) y red real de 4 nodos. **Obligatoria antes de dar
+- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada, el ataque de la ronda 21 contra 3 nodos y los servidores de dos caras de la ronda 23) y red real de 4 nodos. **Obligatoria antes de dar
   nada por hecho**: la validación es siempre con varios nodos.
 - `npm run test:web` — la web en navegador. No lanzarla a la vez que `npm test`.
 - Cada fallo corregido deja una prueba de regresión que reproduce el ataque, y el guion del atacante se vuelve a

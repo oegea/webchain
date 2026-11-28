@@ -56,9 +56,10 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0046](0046-operar-el-nodo-e-instalar-en-el-ledger.md) | Parar un nodo, guardar sus claves e instalar la app del Ledger sin fiarse de lo que no puede demostrarse | Vigente |
 | [0047](0047-actualizacion-automatica-del-software.md) | El software del nodo se actualiza solo, desde el registro, por una cartera que el stake autoriza | Vigente |
 | [0048](0048-documentacion-en-markdown.md) | La documentación son páginas en Markdown que la web convierte tratándolas como dato; marcadores con los valores vigentes de la red | Vigente; pendiente de su ronda de ataque |
-| [0049](0049-pedir-tokens.md) | Pedir tokens: un fondo de entregas dotado voluntariamente, una entrega por intervalo en toda la red, y una petición gratuita que solo existe si prospera (protocolo 4) | Vigente; pendiente de su ronda de ataque |
-| [0050](0050-el-tamano-de-una-operacion-se-paga.md) | Lo que ocupa una operación en el libro se paga: un cargo fijo por KB, al precio del zip, que no sale del cómputo; la denuncia gratuita, en su forma exacta (protocolo 5) | Vigente; pendiente de su ronda de ataque |
-| [0051](0051-la-frontera-mide-antes-de-interpretar.md) | La frontera de red mide antes de interpretar: el zip de una operación se aparta sin leerlo, una propuesta y un bloque ajeno se autentican antes de interpretarse, y toda respuesta tiene su tope | Vigente; pendiente de su ronda de ataque |
+| [0049](0049-pedir-tokens.md) | Pedir tokens: un fondo de entregas dotado voluntariamente, una entrega por intervalo en toda la red, y una petición gratuita que solo existe si prospera (protocolo 4) | Vigente (rondas 19 y 20) |
+| [0050](0050-el-tamano-de-una-operacion-se-paga.md) | Lo que ocupa una operación en el libro se paga: un cargo fijo por KB, al precio del zip, que no sale del cómputo; la denuncia gratuita, en su forma exacta (protocolo 5) | Vigente (ronda 21) |
+| [0051](0051-la-frontera-mide-antes-de-interpretar.md) | La frontera de red mide antes de interpretar: el zip de una operación se aparta sin leerlo, una propuesta y un bloque ajeno se autentican antes de interpretarse, y toda respuesta tiene su tope | Vigente (rondas 22 y 23) |
+| [0052](0052-lo-que-se-comprueba-es-lo-que-se-guarda.md) | Lo que se comprueba es exactamente lo que se guarda: al sincronizar un tramo con contenido borrado no hay segunda descarga; se comprueba y se incorpora, de una vez, el mismo fichero | Vigente; pendiente de su ronda de ataque |
 
 ## Cómo añadir uno
 

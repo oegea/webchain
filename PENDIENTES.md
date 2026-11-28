@@ -98,9 +98,9 @@ Hecho: fondo de entregas (`handout_fund`), petición gratuita que solo existe si
 cola del nodo), los dos ajustes votables, API, web (botón, bienvenida, registro, dotar), CLI y pruebas (`test/root.js`,
 `test/gas.js`, `test/e2e.js`, `test/browser.js`).
 
-- **Ronda de ataque propia: pendiente.** Añade una operación que puede firmar una wallet sin saldo y toca núcleo,
-  nodo y reglas. No se da por bueno hasta que la pase. Es la segunda operación gratuita; la primera (`report`) tuvo
-  un fallo grave en su primera versión (ronda 10).
+- **Ronda de ataque propia: hecha (rondas 19 y 20).** La 19 encontró que se podía escribir gratis en el libro por el
+  campo de la firma (corregido en la revisión del ADR 0049: una firma tiene una sola forma, desde la versión 4); la 20
+  confirmó el arreglo sin hallazgos, aunque sin levantar nodos. Lo que queda es lo de abajo.
 - **Un programa puede llevarse todas las entregas**, y quien propone un bloque va primero. Es un límite del diseño
   (no se pregunta quién pide); cuesta X cada H horas. Si molesta, la respuesta es de gobierno: bajar X o no dotar.
 - **«No hay un libro antiguo guardado contra el que comparar».** Que un libro en protocolo 1, 2 o 3 da exactamente
@@ -245,9 +245,8 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - **Cola frente a bloque en el cambio de versión.** `kernel.freeReport()` (lo que usa la cola del nodo) mira la hora
   actual; el bloque usa la suya. Solo podrían discrepar en el bloque exacto en que se pasa de la versión 2 a la 3, y
   solo afecta a si una denuncia entra en la cola. No demostrado.
-- **Caída a mitad de sincronizar una red con contenido borrado.** Los bloques con huecos se guardan antes que su
-  orden de borrado; si el nodo muere entre medias, al arrancar rechaza su propio libro. Se recupera borrando el libro
-  y volviendo a sincronizar. Arreglo de fondo: guardar el tramo entero de una vez.
+- ~~**Caída a mitad de sincronizar una red con contenido borrado.**~~ Resuelto con el ADR 0052: el tramo con huecos
+  se incorpora de una vez, y un apagón a mitad se deshace solo al arrancar (probado con `kill -9`).
 - **Restaurar a mano un `votes.json` antiguo** no protege de firmar dos veces la misma altura (el registro no está
   ligado al libro). Es un error del operador que se penaliza a sí mismo.
 - **Aportaciones a cero con rendimiento por cobrar** (tras una multa del 100 %) ocupan plaza en el nodo hasta que su
@@ -371,8 +370,8 @@ de relleno, a 0,031748; un método inexistente con 30 KB, de 0,0001 a 0,031131. 
 metiendo relleno, 143 devolviendo texto desde una app y 292 borrando claves; ahora 1,02 por la entrada, lo mismo que
 una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y borrados con letras de tres bytes (8,2 con caracteres de control: ver el final de este documento).
 
-- **Ronda de ataque propia: pendiente.** Cambia lo que cobra el núcleo a todas las operaciones, lo que cuesta el
-  cómputo de todas (unas decenas de unidades) y lo que admite la cola del nodo. No se da por bueno hasta que la pase.
+- **Ronda de ataque propia: hecha (ronda 21).** El cobro por tamaño aguantó; corrigió la medida del texto de un
+  error y la cifra de la vía más barata (8,2 MB por token, no 4,6). Lo que queda es lo de abajo.
 - **Vía más barata que queda: escrituras, borrados y avisos pagan por carácter, no por byte, y cada clave queda
   anotada dos veces en el acta.** Con claves largas de letras de tres bytes, una app propia deja en el libro hasta
   **4,6 MB por token** con letras de tres bytes y **8,2 con caracteres de control** (2,6 con avisos), frente a 1 MB por la entrada. Acotado por el límite de cómputo de una
@@ -436,7 +435,9 @@ una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y
 ## La frontera de red (ADR 0051) — lo que queda
 
 El arreglo del hallazgo grave de la ronda 21 (un cliente sin nada frenaba la red con cuerpos de megas que el nodo
-interpretaba antes de rechazarlos). **Pendiente de su propia ronda de ataque**: toca la entrada del nodo y el consenso.
+interpretaba antes de rechazarlos). **Ha pasado sus rondas de ataque**: la 22 encontró un fallo grave en el propio
+arreglo (el lector por bytes exigía un orden de claves; corregido en la revisión del ADR) y la 23 lo confirmó cerrado
+(y halló, en otra pieza, lo que arregla el ADR 0052: ver el apartado siguiente).
 Las cifras son de `test/frontera.js` (tiempo seguido que queda ocupado el hilo del nodo, en la máquina de desarrollo).
 
 - **Un sobre auténtico con un cuerpo inventado cuesta interpretar un bloque (unos 90 ms).** De una propuesta se
@@ -502,12 +503,59 @@ Las cifras son de `test/frontera.js` (tiempo seguido que queda ocupado el hilo d
   escribe quien propone; si se desvía, pierde su turno. En una red con 2/3 de nodos anteriores, ellos sí aceptarían
   esa propuesta y los de esta versión recibirían el bloque sincronizando.
 - **Recargar un libro escrito por la versión anterior bajo ataque** reescribe el fichero entero una vez (las líneas
-  que no estén en la forma única). Probado con un libro pequeño; no con uno de gigas.
+  que no estén en la forma única). Probado (tras la ronda 23) con un libro de 207 MB con todos sus bloques por
+  reescribir: el arranque pasa de 2,1 a 3,1 s; con `kill -9` en diez puntos queda siempre el libro anterior o el nuevo,
+  enteros; con dos arranques a la vez queda un solo nodo. No probado con un libro de gigas ni con el disco lleno. Tras
+  un apagón a mitad queda en el directorio el temporal (`blocks.jsonl.tmp`, hasta el tamaño del libro) hasta la
+  reescritura siguiente, que lo sustituye.
 - **No probado:** nada de esto con el atacante en otra máquina (aquí el ancho de banda no cuesta y el origen se
   comparte); más de tres validadores bajo ataque; cuerpos grandes por HTTPS; una red mixta durante una actualización
   automática real (probada a mano con nodos de las dos versiones, no con el lanzador sustituyendo el programa); un
   libro antiguo con operaciones o firmas escritas por un validador malicioso antes de las versiones 3 y 4 (adjuntos
   no canónicos, firmas con relleno): se leen como cadenas largas y no se rechazan, pero no hay un libro así con el
   que probarlo. La copia recortada con un hueco disimulado en un bloque que no se puede volver a ejecutar
-  (ronda 22, C3) se probó con el guion del auditor terminado, a mano; en la batería lo cubre `test/e2e.js` con un hueco
-  sin disimular.
+  (ronda 22, C3) **no estaba cubierta**, aunque aquí se decía que sí: `test/e2e.js` usaba un servidor que miente
+  siempre igual, y uno de dos caras pasaba (ronda 23). Arreglado en el ADR 0052 y probado en `test/frontera.js`,
+  parte 5.
+
+## Sincronización: lo que se comprueba es lo que se guarda (ADR 0052) — lo que queda
+
+El arreglo del hallazgo grave de la ronda 23 (un servidor sin stake de dos caras dejaba a un nodo con una copia
+recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toca la sincronización y el arranque.
+
+- **Los nodos de la versión publicada (0.1.120) y de `0da9895` siguen siendo vulnerables hasta que se actualicen.** El
+  fallo está en quien sincroniza, no en quien sirve: con el guion del auditor siguen quedando «al día» sin el
+  contenido y sin poder arrancar después.
+- **Un nodo que ya quedó con una copia recortada no se arregla solo.** No arranca, no borra nada, y su mensaje dice
+  el `mv` exacto con que apartar el libro para que vuelva a sincronizar. No es automático a propósito: un nodo con
+  stake y el libro vacío propone desde el bloque 1, y si fuera el único con el libro (o estuvieran todos caídos)
+  empezaría otra historia. *Mejora posible:* una orden de la CLI que lo haga comprobando antes que algún par tiene
+  el libro; es un mecanismo nuevo.
+- **Incorporar un tramo ocupa el hilo del nodo sin pausas** (es lo que lo hace indivisible): 2,3 s para 207 MB con 15
+  zips de 9,5 MB. Con un libro de gigas serán decenas de segundos en los que el nodo que se une no responde. No
+  afecta a la red (ese nodo aún no valida). *Arreglo de fondo:* poder deshacer medio tramo en caliente, o un núcleo
+  con estado por versiones; es grande.
+- **El núcleo aparte sobre el que se comprueba un tramo guarda en memoria los zips de las apps publicadas en él**
+  (abiertos, sin pasarlos a disco), hasta que el tramo se acepta o se descarta. Es anterior a este cambio (`vetFrom`
+  hacía lo mismo) y solo lo pueden provocar bloques reales, con sus firmas. Visto por lectura; medido solo de refilón
+  (un tramo con 15 apps de 9,5 MB se comprueba sin problema). Con gigas de apps en el tramo, el nodo que se une
+  necesitaría esa memoria. *Arreglo de fondo:* que la copia del núcleo conserve de cada zip solo su lógica.
+- **Un tramo interrumpido (corte de red, apagón) se vuelve a descargar entero**, y durante un tramo el disco ocupa el
+  doble (el fichero aparte y, al incorporarlo, el libro). Con el disco lleno a mitad no se ha probado.
+- **`unjustified` no mira cuándo se dio la orden** (sospecha por lectura, sin guion; anterior a este cambio). Un hueco
+  se acepta si la clave o el almacén tienen orden de borrado, aunque el contenido se hubiera escrito DESPUÉS de la
+  orden. Si una app puede volver a escribir una clave borrada, un servidor podría recortar ese contenido nuevo y la
+  operación que lo escribió. *Arreglo de fondo:* que la orden diga hasta qué bloque alcanza y comprobar el hueco
+  contra eso (es lo que ya hace `scrub` con `upTo`).
+- **La lista de nodos muestra lo que cada par dice de sí mismo** (`knownNodes`): la dirección de nodo que declara en
+  su `/_/api/status` no se comprueba, y con ella se enseña si «valida». Es informativo (no decide nada del consenso
+  ni del libro), pero un par puede decir que es un validador. *Arreglo:* que el saludo vaya firmado por la clave del
+  nodo.
+- **`webchain join` se fía del génesis que le da el nodo indicado** (riesgo asumido: nodo de entrada honrado).
+- **No revisado con esta vara** («¿lo comprobado es lo usado?»): la emisión de certificados (ACME) y la instalación
+  de la app del Ledger desde la web.
+- **No probado:** el servidor de dos caras en otra máquina o con latencia real (aquí responde al instante); un tramo
+  de gigas; el disco lleno durante un tramo o durante la reescritura; una actualización automática real (con el
+  lanzador sustituyendo el programa) de la versión publicada a esta en mitad de una sincronización; más de un
+  servidor falso a la vez combinados con pares honrados (un nodo con varios pares pide a cada uno por separado, y
+  cada tramo sale de un solo par).

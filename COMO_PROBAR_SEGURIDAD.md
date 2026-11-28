@@ -124,4 +124,10 @@ ignorando.
 
 ## Historial
 
-Once rondas hasta la primera sin fallos graves; la 14 cerró la primera versión, la 15 cubrió lo añadido después (operar el nodo y el Ledger) y la 16 rompió un arreglo de la 15. El detalle, ronda a ronda, en `docs/seguridad-lecciones.md`.
+Veintitrés rondas hasta hoy: diecinueve encontraron algo grave y cuatro salieron limpias (11, 14, 18 y 20). Once
+rondas hasta la primera sin fallos graves; la 14 cerró la primera versión; la 15 cubrió lo añadido después (operar el
+nodo y el Ledger), la 16 rompió un arreglo de la 15 y la 17 uno de la 16; la 18 atacó la actualización automática con
+procesos reales, sin hallazgos graves; la 19 encontró un fallo grave en «pedir tokens» y la 20 confirmó su arreglo; la
+21 atacó el cobro por tamaño, que aguantó, y halló que un cliente sin nada frenaba la red; la 22 encontró un fallo
+grave en el arreglo de la 21; y la 23, de confirmación, halló que al sincronizar se comprobaba una descarga y se
+guardaba otra. El detalle, ronda a ronda, en `docs/seguridad-lecciones.md`; por familias, en `SECURITY.md`.

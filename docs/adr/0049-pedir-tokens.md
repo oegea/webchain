@@ -1,6 +1,6 @@
 # 0049 · Pedir tokens: un fondo de entregas, una entrega por intervalo en toda la red, y una petición que solo existe si prospera
 
-**Estado:** vigente; **pendiente de su ronda de ataque** (toca el núcleo, el nodo y las reglas: `CLAUDE.md`).
+**Estado:** vigente. Su ronda de ataque fue la 19 (un fallo grave, corregido: ver «Revisión») y la 20 lo confirmó.
 Protocolo 4.
 
 ## Contexto
