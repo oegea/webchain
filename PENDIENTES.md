@@ -364,12 +364,18 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - **La ronda 20 no levantó nodos**: el paso de la versión 3 a la 4 con nodos reales y la página de contenido retirado
   atacada por HTTP quedan sin probar así.
 
-## La comisión de una operación no depende de su tamaño (detectado al dimensionar «pedir tokens»; sin medir)
+## La comisión de una operación no depende de su tamaño (detectado al dimensionar «pedir tokens»)
 
 Una operación puede ocupar hasta 32 KB en el libro (`K.MAX_TX_BYTES`) y paga `baseFee` más el cómputo que gasta; lo
 que ocupan sus argumentos no se cobra (el zip de una app sí: `storagePerKb`). Con los valores de fábrica, una
 operación con argumentos grandes y poco cómputo cuesta del orden de diezmilésimas de token, así que un token compra,
-en el peor caso, del orden de cien megas de libro. Leído en el código (`maxFee`, `src/vm.js`), **no medido**.
+en el peor caso, cientos de megas de libro.
+
+**Medido con el núcleo real (valores de fábrica):** una transferencia normal cuesta 0,00073 tokens; la misma con
+30 KB de relleno en un argumento que la regla no mira se ejecuta igual y cuesta lo mismo, 0,00073; una llamada a un
+método que no existe con 30 KB de argumentos entra en el bloque como fallida y cuesta 0,0001. Es decir: 1 token
+compra unos 300 MB de libro. Para quien tiene que conseguir los tokens es un freno; con «pedir tokens» activo, el
+freno es solo lo que la red entregue.
 
 - *Mitigación sin tocar código (ajuste, es un número y se etiqueta como tal):* subir `baseFee` por votación.
 - *Arreglo de fondo:* cobrar cada byte de la operación como se cobra el del zip (una sola regla para todo lo que
