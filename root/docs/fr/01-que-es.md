@@ -78,7 +78,7 @@ Chaque chose que quelqu’un demande d’inscrire dans le registre. Envoyer des 
 
 ### Frais
 
-Les jetons que consomme chaque opération. Ce n’est pas un paiement en argent : c’est la dépense du carnet. Ils sont fixés par des réglages du réseau, et c’est la limite dont nous parlions : qui veut remplir le registre de déchets doit dépenser des jetons pour le faire, et il finit par ne plus en avoir. De chaque montant de frais, la part fixée par un autre réglage (en ce moment, {{param:burnPct}} %) est détruite et le reste va au nœud qui a écrit le bloc. Le pourquoi se trouve dans [Comment on les obtient](03-como-se-obtienen.md).
+Les jetons que consomme chaque opération. Ce n’est pas un paiement en argent : c’est la dépense du carnet. Ils sont fixés par des réglages du réseau, et c’est la limite dont nous parlions : qui veut remplir le registre de déchets doit dépenser des jetons pour le faire, et il finit par ne plus en avoir. Ils ont trois parties : une base fixe, le calcul que dépense l’opération et la place qu’elle occupe dans le registre ; c’est pourquoi une grande opération consomme plus qu’une petite. De chaque montant de frais, la part fixée par un autre réglage (en ce moment, {{param:burnPct}} %) est détruite et le reste va au nœud qui a écrit le bloc. Le pourquoi se trouve dans [Comment on les obtient](03-como-se-obtienen.md).
 
 ### Portefeuille et adresse
 

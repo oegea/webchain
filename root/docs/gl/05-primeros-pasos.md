@@ -74,7 +74,7 @@ Para enviar cunha restrición, marca **Aplicar restricións** nese mesmo formula
 
 ### Canto saldo libre fai falta
 
-Cada operación consome a comisión que fixan os axustes. Pero para poder asinala tes que ter libre o máximo que esa operación podería chegar a consumir, aínda que logo consuma moito menos e se che devolva a diferenza. Cos axustes de hoxe:
+Cada operación consome unha comisión, que fixan os axustes e ten tres partes: unha base fixa, o cómputo que gasta e o que ocupa no libro. Por iso unha operación grande custa máis que unha pequena; as desta táboa son pequenas. Pero para poder asinala tes que ter libre o máximo que esa operación podería chegar a consumir, aínda que logo consuma moito menos e se che devolva a diferenza. Cos axustes de hoxe:
 
 | Para | Tes que ter libres | O que adoita consumir |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Cada operación consome a comisión que fixan os axustes. Pero para poder asinal
 | Propoñer ou votar | {{maxfee:vote}} | algo máis |
 | Asinar unha operación dunha aplicación | {{maxfee:app}} | da orde de {{fee:300}} |
 
-Sen esa marxe a operación non entra. Por iso convén non deixar nunca a wallet a cero nin achegar todo como stake. A xanela de sinatura dunha aplicación móstrache ese máximo («nunca máis de…»); nas operacións da propia web só verás a comisión aproximada. Como se calcula está en [Como funciona](11-como-funciona.md).
+Sen esa marxe a operación non entra. Por iso convén non deixar nunca a wallet a cero nin achegar todo como stake. Ao enviar ou ao achegar stake, a web xa conta con esa marxe: non te deixa pasar do teu saldo menos o que hai que ter libre para esa operación, e o que non se chega a consumir queda na túa wallet. A xanela de sinatura dunha aplicación móstrache ese máximo («nunca máis de…»); nas operacións da propia web só verás a comisión aproximada. Como se calcula está en [Como funciona](11-como-funciona.md).
 
 ## 5. Achegar stake
 

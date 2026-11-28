@@ -78,7 +78,7 @@ Each thing someone asks to have entered in the ledger. Sending tokens to another
 
 ### Fee
 
-The tokens each operation uses up. It is not a payment in money: it is what the travel pass spends. It is set by some of the network’s settings, and it is the limit we were talking about: anyone who wants to fill the ledger with rubbish has to spend tokens to do it, and they run out. Of each fee, the part set by another setting is destroyed (right now, {{param:burnPct}}%) and the rest goes to the node that wrote the block. The reason is in [How they are obtained](03-como-se-obtienen.md).
+The tokens each operation uses up. It is not a payment in money: it is what the travel pass spends. It is set by some of the network’s settings, and it is the limit we were talking about: anyone who wants to fill the ledger with rubbish has to spend tokens to do it, and they run out. It has three parts: a fixed base, the computation the operation spends and the space it takes up in the ledger; that is why a large operation uses up more than a small one. Of each fee, the part set by another setting is destroyed (right now, {{param:burnPct}}%) and the rest goes to the node that wrote the block. The reason is in [How they are obtained](03-como-se-obtienen.md).
 
 ### Wallet and address
 

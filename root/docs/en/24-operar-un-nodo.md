@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - The node’s wallet signs it, and pays the fee: it needs free balance.
 - Only a node that has proposed at least one block can publish it.
-- With the current rules, the text has to have at least 40 characters. A long one is published in several operations, up to 8, and each one pays its fee.
+- With the current rules, the text has to have at least 40 characters. A long one is published in several operations, up to 8, and each one pays its fee, which includes the space that piece of text takes up.
 - Publishing again replaces the previous one.
 
 It can also be published from the web, on the **Legal** page, with the node’s wallet.

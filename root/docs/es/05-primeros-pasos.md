@@ -74,7 +74,7 @@ Para enviar con una restricción, marca **Aplicar restricciones** en ese mismo f
 
 ### Cuánto saldo libre hace falta
 
-Cada operación consume la comisión que fijan los ajustes. Pero para poder firmarla tienes que tener libre lo máximo que esa operación podría llegar a consumir, aunque luego consuma mucho menos y se te devuelva la diferencia. Con los ajustes de hoy:
+Cada operación consume una comisión, que fijan los ajustes y tiene tres partes: una base fija, el cómputo que gasta y lo que ocupa en el libro. Por eso una operación grande cuesta más que una pequeña; las de esta tabla son pequeñas. Pero para poder firmarla tienes que tener libre lo máximo que esa operación podría llegar a consumir, aunque luego consuma mucho menos y se te devuelva la diferencia. Con los ajustes de hoy:
 
 | Para | Tienes que tener libres | Lo que suele consumir |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Cada operación consume la comisión que fijan los ajustes. Pero para poder firm
 | Proponer o votar | {{maxfee:vote}} | algo más |
 | Firmar una operación de una aplicación | {{maxfee:app}} | del orden de {{fee:300}} |
 
-Sin ese margen la operación no entra. Por eso conviene no dejar nunca la wallet a cero ni aportar todo como stake. La ventana de firma de una aplicación te enseña ese máximo («nunca más de…»); en las operaciones de la propia web solo verás la comisión aproximada. Cómo se calcula está en [Cómo funciona](11-como-funciona.md).
+Sin ese margen la operación no entra. Por eso conviene no dejar nunca la wallet a cero ni aportar todo como stake. Al enviar o al aportar stake, la web ya cuenta con ese margen: no te deja pasar de tu saldo menos lo que hay que tener libre para esa operación, y lo que no se llega a consumir se queda en tu wallet. La ventana de firma de una aplicación te enseña ese máximo («nunca más de…»); en las operaciones de la propia web solo verás la comisión aproximada. Cómo se calcula está en [Cómo funciona](11-como-funciona.md).
 
 ## 5. Aportar stake
 

@@ -27,7 +27,7 @@ Manter un nodo e gobernar a rede son cousas distintas. O voto teno quen **achega
 
 **Stake.** O nodo valida cando reúne o mínimo: agora mesmo, {{tokens:minStake}}. Pode achegalo quen o mantén, outras persoas ou unha mestura. Nesta rede, ese stake achégao ou cédeo o autor.
 
-**Saldo libre na wallet do nodo.** O nodo asina pola súa conta a comprobación de dominios, que consome comisión (denunciar unha dobre sinatura é gratis). Cos axustes de hoxe abonda moi pouco: cada comprobación precisa libres {{maxfee:transfer}}. Ese saldo envíallo ao enderezo do nodo quen o mantén, ou calquera; vale para iso o que entrega a rede con **Pedir tokens**.
+**Saldo libre na wallet do nodo.** O nodo asina pola súa conta a comprobación de dominios, que consome comisión (denunciar unha dobre sinatura é gratis mentres haxa penalización). Cos axustes de hoxe abonda moi pouco: cada comprobación precisa libres {{maxfee:transfer}}. Ese saldo envíallo ao enderezo do nodo quen o mantén, ou calquera; vale para iso o que entrega a rede con **Pedir tokens**.
 
 **Tempo e ganas de mantelo.** É un programa experimental: haberá que actualizar, mirar o que o nodo vai anotando e reaccionar se algo falla.
 

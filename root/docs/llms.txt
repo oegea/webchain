@@ -12,9 +12,12 @@ app from it without reading anything else and without guessing. Where something 
 says so. Section 14 lists exactly what was executed to write it.
 
 Written and executed against protocol version 3, node software 0.1.102, and the network rules (`root/`
-folder) shipped with that software; then revised from the code for protocol version 4, the one current
-software supports. What protocol 4 adds is marked "protocol 4" and was not re-executed for this file
-(section 14). Check what a node runs: `GET /_/api/status` → `protocol.version`, `software`,
+folder) shipped with that software; then revised from the code for protocol versions 4 and 5 (5 is the one
+current software supports). What protocol 4 adds is marked "protocol 4" and what protocol 5 changes is marked
+"protocol 5"; neither was re-executed for this file (section 14). Protocol 5 in one line: every operation
+also pays for the bytes it occupies in the ledger (8.1), and what it returns, or the error it fails with,
+costs compute (4.9). So on a protocol-5 network every `gas` and `fee` figure captured in this file is
+somewhat higher than printed. Check what a node runs: `GET /_/api/status` → `protocol.version`, `software`,
 `root.version` / `root.codeHash` (the rules; `version` goes up each time a stake vote replaces them).
 Source repository (as stated by the project; not verified from here): https://github.com/oegea/webchain
 
@@ -38,7 +41,8 @@ Every rule here is one of three kinds. They change in different ways, so they ar
   Names, rental days, store limits, domain checks and every `root` operation are of this kind.
 - [setting] A network parameter that a stake vote can change at any moment (fees, prices, the compute
   limit, the maximum zip size). THIS FILE STATES NO SETTING VALUES. Read the live ones:
-  - HTTP: `GET /_/api/status` → `params` (object) and `maxFee` (worst-case fee of one app operation).
+  - HTTP: `GET /_/api/status` → `params` (object), `maxFee` (worst-case fee of one app operation, without its size
+    charge) and `fees` (worst-case fees per kind of operation and the price per KB of operation: 6.2, 8.1).
   - Page: `(await wc.status()).params`.
   - Logic: `db.get('params', 'root')`.
   An app MUST NOT hard-code setting values. Numbers that appear inside the sample responses and receipts
@@ -54,7 +58,7 @@ Settings an app developer meets (all integers; token amounts in units):
 | `gasLimit` | compute units one app operation may use. Bounds in the current program: 1,000 to 50,000 |
 | `burnPct` | percent of every fee and service charge that is destroyed (the rest goes to the block proposer) |
 | `maxZipKb` | maximum size of an app zip, in KB. Bounds in the current program: 16 to 16,384 |
-| `storagePerKb` | units per KB (rounded up) of zip, charged on every publish and every update |
+| `storagePerKb` | units per KB (rounded up) of zip, charged on every publish and every update; from protocol 5, also per KB (rounded up) of every operation (8.1) |
 | `storeCreate` | units charged to create an additional store |
 | `nameShort`, `nameMid`, `nameLong` | units per day for a name of 3–4, 5–7, 8+ characters |
 | `domainDay`, `domainCheckFee` | units per day for a custom domain; units per DNS check |
@@ -255,7 +259,9 @@ Rules [program]:
 ## 4. Logic reference
 
 Everything in this section is [program] unless marked, and every statement in 4.1–4.8 was executed against
-the real kernel (protocol 3). Protocol 4 does not touch the sandbox.
+the real kernel (protocol 3). Protocol 4 does not touch the sandbox. Protocol 5 changes three things, marked
+"protocol 5" below and not re-executed: the size limit of an operation counts bytes (4.1, 4.9), `db.del` pays
+for its key, and the return value or the error pay compute per byte (4.9).
 
 ### 4.1 The exact shape of an operation
 
@@ -277,12 +283,15 @@ export function post({ text }) {          // ← starts at column 0: `export`, w
   `_private` or `a$b` never reaches the logic (the node refuses it with `bad_tx`; no receipt).
 - The function receives exactly ONE argument: the caller's `args`, always a JSON object (never an array, never
   missing; `{}` if the caller sent nothing), at most 32 levels of nesting counting the object itself. The whole
-  operation is at most 32,768 characters of JSON. Anything inside `args` is attacker-controlled: any field can be
+  operation (without the zip) is at most 32,768 characters of JSON; from protocol 5, 32,768 BYTES of that JSON
+  in UTF-8 (a non-Latin letter is one character and up to three bytes). Anything inside `args` is attacker-controlled: any field can be
   absent or of any JSON type.
 - It must be synchronous. Returning a thenable fails with `async_logic`.
 - The return value is JSON-serialised into the receipt (`receipt.result`): at most 16,384 characters of JSON
   (`bad_result` beyond), at most 32 nested levels (`value_too_big` beyond). `undefined` → `null`. A BigInt or a
-  cycle in it fails the operation (`Do not know how to serialize a BigInt`, `circular reference`).
+  cycle in it fails the operation (`Do not know how to serialize a BigInt`, `circular reference`). From
+  protocol 5 the return value also costs compute, 1 unit per byte of its JSON in UTF-8 (4.9): return ids and
+  numbers, and let the page read the data.
 - Functions without `export`, and top-level `const`/`let`/`function`, are helpers. Top-level code runs again on
   EVERY operation, in a brand-new interpreter: no variable survives from one operation to the next (a top-level
   `let counter = 0; … counter += 1` returns 1 forever). Only the store persists. Top-level work costs compute
@@ -437,6 +446,7 @@ message:
 | `fail('Upper_case')` | `"Upper_case"` (free text, not a code) | — |
 | `fail('x'.repeat(400))` | first 300 characters | — |
 | `fail('big', { s: <17,000 chars> })` | `"big"` | dropped (detail JSON over 16,384 characters) |
+| protocol 5, not executed: any `fail` whose text/code plus detail do not fit in the compute left (1 unit per byte, 4.9) | `"out_of_gas"` | dropped |
 | `fail()` | `"undefined"` | — |
 
 A "code" is `/^[a-z][a-z0-9_]*$/` and at most 64 characters. Use stable codes plus a detail object and let the
@@ -518,21 +528,28 @@ Compute used by one operation:
 | What | Units |
 | --- | --- |
 | interpreter work | 250 per tick of roughly a few thousand bytecode instructions; a trivial operation costs one tick (250) |
-| `db.get`, `db.del`, `balanceOf` | 5 each |
+| `db.get`, `balanceOf` | 5 each |
+| `db.del` | 5; from protocol 5, 5 + length of `"<store id>/<key>"`, whether the key exists or not |
 | `db.set(key, value)` | 5 + length of `"<store id>/<key>"` + length of the JSON of the value |
 | `emit` | 5 + length of the JSON of the event |
 | `pay` | 200 |
 | string search methods (`indexOf`, `lastIndexOf`, `includes`, `split`, `replace`, `replaceAll`, `search`, `match`, `matchAll`, `startsWith`, `endsWith`, `localeCompare`, `normalize`) | extra `ceil(len(subject) × len(pattern) / 1024)` (pattern length counts as 1 if it is not a string) |
+| what goes into the receipt (protocol 5; before, nothing) | on success, the bytes (UTF-8) of the JSON of the return value (`null`, 4 bytes, if the function returns nothing); on failure, the bytes of the error text or code plus the bytes of the JSON of `detail`. If that takes the total over the limit the operation fails with `out_of_gas`: no result, no detail, nothing written, full limit charged |
 
 The per-operation limit is the [setting] `gasLimit`. Exceeding it fails with `out_of_gas` (not catchable), and
 the full limit is charged. Measured on the apps of section 12: a rejected validation 250–260; counter `add`
-433; guestbook `sign` 650–743; tips `tip` (two stores, one `pay`, one event) 1,196.
+433; guestbook `sign` 650–743; tips `tip` (two stores, one `pay`, one event) 1,196. (Measured on protocol 3.
+On protocol 5 each is higher by the bytes of what it returns, or of its error, and by the key length of each
+`db.del`.)
 
 Consequences:
 
 - An operation cannot write more characters in total than `gasLimit` minus what it spends on the rest
   (executed with a limit of 5,000: a 4,000-character value fits, 5,000 does not). The 64 KB value limit is
   unreachable under any admissible `gasLimit`.
+- Protocol 5: an operation cannot RETURN more bytes than the compute it has left either, nor fail with a
+  larger error detail. With a `gasLimit` of 5,000 that is under 5 KB, far below the 16,384-character limit
+  of the result. Reading data is not an operation and is unaffected (`wc.get`, `wc.list`).
 - `gasLimit` can be voted anywhere between its bounds. Measure your heaviest operation (`receipt.gas`) and
   compare it with the live `gasLimit`; keep operations small so a lower limit does not break the app.
 - Never keep a growing list inside one key (each append rewrites all of it and one day stops fitting).
@@ -554,11 +571,11 @@ All fixed limits in one place:
 | --- | --- |
 | key length | 1–256 characters |
 | stored value | 65,536 characters of JSON |
-| return value | 16,384 characters of JSON |
+| return value | 16,384 characters of JSON; from protocol 5 also bounded by compute (1 unit per byte, 4.9) |
 | events | 64 per operation, 1,024 characters of JSON each |
-| error text / error code / error detail | 300 characters / 64 characters / 16,384 characters of JSON |
+| error text / error code / error detail | 300 characters / 64 characters / 16,384 characters of JSON; from protocol 5 also bounded by compute (1 unit per byte, 4.9) |
 | nesting of `args`, of the result and of an error detail | 32 levels |
-| operation size without the zip | 32,768 characters of JSON |
+| operation size without the zip | 32,768 characters of JSON; from protocol 5, 32,768 bytes of that JSON in UTF-8 |
 | pending operations of one wallet in a node's queue | 16 |
 | operations per block | 100 |
 | stores per app, apps per shared store | 8, 8 [rules] |
@@ -644,7 +661,7 @@ Reads (no wallet, no fee, answered by the node that served the library):
 | --- | --- |
 | `wc.get(key, store?)` | `Promise<value \| null>`. `null` when the key does not exist AND when the record is hidden (use `wc.list` or the API to tell them apart). `store` defaults to this app's main store |
 | `wc.list(prefix = '', store?, limit = 200)` | `Promise<Array<{ key, value, hidden? }>>` sorted by key. `limit` is clamped to 1..1000 by the node. A hidden record comes as `{ key, value: null, hidden: true }`. No cursor: see 11.4 for paging |
-| `wc.status()` | `Promise<status>`: the object of `GET /_/api/status` (6.2). Use `.height`, `.token`, `.params`, `.maxFee`, `.halt` |
+| `wc.status()` | `Promise<status>`: the object of `GET /_/api/status` (6.2). Use `.height`, `.token`, `.params`, `.maxFee`, `.fees`, `.halt` |
 | `wc.info()` | `Promise<{ service, store, name }>`: this app's id, its main store id, and the first path segment it was opened with (name or id; the host on a custom domain). Cached |
 | `wc.balance(account?)` | `Promise<integer units>` of a wallet or app; default: this app |
 
@@ -721,9 +738,10 @@ What the user sees in the wallet window (executed; the UI exists in 13 languages
   argument names, the user reads them;
 - with `value`: a prominent "you are going to pay N to the app" card, and a different title/button
   ("Do you pay and sign this?" / "Pay and sign");
-- the cost: an approximate fee (`baseFee + 300 × gasPrice`, a fixed hint, not an estimate of your operation)
-  and "the fee will never exceed `maxFee`";
-- the list of the user's wallets in that browser with balances; wallets with less than `value + maxFee` are
+- the cost: an approximate fee (`baseFee + 300 × gasPrice`, a fixed hint, not an estimate of your operation;
+  from protocol 5, plus the size charge of that very operation, 8.1) and "the fee will never exceed N", where
+  N = `fees.app` + the size charge of that operation (protocol 5; from the code, not executed. Before: `maxFee`);
+- the list of the user's wallets in that browser with balances; wallets with less than `value` + N are
   disabled; if none has enough, or the user has no wallet in that browser, there is nothing to sign (a link to
   create a wallet is shown);
 - the wallet password, asked every time (a hardware wallet confirms on the device instead).
@@ -816,6 +834,8 @@ Also served outside `/_/api/`: `GET /_/client.js` (the library) and `/_/p2p/…`
            "haltCooldownFactor":…,"flagDays":…,"maxZipKb":…,"storagePerKb":…,"storeCreate":…,"nameShort":…,
            "nameMid":…,"nameLong":…,"domainDay":…,"handoutAmount":…,"handoutHours":…},
  "maxFee":…,
+ "fees":{"perKb":…,"app":…,"root":…,"methods":{"report":…,"propose":…,"vote":…,"close":…,"stake":…,"unstake":…,"withdraw":…,
+         "restake":…,"claim":…,"stake_locked":…,"unlock":…,"grant":…,"grant_accept":…}},
  "root":{"owner":"governance","codeHash":"cf0dd…208d","size":1375424,"version":1,"stores":["root"],"created":1795830802053}}
 ```
 
@@ -827,6 +847,11 @@ anything out.)
 - `height`, `time`: last block. They do not advance while nobody sends operations.
 - `pending`: operations waiting in this node's queue.
 - `params`: the live [setting] values (integers; elided above on purpose). `maxFee` = `baseFee + gasLimit × gasPrice`.
+- `fees` (current software; not in the protocol-3 capture, added here from the code): what the node applies
+  right now, so that clients do not copy tables. `perKb`: units charged per KB of operation (the [setting]
+  `storagePerKb` from protocol 5; 0 while the network is below protocol 5). `app`: worst-case fee of an app
+  operation (= `maxFee`). `root`: worst-case fee of a `root` operation without a cap of its own. `methods`:
+  worst-case fee of each `root` operation that has its own cap. None of the three includes the size charge.
 - `protocol.version`: in force now; `supported`: highest this node's software knows; `next`: a scheduled
   change `{ version, height, notBefore, case }` or null.
 - `halt`: the current OR LAST emergency halt `{ since, until, case, extended }`, or null. A halt is in force
@@ -977,10 +1002,10 @@ operation is in a final block (or 20 s pass). Responses:
 | Status | `error` | Meaning | What to do |
 | --- | --- | --- | --- |
 | 400 | `bad_tx` | malformed: missing field, `from` not a wallet, method name not matching the regex, `args` not an object (or an array, or nested over 32 levels), `value` not a positive safe integer or attached to `root`, a `blob` where none is allowed | fix the request |
-| 400 | `tx_too_big` | over 32,768 characters of JSON without the zip | send less data per operation |
+| 400 | `tx_too_big` | over 32,768 characters of JSON without the zip; from protocol 5, over 32,768 bytes (UTF-8) | send less data per operation |
 | 400 | `bad_signature` | the signature does not match the fields | sign exactly the canonical body (7.1), with the right `chain` |
 | 400 | `bad_nonce` | `detail: { expected }` | use `expected` (re-read `account/<address>` → `next`) and re-sign |
-| 400 | `cannot_pay_fee` | `detail: { need }`: free balance below the worst-case fee (+ attached value). `need` does not include the worst case of the wallet's other queued operations nor a zip's hosting, which are also required | fund the wallet |
+| 400 | `cannot_pay_fee` | `detail: { need }`: free balance below what the operation may consume. `need` is the whole amount required (current software, from the code): the worst-case fee, the size charge (protocol 5), the hosting of the zip if it carries one, the attached `value`, and what the wallet's other operations queued on that node need | fund the wallet |
 | 400 | `blob_too_big`, `blob_mismatch` | the zip exceeds `maxZipKb`, or is not the one whose `codeHash`/`size` were signed (or is not canonical base64) | fix the deploy |
 | 429 | `too_many_pending` | that wallet already has 16 operations queued (or one queued zip) | wait for them |
 | 429 | `too_slow` | an earlier operation of that app was too slow on this node; it is set aside for some minutes | make operations lighter |
@@ -1088,7 +1113,9 @@ Who pays: always the wallet that signs the operation. An app cannot pay its user
 ### 8.1 The fee of an operation [program, with setting values]
 
 ```
-fee     = baseFee + gasUsed × gasPrice          (+ hosting, only in the case described in 8.2)
+fee     = baseFee + gasUsed × gasPrice + size   (+ hosting, only in the case described in 8.2)
+size    = ceil(bytes / 1024) × storagePerKb     from protocol 5; before, 0
+          bytes = the operation as stored: its JSON in UTF-8, with `sig`, without the zip (`blob`)
 burned  = floor(fee × burnPct / 100)            destroyed
 tip     = fee − burned                          to the validator that proposed the block
 ```
@@ -1096,8 +1123,14 @@ tip     = fee − burned                          to the validator that proposed
 - `gasUsed` is the compute actually used (4.9); it is in the receipt as `gas`.
 - The fee is charged whenever the operation enters a block, whether the logic accepts or rejects it
   (two `root` operations are exempt: 8.4).
-  Operations refused before running the logic (`no_method`, `no_service`, `no_logic`, `erased`, `halted`)
-  use 0 gas and pay `baseFee`. An operation that runs out of compute pays for the whole `gasLimit`.
+  Operations refused before running the logic (`no_service`, `no_logic`, `erased`, `halted`) use 0 gas and pay
+  `baseFee` plus their size. `no_method` did too; from protocol 5 it also pays compute for the bytes of its
+  error and detail (4.9). An operation that runs out of compute pays for the whole `gasLimit`.
+- `size` [program, protocol 5] is a fixed charge: it depends only on the operation as signed and on the live
+  `storagePerKb`, it is known before running, it does not come out of `gasLimit`, and it is charged in full
+  whether the logic accepts or rejects. An ordinary operation is under 1 KB and pays 1 KB (`storagePerKb`
+  units). It has the same destination as the rest of the fee. With `storagePerKb` at 0 nothing is charged
+  for size (nor for a zip).
 - To be accepted at all, the wallet must hold the WORST CASE as free balance, although only the fee actually
   used is kept:
 
@@ -1106,17 +1139,21 @@ tip     = fee − burned                          to the validator that proposed
   maxFee(root operation) = baseFee + max(gasLimit, 25,000, own) × gasPrice     own: 50,000 for stake/unstake/withdraw/restake/claim/
                                                                                grant/grant_accept/unlock/stake_locked; 150,000 for
                                                                                propose/vote/close; 400,000 for report
-  required free balance  = maxFee(this operation) + maxFee(app) × (operations of this wallet already queued)
-                           + value + hosting of the zip, if it carries one
+  required free balance  = maxFee(this operation) + size(this operation) + hosting of the zip, if it carries one
+                           + value
+                           + for each operation of this wallet already queued on the node: maxFee(app) + its size
   ```
 
+  The compute part is a cap: what is not used is returned. `size` is not returned.
+
   Otherwise: HTTP 400 `cannot_pay_fee` with `detail.need`. So `deploy`, `name_rent`, `store_create` and
-  `transfer` need `baseFee + max(gasLimit, 25,000) × gasPrice` free, which is more than an app operation.
+  `transfer` need `baseFee + max(gasLimit, 25,000) × gasPrice` (+ size) free, which is more than an app operation.
 - The attached `value` is separate from the fee: taken only if the logic accepts. If, when the block
   executes, the signer no longer has it (spent by an earlier operation in the same block), the operation fails
   with `insufficient_funds` and `detail: { missing }`.
-- How to show a cost to a user: read `status.params` and compute; show `status.maxFee` as the ceiling. The
-  wallet window does this for you.
+- How to show a cost to a user: read `status.params` and `status.fees` and compute; the ceiling of an app
+  operation is `fees.app` + its size (`fees.perKb` per KB, rounded up). `status.maxFee` alone is no longer
+  the ceiling on protocol 5. The wallet window does this for you.
 
 ### 8.2 Publishing, stores, names, domains [rules, with setting values]
 
@@ -1135,7 +1172,7 @@ the fee, because the zip is stored in the ledger.
 ### 8.3 What it means for users
 
 - Reading is free and needs no wallet. Writing needs a wallet, in the browser, on the node's site, with free
-  balance ≥ `maxFee` (+ `value`).
+  balance ≥ `maxFee` + the size charge of the operation (+ `value`).
 - A visitor without a wallet who presses a "sign" button sees the wallet window saying they have none yet,
   with a link to create one.
 - Tokens come from the network itself when it hands them out ("Request tokens", 8.4: a small free amount
@@ -1153,7 +1190,7 @@ contribute) or the CLI.
 
 - `root.handout_fund { amount }` [rules]: moves `amount` units (a safe integer ≥ 1, else `bad_amount`) from
   the signer's free balance into the handout fund. An ordinary, paid operation (worst case as `transfer`:
-  `baseFee + max(gasLimit, 25,000) × gasPrice`). Result `{ pool }`. There is no operation that takes funds
+  `baseFee + max(gasLimit, 25,000) × gasPrice`, plus its size from protocol 5). Result `{ pool }`. There is no operation that takes funds
   back out. Any argument other than `amount` → `bad_args`.
 - `root.handout_claim {}` [rules]: pays `handoutAmount` units from the fund to the signer if, and only if,
   `handoutAmount > 0`, at least `handoutHours` hours of block time have passed since the last handout, and
@@ -1170,7 +1207,11 @@ contribute) or the CLI.
   `value`, no `blob`). At most one per block. Its compute cap is fixed at 5,000 units and does not depend on
   any setting.
 - The other fee-free operation is `root.report` (evidence of a validator's double signature), from protocol 3,
-  when the evidence is valid and has not been presented before.
+  when the evidence is valid and has not been presented before. From protocol 5 it is free only if, in
+  addition, the operation has exactly the form `args: { a, b }` with each vote exactly
+  `{ t, height, round, block, from, sig }` (no `value`, no `blob`, nothing extra) and the [setting] `slashPct`
+  is greater than 0. A report with anything extra, or made while `slashPct` is 0, is still valid but is an
+  ordinary operation: it pays fee and size. (From the code; not executed for this file.)
 - Before protocol 4 neither `handout_…` operation exists: the rules answer `no_method`, charged like any
   other rejected operation.
 - [setting] `handoutAmount` (units; the program accepts 0 to 1,000 tokens; 0 = off, and the site then shows
@@ -1313,12 +1354,12 @@ Reads: `not_found` (404), `hidden` (451), `slow_down` (429).
 | `unsupported keyword: export`, `could not load module '…'`, `redeclaration of '…'`, any parser message | the logic as a whole does not load: a wrong `export` form, an `import`, a reserved name, a syntax error. EVERY operation fails | fix and `deploy --update`; see the table in 4.1 |
 | `'<name>' is not defined` | reference to a missing global (`console`, `fetch`, `setTimeout`, a typo…) | 4.2 |
 | `async_logic` | the function returned a promise | make it synchronous |
-| `out_of_gas` | compute limit exceeded (full limit charged) | write less, loop less, split into several operations; compare `receipt.gas` with `params.gasLimit` |
+| `out_of_gas` | compute limit exceeded (full limit charged); from protocol 5 also when the return value, or the error and its detail, do not fit in the compute left | write less, loop less, return less, split into several operations; compare `receipt.gas` with `params.gasLimit` |
 | `out of memory` (engine text) / `out_of_memory` | one allocation over 1 MB / engine grew past 64 MB | do not build large strings or arrays |
 | `stack overflow` | recursion too deep | iterate |
 | `bad_key` | key empty or longer than 256 characters (often: unbounded user text used as a key) | bound and validate key parts |
 | `value_too_big` | a stored value over 65,536 characters of JSON; or a result/detail nested over 32 levels | — |
-| `bad_result` | return value over 16,384 characters of JSON | return ids, let the page read the data |
+| `bad_result` | return value over 16,384 characters of JSON (on protocol 5, `out_of_gas` usually comes first) | return ids, let the page read the data |
 | `too_many_events` | more than 64 events, or one over 1,024 characters | emit less |
 | `reserved_event` | `emit('move', …)` or `data.type === 'move'` | choose another type |
 | `foreign_store` | read of a store that is neither yours nor `root`, or write outside your stores | 4.4 |
@@ -1591,7 +1632,7 @@ The page must also read both shapes for records nobody has touched yet.
 | trust the page (`args.user`, `args.isAdmin`, `args.price`) | anyone can call the operation with any arguments | derive who from `ctx.sender`, what from the store |
 | `WALLET.test(to)` without `typeof to === 'string'` | passes for `["w…"]` | check the type first |
 | `if (!db.get(k))` when `0`, `''` or `false` are valid values | a stored `0` was treated as missing | `=== undefined` or `??` |
-| keep a growing array or object in one key | appending 100-character items: 394 gas for the 1st, 2,454 for the 21st, `out_of_gas` at the 46th (on a test network whose `gasLimit` was 5,000) | one key per item + a counter |
+| keep a growing array or object in one key | appending 100-character items: 394 gas for the 1st, 2,454 for the 21st, `out_of_gas` at the 46th (on a protocol-3 test network whose `gasLimit` was 5,000) | one key per item + a counter |
 | loop over a collection whose size others control | same failure, for everybody | bounded loops; per-item operations |
 | wrap validation in `try/catch` | `try { fail('bad_text') } catch {}` let the operation SUCCEED | let `fail` propagate |
 | `Math.random()` for a prize, a draw, a shuffle with value | the sender predicted both values exactly before sending | 4.6 |
@@ -1692,6 +1733,9 @@ GET store/<store>                      → {"items":[{"key":"last","value":{"wal
 browser: click "+1" → wallet window ("Counter" + id, action add, data { "by": 1 }) → password → "Total 7, signed by w0b0dc8e46…"
 browser: wc.request('add', { by: 99 }) → resolved { ok: false, error: "bad_by", detail: { min: 1, max: 10 }, gas: 250, … }
 ```
+
+(Captured on protocol 3. On protocol 5 each `gas` above is higher by the bytes of the result or of the error
+and its detail, each fee includes the size charge, and `no_method` pays `baseFee`, those bytes and its size.)
 
 ### 12.2 Guestbook with moderation
 
@@ -2096,7 +2140,7 @@ export function sweep() {
   const st = await wc.status();                             // live network settings: never hard-code them
   symbol = st.token.symbol;
   $('symbol').textContent = symbol;
-  $('hint').textContent = `Minimum tip ${fmt(MIN_TIP)}. The signer also needs ${fmt(st.maxFee)} free for the network fee (worst case; usually far less is charged).`;
+  $('hint').textContent = `Minimum tip ${fmt(MIN_TIP)}. The signer also needs ${fmt(st.maxFee + (st.fees?.perKb ?? 0))} free for the network fee (worst case; usually far less is charged).`;
   await creators();
 </script>
 </html>
@@ -2183,7 +2227,9 @@ There is no `console`, no debugger, no logs from logic, and no way to run logic 
    exception (`'x' is not defined`, parser errors, `out_of_gas`…). `receipt.gas` is the compute used.
 2. To see a value when the operation SUCCEEDS: return it, or `emit('debug', { … })` (it appears in
    `receipt.events`). Neither survives a failure.
-3. To see a value when it FAILS: `fail('debug', { value })` → `receipt.detail` (an object, up to 16 KB).
+3. To see a value when it FAILS: `fail('debug', { value })` → `receipt.detail` (an object, up to 16 KB; from
+   protocol 5 it costs compute per byte, and if it does not fit the operation fails with `out_of_gas` and the
+   detail is lost: keep it small).
 4. `webchain call <id> <op> '<json>'` prints the result or the error code only. For `detail`, events, gas
    and the keys written: `curl "<node>/_/api/activity?service=<id>"` (latest 50 with receipts) or
    `curl <node>/_/api/tx/<hash>`.
@@ -2204,13 +2250,13 @@ Symptoms:
 | `bad_tx` at the door | method name not `/^[a-z][A-Za-z0-9_]{0,63}$/`, `args` not an object, bad `value` |
 | the wallet window never opens | `wc.request` was not called straight from a click; pop-ups blocked |
 | the wallet window opens and stays on "waiting" | `args` is not an object or `value` is not a positive integer |
-| the wallet window shows an error and does not close | refused at the door (`cannot_pay_fee`, `bad_nonce`…): the user's wallet lacks free balance for `maxFee` (+ `value`) |
+| the wallet window shows an error and does not close | refused at the door (`cannot_pay_fee`, `bad_nonce`…): the user's wallet lacks free balance for `maxFee` + the size charge (+ `value`) |
 | "I wrote it but it is not there" | `receipt.ok` was false; or you are reading another store/key; or the read happened before the write confirmed |
 | a list is out of order | numbers in keys are not zero-padded |
 | a file of the page does not load | absolute url (`/x.css` addresses the node), a file missing from the zip, an extension without a content type, or an external host |
 | `fetch` of your own file throws | the file is not in the zip (the 404 is not readable from the sandbox) |
-| `out_of_gas` | too much written at once, or a list in one key that has grown |
-| `cannot_pay_fee` with "enough" balance | the worst case is required, plus `value`, plus the worst case of each queued operation of that wallet |
+| `out_of_gas` | too much written at once, or a list in one key that has grown; on protocol 5, also too much returned |
+| `cannot_pay_fee` with "enough" balance | the worst case is required, plus the size charge, plus `value`, plus the worst case and size of each queued operation of that wallet; `detail.need` is the total |
 | `bad_nonce` | two operations of the same wallet prepared at once; re-read `next` and re-sign |
 | HTTP 451 / `hidden` | the app or record was hidden by vote or blocked on that node |
 | operation stays `pending` and never confirms | the wallet could not pay when the block was built, or the operation was too slow for the node (4.9) |
@@ -2251,6 +2297,11 @@ NOT executed (stated from the code, or from the project's own tests and reviews)
 - Everything marked "protocol 4": `handout_fund`, `handout_claim` and its fee-free rule (8.4),
   `status.handout`, `supply.handout`, the `webchain handout` commands and the exact form of `sig` (7.1). Stated
   from the code; the project's own test suite covers them.
+- Everything marked "protocol 5": the size charge of every operation (8.1), `status.fees` (6.2), the size
+  limit in bytes, compute for the return value, the error and the key of `db.del` (4.9), the stricter fee-free
+  `report` (8.4), what the wallet window shows as cost and ceiling (5.3), and the `st.fees` term in the hint of
+  the page of 12.3. Stated from the code; the project's own test suite covers them. Every `gas` and `fee`
+  figure in this file was captured on protocol 3.
 - Networks on protocol 1 or 2 (different compute limits); networks with more than one validator (the
   project's own test suite covers a 4-node network; not run here).
 - Everything was run on one machine. The software is experimental and has had no external audit.

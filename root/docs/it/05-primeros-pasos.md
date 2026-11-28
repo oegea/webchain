@@ -74,7 +74,7 @@ Per inviare con una restrizione, spunta **Applica restrizioni** in quello stesso
 
 ### Quanto saldo libero serve
 
-Ogni operazione consuma la commissione fissata dalle impostazioni. Ma per poterla firmare devi avere libero il massimo che quell’operazione potrebbe arrivare a consumare, anche se poi consuma molto meno e la differenza ti viene restituita. Con le impostazioni di oggi:
+Ogni operazione consuma una commissione, che è fissata dalle impostazioni e ha tre parti: una base fissa, il calcolo che spende e lo spazio che occupa nel registro. Per questo un’operazione grande costa più di una piccola; quelle di questa tabella sono piccole. Ma per poterla firmare devi avere libero il massimo che quell’operazione potrebbe arrivare a consumare, anche se poi consuma molto meno e la differenza ti viene restituita. Con le impostazioni di oggi:
 
 | Per | Devi avere liberi | Quanto consuma di solito |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Ogni operazione consuma la commissione fissata dalle impostazioni. Ma per poterl
 | Proporre o votare | {{maxfee:vote}} | un po’ di più |
 | Firmare un’operazione di un’applicazione | {{maxfee:app}} | nell’ordine di {{fee:300}} |
 
-Senza quel margine l’operazione non entra. Per questo conviene non lasciare mai il wallet a zero né mettere tutto in stake. La finestra di firma di un’applicazione ti mostra quel massimo («mai più di…»); nelle operazioni del sito stesso vedrai solo la commissione approssimativa. Come si calcola è spiegato in [Come funziona](11-como-funciona.md).
+Senza quel margine l’operazione non entra. Per questo conviene non lasciare mai il wallet a zero né mettere tutto in stake. Quando invii o metti in stake, il sito tiene già conto di quel margine: non ti lascia superare il tuo saldo meno ciò che bisogna avere libero per quell’operazione, e ciò che non viene consumato resta nel tuo wallet. La finestra di firma di un’applicazione ti mostra quel massimo («mai più di…»); nelle operazioni del sito stesso vedrai solo la commissione approssimativa. Come si calcola è spiegato in [Come funziona](11-como-funciona.md).
 
 ## 5. Mettere in stake
 

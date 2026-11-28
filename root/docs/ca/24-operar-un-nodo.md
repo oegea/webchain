@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - La signa la wallet del node, i paga la comissió: necessita saldo lliure.
 - Només la pot publicar un node que hagi proposat almenys un bloc.
-- Amb les regles actuals, el text ha de tenir almenys 40 caràcters. Un de llarg es publica en diverses operacions, fins a 8, i cadascuna paga la seva comissió.
+- Amb les regles actuals, el text ha de tenir almenys 40 caràcters. Un de llarg es publica en diverses operacions, fins a 8, i cadascuna paga la seva comissió, que inclou el que ocupa aquell tros de text.
 - Publicar una altra vegada substitueix l’anterior.
 
 També es pot publicar des de la web, a la pàgina **Legal**, amb la wallet del node.

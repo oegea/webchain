@@ -27,7 +27,7 @@ Nodo bat mantentzea eta sarea gobernatzea gauza desberdinak dira. Botoa stake-a 
 
 **Stake-a.** Nodoak gutxienekoa biltzen duenean balidatzen du: une honetan, {{tokens:minStake}}. Nodoa mantentzen duenak jar dezake, beste pertsona batzuek edo bien nahasketa batek. Sare honetan, stake hori egileak jartzen edo lagatzen du.
 
-**Saldo librea nodoaren zorroan.** Nodoak bere kabuz sinatzen du domeinuen egiaztapena, eta horrek komisioa kontsumitzen du (sinadura bikoitz bat salatzea doakoa da). Gaurko ezarpenekin oso gutxi aski da: egiaztapen bakoitzak {{maxfee:transfer}} behar ditu libre. Saldo hori nodoa mantentzen duenak bidaltzen du nodoaren helbidera, edo edonork; horretarako balio du sareak **Tokenak eskatu** botoiarekin ematen duenak.
+**Saldo librea nodoaren zorroan.** Nodoak bere kabuz sinatzen du domeinuen egiaztapena, eta horrek komisioa kontsumitzen du (sinadura bikoitz bat salatzea doakoa da zigorra dagoen bitartean). Gaurko ezarpenekin oso gutxi aski da: egiaztapen bakoitzak {{maxfee:transfer}} behar ditu libre. Saldo hori nodoa mantentzen duenak bidaltzen du nodoaren helbidera, edo edonork; horretarako balio du sareak **Tokenak eskatu** botoiarekin ematen duenak.
 
 **Mantentzeko denbora eta gogoa.** Programa esperimental bat da: eguneratu egin beharko da, nodoak idazten joaten dena begiratu, eta zerbaitek huts egiten badu erreakzionatu.
 

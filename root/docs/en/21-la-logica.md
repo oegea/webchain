@@ -29,7 +29,7 @@ The rules of form, which the software fixes:
 - It has to be a **declaration** `export function nombre(...)` at the start of a line, with no indentation.
 - The name begins with a **lowercase** letter and contains only letters, numbers and `_` (up to 64 characters). An operation whose name does not meet that (or begins with `_`) cannot be requested from outside: the node rejects the request with `bad_tx`.
 - It receives **a single argument**: the data object sent by whoever signs. It is always an object, never a list.
-- What it returns travels back in the receipt. It has to be writable as JSON and take up at most 16 KB.
+- What it returns travels back in the receipt and stays in the ledger. It has to be writable as JSON and take up at most 16 KB; and from protocol version 5 it uses computation, one unit per byte, so no more bytes fit than the units of computation the operation has left (the limit is, right now, {{param:gasLimit}}). Return identifiers and figures, and let the page read the data.
 - It is **synchronous**. If it returns a promise, the operation fails with `async_logic`. There is nothing to wait for: everything the function can consult is already available.
 - Functions without `export` are helpers.
 - With a `logic/` folder, the files are joined one after another in alphabetical order and share everything.
@@ -83,7 +83,7 @@ db.del(key)          // deletes the key
 
 - **There is no `console.log`** or any output of its own: the interpreter offers nothing beyond what is on this page.
 - **An error that is not a `fail`** (a variable that does not exist, a syntax error) also rejects the operation, and its text arrives in `receipt.error`. It is the first clue.
-- **To see an intermediate value**, return it in the result or leave it in a notice with `emit('debug', { … })`: both arrive in the receipt **if the operation ends well**. If it fails, the receipt only carries the error: to get a value out of an operation that fails, pass it in the failure itself, `fail('debug', { valor })`, and it arrives in `receipt.detail`.
+- **To see an intermediate value**, return it in the result or leave it in a notice with `emit('debug', { … })`: both arrive in the receipt **if the operation ends well**. If it fails, the receipt only carries the error: to get a value out of an operation that fails, pass it in the failure itself, `fail('debug', { valor })`, and it arrives in `receipt.detail` (if it is small: from protocol version 5 the error and its detail also use computation, and if there is not enough left the operation fails with `out_of_gas` and the detail is lost).
 - **To call an operation without a page**: `webchain call <identificador> <operación> '<datos en JSON>'` prints the result, or only the error code if the operation is rejected (not the `detail`, nor the notices: those can be seen in the Ledger or at the API’s `tx/<huella>` route). You have to publish first; there is no way of running the logic without publishing it. `webchain call` cannot attach a payment: `ctx.value` can only be tested from the page or from a script.
 - **Each operation stays in the web’s Ledger**, with its receipt.
 
@@ -215,24 +215,27 @@ Each operation has a maximum of computation units available (right now, {{param:
 
 | What | Units |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 each |
+| `db.get`, `balanceOf` | 5 each |
+| `db.del` | 5, plus one for each character of the full key (from protocol version 5; before that, 5) |
 | `db.set` | 5, plus one for each character of the full key (it includes the store’s identifier) and of the value written as JSON |
 | `emit` | 5, plus one for each character of the notice |
 | `pay` | 200 |
 | The interpreter’s work | 250 for each stretch of processing (a few thousand instructions) |
 | Searching in texts (`indexOf`, `includes`, `split`, `replace`, `match`…) | In addition, according to the size of the text and of what is searched for |
+| `return …`, `fail(código, detalle)` | One for each byte of what is left in the receipt (from protocol version 5; before that, nothing). If there is no computation left to pay for it, the operation fails with `out_of_gas` and the detail is lost |
 
-The design consequence is clear: **store little in each operation**. An operation cannot write, all told, more characters than the limit has units (right now, {{param:gasLimit}}), minus what it spends on everything else. Do not accumulate a list inside a single key (rewriting it would cost more each time) and spread large things over several operations.
+The design consequence is clear: **store and return little in each operation**. An operation cannot write, all told, more characters than the limit has units (right now, {{param:gasLimit}}), minus what it spends on everything else. Do not accumulate a list inside a single key (rewriting it would cost more each time) and spread large things over several operations.
 
 ### The fee paid by whoever signs
 
 ```
-fee = base fee + computation used × price of computation
+fee  = base fee + computation used × price of computation + size
+size = KB the operation takes up (rounded up) × price per KB
 ```
 
-Today: the base is {{tokens:baseFee}} and each unit of computation costs {{tokens:gasPrice}}. It is charged **also when your logic rejects** the operation, because the validators did the work. That is why it is worth checking the obvious on the page (empty fields, long texts) before asking for the signature.
+Today: the base is {{tokens:baseFee}}, each unit of computation costs {{tokens:gasPrice}} and each KB of operation, {{tokens:storagePerKb}} (from protocol version 5; the same price as the zip). The size is that of the whole operation as it is signed: the name of the function, the data you pass to it and the signature, in bytes. It does not depend on what your logic does, nor does it come out of its computation limit. All of it is charged **also when your logic rejects** the operation, because the validators did the work and the operation stayed in the ledger. That is why it is worth checking the obvious on the page (empty fields, long texts) before asking for the signature, and not sending more data in each operation than is needed.
 
-Whoever signs needs the balance for the worst case (the base plus the whole limit), even though they only pay for what is used.
+Whoever signs needs the balance for the worst case (the base, the whole computation limit and the size), even though of the computation they only pay for what is used.
 
 ### Other limits fixed by the software
 
@@ -240,9 +243,9 @@ Whoever signs needs the balance for the worst case (the base plus the whole limi
 | --- | --- |
 | Length of a key | 256 characters |
 | Size of a value | 64 KB |
-| Size of a function’s result | 16 KB |
+| Size of a function’s result | 16 KB (and whatever the computation allows: from protocol version 5, one unit per byte) |
 | Notices per operation | 64, of 1,024 characters |
-| Data travelling with an operation (not counting the zip) | 32 KB |
+| A whole operation, with its data and its signature (not counting the zip) | 32 KB (32,768 bytes from protocol version 5; before that, characters) |
 | Levels of nesting in the input data and in the result | 32 |
 | Memory | A single allocation of more than 1 MB fails with the text `out of memory`; if the interpreter grows beyond 64 MB, the operation fails with `out_of_memory` (such an operation is usually too slow as well: see the time defence, below) |
 | Operations of one wallet awaiting confirmation | 16 |

@@ -74,7 +74,7 @@ Pour envoyer avec une restriction, coche **Appliquer des restrictions** dans ce 
 
 ### Combien de solde libre il faut
 
-Chaque opération consomme les frais fixés par les réglages. Mais pour pouvoir la signer, tu dois avoir de libre le maximum que cette opération pourrait consommer, même si elle consomme ensuite beaucoup moins et que la différence t’est rendue. Avec les réglages d’aujourd’hui :
+Chaque opération consomme des frais, fixés par les réglages et composés de trois parties : une base fixe, le calcul qu’elle dépense et la place qu’elle occupe dans le registre. C’est pourquoi une grande opération coûte plus qu’une petite ; celles de ce tableau sont petites. Mais pour pouvoir la signer, tu dois avoir de libre le maximum que cette opération pourrait consommer, même si elle consomme ensuite beaucoup moins et que la différence t’est rendue. Avec les réglages d’aujourd’hui :
 
 | Pour | Tu dois avoir de libre | Ce que cela consomme d’ordinaire |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Chaque opération consomme les frais fixés par les réglages. Mais pour pouvoir
 | Proposer ou voter | {{maxfee:vote}} | un peu plus |
 | Signer une opération d’une application | {{maxfee:app}} | de l’ordre de {{fee:300}} |
 
-Sans cette marge, l’opération n’entre pas. C’est pourquoi il vaut mieux ne jamais laisser le portefeuille à zéro ni tout apporter en stake. La fenêtre de signature d’une application te montre ce maximum (« jamais plus de… ») ; dans les opérations du site lui-même, tu ne verras que les frais approximatifs. Le calcul est expliqué dans [Comment fonctionne le réseau](11-como-funciona.md).
+Sans cette marge, l’opération n’entre pas. C’est pourquoi il vaut mieux ne jamais laisser le portefeuille à zéro ni tout apporter en stake. Quand tu envoies ou que tu apportes du stake, le site tient déjà compte de cette marge : il ne te laisse pas dépasser ton solde moins ce qu’il faut avoir de libre pour cette opération, et ce qui n’est pas consommé reste dans ton portefeuille. La fenêtre de signature d’une application te montre ce maximum (« jamais plus de… ») ; dans les opérations du site lui-même, tu ne verras que les frais approximatifs. Le calcul est expliqué dans [Comment fonctionne le réseau](11-como-funciona.md).
 
 ## 5. Apporter du stake
 

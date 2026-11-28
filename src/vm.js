@@ -87,7 +87,9 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
     // cómputo para pagarlo, la operación falla como cualquier otra que lo agota: con un error fijo, sin detalle, que
     // no puede llevar a su vez texto de la app.
     if (v5) {
-      gas += ok ? jsonBytes(extra.result ?? null) : Buffer.byteLength(extra.error ?? '', 'utf8') + (extra.detail === undefined ? 0 : jsonBytes(extra.detail));
+      // El texto del error se mide como queda escrito en el recibo (su JSON, sin las comillas), igual que el resultado
+      // y el detalle: un carácter de control ocupa seis bytes escrito, y contado en crudo pagaba uno (ronda 21).
+      gas += ok ? jsonBytes(extra.result ?? null) : (jsonBytes(String(extra.error ?? '')) - 2) + (extra.detail === undefined ? 0 : jsonBytes(extra.detail));
       if (gas > gasLimit) { ok = false; extra = { error: 'out_of_gas' }; }
     }
     return { ok, ...extra, gas: Math.min(gas, gasLimit), writes: ok ? writes : new Map(), events: ok ? events : [] };

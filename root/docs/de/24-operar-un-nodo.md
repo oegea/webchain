@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - Die Wallet des Knotens unterschreibt sie und zahlt die Gebühr: Sie braucht freies Guthaben.
 - Veröffentlichen kann sie nur ein Knoten, der mindestens einen Block vorgeschlagen hat.
-- Nach den aktuellen Regeln muss der Text mindestens 40 Zeichen haben. Ein langer wird in mehreren Operationen veröffentlicht, bis zu 8, und jede zahlt ihre Gebühr.
+- Nach den aktuellen Regeln muss der Text mindestens 40 Zeichen haben. Ein langer wird in mehreren Operationen veröffentlicht, bis zu 8, und jede zahlt ihre Gebühr, die den Platz einschließt, den dieses Textstück belegt.
 - Erneut zu veröffentlichen ersetzt die vorherige.
 
 Sie lässt sich auch in der Website veröffentlichen, auf der Seite **Rechtliches**, mit der Wallet des Knotens.

@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: units per token. |
 | `wc.balance(account?)` | The balance, in units, of a wallet or of an application. With no argument, that of your application. |
 | `wc.info()` | `{ service, store, name }`: your application’s identifier, its store’s and the name it was opened with. |
-| `wc.status()` | The network’s state: height, token, settings in force (`params`), maximum fee (`maxFee`). |
+| `wc.status()` | The network’s state: height, token, settings in force (`params`), maximum fee of an application operation not counting its size (`maxFee`) and the maximum fees and the price per KB that the node applies (`fees`). |
 
 To read another store, pass it as the second argument. The network’s own is called `'root'`: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 What happens inside:
 
 1. `wc.request` opens a **wallet window**. That window belongs to the node, not to your application: your page cannot see or touch what is inside.
-2. The window shows **which application** the operation **goes to** (with its identifier, which cannot be faked; it cannot know which page opened it), which operation it is, with what data, the attached payment if there is one, and the approximate and maximum fee.
+2. The window shows **which application** the operation **goes to** (with its identifier, which cannot be faked; it cannot know which page opened it), which operation it is, with what data, the attached payment if there is one, and the approximate and maximum fee of that operation, with its size included.
 3. The person chooses which wallet to sign with and types their password; in this window it is always asked for (with a Ledger wallet, they confirm on the device). Your page never sees the key.
 4. The operation is sent. When the block is final, the window closes and `wc.request` returns the receipt.
 
@@ -219,7 +219,7 @@ Everything the web shows comes from here, in JSON and without authentication. Th
 
 | Path | Returns |
 | --- | --- |
-| `status` | The network’s state: identifier (`chain`), token, height, validators, protocol version, supply, **settings in force (`params`)**, maximum fee (`maxFee`), the last halt (`halt`; it is in progress if `halt.until` is later than the current time), node software. |
+| `status` | The network’s state: identifier (`chain`), token, height, validators, protocol version, supply, **settings in force (`params`)**, maximum fee of an application operation not counting its size (`maxFee`), fees (`fees`: `perKb`, what each KB of operation pays, 0 before protocol version 5; `app` and `root`, the maximum fee without size of an application operation and of one of the network’s; `methods`, that of each operation of the network that has its own limit), the last halt (`halt`; it is in progress if `halt.until` is later than the current time), node software. |
 | `supply` | How much exists, how much is staked, how much was created and how much was destroyed. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` is the number the next operation of that wallet must carry. It does not validate the address: with any text it responds 200 with zeros. |
 | `stake?address=<dirección>` | The stake per node, who added it and, for that address, the yield pending collection. |
@@ -298,8 +298,8 @@ These are returned by the node without the operation ever going into a block (no
 | `blob_too_big`, `blob_mismatch` | The zip exceeds the maximum size, or does not match the signed fingerprint and size. |
 | `bad_signature` | The signature does not match. |
 | `bad_nonce` | It arrived out of order. Read `next` again and retry. |
-| `cannot_pay_fee` | There is no free balance for the worst case of the fee. `detail.need` gives the worst case plus the attached payment (not counting other operations of yours that are waiting or the hosting of a zip). |
-| `tx_too_big` | The data exceeds the maximum. |
+| `cannot_pay_fee` | There is no free balance for what the operation may come to use. `detail.need` is everything you need to have: the worst case of the fee, the size of the operation, the hosting of the zip if it carries one, the attached payment and what your other operations waiting on that node need. |
+| `tx_too_big` | The operation, with its data and its signature, exceeds the maximum: 32,768 bytes not counting the zip (before protocol version 5, 32,768 characters). |
 | `too_many_pending` | That wallet has too many operations waiting (HTTP 429). |
 | `too_slow` | An earlier operation of that application took too long on this node; the following ones wait a few minutes (HTTP 429). (The slow operation does not receive this error: it stays in `pending`.) |
 | `queue_full` | The node’s queue is full (HTTP 503). |
@@ -311,7 +311,7 @@ And these arrive in the receipt, with `ok: false` (the operation went into a blo
 | Code | What it means |
 | --- | --- |
 | the text or code of your `fail(...)` | Your logic rejected it. |
-| `out_of_gas` | It exhausted the computation. Spread the work over smaller operations. |
+| `out_of_gas` | It exhausted the computation: through what it did, what it stored or, from protocol version 5, what it was trying to return (the result, or the detail of an error, also use it up). Spread the work over smaller operations and return less. |
 | `out_of_memory`, or the text `out of memory` | It used too much memory (the interpreter grew beyond 64 MB, or a single allocation exceeded 1 MB). |
 | `unsupported keyword: export` (or another syntax error) | There is in the logic an `export` that is not `export function` at the start of a line, or an `import`. All operations fail. |
 | `no_method` | Your logic does not have that operation (or it is not exported as `export function`). |

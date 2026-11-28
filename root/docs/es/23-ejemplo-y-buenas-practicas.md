@@ -177,7 +177,7 @@ Los errores de envío (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) los ve la per
 
 **`async_logic`.** La función devolvió una promesa. La lógica es síncrona.
 
-**`out_of_gas`.** La operación guarda demasiado de una vez, o recorre o reescribe una lista larga. Lo más habitual es una lista que crece dentro de una sola clave: cada operación la reescribe entera y cada vez cuesta más. Usa una clave por elemento.
+**`out_of_gas`.** La operación guarda demasiado de una vez, o recorre o reescribe una lista larga. Lo más habitual es una lista que crece dentro de una sola clave: cada operación la reescribe entera y cada vez cuesta más. Usa una clave por elemento. También ocurre si la operación devuelve mucho: desde la versión 5 del protocolo, el resultado consume una unidad de cómputo por byte.
 
 **La lista sale desordenada.** Los números de las claves no están rellenos con ceros.
 
@@ -191,7 +191,7 @@ Los errores de envío (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) los ve la per
 
 **La persona pulsa «No firmar» o cierra la ventana.** `wc.request` rechaza con `not_signed` o con `cancelled`. Casi siempre significa que no ha ocurrido nada en la red, y lo normal es no mostrar ningún error. Hay una excepción: si la persona firmó y el nodo no confirmó en 20 segundos, la ventana enseña el error y sigue abierta; al cerrarla tu página recibe `cancelled`, pero la operación ya se envió y puede confirmarse después. Tras un `cancelled`, vuelve a leer los datos antes de dar nada por no hecho.
 
-**`cannot_pay_fee` con saldo «suficiente».** Hace falta saldo para el caso peor de la comisión, más el pago adjunto, aunque luego se cobre menos.
+**`cannot_pay_fee` con saldo «suficiente».** Hace falta saldo para el caso peor de la comisión (con el tamaño de la operación), más el pago adjunto, aunque luego se cobre menos. `detail.need` dice cuánto.
 
 **`bad_nonce`.** Dos operaciones de la misma wallet se han cruzado. Reintenta.
 

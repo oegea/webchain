@@ -177,7 +177,7 @@ Os erros de envío (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) veos a persoa na
 
 **`async_logic`.** A función devolveu unha promesa. A lóxica é síncrona.
 
-**`out_of_gas`.** A operación garda demasiado dunha vez, ou percorre ou reescribe unha lista longa. O máis habitual é unha lista que medra dentro dunha soa chave: cada operación reescríbea enteira e cada vez custa máis. Usa unha chave por elemento.
+**`out_of_gas`.** A operación garda demasiado dunha vez, ou percorre ou reescribe unha lista longa. O máis habitual é unha lista que medra dentro dunha soa chave: cada operación reescríbea enteira e cada vez custa máis. Usa unha chave por elemento. Tamén ocorre se a operación devolve moito: desde a versión 5 do protocolo, o resultado consome unha unidade de cómputo por byte.
 
 **A lista sae desordenada.** Os números das chaves non están recheos con ceros.
 
@@ -191,7 +191,7 @@ Os erros de envío (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) veos a persoa na
 
 **A persoa preme «Non asinar» ou pecha a xanela.** `wc.request` rexeita con `not_signed` ou con `cancelled`. Case sempre significa que non ocorreu nada na rede, e o normal é non mostrar ningún erro. Hai unha excepción: se a persoa asinou e o nodo non confirmou en 20 segundos, a xanela mostra o erro e segue aberta; ao pechala a túa páxina recibe `cancelled`, pero a operación xa se enviou e pode confirmarse despois. Tras un `cancelled`, volve ler os datos antes de dar nada por non feito.
 
-**`cannot_pay_fee` con saldo «suficiente».** Fai falta saldo para o caso peor da comisión, máis o pagamento adxunto, aínda que logo se cobre menos.
+**`cannot_pay_fee` con saldo «suficiente».** Fai falta saldo para o caso peor da comisión (co tamaño da operación), máis o pagamento adxunto, aínda que logo se cobre menos. `detail.need` di canto.
 
 **`bad_nonce`.** Dúas operacións da mesma wallet cruzáronse. Reintenta.
 

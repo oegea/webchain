@@ -29,7 +29,7 @@ Die Formregeln, die das Programm festlegt:
 - Es muss eine **Deklaration** `export function nombre(...)` am Anfang einer Zeile sein, ohne Einrückung.
 - Der Name beginnt mit einem **Kleinbuchstaben** und enthält nur Buchstaben, Ziffern und `_` (bis 64 Zeichen). Ein Vorgang, dessen Name das nicht erfüllt (oder mit `_` beginnt), lässt sich nicht von außen verlangen: Der Knoten weist die Anfrage mit `bad_tx` zurück.
 - Er erhält **ein einziges Argument**: das Datenobjekt, das der Unterschreibende gesendet hat. Es ist immer ein Objekt, nie eine Liste.
-- Was er zurückgibt, reist im Beleg zurück. Es muss sich als JSON schreiben lassen und darf höchstens 16 KB belegen.
+- Was er zurückgibt, reist im Beleg zurück und bleibt im Kontobuch. Es muss sich als JSON schreiben lassen und darf höchstens 16 KB belegen; und ab Version 5 des Protokolls verbraucht es Rechenaufwand, eine Einheit pro Byte, sodass nicht mehr Bytes hineinpassen, als dem Vorgang Recheneinheiten bleiben (das Limit liegt im Moment bei {{param:gasLimit}}). Gib Kennungen und Zahlen zurück und lass die Seite die Daten lesen.
 - Er ist **synchron**. Gibt er ein Promise zurück, scheitert der Vorgang mit `async_logic`. Es gibt nichts abzuwarten: Alles, was die Funktion abfragen kann, ist bereits verfügbar.
 - Funktionen ohne `export` sind Hilfsfunktionen.
 - Bei einem Ordner `logic/` werden die Dateien in alphabetischer Reihenfolge hintereinander zusammengefügt und teilen alles.
@@ -83,7 +83,7 @@ db.del(key)          // löscht den Schlüssel
 
 - **Es gibt kein `console.log`** und keine eigene Ausgabe: Der Interpreter bietet nichts außer dem, was auf dieser Seite steht.
 - **Ein Fehler, der kein `fail` ist** (eine Variable, die es nicht gibt, ein Syntaxfehler), weist den Vorgang ebenfalls zurück, und sein Text kommt in `receipt.error` an. Das ist der erste Hinweis.
-- **Um einen Zwischenwert zu sehen**, gib ihn im Ergebnis zurück oder hinterlass ihn in einem Hinweis mit `emit('debug', { … })`: Beide kommen im Beleg an, **wenn der Vorgang gut endet**. Scheitert er, enthält der Beleg nur den Fehler: Um einen Wert aus einem scheiternden Vorgang herauszuholen, gib ihn im Fehler selbst mit, `fail('debug', { valor })`, und er kommt in `receipt.detail` an.
+- **Um einen Zwischenwert zu sehen**, gib ihn im Ergebnis zurück oder hinterlass ihn in einem Hinweis mit `emit('debug', { … })`: Beide kommen im Beleg an, **wenn der Vorgang gut endet**. Scheitert er, enthält der Beleg nur den Fehler: Um einen Wert aus einem scheiternden Vorgang herauszuholen, gib ihn im Fehler selbst mit, `fail('debug', { valor })`, und er kommt in `receipt.detail` an (wenn er klein ist: Ab Version 5 des Protokolls verbrauchen auch der Fehler und sein Detail Rechenaufwand, und wenn nicht genug übrig ist, scheitert der Vorgang mit `out_of_gas`, und das Detail geht verloren).
 - **Um einen Vorgang ohne Seite aufzurufen**: `webchain call <identificador> <operación> '<datos en JSON>'` gibt das Ergebnis aus, oder nur den Fehlercode, wenn der Vorgang zurückgewiesen wird (nicht das `detail` und nicht die Hinweise: Die sieht man im Kontobuch oder unter dem Pfad `tx/<huella>` der API). Vorher muss veröffentlicht werden; die Logik lässt sich nicht ausführen, ohne sie zu veröffentlichen. `webchain call` kann keine Zahlung beifügen: `ctx.value` lässt sich nur von der Seite oder von einem Skript aus testen.
 - **Jeder Vorgang steht im Kontobuch** der Website, mit seinem Beleg.
 
@@ -215,24 +215,27 @@ Jedem Vorgang steht ein Maximum an Recheneinheiten zur Verfügung (im Moment {{p
 
 | Was | Einheiten |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | je 5 |
+| `db.get`, `balanceOf` | je 5 |
+| `db.del` | 5, plus eine für jedes Zeichen des vollständigen Schlüssels (ab Version 5 des Protokolls; davor 5) |
 | `db.set` | 5, plus eine für jedes Zeichen des vollständigen Schlüssels (einschließlich der Kennung des Datenspeichers) und des als JSON geschriebenen Werts |
 | `emit` | 5, plus eine für jedes Zeichen des Hinweises |
 | `pay` | 200 |
 | Die Arbeit des Interpreters | 250 für jeden Verarbeitungsabschnitt (einige tausend Anweisungen) |
 | In Texten suchen (`indexOf`, `includes`, `split`, `replace`, `match` …) | Zusätzlich, je nach Größe des Textes und des Gesuchten |
+| `return …`, `fail(código, detalle)` | Eine für jedes Byte dessen, was im Beleg bleibt (ab Version 5 des Protokolls; davor nichts). Bleibt kein Rechenaufwand, um es zu bezahlen, scheitert der Vorgang mit `out_of_gas`, und das Detail geht verloren |
 
-Die Folge für den Entwurf ist klar: **Speichere in jedem Vorgang wenig**. Ein Vorgang kann insgesamt nicht mehr Zeichen schreiben, als das Limit Einheiten hat (im Moment {{param:gasLimit}}), abzüglich dessen, was er für das Übrige ausgibt. Sammle keine Liste in einem einzigen Schlüssel an (sie neu zu schreiben würde jedes Mal mehr kosten), und verteil Großes auf mehrere Vorgänge.
+Die Folge für den Entwurf ist klar: **Speichere und gib in jedem Vorgang wenig zurück**. Ein Vorgang kann insgesamt nicht mehr Zeichen schreiben, als das Limit Einheiten hat (im Moment {{param:gasLimit}}), abzüglich dessen, was er für das Übrige ausgibt. Sammle keine Liste in einem einzigen Schlüssel an (sie neu zu schreiben würde jedes Mal mehr kosten), und verteil Großes auf mehrere Vorgänge.
 
 ### Die Gebühr, die zahlt, wer unterschreibt
 
 ```
-Gebühr = Grundgebühr + verbrauchter Rechenaufwand × Preis des Rechenaufwands
+Gebühr = Grundgebühr + verbrauchter Rechenaufwand × Preis des Rechenaufwands + Größe
+Größe  = KB, die der Vorgang belegt (aufgerundet) × Preis pro KB
 ```
 
-Heute: Die Grundgebühr beträgt {{tokens:baseFee}}, und jede Recheneinheit kostet {{tokens:gasPrice}}. Sie wird **auch dann erhoben, wenn deine Logik** den Vorgang **zurückweist**, weil die Validatoren die Arbeit geleistet haben. Deshalb lohnt es sich, das Offensichtliche (leere Felder, lange Texte) in der Seite zu prüfen, bevor um die Unterschrift gebeten wird.
+Heute: Die Grundgebühr beträgt {{tokens:baseFee}}, jede Recheneinheit kostet {{tokens:gasPrice}} und jedes KB eines Vorgangs {{tokens:storagePerKb}} (ab Version 5 des Protokolls; derselbe Preis wie für das Zip). Die Größe ist die des ganzen Vorgangs, so wie er unterschrieben wird: der Name der Funktion, die Daten, die du ihr übergibst, und die Unterschrift, in Bytes. Sie hängt nicht davon ab, was deine Logik tut, und geht nicht von ihrem Rechenlimit ab. Alles wird **auch dann erhoben, wenn deine Logik** den Vorgang **zurückweist**, weil die Validatoren die Arbeit geleistet haben und der Vorgang im Kontobuch geblieben ist. Deshalb lohnt es sich, das Offensichtliche (leere Felder, lange Texte) in der Seite zu prüfen, bevor um die Unterschrift gebeten wird, und in jedem Vorgang nicht mehr Daten zu senden als nötig.
 
-Wer unterschreibt, braucht Guthaben für den schlimmsten Fall (die Grundgebühr plus das ganze Limit), auch wenn er nur das Genutzte zahlt.
+Wer unterschreibt, braucht Guthaben für den schlimmsten Fall (die Grundgebühr, das ganze Rechenlimit und die Größe), auch wenn er vom Rechenaufwand nur das Genutzte zahlt.
 
 ### Weitere Grenzen, die das Programm festlegt
 
@@ -240,9 +243,9 @@ Wer unterschreibt, braucht Guthaben für den schlimmsten Fall (die Grundgebühr 
 | --- | --- |
 | Länge eines Schlüssels | 256 Zeichen |
 | Größe eines Werts | 64 KB |
-| Größe des Ergebnisses einer Funktion | 16 KB |
+| Größe des Ergebnisses einer Funktion | 16 KB (und so viel, wie der Rechenaufwand zulässt: ab Version 5 des Protokolls eine Einheit pro Byte) |
 | Hinweise pro Vorgang | 64, mit 1.024 Zeichen |
-| Daten, die mit einem Vorgang reisen (ohne das Zip) | 32 KB |
+| Ein ganzer Vorgang, mit seinen Daten und seiner Unterschrift (ohne das Zip) | 32 KB (32.768 Bytes ab Version 5 des Protokolls; davor Zeichen) |
 | Verschachtelungsebenen in den Eingabedaten und im Ergebnis | 32 |
 | Arbeitsspeicher | Eine einzelne Reservierung von mehr als 1 MB scheitert mit dem Text `out of memory`; wächst der Interpreter über 64 MB, scheitert der Vorgang mit `out_of_memory` (ein solcher Vorgang ist meist außerdem zu langsam: siehe den Zeitschutz weiter unten) |
 | Vorgänge derselben Wallet, die auf Bestätigung warten | 16 |

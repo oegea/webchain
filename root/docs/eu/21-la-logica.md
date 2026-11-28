@@ -29,7 +29,7 @@ Formari buruzko arauak, programak finkatzen dituenak:
 - **Deklarazio** bat izan behar du, `export function nombre(...)`, lerro baten hasieran, koskarik gabe.
 - Izena letra **xehe** batez hasten da, eta letrak, zenbakiak eta `_` baino ez ditu (64 karaktere gehienez). Izenak hori betetzen ez badu (edo `_` karaktereaz hasten bada), eragiketa ezin da kanpotik eskatu: nodoak `bad_tx` erantzunez baztertzen du eskaera.
 - **Argumentu bakarra** jasotzen du: sinatzen duenak bidali zuen datu-objektua. Beti da objektu bat, inoiz ez zerrenda bat.
-- Itzultzen duena ordezkagirian itzultzen da. JSON gisa idatzi ahal izan behar da, eta gehienez 16 KB hartu.
+- Itzultzen duena ordezkagirian itzultzen da, eta liburuan geratzen da. JSON gisa idatzi ahal izan behar da, eta gehienez 16 KB hartu; eta protokoloaren 5. bertsiotik aurrera konputazioa kontsumitzen du, unitate bat byte bakoitzeko, eta, beraz, ez da sartzen eragiketari geratzen zaizkion konputazio-unitateak baino byte gehiago (muga, une honetan, {{param:gasLimit}} da). Itzuli identifikatzaileak eta zifrak, eta utzi orriari datuak irakurtzen.
 - **Sinkronoa** da. Promesa bat itzultzen badu, eragiketak `async_logic` errorearekin huts egiten du. Ez dago ezeren zain egon beharrik: funtzioak kontsulta dezakeen guztia eskuragarri dago jada.
 - `export` gabeko funtzioak laguntzaileak dira.
 - `logic/` karpeta batekin, fitxategiak bata bestearen atzetik batzen dira ordena alfabetikoan, eta dena partekatzen dute.
@@ -83,7 +83,7 @@ db.del(key)          // gakoa ezabatzen du
 
 - **Ez dago `console.log`-ik**, ezta irteera propiorik ere: interpreteak ez du orri honetakoa besterik eskaintzen.
 - **`fail` ez den errore batek** (existitzen ez den aldagai bat, sintaxi-akats bat) eragiketa baztertzen du hark ere, eta haren testua `receipt.error` eremuan iristen da. Lehen arrastoa da.
-- **Tarteko balio bat ikusteko**, itzuli emaitzan, edo utzi ohar batean `emit('debug', { … })` erabiliz: biak ordezkagirian iristen dira, **eragiketa ondo amaitzen bada**. Huts egiten badu, ordezkagiriak errorea bakarrik dakar: huts egiten duen eragiketa batetik balio bat ateratzeko, pasa ezazu hutsegitean bertan, `fail('debug', { valor })`, eta `receipt.detail` eremuan iristen da.
+- **Tarteko balio bat ikusteko**, itzuli emaitzan, edo utzi ohar batean `emit('debug', { … })` erabiliz: biak ordezkagirian iristen dira, **eragiketa ondo amaitzen bada**. Huts egiten badu, ordezkagiriak errorea bakarrik dakar: huts egiten duen eragiketa batetik balio bat ateratzeko, pasa ezazu hutsegitean bertan, `fail('debug', { valor })`, eta `receipt.detail` eremuan iristen da (txikia bada: protokoloaren 5. bertsiotik aurrera erroreak eta haren xehetasunak ere konputazioa kontsumitzen dute, eta nahikoa geratzen ez bada eragiketak `out_of_gas` errorearekin huts egiten du eta xehetasuna galdu egiten da).
 - **Eragiketa bati orririk gabe deitzeko**: `webchain call <identificador> <operación> '<datos en JSON>'` aginduak emaitza inprimatzen du, edo errorearen kodea bakarrik eragiketa baztertzen bada (ez `detail` eremua, ezta oharrak ere: horiek Liburuan edo APIaren `tx/<huella>` bidean ikusten dira). Lehenik argitaratu egin behar da; ez dago logika argitaratu gabe exekutatzeko modurik. `webchain call` aginduak ezin du ordainketarik erantsi: `ctx.value` orritik edo gidoi batetik bakarrik probatzen da.
 - **Eragiketa bakoitza webeko Liburuan geratzen da**, bere ordezkagiriarekin.
 
@@ -215,24 +215,27 @@ Eragiketa bakoitzak konputazio-unitateen gehieneko bat du eskura (une honetan, {
 
 | Zer | Unitateak |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 bakoitzak |
+| `db.get`, `balanceOf` | 5 bakoitzak |
+| `db.del` | 5, gehi bat gako osoaren karaktere bakoitzeko (protokoloaren 5. bertsiotik aurrera; lehen, 5) |
 | `db.set` | 5, gehi bat gako osoaren (biltegiaren identifikatzailea barne) eta JSON gisa idatzitako balioaren karaktere bakoitzeko |
 | `emit` | 5, gehi bat oharraren karaktere bakoitzeko |
 | `pay` | 200 |
 | Interpretearen lana | 250 prozesu-tarte bakoitzeko (milaka batzuk instrukzio) |
 | Testuetan bilatzea (`indexOf`, `includes`, `split`, `replace`, `match`…) | Horrez gain, testuaren eta bilatzen denaren tamainaren arabera |
+| `return …`, `fail(código, detalle)` | Bat ordezkagirian geratzen denaren byte bakoitzeko (protokoloaren 5. bertsiotik aurrera; lehen, ezer ez). Hori ordaintzeko konputaziorik geratzen ez bada, eragiketak `out_of_gas` errorearekin huts egiten du eta xehetasuna galdu egiten da |
 
-Diseinurako ondorioa argia da: **gorde gutxi eragiketa bakoitzean**. Eragiketa batek ezin du idatzi, guztira, mugak dituen unitateak baino karaktere gehiago (une honetan, {{param:gasLimit}}), ken gainerakoan gastatzen duena. Ez metatu zerrenda bat gako bakar baten barruan (gero eta gehiago kostatuko litzateke berridaztea), eta banatu handia dena hainbat eragiketatan.
+Diseinurako ondorioa argia da: **gorde eta itzuli gutxi eragiketa bakoitzean**. Eragiketa batek ezin du idatzi, guztira, mugak dituen unitateak baino karaktere gehiago (une honetan, {{param:gasLimit}}), ken gainerakoan gastatzen duena. Ez metatu zerrenda bat gako bakar baten barruan (gero eta gehiago kostatuko litzateke berridaztea), eta banatu handia dena hainbat eragiketatan.
 
 ### Sinatzen duenak ordaintzen duen komisioa
 
 ```
-komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa
+komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa + tamaina
+tamaina  = eragiketak hartzen dituen KBak (gorantz biribilduta) × KB bakoitzeko prezioa
 ```
 
-Gaur: oinarria {{tokens:baseFee}} da, eta konputazio-unitate bakoitzak {{tokens:gasPrice}} balio du. **Zure logikak eragiketa baztertzen duenean ere** kobratzen da, balidatzaileek lana egin zutelako. Horregatik komeni da agerikoa dena orrian egiaztatzea (eremu hutsak, testu luzeak) sinadura eskatu aurretik.
+Gaur: oinarria {{tokens:baseFee}} da, konputazio-unitate bakoitzak {{tokens:gasPrice}} balio du, eta eragiketaren KB bakoitzak, {{tokens:storagePerKb}} (protokoloaren 5. bertsiotik aurrera; ziparen prezio bera). Tamaina eragiketa osoarena da, sinatzen den bezala: funtzioaren izena, pasatzen dizkiozun datuak eta sinadura, bytetan. Ez dago zure logikak egiten duenaren mende, eta ez da haren konputazio-mugatik ateratzen. Dena kobratzen da **zure logikak eragiketa baztertzen duenean ere**, balidatzaileek lana egin zutelako eta eragiketa liburuan geratu zelako. Horregatik komeni da agerikoa dena orrian egiaztatzea (eremu hutsak, testu luzeak) sinadura eskatu aurretik, eta eragiketa bakoitzean behar direnak baino datu gehiago ez bidaltzea.
 
-Sinatzen duenak kasurik txarrenerako saldoa behar du (oinarria gehi muga osoa), erabilitakoa bakarrik ordaintzen badu ere.
+Sinatzen duenak kasurik txarrenerako saldoa behar du (oinarria, konputazio-muga osoa eta tamaina), konputaziotik erabilitakoa bakarrik ordaintzen badu ere.
 
 ### Programak finkatzen dituen beste muga batzuk
 
@@ -240,9 +243,9 @@ Sinatzen duenak kasurik txarrenerako saldoa behar du (oinarria gehi muga osoa), 
 | --- | --- |
 | Gako baten luzera | 256 karaktere |
 | Balio baten tamaina | 64 KB |
-| Funtzio baten emaitzaren tamaina | 16 KB |
+| Funtzio baten emaitzaren tamaina | 16 KB (eta konputazioak uzten duena: protokoloaren 5. bertsiotik aurrera, unitate bat byte bakoitzeko) |
 | Oharrak eragiketa bakoitzeko | 64, 1.024 karakterekoak |
-| Eragiketa batekin doazen datuak (zipa kontuan hartu gabe) | 32 KB |
+| Eragiketa oso bat, bere datuekin eta sinadurarekin (zipa kontuan hartu gabe) | 32 KB (32.768 byte protokoloaren 5. bertsiotik aurrera; lehen, karaktere) |
 | Habiaratze-mailak sarrerako datuetan eta emaitzan | 32 |
 | Memoria | 1 MB baino gehiagoko erreserba bakar batek `out of memory` testuarekin huts egiten du; interpretea 64 MB-tik gora hazten bada, eragiketak `out_of_memory` errorearekin huts egiten du (horrelako eragiketa bat, gainera, motelegia izan ohi da: ikus denboraren defentsa, behean) |
 | Zorro beraren eragiketak berrespenaren zain | 16 |

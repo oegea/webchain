@@ -64,27 +64,31 @@ Per qué dues rondes e non ua? Pr’amor qu’era dusau ei era qu’empedís que
 
 ### Era comission
 
-Tota operacion consumís ua comission damb dues parts (i a dues excepcions, segons eth programa actuau: era denóncia valida d’ua dobla signatura e era peticion de tokens que prospère, que son gratuïtes):
+Tota operacion consumís ua comission damb tres parts: ua basa fixa, eth calcul que despen e çò qu’ocupe en libre. Per aquerò ua operacion grana còste mès qu’ua de petita. I a dues excepcions, que segons eth programa actuau son gratuïtes: era peticion de tokens que prospère e era denóncia valida d’ua dobla signatura (des dera version 5 deth protocòl, sonque se non pòrte arren de mès e era penalizacion non ei a zèro).
 
 ```
-comission = comission basa + calcul utilizat × prètz deth calcul
+comission = comission basa + calcul utilizat × prètz deth calcul + mesura
+mesura    = KB qu’ocupe era operacion en libre (en tot arredonir entà naut) × prètz per KB
 ```
 
 - **Era comission de basa** se pague tostemp. Ara madeish ei de {{tokens:baseFee}}.
 - **Eth calcul** mesure eth trabalh qu’era operacion da as validadors, en unitats. Se compde parièr en toti es nòdes. Ara madeish cada unitat còste {{tokens:gasPrice}}.
+- **Era mesura** ei çò qu’era operacion ocupe en libre: eth sòn tèxte complet, damb es sues donades e era sua signatura, mesurat en bytes (eth zip d’ua aplicacion va a despart: s’explique mès enjós). Se pague per KB, en tot arredonir entà naut, ath madeish prètz qu’aguest zip: ara madeish, {{tokens:storagePerKb}} per KB. Ua operacion correnta ocupe mens d’1 KB e pague 1 KB. Hè part deth mecanisme des dera version 5 deth protocòl; abans, era mesura non se cobraue.
 
 Com se compde eth calcul ei part deth mecanisme (ac fixe eth programa):
 
 | Qué | Unitats |
 | --- | --- |
-| Cada lectura o esfaçament en magasèm | 5 |
+| Cada lectura en magasèm | 5 |
 | Cada escritura en magasèm | 5, mès ua per cada caractèr dera clau complèta (damb er identificador deth magasèm dauant) e dera valor tau coma se sauve |
+| Cada esfaçament en magasèm | 5, mès ua per cada caractèr dera clau complèta (des dera version 5 deth protocòl; abans, 5) |
 | Cada avís public qu’emet era operacion | 5, mès ua per cada caractèr |
 | Cada pagament que hè era logica d’ua aplicacion | 200 |
 | Eth trabalh d’executar era logica | 250 per cada tròç de procès (uns milèrs d’instruccions) |
 | Cercar laguens d’un tèxte, ena logica d’ua aplicacion | Ath delà, segons era mesura deth tèxte e de çò cercat |
+| Çò qu’era operacion torne, o er error e eth sòn detalh se falhe | Ua per cada byte de çò que demore en recebut (des dera version 5 deth protocòl; abans, arren) |
 
-Per aquerò **era mesura impòrte**: sauvar fòrça còste fòrça.
+Per aquerò **era mesura impòrte**: sauvar fòrça còste fòrça. Tornar fòrça, tanben: çò qu’ua operacion respon demore en libre madeish que çò que sauve. E çò que viatge damb era operacion se pague per KB, ac utilize era logica o non.
 
 Cada operacion a un **limit de calcul**: eth maxim que pòt utilizar. Entàs operacions des aplicacions ei un ajustament (ara madeish, {{param:gasLimit}} unitats). Es operacions deth pròpri hilat an un limit minim fixat peth programa:
 
@@ -100,10 +104,10 @@ S’er ajustament generau siguesse màger qu’eth limit dera hilèra, vau er aj
 **Quin sòlde liure cau.** Entà poder signar ua operacion as d’auer liure eth maxim que poirie arribar a consumir (eth «cas pejor» dera sua comission):
 
 ```
-cas pejor = comission basa + limit de calcul d’aquera operacion × prètz deth calcul
+cas pejor = comission basa + limit de calcul d’aquera operacion × prètz deth calcul + mesura
 ```
 
-Se te separe aguesta quantitat, s’execute era operacion e se te torne çò que non s’utilizèc. Sonque se consumís çò utilizat, que sòl èster fòrça mens. Mès sense eth cas pejor liure, era operacion ne tansevolhe entre.
+Se te separe aguesta quantitat e s’execute era operacion. Deth calcul se te torne çò que non s’utilizèc, que sòl èster lèu tot. Era mesura non se torne: ei fixa e se sap abans d’executar. Sense eth cas pejor liure, era operacion ne tansevolhe entre. S’era operacion pòrte eth zip d’ua aplicacion, cau auer liure ath delà çò que còste aguest zip.
 
 **Damb es ajustaments d’aué:**
 
@@ -115,6 +119,8 @@ Se te separe aguesta quantitat, s’execute era operacion e se te torne çò que
 | Enviar tokens (non mesurat; deth madeish orde) | — | — | {{maxfee:transfer}} |
 | Prepausar o votar | — | — | {{maxfee:vote}} |
 
+Es chifres dera taula son es d’ua operacion de mens d’1 KB, qu’ei çò de normau. Des dera version 5 deth protocòl, ua operacion damb fòrça donades consumís, e a besonh de liures, {{tokens:storagePerKb}} mès per cada KB addicionau.
+
 Era hièstra de signatura d’ua aplicacion mòstre eth maxim («jamès mès de…»). Enes operacions dera pròpria web sonque se ve era comission aproximada.
 
 
@@ -124,7 +130,7 @@ De cada comission se destruís era part que fixe un ajustament (ara madeish, eth
 
 ### Aubergar ua aplicacion
 
-Publicar ua aplicacion ei sauvar eth sòn fichèr comprimit (un zip) en libre de toti es nòdes. Se pague per mesura: ara madeish, {{tokens:storagePerKb}} per cada KB, damb un maxim de {{param:maxZipKb}} KB per aplicacion. Ua version naua se pague sancera un aute còp. Crear un magasèm de donades addicionau còste, ara madeish, {{tokens:storeCreate}}.
+Publicar ua aplicacion ei sauvar eth sòn fichèr comprimit (un zip) en libre de toti es nòdes. Se pague per mesura: ara madeish, {{tokens:storagePerKb}} per cada KB, damb un maxim de {{param:maxZipKb}} KB per aplicacion. Ua version naua se pague sancera un aute còp. Ei eth madeish prètz per KB que pague era mesura de quinsevolha operacion. Crear un magasèm de donades addicionau còste, ara madeish, {{tokens:storeCreate}}.
 
 ### Nòms e domenis
 
@@ -151,7 +157,7 @@ Ua operacion pòt falhir per tres motius: pr’amor qu’es règles la refusen (
 Enes tres casi passe çò de madeish:
 
 - **Se revertís sancera.** Arren de çò qu’auesse escrit se sauve. Es pagaments qu’auesse hèt non se produsissen. Se portaue un pagament adjunt, non arribe a hèr-se. Jamès demore un estat a mieges.
-- **Era comission se cobre madeish**: era basa mès eth calcul qu’arribèc a utilizar. Es validadors heren eth trabalh d’executar-la.
+- **Era comission se cobre madeish**: era basa, eth calcul qu’arribèc a utilizar e era mesura sancera. Es validadors heren eth trabalh d’executar-la e era operacion demorèc anotada en libre.
 - **Se portaue un zip** (publicar ua aplicacion), er aubergament d’aqueth zip se cobre madeish, pr’amor qu’eth zip ja viatgèc e demorèc anotat en blòc.
 - Demore anotada en libre coma falhida, damb eth motiu.
 
@@ -224,7 +230,7 @@ Dauant d’ua fauta que s’ei en tot explotar o d’un atac en cors, era mitat 
 
 ## Versions de protocòl
 
-Es règles deth **nuclèu** (com se calcule eth calcul, qué hè valid un blòc) non pòden cambiar d’un còp: toti es nòdes an d’aplicar es madeishes en cada blòc, e un blòc ancian a de seguir dant eth madeish resultat en tornar-lo a executar. Per aquerò van numerotades. Era version que regís aué, e enquia quina compren eth programa deth nòde que per eth entres, se ven ena web, en **Hilat → Govèrn**. Eth programa actuau compren enquiara version 4, qu’ahigec era peticion gratuïta de tokens e exigís que tota signatura venga en ua soleta forma exacta.
+Es règles deth **nuclèu** (com se calcule eth calcul, qué hè valid un blòc) non pòden cambiar d’un còp: toti es nòdes an d’aplicar es madeishes en cada blòc, e un blòc ancian a de seguir dant eth madeish resultat en tornar-lo a executar. Per aquerò van numerotades. Era version que regís aué, e enquia quina compren eth programa deth nòde que per eth entres, se ven ena web, en **Hilat → Govèrn**. Eth programa actuau compren enquiara version 5. Era 4 ahigec era peticion gratuïta de tokens e exigís que tota signatura venga en ua soleta forma exacta; era 5 cobre a cada operacion çò qu’ocupe en libre e çò que dèishe en sòn recebut, e mesure en bytes era sua mesura maxima.
 
 Cambiar de version foncione atau:
 

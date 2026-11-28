@@ -177,7 +177,7 @@ Sending errors (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) are seen by the pers
 
 **`async_logic`.** The function returned a promise. The logic is synchronous.
 
-**`out_of_gas`.** The operation stores too much at once, or goes through or rewrites a long list. The most usual cause is a list that grows inside a single key: each operation rewrites it whole and it costs more each time. Use one key per element.
+**`out_of_gas`.** The operation stores too much at once, or goes through or rewrites a long list. The most usual cause is a list that grows inside a single key: each operation rewrites it whole and it costs more each time. Use one key per element. It also happens if the operation returns a lot: from protocol version 5, the result uses one unit of computation per byte.
 
 **The list comes out in the wrong order.** The numbers in the keys are not padded with zeros.
 
@@ -191,7 +191,7 @@ Sending errors (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) are seen by the pers
 
 **The person presses “Do not sign” or closes the window.** `wc.request` rejects with `not_signed` or with `cancelled`. It almost always means that nothing has happened on the network, and the normal thing is to show no error. There is one exception: if the person signed and the node did not confirm within 20 seconds, the window shows the error and stays open; on closing it your page receives `cancelled`, but the operation has already been sent and may be confirmed later. After a `cancelled`, read the data again before taking anything as not done.
 
-**`cannot_pay_fee` with a “sufficient” balance.** A balance is needed for the worst case of the fee, plus the attached payment, even though less is charged afterwards.
+**`cannot_pay_fee` with a “sufficient” balance.** A balance is needed for the worst case of the fee (with the size of the operation), plus the attached payment, even though less is charged afterwards. `detail.need` says how much.
 
 **`bad_nonce`.** Two operations of the same wallet have crossed. Retry.
 

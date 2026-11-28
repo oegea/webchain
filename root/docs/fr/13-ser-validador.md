@@ -27,7 +27,7 @@ Maintenir un nœud et gouverner le réseau sont deux choses distinctes. Le vote 
 
 **Du stake.** Le nœud valide quand il réunit le minimum : en ce moment, {{tokens:minStake}}. Peuvent l’apporter la personne qui le maintient, d’autres personnes ou un mélange. Sur ce réseau, ce stake est apporté ou cédé par l’auteur.
 
-**Du solde libre sur le portefeuille du nœud.** Le nœud signe de lui-même la vérification des domaines, qui consomme des frais (signaler une double signature est gratuit). Avec les réglages d’aujourd’hui, très peu suffit : chaque vérification nécessite d’avoir {{maxfee:transfer}} de libre. Ce solde, c’est celui qui maintient le nœud, ou n’importe qui, qui l’envoie à l’adresse du nœud ; ce que le réseau remet avec **Demander des tokens** convient pour cela.
+**Du solde libre sur le portefeuille du nœud.** Le nœud signe de lui-même la vérification des domaines, qui consomme des frais (signaler une double signature est gratuit tant qu’il y a une pénalité). Avec les réglages d’aujourd’hui, très peu suffit : chaque vérification nécessite d’avoir {{maxfee:transfer}} de libre. Ce solde, c’est celui qui maintient le nœud, ou n’importe qui, qui l’envoie à l’adresse du nœud ; ce que le réseau remet avec **Demander des tokens** convient pour cela.
 
 **Du temps et l’envie de le maintenir.** C’est un programme expérimental : il faudra mettre à jour, regarder ce que le nœud consigne et réagir si quelque chose échoue.
 

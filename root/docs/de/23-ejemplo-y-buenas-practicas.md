@@ -177,7 +177,7 @@ Die Fehler beim Senden (`bad_tx`, `cannot_pay_fee`, `bad_nonce` …) sieht die P
 
 **`async_logic`.** Die Funktion hat ein Promise zurückgegeben. Die Logik ist synchron.
 
-**`out_of_gas`.** Der Vorgang speichert zu viel auf einmal oder durchläuft oder überschreibt eine lange Liste. Am häufigsten ist eine Liste, die in einem einzigen Schlüssel wächst: Jeder Vorgang schreibt sie vollständig neu, und das kostet jedes Mal mehr. Verwende einen Schlüssel pro Element.
+**`out_of_gas`.** Der Vorgang speichert zu viel auf einmal oder durchläuft oder überschreibt eine lange Liste. Am häufigsten ist eine Liste, die in einem einzigen Schlüssel wächst: Jeder Vorgang schreibt sie vollständig neu, und das kostet jedes Mal mehr. Verwende einen Schlüssel pro Element. Es passiert auch, wenn der Vorgang viel zurückgibt: Ab Version 5 des Protokolls verbraucht das Ergebnis eine Recheneinheit pro Byte.
 
 **Die Liste kommt ungeordnet heraus.** Die Zahlen in den Schlüsseln sind nicht mit Nullen aufgefüllt.
 
@@ -191,7 +191,7 @@ Die Fehler beim Senden (`bad_tx`, `cannot_pay_fee`, `bad_nonce` …) sieht die P
 
 **Die Person klickt auf „Ablehnen“ oder schließt das Fenster.** `wc.request` lehnt mit `not_signed` oder mit `cancelled` ab. Fast immer bedeutet das, dass im Netz nichts geschehen ist, und normalerweise zeigt man keinen Fehler an. Es gibt eine Ausnahme: Hat die Person unterschrieben und der Knoten nicht innerhalb von 20 Sekunden bestätigt, zeigt das Fenster den Fehler und bleibt offen; schließt sie es, erhält deine Seite `cancelled`, aber der Vorgang wurde bereits gesendet und kann später bestätigt werden. Lies nach einem `cancelled` die Daten erneut, bevor du etwas als nicht geschehen betrachtest.
 
-**`cannot_pay_fee` bei „ausreichendem“ Guthaben.** Nötig ist Guthaben für den schlimmsten Fall der Gebühr plus die beigefügte Zahlung, auch wenn dann weniger berechnet wird.
+**`cannot_pay_fee` bei „ausreichendem“ Guthaben.** Nötig ist Guthaben für den schlimmsten Fall der Gebühr (mit der Größe des Vorgangs) plus die beigefügte Zahlung, auch wenn dann weniger berechnet wird. `detail.need` sagt, wie viel.
 
 **`bad_nonce`.** Zwei Vorgänge derselben Wallet haben sich überkreuzt. Versuch es erneut.
 

@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: unità per token. |
 | `wc.balance(account?)` | Il saldo, in unità, di un wallet o di un’applicazione. Senza argomento, quello della tua applicazione. |
 | `wc.info()` | `{ service, store, name }`: l’identificatore della tua applicazione, quello del suo archivio e il nome con cui è stata aperta. |
-| `wc.status()` | Lo stato della rete: altezza, token, impostazioni in vigore (`params`), commissione massima (`maxFee`). |
+| `wc.status()` | Lo stato della rete: altezza, token, impostazioni in vigore (`params`), commissione massima di un’operazione di applicazione senza contare la sua dimensione (`maxFee`) e le commissioni massime e il prezzo per KB applicati dal nodo (`fees`). |
 
 Per leggere un altro archivio, passalo come secondo argomento. Quello della rete stessa si chiama `'root'`: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 Che cosa succede dietro le quinte:
 
 1. `wc.request` apre una **finestra del wallet**. Quella finestra è del nodo, non della tua applicazione: la tua pagina non può vedere né toccare ciò che c’è dentro.
-2. La finestra mostra **a quale applicazione va** l’operazione (con il suo identificatore, che non si può falsificare; non può sapere quale pagina l’ha aperta), quale operazione è, con quali dati, il pagamento allegato se c’è, e la commissione approssimativa e massima.
+2. La finestra mostra **a quale applicazione va** l’operazione (con il suo identificatore, che non si può falsificare; non può sapere quale pagina l’ha aperta), quale operazione è, con quali dati, il pagamento allegato se c’è, e la commissione approssimativa e massima di quell’operazione, dimensione compresa.
 3. La persona sceglie con quale wallet firmare e scrive la propria password; in questa finestra viene chiesta sempre (con un wallet Ledger, conferma sul dispositivo). La tua pagina non vede mai la chiave.
 4. L’operazione viene inviata. Quando il blocco è definitivo, la finestra si chiude e `wc.request` restituisce la ricevuta.
 
@@ -219,7 +219,7 @@ Tutto ciò che il sito mostra viene da qui, in JSON e senza autenticazione. La b
 
 | Percorso | Restituisce |
 | --- | --- |
-| `status` | Lo stato della rete: identificatore (`chain`), token, altezza, validatori, versione di protocollo, quantità esistente, **impostazioni in vigore (`params`)**, commissione massima (`maxFee`), l’ultimo fermo (`halt`; è in corso se `halt.until` è successivo all’ora attuale), software del nodo. |
+| `status` | Lo stato della rete: identificatore (`chain`), token, altezza, validatori, versione di protocollo, quantità esistente, **impostazioni in vigore (`params`)**, commissione massima di un’operazione di applicazione senza contare la sua dimensione (`maxFee`), commissioni (`fees`: `perKb`, quanto paga ogni KB di operazione, 0 prima della versione 5 del protocollo; `app` e `root`, la commissione massima senza dimensione di un’operazione di applicazione e di una della rete; `methods`, quella di ogni operazione della rete che ha un limite proprio), l’ultimo fermo (`halt`; è in corso se `halt.until` è successivo all’ora attuale), software del nodo. |
 | `supply` | Quanto esiste, quanto è in stake, quanto è stato creato e quanto è stato distrutto. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` è il numero che deve portare la prossima operazione di quel wallet. Non convalida l’indirizzo: con qualsiasi testo risponde 200 con degli zeri. |
 | `stake?address=<dirección>` | Lo stake per nodo, chi lo ha messo e, per quell’indirizzo, il rendimento ancora da riscuotere. |
@@ -298,8 +298,8 @@ Questi li restituisce il nodo senza che l’operazione arrivi a entrare in un bl
 | `blob_too_big`, `blob_mismatch` | Lo zip supera la dimensione massima, o non coincide con l’impronta e la dimensione firmate. |
 | `bad_signature` | La firma non corrisponde. |
 | `bad_nonce` | È arrivata fuori ordine. Rileggi `next` e riprova. |
-| `cannot_pay_fee` | Non c’è saldo libero per il caso peggiore della commissione. `detail.need` dà il caso peggiore più il pagamento allegato (senza contare altre tue operazioni in attesa né l’ospitalità di uno zip). |
-| `tx_too_big` | I dati superano il massimo. |
+| `cannot_pay_fee` | Non c’è saldo libero per ciò che l’operazione può arrivare a consumare. `detail.need` è tutto ciò che bisogna avere: il caso peggiore della commissione, la dimensione dell’operazione, l’ospitalità dello zip se lo porta, il pagamento allegato e ciò che serve alle tue altre operazioni in attesa su quel nodo. |
+| `tx_too_big` | L’operazione, con i suoi dati e la sua firma, supera il massimo: 32.768 byte senza contare lo zip (prima della versione 5 del protocollo, 32.768 caratteri). |
 | `too_many_pending` | Quel wallet ha troppe operazioni in attesa (HTTP 429). |
 | `too_slow` | Un’operazione precedente di quell’applicazione ha impiegato troppo su questo nodo; le successive aspettano qualche minuto (HTTP 429). (L’operazione lenta non riceve questo errore: resta in `pending`.) |
 | `queue_full` | La coda del nodo è piena (HTTP 503). |
@@ -311,7 +311,7 @@ E questi arrivano nella ricevuta, con `ok: false` (l’operazione è entrata in 
 | Codice | Che cosa significa |
 | --- | --- |
 | il testo o il codice del tuo `fail(...)` | La tua logica l’ha rifiutata. |
-| `out_of_gas` | Ha esaurito il calcolo. Suddividi il lavoro in operazioni più piccole. |
+| `out_of_gas` | Ha esaurito il calcolo: per ciò che ha fatto, per ciò che ha salvato o, dalla versione 5 del protocollo, per ciò che cercava di restituire (anche il risultato, o il dettaglio di un errore, consumano). Suddividi il lavoro in operazioni più piccole e restituisci meno. |
 | `out_of_memory`, o il testo `out of memory` | Ha usato troppa memoria (l’interprete è cresciuto oltre 64 MB, o una singola allocazione ha superato 1 MB). |
 | `unsupported keyword: export` (o un altro errore di sintassi) | Nella logica c’è un `export` che non è `export function` a inizio riga, o un `import`. Falliscono tutte le operazioni. |
 | `no_method` | La tua logica non ha quell’operazione (o non è esportata come `export function`). |

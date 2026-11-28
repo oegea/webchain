@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: unidades por token. |
 | `wc.balance(account?)` | O saldo, em unidades, de uma carteira ou de uma aplicação. Sem argumento, o da tua aplicação. |
 | `wc.info()` | `{ service, store, name }`: o identificador da tua aplicação, o do seu armazém e o nome com que foi aberta. |
-| `wc.status()` | O estado da rede: altura, token, definições em vigor (`params`), comissão máxima (`maxFee`). |
+| `wc.status()` | O estado da rede: altura, token, definições em vigor (`params`), comissão máxima de uma operação de aplicação sem contar o seu tamanho (`maxFee`) e as comissões máximas e o preço por KB que o nó aplica (`fees`). |
 
 Para ler outro armazém, passa-o como segundo argumento. O da própria rede chama-se `'root'`: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 O que acontece por dentro:
 
 1. `wc.request` abre uma **janela da carteira**. Essa janela é do nó, não da tua aplicação: a tua página não pode ver nem tocar no que está lá dentro.
-2. A janela mostra **a que aplicação se dirige** a operação (com o seu identificador, que não pode ser falsificado; não consegue saber que página a abriu), que operação é, com que dados, o pagamento em anexo, se o houver, e a comissão aproximada e máxima.
+2. A janela mostra **a que aplicação se dirige** a operação (com o seu identificador, que não pode ser falsificado; não consegue saber que página a abriu), que operação é, com que dados, o pagamento em anexo, se o houver, e a comissão aproximada e máxima dessa operação, com o seu tamanho incluído.
 3. A pessoa escolhe com que carteira assina e escreve a sua palavra-passe; nesta janela é sempre pedida (com uma carteira de Ledger, confirma no aparelho). A tua página nunca vê a chave.
 4. A operação é enviada. Quando o bloco é definitivo, a janela fecha-se e `wc.request` devolve o recibo.
 
@@ -219,7 +219,7 @@ Tudo o que o site mostra sai daqui, em JSON e sem autenticação. A base é `htt
 
 | Caminho | Devolve |
 | --- | --- |
-| `status` | O estado da rede: identificador (`chain`), token, altura, validadores, versão de protocolo, fornecimento, **definições em vigor (`params`)**, comissão máxima (`maxFee`), a última paragem (`halt`; está em curso se `halt.until` for posterior à hora atual), software do nó. |
+| `status` | O estado da rede: identificador (`chain`), token, altura, validadores, versão de protocolo, fornecimento, **definições em vigor (`params`)**, comissão máxima de uma operação de aplicação sem contar o seu tamanho (`maxFee`), comissões (`fees`: `perKb`, o que paga cada KB de operação, 0 antes da versão 5 do protocolo; `app` e `root`, a comissão máxima sem tamanho de uma operação de aplicação e de uma da rede; `methods`, a de cada operação da rede que tem limite próprio), a última paragem (`halt`; está em curso se `halt.until` for posterior à hora atual), software do nó. |
 | `supply` | Quanto existe, quanto está em stake, quanto foi criado e quanto foi destruído. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` é o número que a operação seguinte dessa carteira tem de levar. Não valida o endereço: com qualquer texto responde 200 com zeros. |
 | `stake?address=<dirección>` | O stake por nó, quem o colocou e, para esse endereço, o rendimento por cobrar. |
@@ -298,8 +298,8 @@ Estes são devolvidos pelo nó sem que a operação chegue a entrar num bloco (n
 | `blob_too_big`, `blob_mismatch` | O zip ultrapassa o tamanho máximo, ou não coincide com o hash e o tamanho assinados. |
 | `bad_signature` | A assinatura não corresponde. |
 | `bad_nonce` | Chegou fora de ordem. Volta a ler `next` e tenta de novo. |
-| `cannot_pay_fee` | Não há saldo livre para o pior caso da comissão. `detail.need` dá o pior caso mais o pagamento em anexo (sem contar outras operações tuas em espera nem o alojamento de um zip). |
-| `tx_too_big` | Os dados ultrapassam o máximo. |
+| `cannot_pay_fee` | Não há saldo livre para o que a operação pode chegar a consumir. `detail.need` é tudo o que é preciso ter: o pior caso da comissão, o tamanho da operação, o alojamento do zip se o trouxer, o pagamento em anexo e o que precisam as tuas outras operações em espera nesse nó. |
+| `tx_too_big` | A operação, com os seus dados e a sua assinatura, ultrapassa o máximo: 32.768 bytes sem contar o zip (antes da versão 5 do protocolo, 32.768 caracteres). |
 | `too_many_pending` | Essa carteira tem demasiadas operações em espera (HTTP 429). |
 | `too_slow` | Uma operação anterior dessa aplicação demorou demasiado neste nó; as seguintes esperam uns minutos (HTTP 429). (A operação lenta não recebe este erro: fica em `pending`.) |
 | `queue_full` | A fila do nó está cheia (HTTP 503). |
@@ -311,7 +311,7 @@ E estes chegam no recibo, com `ok: false` (a operação entrou num bloco e pagou
 | Código | O que significa |
 | --- | --- |
 | o texto ou código do teu `fail(...)` | A tua lógica rejeitou-a. |
-| `out_of_gas` | Esgotou a computação. Reparte o trabalho por operações mais pequenas. |
+| `out_of_gas` | Esgotou a computação: pelo que fez, pelo que guardou ou, desde a versão 5 do protocolo, pelo que tentava devolver (o resultado, ou o detalhe de um erro, também consomem). Reparte o trabalho por operações mais pequenas e devolve menos. |
 | `out_of_memory`, ou o texto `out of memory` | Usou demasiada memória (o interpretador cresceu acima de 64 MB, ou uma única reserva passou de 1 MB). |
 | `unsupported keyword: export` (ou outro erro de sintaxe) | Há na lógica um `export` que não é `export function` no início da linha, ou um `import`. Falham todas as operações. |
 | `no_method` | A tua lógica não tem essa operação (ou não está exportada como `export function`). |

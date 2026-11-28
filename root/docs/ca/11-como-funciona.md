@@ -64,27 +64,31 @@ Per què dues rondes i no una? Perquè la segona és la que impedeix que dos blo
 
 ### La comissió
 
-Tota operació consumeix una comissió amb dues parts (hi ha dues excepcions, segons el programa actual: la denúncia vàlida d’una doble signatura i la petició de tokens que prospera, que són gratis):
+Tota operació consumeix una comissió amb tres parts: una base fixa, el còmput que gasta i el que ocupa al llibre. Per això una operació gran costa més que una de petita. Hi ha dues excepcions, que segons el programa actual són gratis: la petició de tokens que prospera i la denúncia vàlida d’una doble signatura (des de la versió 5 del protocol, només si no porta res de més i la penalització no és a zero).
 
 ```
-comissió = comissió base + còmput usat × preu del còmput
+comissió = comissió base + còmput usat × preu del còmput + mida
+mida     = KB que ocupa l’operació al llibre (arrodonint cap amunt) × preu per KB
 ```
 
 - **La comissió base** es paga sempre. Ara mateix és de {{tokens:baseFee}}.
 - **El còmput** mesura la feina que l’operació dona als validadors, en unitats. Es compta igual a tots els nodes. Ara mateix cada unitat costa {{tokens:gasPrice}}.
+- **La mida** és el que l’operació ocupa al llibre: el seu text complet, amb les seves dades i la seva signatura, mesurat en bytes (el zip d’una aplicació va a part: s’explica més avall). Es paga per KB, arrodonint cap amunt, al mateix preu que aquest zip: ara mateix, {{tokens:storagePerKb}} per KB. Una operació corrent ocupa menys d’1 KB i paga 1 KB. És part del mecanisme des de la versió 5 del protocol; abans, la mida no es cobrava.
 
 Com es compta el còmput és part del mecanisme (ho fixa el programa):
 
 | Què | Unitats |
 | --- | --- |
-| Cada lectura o esborrat al magatzem | 5 |
+| Cada lectura al magatzem | 5 |
 | Cada escriptura al magatzem | 5, més una per cada caràcter de la clau completa (amb l’identificador del magatzem al davant) i del valor tal com es desa |
+| Cada esborrat al magatzem | 5, més una per cada caràcter de la clau completa (des de la versió 5 del protocol; abans, 5) |
 | Cada avís públic que emet l’operació | 5, més una per cada caràcter |
 | Cada pagament que fa la lògica d’una aplicació | 200 |
 | La feina d’executar la lògica | 250 per cada tram de procés (uns milers d’instruccions) |
 | Cercar dins d’un text, a la lògica d’una aplicació | A més, segons la mida del text i del que es busca |
+| El que l’operació retorna, o l’error i el seu detall si falla | Una per cada byte del que queda al rebut (des de la versió 5 del protocol; abans, res) |
 
-Per això **la mida importa**: desar molt costa molt.
+Per això **la mida importa**: desar molt costa molt. Retornar molt, també: el que una operació respon queda al llibre igual que el que desa. I el que viatja amb l’operació es paga per KB, tant si la lògica ho fa servir com si no.
 
 Cada operació té un **topall de còmput**: el màxim que pot fer servir. Per a les operacions de les aplicacions és un ajust (ara mateix, {{param:gasLimit}} unitats). Les operacions de la mateixa xarxa tenen un topall mínim fixat pel programa:
 
@@ -100,10 +104,10 @@ Si l’ajust general fos més gran que el topall de la fila, val l’ajust. Dema
 **Quin saldo lliure cal.** Per poder signar una operació has de tenir lliure el màxim que podria arribar a consumir (el «cas pitjor» de la seva comissió):
 
 ```
-cas pitjor = comissió base + topall de còmput d’aquesta operació × preu del còmput
+cas pitjor = comissió base + topall de còmput d’aquesta operació × preu del còmput + mida
 ```
 
-Se t’aparta aquesta quantitat, s’executa l’operació i se’t torna el que no s’ha fet servir. Només es consumeix el que s’ha fet servir, que sol ser molt menys. Però sense el cas pitjor lliure, l’operació ni tan sols entra.
+Se t’aparta aquesta quantitat i s’executa l’operació. Del còmput se’t torna el que no s’ha fet servir, que sol ser gairebé tot. La mida no es torna: és fixa i se sap abans d’executar. Sense el cas pitjor lliure, l’operació ni tan sols entra. Si l’operació porta el zip d’una aplicació, cal tenir lliure a més el que costa aquest zip.
 
 **Amb els ajustos d’avui:**
 
@@ -115,6 +119,8 @@ Se t’aparta aquesta quantitat, s’executa l’operació i se’t torna el que
 | Enviar tokens (no mesurat; del mateix ordre) | — | — | {{maxfee:transfer}} |
 | Proposar o votar | — | — | {{maxfee:vote}} |
 
+Les xifres de la taula són les d’una operació de menys d’1 KB, que és el més normal. Des de la versió 5 del protocol, una operació amb moltes dades consumeix, i necessita lliures, {{tokens:storagePerKb}} més per cada KB addicional.
+
 La finestra de signatura d’una aplicació ensenya el màxim («mai més de…»). En les operacions de la mateixa web només es veu la comissió aproximada.
 
 
@@ -124,7 +130,7 @@ De cada comissió se’n destrueix la part que fixa un ajust (ara mateix, el {{p
 
 ### Allotjar una aplicació
 
-Publicar una aplicació és desar el seu fitxer comprimit (un zip) al llibre de tots els nodes. Es paga per mida: ara mateix, {{tokens:storagePerKb}} per cada KB, amb un màxim de {{param:maxZipKb}} KB per aplicació. Una versió nova es paga sencera una altra vegada. Crear un magatzem de dades addicional costa, ara mateix, {{tokens:storeCreate}}.
+Publicar una aplicació és desar el seu fitxer comprimit (un zip) al llibre de tots els nodes. Es paga per mida: ara mateix, {{tokens:storagePerKb}} per cada KB, amb un màxim de {{param:maxZipKb}} KB per aplicació. Una versió nova es paga sencera una altra vegada. És el mateix preu per KB que paga la mida de qualsevol operació. Crear un magatzem de dades addicional costa, ara mateix, {{tokens:storeCreate}}.
 
 ### Noms i dominis
 
@@ -151,7 +157,7 @@ Una operació pot fallar per tres motius: perquè les regles la rebutgen (no ten
 En tots tres casos passa el mateix:
 
 - **Es reverteix sencera.** Res del que hagués escrit no es desa. Els pagaments que hagués fet no es produeixen. Si portava un pagament adjunt, no arriba a fer-se. Mai no queda un estat a mitges.
-- **La comissió es cobra igualment**: la base més el còmput que va arribar a fer servir. Els validadors van fer la feina d’executar-la.
+- **La comissió es cobra igualment**: la base, el còmput que va arribar a fer servir i la mida sencera. Els validadors van fer la feina d’executar-la i l’operació va quedar anotada al llibre.
 - **Si portava un zip** (publicar una aplicació), l’allotjament d’aquest zip es cobra igualment, perquè el zip ja va viatjar i va quedar anotat al bloc.
 - Queda anotada al llibre com a fallida, amb el motiu.
 
@@ -224,7 +230,7 @@ Davant d’una fallada que s’està explotant o d’un atac en curs, la meitat 
 
 ## Versions de protocol
 
-Les regles del **nucli** (com es calcula el còmput, què fa vàlid un bloc) no poden canviar de cop: tots els nodes han d’aplicar les mateixes a cada bloc, i un bloc antic ha de continuar donant el mateix resultat en tornar-lo a executar. Per això van numerades. La versió que regeix avui, i fins a quina entén el programa del node pel qual entres, es veuen a la web, a **Xarxa → Govern**. El programa actual entén fins a la versió 4, que va afegir la petició gratuïta de tokens i exigeix que tota signatura vingui en una única forma exacta.
+Les regles del **nucli** (com es calcula el còmput, què fa vàlid un bloc) no poden canviar de cop: tots els nodes han d’aplicar les mateixes a cada bloc, i un bloc antic ha de continuar donant el mateix resultat en tornar-lo a executar. Per això van numerades. La versió que regeix avui, i fins a quina entén el programa del node pel qual entres, es veuen a la web, a **Xarxa → Govern**. El programa actual entén fins a la versió 5. La 4 va afegir la petició gratuïta de tokens i exigeix que tota signatura vingui en una única forma exacta; la 5 cobra a cada operació el que ocupa al llibre i el que deixa al seu rebut, i mesura en bytes la seva mida màxima.
 
 Canviar de versió funciona així:
 

@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: unitats per token. |
 | `wc.balance(account?)` | Eth sòlde, en unitats, d’ua wallet o d’ua aplicacion. Sense argument, eth dera tua aplicacion. |
 | `wc.info()` | `{ service, store, name }`: er identificador dera tua aplicacion, eth deth sòn magasèm e eth nòm que damb eth s’a dubèrt. |
-| `wc.status()` | Er estat der hilat: nautada, token, ajustaments vigents (`params`), comission maxima (`maxFee`). |
+| `wc.status()` | Er estat der hilat: nautada, token, ajustaments vigents (`params`), comission maxima d’ua operacion d’aplicacion sense compdar era sua mesura (`maxFee`) e es comissions maximes e eth prètz per KB qu’aplique eth nòde (`fees`). |
 
 Entà liéger un aute magasèm, passa-lo coma dusau argument. Eth deth pròpri hilat se ditz `'root'`: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 Çò que se passe per laguens:
 
 1. `wc.request` daurís ua **hièstra dera wallet**. Aquera hièstra ei deth nòde, non dera tua aplicacion: era tua pagina non pòt veir ne tocar çò que i a laguens.
-2. Era hièstra mòstre **entà quina aplicacion va** era operacion (damb eth sòn identificador, que non se pòt faussar; non pòt saber quina pagina l’a dubèrta), quina operacion ei, damb quines donades, eth pagament adjunt se n’i a, e era comission aproximada e maxima.
+2. Era hièstra mòstre **entà quina aplicacion va** era operacion (damb eth sòn identificador, que non se pòt faussar; non pòt saber quina pagina l’a dubèrta), quina operacion ei, damb quines donades, eth pagament adjunt se n’i a, e era comission aproximada e maxima d’aguesta operacion, damb era sua mesura includida.
 3. Era persona causís damb quina wallet signe e escriu era sua contrasenha; en aguesta hièstra se demane tostemp (damb ua wallet de Ledger, confirme en aparelh). Era tua pagina non ve jamès era clau.
 4. Era operacion s’envie. Quan eth blòc ei definitiu, era hièstra se barre e `wc.request` torne eth recebut.
 
@@ -219,7 +219,7 @@ Tot çò que mòstre era web ges d’aciu, en JSON e sense autentificacion. Era 
 
 | Rota | Torne |
 | --- | --- |
-| `status` | Er estat der hilat: identificador (`chain`), token, nautada, validadors, version de protocòl, provediment, **ajustaments vigents (`params`)**, comission maxima (`maxFee`), era darrèra arturada (`halt`; ei en cors se `halt.until` ei posterior ara ora actuau), logiciau deth nòde. |
+| `status` | Er estat der hilat: identificador (`chain`), token, nautada, validadors, version de protocòl, provediment, **ajustaments vigents (`params`)**, comission maxima d’ua operacion d’aplicacion sense compdar era sua mesura (`maxFee`), comissions (`fees`: `perKb`, çò que pague cada KB d’operacion, 0 abans dera version 5 deth protocòl; `app` e `root`, era comission maxima sense mesura d’ua operacion d’aplicacion e d’ua der hilat; `methods`, era de cada operacion der hilat qu’a limit pròpri), era darrèra arturada (`halt`; ei en cors se `halt.until` ei posterior ara ora actuau), logiciau deth nòde. |
 | `supply` | Guaire n’existís, guaire n’i a en stake, guaire se’n creèc e guaire se’n destruïc. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` ei eth numèro qu’a de portar era operacion seguenta d’aquera wallet. Non valide era adreça: damb quinsevolh tèxte respon 200 damb zèros. |
 | `stake?address=<dirección>` | Er stake per nòde, qui lo metec e, entad aquera adreça, eth rendiment pendent de cobrar. |
@@ -298,8 +298,8 @@ Aguesti les torne eth nòde sense qu’era operacion arribe a entrar en un blòc
 | `blob_too_big`, `blob_mismatch` | Eth zip depasse era mesura maxima, o non coincidís damb era emprenta e era mesura signades. |
 | `bad_signature` | Era signatura non correspon. |
 | `bad_nonce` | Arribèc dehòra d’orde. Torna a liéger `next` e torna-ac a sajar. |
-| `cannot_pay_fee` | Non i a sòlde liure entath cas pejor dera comission. `detail.need` da eth cas pejor mès eth pagament adjunt (sense compdar d’autes operacions tues en espèra ne er aubergament d’un zip). |
-| `tx_too_big` | Es donades depassen eth maxim. |
+| `cannot_pay_fee` | Non i a sòlde liure entà çò qu’era operacion pòt arribar a consumir. `detail.need` ei tot çò que cau auer: eth cas pejor dera comission, era mesura dera operacion, er aubergament deth zip se lo pòrte, eth pagament adjunt e çò qu’an de besonh es tues autes operacions en espèra en aguest nòde. |
+| `tx_too_big` | Era operacion, damb es sues donades e era sua signatura, depasse eth maxim: 32.768 bytes sense compdar eth zip (abans dera version 5 deth protocòl, 32.768 caractèrs). |
 | `too_many_pending` | Aquera wallet a massa operacions en espèra (HTTP 429). |
 | `too_slow` | Ua operacion anteriora d’aquera aplicacion tardèc massa en aguest nòde; es seguentes demoren ues menutes (HTTP 429). (Era operacion lenta non recep aguest error: se demore en `pending`.) |
 | `queue_full` | Era coa deth nòde ei plia (HTTP 503). |
@@ -311,7 +311,7 @@ E aguesti arriben en recebut, damb `ok: false` (era operacion entrèc en un blò
 | Còdi | Qué vò díder |
 | --- | --- |
 | eth tèxte o còdi deth tòn `fail(...)` | Era tua logica la refusèc. |
-| `out_of_gas` | Agotèc eth calcul. Repartís eth trabalh en operacions mès petites. |
+| `out_of_gas` | Agotèc eth calcul: per çò que hec, per çò que sauvèc o, des dera version 5 deth protocòl, per çò que sajaue de tornar (eth resultat, o eth detalh d’un error, tanben consumissen). Repartís eth trabalh en operacions mès petites e torna mens. |
 | `out_of_memory`, o eth tèxte `out of memory` | Utilizèc massa memòria (er interprèt creishec per dessús de 64 MB, o ua soleta resèrva passèc d’1 MB). |
 | `unsupported keyword: export` (o un aute error de sintaxi) | I a ena logica un `export` que non ei `export function` ath començament de linha, o un `import`. Falhen totes es operacions. |
 | `no_method` | Era tua logica non a aquera operacion (o non ei exportada coma `export function`). |

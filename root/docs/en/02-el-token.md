@@ -12,7 +12,7 @@ This network’s token is currently called **{{token:name}}** ({{token:symbol}})
 
 **2. The software has no owner to hand out permissions.** An ordinary service solves it with permissions and quotas: “I’ll let you publish this much”. Here the limit is something each person can hold, spend and pass on to someone else without asking permission. That is the token. At the start, almost all of them are held by one person, the author. They are given for free: anyone who wants to try out the network asks for them with the **Request tokens** button.
 
-**3. That is why using the network uses up tokens.** Each operation entered in the ledger uses up the fee set by the settings, and of it the part set by another setting is destroyed. Publishing an application, or renting a name so that it is easy to find, also uses up tokens. Anyone who wants to flood the network runs out of them.
+**3. That is why using the network uses up tokens.** Each operation entered in the ledger uses up the fee set by the settings, higher the more work it gives and the more space it takes up, and of it the part set by another setting is destroyed. Publishing an application, or renting a name so that it is easy to find, also uses up tokens. Anyone who wants to flood the network runs out of them.
 
 **4. Those who sustain the network receive tokens for doing so.** Whoever backs with stake a node that signs receives new tokens, at the percentage set by a setting: with them they can go on using the network and have something to give to others from. Whoever runs a node receives what is not destroyed of the fees of the blocks it proposes. Whoever neither stakes nor runs a node receives none of this.
 

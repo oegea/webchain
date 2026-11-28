@@ -64,27 +64,31 @@ Zergatik bi txanda eta ez bat? Bigarrenak eragozten duelako bi bloke desberdinek
 
 ### Komisioa
 
-Eragiketa orok bi zati dituen komisio bat kontsumitzen du (bi salbuespen daude, egungo programaren arabera: sinadura bikoitz baten baliozko salaketa eta aurrera ateratzen den token-eskaera, doakoak direnak):
+Eragiketa orok hiru zati dituen komisio bat kontsumitzen du: oinarri finko bat, gastatzen duen konputazioa eta liburuan hartzen duen lekua. Horregatik eragiketa handi batek txiki batek baino gehiago balio du. Bi salbuespen daude, egungo programaren arabera doakoak direnak: aurrera ateratzen den token-eskaera eta sinadura bikoitz baten baliozko salaketa (protokoloaren 5. bertsiotik aurrera, soberan ezer ez badarama eta zigorra zeroan ez badago bakarrik).
 
 ```
-komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa
+komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa + tamaina
+tamaina  = eragiketak liburuan hartzen dituen KBak (gorantz biribilduta) × KB bakoitzeko prezioa
 ```
 
 - **Oinarrizko komisioa** beti ordaintzen da. Oraintxe bertan {{tokens:baseFee}} da.
 - **Konputazioak** eragiketak balidatzaileei ematen dien lana neurtzen du, unitatetan. Berdin zenbatzen da nodo guztietan. Oraintxe bertan unitate bakoitzak {{tokens:gasPrice}} balio du.
+- **Tamaina** eragiketak liburuan hartzen duen lekua da: haren testu osoa, bere datuekin eta sinadurarekin, bytetan neurtuta (aplikazio baten zipa aparte doa: beherago azaltzen da). KB bakoitzeko ordaintzen da, gorantz biribilduta, zip horren prezio berean: oraintxe bertan, {{tokens:storagePerKb}} KB bakoitzeko. Eragiketa arrunt batek 1 KB baino gutxiago hartzen du, eta 1 KB ordaintzen du. Mekanismoaren parte da protokoloaren 5. bertsiotik aurrera; lehen, tamaina ez zen kobratzen.
 
 Konputazioa nola zenbatzen den mekanismoaren parte da (programak finkatzen du):
 
 | Zer | Unitateak |
 | --- | --- |
-| Biltegiko irakurketa edo ezabatze bakoitza | 5 |
+| Biltegiko irakurketa bakoitza | 5 |
 | Biltegiko idazketa bakoitza | 5, gehi bat gako osoaren (biltegiaren identifikatzailea aurretik duela) eta balioaren, gordetzen den bezala, karaktere bakoitzeko |
+| Biltegiko ezabatze bakoitza | 5, gehi bat gako osoaren karaktere bakoitzeko (protokoloaren 5. bertsiotik aurrera; lehen, 5) |
 | Eragiketak igortzen duen abisu publiko bakoitza | 5, gehi bat karaktere bakoitzeko |
 | Aplikazio baten logikak egiten duen ordainketa bakoitza | 200 |
 | Logika exekutatzeko lana | 250 prozesu-zati bakoitzeko (milaka instrukzio batzuk) |
 | Testu baten barruan bilatzea, aplikazio baten logikan | Gainera, testuaren eta bilatutakoaren tamainaren arabera |
+| Eragiketak itzultzen duena, edo errorea eta haren xehetasuna huts egiten badu | Bat ordezkagirian geratzen denaren byte bakoitzeko (protokoloaren 5. bertsiotik aurrera; lehen, ezer ez) |
 
-Horregatik **tamainak axola du**: asko gordetzeak asko balio du.
+Horregatik **tamainak axola du**: asko gordetzeak asko balio du. Asko itzultzeak ere bai: eragiketa batek erantzuten duena liburuan geratzen da, gordetzen duena bezalaxe. Eta eragiketarekin doana KB bakoitzeko ordaintzen da, logikak erabili ala ez.
 
 Eragiketa bakoitzak **konputazio-muga** bat du: gehienez erabil dezakeena. Aplikazioen eragiketetarako doikuntza bat da (oraintxe bertan, {{param:gasLimit}} unitate). Sarearen beraren eragiketek programak finkatutako gutxieneko muga bat dute:
 
@@ -100,10 +104,10 @@ Doikuntza orokorra errenkadako muga baino handiagoa balitz, doikuntzak balio du.
 **Zenbat saldo libre behar den.** Eragiketa bat sinatu ahal izateko, gehienez kontsumi lezakeena eduki behar duzu libre (haren komisioaren «kasurik txarrena»):
 
 ```
-kasurik txarrena = oinarrizko komisioa + eragiketa horren konputazio-muga × konputazioaren prezioa
+kasurik txarrena = oinarrizko komisioa + eragiketa horren konputazio-muga × konputazioaren prezioa + tamaina
 ```
 
-Kopuru hori bereizten zaizu, eragiketa exekutatzen da eta erabili ez dena itzultzen zaizu. Erabilitakoa bakarrik kontsumitzen da, askoz gutxiago izan ohi dena. Baina kasurik txarrena libre izan gabe, eragiketa ez da sartu ere egiten.
+Kopuru hori bereizten zaizu eta eragiketa exekutatzen da. Konputaziotik erabili ez dena itzultzen zaizu, ia dena izan ohi dena. Tamaina ez da itzultzen: finkoa da, eta exekutatu aurretik jakiten da. Kasurik txarrena libre izan gabe, eragiketa ez da sartu ere egiten. Eragiketak aplikazio baten zipa badakar, zip horrek balio duena ere libre eduki behar da.
 
 **Gaurko doikuntzekin:**
 
@@ -115,6 +119,8 @@ Kopuru hori bereizten zaizu, eragiketa exekutatzen da eta erabili ez dena itzult
 | Tokenak bidali (neurtu gabe; ordena berekoa) | — | — | {{maxfee:transfer}} |
 | Proposatu edo bozkatu | — | — | {{maxfee:vote}} |
 
+Taulako zifrak 1 KB baino gutxiagoko eragiketa batenak dira, hori baita ohikoena. Protokoloaren 5. bertsiotik aurrera, datu asko dituen eragiketa batek {{tokens:storagePerKb}} gehiago kontsumitzen du, eta libre behar du, KB gehigarri bakoitzeko.
+
 Aplikazio baten sinadura-leihoak gehienekoa erakusten du («inoiz ez … baino gehiago»). Webaren beraren eragiketetan gutxi gorabeherako komisioa bakarrik ikusten da.
 
 
@@ -124,7 +130,7 @@ Komisio bakoitzetik doikuntza batek finkatzen duen zatia suntsitzen da (oraintxe
 
 ### Aplikazio bat ostatatzea
 
-Aplikazio bat argitaratzea haren fitxategi konprimatua (zip bat) nodo guztien liburuan gordetzea da. Tamainaren arabera ordaintzen da: oraintxe bertan, {{tokens:storagePerKb}} KB bakoitzeko, aplikazio bakoitzeko gehienez {{param:maxZipKb}} KB. Bertsio berri bat osorik ordaintzen da berriro. Datu-biltegi gehigarri bat sortzeak, oraintxe bertan, {{tokens:storeCreate}} balio du.
+Aplikazio bat argitaratzea haren fitxategi konprimatua (zip bat) nodo guztien liburuan gordetzea da. Tamainaren arabera ordaintzen da: oraintxe bertan, {{tokens:storagePerKb}} KB bakoitzeko, aplikazio bakoitzeko gehienez {{param:maxZipKb}} KB. Bertsio berri bat osorik ordaintzen da berriro. Edozein eragiketaren tamainak ordaintzen duen KB bakoitzeko prezio bera da. Datu-biltegi gehigarri bat sortzeak, oraintxe bertan, {{tokens:storeCreate}} balio du.
 
 ### Izenak eta domeinuak
 
@@ -151,7 +157,7 @@ Eragiketa batek hiru arrazoirengatik huts egin dezake: arauek baztertzen dutelak
 Hiru kasuetan gauza bera gertatzen da:
 
 - **Osorik desegiten da.** Idatziko zukeenetik ez da ezer gordetzen. Egingo zituzkeen ordainketak ez dira gertatzen. Ordainketa erantsi bat bazeraman, ez da egitera iristen. Inoiz ez da erdizkako egoerarik geratzen.
-- **Komisioa hala ere kobratzen da**: oinarrizkoa gehi erabiltzera iritsi zen konputazioa. Balidatzaileek hura exekutatzeko lana egin zuten.
+- **Komisioa hala ere kobratzen da**: oinarrizkoa, erabiltzera iritsi zen konputazioa eta tamaina osoa. Balidatzaileek hura exekutatzeko lana egin zuten, eta eragiketa liburuan idatzita geratu zen.
 - **Zip bat bazekarren** (aplikazio bat argitaratzea), zip horren ostatatzea hala ere kobratzen da, zipak dagoeneko bidaiatu zuelako eta blokean idatzita geratu zelako.
 - Liburuan huts egindako gisa idatzita geratzen da, arrazoiarekin.
 
@@ -224,7 +230,7 @@ Ustiatzen ari den akats baten edo abian den eraso baten aurrean, stake-aren erdi
 
 ## Protokolo-bertsioak
 
-**Nukleoaren** arauak (konputazioa nola kalkulatzen den, zerk egiten duen bloke bat baliozko) ezin dira kolpetik aldatu: nodo guztiek berak aplikatu behar dituzte bloke bakoitzean, eta bloke zahar batek emaitza bera ematen jarraitu behar du berriro exekutatzean. Horregatik zenbakituta doaz. Gaur indarrean dagoen bertsioa, eta sartzen zaren nodoaren programak zeinera arte ulertzen duen, webean ikusten dira, **Sarea → Gobernua** atalean. Egungo programak 4. bertsiora arte ulertzen du; bertsio horrek doako token-eskaera erantsi zuen, eta sinadura oro forma zehatz bakar batean etortzea eskatzen du.
+**Nukleoaren** arauak (konputazioa nola kalkulatzen den, zerk egiten duen bloke bat baliozko) ezin dira kolpetik aldatu: nodo guztiek berak aplikatu behar dituzte bloke bakoitzean, eta bloke zahar batek emaitza bera ematen jarraitu behar du berriro exekutatzean. Horregatik zenbakituta doaz. Gaur indarrean dagoen bertsioa, eta sartzen zaren nodoaren programak zeinera arte ulertzen duen, webean ikusten dira, **Sarea → Gobernua** atalean. Egungo programak 5. bertsiora arte ulertzen du. 4.ak doako token-eskaera erantsi zuen, eta sinadura oro forma zehatz bakar batean etortzea eskatzen du; 5.ak eragiketa bakoitzari liburuan hartzen duen lekua eta bere ordezkagirian uzten duena kobratzen dizkio, eta haren gehieneko tamaina bytetan neurtzen du.
 
 Bertsioz aldatzeak honela funtzionatzen du:
 

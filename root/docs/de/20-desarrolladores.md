@@ -174,7 +174,7 @@ Das ist die erste Frage aller, die bisher gewöhnliche Websites gebaut haben, un
 
 Entwirf in dem Wissen, dass die meisten deiner Besucher nur lesen werden.
 
-**Wie viel es im laufenden Netz verbraucht, mit den heutigen Einstellungen:** Veröffentlichen kostet {{tokens:storagePerKb}} pro KB des Zips (der Zähler oben belegt weniger als 1 KB); ein Name mit 5 bis 7 Zeichen {{tokens:nameMid}} pro Tag; und jeder Klick auf die Schaltfläche in der Größenordnung von {{fee:300}}, wobei {{maxfee:app}} frei sein müssen. Zum Veröffentlichen müssen außerdem {{maxfee:transfer}} frei sein.
+**Wie viel es im laufenden Netz verbraucht, mit den heutigen Einstellungen:** Veröffentlichen kostet {{tokens:storagePerKb}} pro KB des Zips (der Zähler oben belegt weniger als 1 KB); ein Name mit 5 bis 7 Zeichen {{tokens:nameMid}} pro Tag; und jeder Klick auf die Schaltfläche in der Größenordnung von {{fee:300}}, wobei {{maxfee:app}} frei sein müssen. Zum Veröffentlichen müssen außerdem {{maxfee:transfer}} frei sein. Diese Zahlen sind die eines Vorgangs mit weniger als 1 KB; ab Version 5 des Protokolls verbraucht, wenn deine Anwendung in einem Vorgang viele Daten sendet, jedes weitere KB {{tokens:storagePerKb}} mehr.
 
 **Wenn du einen Bundler verwendest** (Vite und Ähnliches), markier `/_/client.js` als extern: Der Knoten liefert es aus, und es darf nicht in dein Bundle gelangen.
 

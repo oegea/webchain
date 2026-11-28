@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: unitateak token bakoitzeko. |
 | `wc.balance(account?)` | Zorro baten edo aplikazio baten saldoa, unitatetan. Argumenturik gabe, zure aplikazioarena. |
 | `wc.info()` | `{ service, store, name }`: zure aplikazioaren identifikatzailea, haren biltegiarena eta ireki den izena. |
-| `wc.status()` | Sarearen egoera: altuera, tokena, indarrean dauden ezarpenak (`params`), gehieneko komisioa (`maxFee`). |
+| `wc.status()` | Sarearen egoera: altuera, tokena, indarrean dauden ezarpenak (`params`), aplikazio-eragiketa baten gehieneko komisioa, haren tamaina kontuan hartu gabe (`maxFee`), eta nodoak aplikatzen dituen gehieneko komisioak eta KB bakoitzeko prezioa (`fees`). |
 
 Beste biltegi bat irakurtzeko, pasa ezazu bigarren argumentu gisa. Sarearen berarena `'root'` deitzen da: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 Barrutik gertatzen dena:
 
 1. `wc.request` deiak **zorroaren leiho bat** irekitzen du. Leiho hori nodoarena da, ez zure aplikazioarena: zure orriak ezin du barruan dagoena ikusi, ezta ukitu ere.
-2. Leihoak erakusten du eragiketa **zer aplikaziotara doan** (haren identifikatzailearekin, ezin baita faltsutu; ezin du jakin zer orrik ireki duen), zer eragiketa den, zer daturekin, erantsitako ordainketa halakorik bada, eta gutxi gorabeherako eta gehieneko komisioa.
+2. Leihoak erakusten du eragiketa **zer aplikaziotara doan** (haren identifikatzailearekin, ezin baita faltsutu; ezin du jakin zer orrik ireki duen), zer eragiketa den, zer daturekin, erantsitako ordainketa halakorik bada, eta eragiketa horren gutxi gorabeherako eta gehieneko komisioa, haren tamaina barne.
 3. Pertsonak zer zorrorekin sinatzen duen aukeratzen du, eta bere pasahitza idazten du; leiho honetan beti eskatzen da (Ledger-eko zorro batekin, gailuan berresten du). Zure orriak ez du inoiz gakoa ikusten.
 4. Eragiketa bidali egiten da. Blokea behin betikoa denean, leihoa itxi egiten da eta `wc.request` deiak ordezkagiria itzultzen du.
 
@@ -219,7 +219,7 @@ Webak erakusten duen guztia hemendik ateratzen da, JSON formatuan eta autentifik
 
 | Bidea | Zer itzultzen duen |
 | --- | --- |
-| `status` | Sarearen egoera: identifikatzailea (`chain`), tokena, altuera, balidatzaileak, protokolo-bertsioa, hornidura, **indarrean dauden ezarpenak (`params`)**, gehieneko komisioa (`maxFee`), azken geldialdia (`halt`; abian da `halt.until` uneko ordua baino geroagokoa bada), nodoaren softwarea. |
+| `status` | Sarearen egoera: identifikatzailea (`chain`), tokena, altuera, balidatzaileak, protokolo-bertsioa, hornidura, **indarrean dauden ezarpenak (`params`)**, aplikazio-eragiketa baten gehieneko komisioa, haren tamaina kontuan hartu gabe (`maxFee`), komisioak (`fees`: `perKb`, eragiketaren KB bakoitzak ordaintzen duena, 0 protokoloaren 5. bertsioa baino lehen; `app` eta `root`, aplikazio-eragiketa baten eta sarearen eragiketa baten gehieneko komisioa, tamainarik gabe; `methods`, muga propioa duen sarearen eragiketa bakoitzarena), azken geldialdia (`halt`; abian da `halt.until` uneko ordua baino geroagokoa bada), nodoaren softwarea. |
 | `supply` | Zenbat dagoen, zenbat dagoen stake-an, zenbat sortu zen eta zenbat suntsitu zen. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` zorro horren hurrengo eragiketak eraman behar duen zenbakia da. Ez du helbidea balidatzen: edozein testurekin 200 erantzuten du, zeroekin. |
 | `stake?address=<dirección>` | Stake-a nodoka, nork jarri zuen eta, helbide horretarako, kobratzeko dagoen etekina. |
@@ -298,8 +298,8 @@ Hauek nodoak itzultzen ditu, eragiketa bloke batean sartzera iritsi gabe (ez da 
 | `blob_too_big`, `blob_mismatch` | Zipak gehieneko tamaina gainditzen du, edo ez dator bat sinatutako hatz-markarekin eta tamainarekin. |
 | `bad_signature` | Sinadura ez dagokio. |
 | `bad_nonce` | Ordenatik kanpo iritsi zen. Irakurri berriro `next` eta saiatu berriro. |
-| `cannot_pay_fee` | Ez dago saldo librerik komisioaren kasurik txarrenerako. `detail.need` eremuak kasurik txarrena gehi erantsitako ordainketa ematen du (zain dauden zure beste eragiketak eta zip baten ostatatzea kontuan hartu gabe). |
-| `tx_too_big` | Datuek gehienekoa gainditzen dute. |
+| `cannot_pay_fee` | Ez dago saldo librerik eragiketak gehienez kontsumi dezakeenerako. `detail.need` eduki behar den guztia da: komisioaren kasurik txarrena, eragiketaren tamaina, ziparen ostatatzea halakorik badakar, erantsitako ordainketa eta nodo horretan zain dauden zure beste eragiketek behar dutena. |
+| `tx_too_big` | Eragiketak, bere datuekin eta sinadurarekin, gehienekoa gainditzen du: 32.768 byte, zipa kontuan hartu gabe (protokoloaren 5. bertsioa baino lehen, 32.768 karaktere). |
 | `too_many_pending` | Zorro horrek eragiketa gehiegi ditu zain (HTTP 429). |
 | `too_slow` | Aplikazio horren aurreko eragiketa batek gehiegi behar izan zuen nodo honetan; hurrengoek minutu batzuk itxaroten dute (HTTP 429). (Eragiketa motelak ez du errore hau jasotzen: `pending` egoeran geratzen da.) |
 | `queue_full` | Nodoaren ilara beteta dago (HTTP 503). |
@@ -311,7 +311,7 @@ Eta hauek ordezkagirian iristen dira, `ok: false` dutela (eragiketa bloke batean
 | Kodea | Zer esan nahi duen |
 | --- | --- |
 | zure `fail(...)` deiaren testua edo kodea | Zure logikak baztertu zuen. |
-| `out_of_gas` | Konputazioa agortu zuen. Banatu lana eragiketa txikiagotan. |
+| `out_of_gas` | Konputazioa agortu zuen: egin zuenagatik, gorde zuenagatik edo, protokoloaren 5. bertsiotik aurrera, itzultzen saiatzen zenagatik (emaitzak, edo errore baten xehetasunak, ere kontsumitzen dute). Banatu lana eragiketa txikiagotan, eta itzuli gutxiago. |
 | `out_of_memory`, edo `out of memory` testua | Memoria gehiegi erabili zuen (interpretea 64 MB-tik gora hazi zen, edo erreserba bakar bat 1 MB-tik pasatu zen). |
 | `unsupported keyword: export` (edo beste sintaxi-errore bat) | Logikan bada lerro-hasierako `export function` ez den `export` bat, edo `import` bat. Eragiketa guztiek huts egiten dute. |
 | `no_method` | Zure logikak ez du eragiketa hori (edo ez dago `export function` gisa esportatuta). |

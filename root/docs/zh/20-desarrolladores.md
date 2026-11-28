@@ -174,7 +174,7 @@ webchain deploy ../my-app --update s1f…
 
 设计时要想到，你的大多数访问者只会读。
 
-**在运行中的网络上，按今天的设置要消耗多少：**发布按 zip 的每 KB 收取 {{tokens:storagePerKb}}（上面的计数器不到 1 KB）；5 至 7 个字符的名称每天 {{tokens:nameMid}}；每按一次按钮大约 {{fee:300}}，并须有 {{maxfee:app}} 处于自由状态。要发布，还须另有 {{maxfee:transfer}} 处于自由状态。
+**在运行中的网络上，按今天的设置要消耗多少：**发布按 zip 的每 KB 收取 {{tokens:storagePerKb}}（上面的计数器不到 1 KB）；5 至 7 个字符的名称每天 {{tokens:nameMid}}；每按一次按钮大约 {{fee:300}}，并须有 {{maxfee:app}} 处于自由状态。要发布，还须另有 {{maxfee:transfer}} 处于自由状态。这些数字是不到 1 KB 的操作的数字；自协议第 5 版起，如果你的应用在一笔操作中发送很多数据，每多 1 KB 就多消耗 {{tokens:storagePerKb}}。
 
 **如果你使用打包工具**（Vite 之类），把 `/_/client.js` 标记为外部依赖：它由节点提供，不应进入你的包。
 

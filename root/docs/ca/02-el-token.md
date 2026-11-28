@@ -12,7 +12,7 @@ El token d’aquesta xarxa avui es diu **{{token:name}}** ({{token:symbol}}). No
 
 **2. El programa no té un amo que doni permisos.** Un servei corrent ho resol amb permisos i quotes: «a tu et deixo publicar tant». Aquí el límit és una cosa que cada persona pot tenir, gastar i passar a una altra sense demanar permís. Això és el token. En començar, gairebé tots els té una persona, l’autor. Es donen gratis: qui vol provar la xarxa els demana amb el botó **Demanar tokens**.
 
-**3. Per això fer servir la xarxa consumeix tokens.** Cada operació que s’anota al llibre consumeix la comissió que fixen els ajustos, i d’aquesta se’n destrueix la part que fixa un altre ajust. Publicar una aplicació, o llogar un nom perquè sigui fàcil de trobar, també consumeix tokens. Qui vulgui inundar la xarxa es queda sense.
+**3. Per això fer servir la xarxa consumeix tokens.** Cada operació que s’anota al llibre consumeix la comissió que fixen els ajustos, més gran com més feina dona i més ocupa, i d’aquesta se’n destrueix la part que fixa un altre ajust. Publicar una aplicació, o llogar un nom perquè sigui fàcil de trobar, també consumeix tokens. Qui vulgui inundar la xarxa es queda sense.
 
 **4. Qui sosté la xarxa rep tokens per fer-ho.** Qui dona suport amb stake a un node que signa rep tokens nous, en el percentatge que fixa un ajust: amb ells pot continuar fent servir la xarxa i té d’on donar a altres. Qui manté un node rep el que no es destrueix de les comissions dels blocs que proposa. Qui no aporta stake ni manté un node no rep res de tot això.
 

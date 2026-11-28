@@ -29,7 +29,7 @@ As regras de forma, fixadas pelo programa:
 - Tem de ser uma **declaração** `export function nombre(...)` no início de uma linha, sem indentação.
 - O nome começa por uma letra **minúscula** e só leva letras, números e `_` (até 64 caracteres). Uma operação cujo nome não cumpra isso (ou comece por `_`) não pode ser pedida de fora: o nó rejeita o pedido com `bad_tx`.
 - Recebe **um único argumento**: o objeto de dados enviado por quem assina. É sempre um objeto, nunca uma lista.
-- O que devolve viaja de volta no recibo. Tem de poder escrever-se como JSON e ocupar, no máximo, 16 KB.
+- O que devolve viaja de volta no recibo e fica no livro. Tem de poder escrever-se como JSON e ocupar, no máximo, 16 KB; e desde a versão 5 do protocolo consome computação, uma unidade por byte, pelo que não cabem mais bytes do que as unidades de computação que restarem à operação (o limite é, neste momento, de {{param:gasLimit}}). Devolve identificadores e números, e deixa que a página leia os dados.
 - É **síncrona**. Se devolver uma promessa, a operação falha com `async_logic`. Não há nada por que esperar: tudo o que a função pode consultar já está disponível.
 - As funções sem `export` são auxiliares.
 - Com uma pasta `logic/`, os ficheiros são unidos uns a seguir aos outros por ordem alfabética e partilham tudo.
@@ -83,7 +83,7 @@ db.del(key)          // apaga a chave
 
 - **Não há `console.log`** nem nenhuma saída própria: o interpretador não oferece nada além do que está nesta página.
 - **Um erro que não seja um `fail`** (uma variável que não existe, uma falha de sintaxe) também rejeita a operação, e o seu texto chega em `receipt.error`. É a primeira pista.
-- **Para ver um valor intermédio**, devolve-o no resultado ou deixa-o num aviso com `emit('debug', { … })`: ambos chegam no recibo **se a operação terminar bem**. Se falhar, o recibo só traz o erro: para tirar um valor de uma operação que falha, passa-o na própria falha, `fail('debug', { valor })`, e chega em `receipt.detail`.
+- **Para ver um valor intermédio**, devolve-o no resultado ou deixa-o num aviso com `emit('debug', { … })`: ambos chegam no recibo **se a operação terminar bem**. Se falhar, o recibo só traz o erro: para tirar um valor de uma operação que falha, passa-o na própria falha, `fail('debug', { valor })`, e chega em `receipt.detail` (se for pequeno: desde a versão 5 do protocolo o erro e o seu detalhe também consomem computação, e se não restar o suficiente a operação falha com `out_of_gas` e o detalhe perde-se).
 - **Para chamar uma operação sem página**: `webchain call <identificador> <operación> '<datos en JSON>'` imprime o resultado, ou apenas o código do erro se a operação for rejeitada (não o `detail`, nem os avisos: esses veem-se no Livro ou no caminho `tx/<huella>` da API). É preciso publicar antes; não há forma de executar a lógica sem a publicar. `webchain call` não pode anexar um pagamento: `ctx.value` só se testa a partir da página ou de um guião.
 - **Cada operação fica no Livro** do site, com o seu recibo.
 
@@ -215,24 +215,27 @@ Cada operação dispõe de um máximo de unidades de computação (neste momento
 
 | O quê | Unidades |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 cada uma |
+| `db.get`, `balanceOf` | 5 cada uma |
+| `db.del` | 5, mais uma por cada carácter da chave completa (desde a versão 5 do protocolo; antes, 5) |
 | `db.set` | 5, mais uma por cada carácter da chave completa (inclui o identificador do armazém) e do valor escrito como JSON |
 | `emit` | 5, mais uma por cada carácter do aviso |
 | `pay` | 200 |
 | O trabalho do interpretador | 250 por cada fatia de processamento (uns milhares de instruções) |
 | Procurar em textos (`indexOf`, `includes`, `split`, `replace`, `match`…) | Além disso, consoante o tamanho do texto e do que se procura |
+| `return …`, `fail(código, detalle)` | Uma por cada byte do que fica no recibo (desde a versão 5 do protocolo; antes, nada). Se não restar computação para o pagar, a operação falha com `out_of_gas` e o detalhe perde-se |
 
-A consequência para o desenho é clara: **guarda pouco em cada operação**. Uma operação não pode escrever, somando tudo, mais caracteres do que as unidades do limite (neste momento, {{param:gasLimit}}), menos o que gastar no resto. Não acumules uma lista dentro de uma única chave (reescrevê-la custaria cada vez mais) e reparte o que for grande por várias operações.
+A consequência para o desenho é clara: **guarda e devolve pouco em cada operação**. Uma operação não pode escrever, somando tudo, mais caracteres do que as unidades do limite (neste momento, {{param:gasLimit}}), menos o que gastar no resto. Não acumules uma lista dentro de uma única chave (reescrevê-la custaria cada vez mais) e reparte o que for grande por várias operações.
 
 ### A comissão paga por quem assina
 
 ```
-comissão = comissão base + computação usada × preço da computação
+comissão = comissão base + computação usada × preço da computação + tamanho
+tamanho  = KB que a operação ocupa (arredondando para cima) × preço por KB
 ```
 
-Hoje: a base é {{tokens:baseFee}} e cada unidade de computação custa {{tokens:gasPrice}}. É cobrada **também quando a tua lógica rejeita** a operação, porque os validadores fizeram o trabalho. Por isso convém verificar na página o que é evidente (campos vazios, textos longos) antes de pedir a assinatura.
+Hoje: a base é {{tokens:baseFee}}, cada unidade de computação custa {{tokens:gasPrice}} e cada KB de operação, {{tokens:storagePerKb}} (desde a versão 5 do protocolo; o mesmo preço que o zip). O tamanho é o da operação inteira tal como é assinada: o nome da função, os dados que lhe passas e a assinatura, em bytes. Não depende do que a tua lógica fizer nem sai do seu limite de computação. É tudo cobrado **também quando a tua lógica rejeita** a operação, porque os validadores fizeram o trabalho e a operação ficou no livro. Por isso convém verificar na página o que é evidente (campos vazios, textos longos) antes de pedir a assinatura, e não enviar em cada operação mais dados do que os necessários.
 
-Quem assina precisa de saldo para o pior caso (a base mais o limite inteiro), embora só pague o que for usado.
+Quem assina precisa de saldo para o pior caso (a base, o limite inteiro de computação e o tamanho), embora da computação só pague o que for usado.
 
 ### Outros limites fixados pelo programa
 
@@ -240,9 +243,9 @@ Quem assina precisa de saldo para o pior caso (a base mais o limite inteiro), em
 | --- | --- |
 | Comprimento de uma chave | 256 caracteres |
 | Tamanho de um valor | 64 KB |
-| Tamanho do resultado de uma função | 16 KB |
+| Tamanho do resultado de uma função | 16 KB (e o que a computação permitir: desde a versão 5 do protocolo, uma unidade por byte) |
 | Avisos por operação | 64, de 1.024 caracteres |
-| Dados que viajam com uma operação (sem contar o zip) | 32 KB |
+| Uma operação inteira, com os seus dados e a sua assinatura (sem contar o zip) | 32 KB (32.768 bytes desde a versão 5 do protocolo; antes, caracteres) |
 | Níveis de aninhamento nos dados de entrada e no resultado | 32 |
 | Memória | Uma reserva isolada de mais de 1 MB falha com o texto `out of memory`; se o interpretador crescer acima de 64 MB, a operação falha com `out_of_memory` (uma operação assim costuma ser, além disso, demasiado lenta: ver a defesa de tempo, abaixo) |
 | Operações de uma mesma carteira à espera de confirmação | 16 |

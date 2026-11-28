@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - Nodoaren zorroak sinatzen du, eta komisioa ordaintzen du: saldo librea behar du.
 - Gutxienez bloke bat proposatu duen nodo batek bakarrik argitara dezake.
-- Egungo arauekin, testuak gutxienez 40 karaktere izan behar ditu. Testu luze bat hainbat eragiketatan argitaratzen da, 8 gehienez, eta bakoitzak bere komisioa ordaintzen du.
+- Egungo arauekin, testuak gutxienez 40 karaktere izan behar ditu. Testu luze bat hainbat eragiketatan argitaratzen da, 8 gehienez, eta bakoitzak bere komisioa ordaintzen du, testu-zati horrek hartzen duen lekua barne.
 - Berriro argitaratzeak aurrekoa ordezkatzen du.
 
 Webetik ere argitara daiteke, **Legezko oharra** orrian, nodoaren zorroarekin.

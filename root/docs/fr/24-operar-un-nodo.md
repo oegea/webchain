@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - C’est le portefeuille du nœud qui la signe, et qui paie les frais : il a besoin de solde libre.
 - Seul peut la publier un nœud qui a proposé au moins un bloc.
-- Avec les règles actuelles, le texte doit avoir au moins 40 caractères. Un texte long se publie en plusieurs opérations, jusqu’à 8, et chacune paie ses frais.
+- Avec les règles actuelles, le texte doit avoir au moins 40 caractères. Un texte long se publie en plusieurs opérations, jusqu’à 8, et chacune paie ses frais, qui comprennent la place qu’occupe ce morceau de texte.
 - Publier de nouveau remplace la précédente.
 
 Elle peut aussi se publier depuis le site, sur la page **Mentions légales**, avec le portefeuille du nœud.

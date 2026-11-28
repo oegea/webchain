@@ -29,7 +29,7 @@ Es règles de forma, que fixe eth programa:
 - A d’èster ua **declaracion** `export function nombre(...)` ath començament d’ua linha, sense sangria.
 - Eth nòm comence per ua letra **minuscula** e sonque pòrte letres, numèros e `_` (enquia 64 caractèrs). Ua operacion qu’eth sòn nòm non complisque aquerò (o comence per `_`) non se pòt demanar des de dehòra: eth nòde refuse era peticion damb `bad_tx`.
 - Recep **un solet argument**: er objècte de donades qu’envièc qui signe. Tostemp ei un objècte, jamès ua lista.
-- Çò que torne viatge de tornada en recebut. S’a de poder escríuer coma JSON e ocupar coma maxim 16 KB.
+- Çò que torne viatge de tornada en recebut e demore en libre. S’a de poder escríuer coma JSON e ocupar coma maxim 16 KB; e des dera version 5 deth protocòl consumís calcul, ua unitat per byte, atau que non i caben mès bytes qu’unitats de calcul li demoren ara operacion (eth maxim ei, ara madeish, de {{param:gasLimit}}). Torna identificadors e chifres, e dèisha qu’era pagina liege es donades.
 - Ei **sincròna**. Se torne ua promesa, era operacion falhe damb `async_logic`. Non i a arren entà demorar: tot çò qu’era foncion pòt consultar ei ja disponible.
 - Es foncions sense `export` son auxiliares.
 - Damb ua carpeta `logic/`, es fichèrs se junhen un darrèr er aute per orde alfabetic e ac compartissen tot.
@@ -83,7 +83,7 @@ db.del(key)          // esface era clau
 
 - **Non i a `console.log`** ne cap de gessuda pròpria: er interprèt non aufrís arren mès que çò d’aguesta pagina.
 - **Un error que non sigue un `fail`** (ua variabla que non existís, ua errada de sintaxi) tanben refuse era operacion, e eth sòn tèxte arribe en `receipt.error`. Ei era prumèra pista.
-- **Entà veir ua valor intermediària**, torna-la en resultat o dèisha-la en un avís damb `emit('debug', { … })`: es dus arriben en recebut **s’era operacion acabe ben**. Se falhe, eth recebut sonque pòrte er error: entà trèir ua valor d’ua operacion que falhe, passa-la en pròpri fracàs, `fail('debug', { valor })`, e arribe en `receipt.detail`.
+- **Entà veir ua valor intermediària**, torna-la en resultat o dèisha-la en un avís damb `emit('debug', { … })`: es dus arriben en recebut **s’era operacion acabe ben**. Se falhe, eth recebut sonque pòrte er error: entà trèir ua valor d’ua operacion que falhe, passa-la en pròpri fracàs, `fail('debug', { valor })`, e arribe en `receipt.detail` (s’ei petita: des dera version 5 deth protocòl er error e eth sòn detalh tanben consumissen calcul, e se non ne demore pro era operacion falhe damb `out_of_gas` e eth detalh se pèrd).
 - **Entà cridar ua operacion sense pagina**: `webchain call <identificador> <operación> '<datos en JSON>'` imprimís eth resultat, o sonque eth còdi der error s’era operacion se refuse (non eth `detail`, ne es avisi: aqueri se ven en Libre o ena rota `tx/<huella>` dera API). Cau publicar abans; non i a cap de manèra d’executar era logica sense publicar-la. `webchain call` non pòt adjuntar un pagament: `ctx.value` sonque se pròve des dera pagina o des d’un guion.
 - **Cada operacion demore en Libre** dera web, damb eth sòn recebut.
 
@@ -215,24 +215,27 @@ Cada operacion dispause d’un maxim d’unitats de calcul (ara madeish, {{param
 
 | Qué | Unitats |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 cada ua |
+| `db.get`, `balanceOf` | 5 cada ua |
+| `db.del` | 5, mès ua per cada caractèr dera clau complèta (des dera version 5 deth protocòl; abans, 5) |
 | `db.set` | 5, mès ua per cada caractèr dera clau complèta (includís er identificador deth magasèm) e dera valor escrita coma JSON |
 | `emit` | 5, mès ua per cada caractèr der avís |
 | `pay` | 200 |
 | Eth trabalh der interprèt | 250 per cada tram de procès (uns milèrs d’instruccions) |
 | Cercar en tèxtes (`indexOf`, `includes`, `split`, `replace`, `match`…) | Ath delà, segons era mesura deth tèxte e de çò de cercat |
+| `return …`, `fail(código, detalle)` | Ua per cada byte de çò que demore en recebut (des dera version 5 deth protocòl; abans, arren). Se non demore calcul entà pagar-ac, era operacion falhe damb `out_of_gas` e eth detalh se pèrd |
 
-Era conseqüéncia de dessenh ei clara: **sauva pòc en cada operacion**. Ua operacion non pòt escríuer, entre tot, mès caractèrs qu’unitats a eth maxim (ara madeish, {{param:gasLimit}}), mens çò que despene en çò d’aute. Non acumules ua lista laguens d’ua soleta clau (cada còp costarie mès de tornar-la a escríuer) e repartís çò de gran en diuèrses operacions.
+Era conseqüéncia de dessenh ei clara: **sauva e torna pòc en cada operacion**. Ua operacion non pòt escríuer, entre tot, mès caractèrs qu’unitats a eth maxim (ara madeish, {{param:gasLimit}}), mens çò que despene en çò d’aute. Non acumules ua lista laguens d’ua soleta clau (cada còp costarie mès de tornar-la a escríuer) e repartís çò de gran en diuèrses operacions.
 
 ### Era comission que pague qui signe
 
 ```
-comission = comission basa + calcul utilizat × prètz deth calcul
+comission = comission basa + calcul utilizat × prètz deth calcul + mesura
+mesura    = KB qu’ocupe era operacion (en tot arredonir entà naut) × prètz per KB
 ```
 
-Aué: era basa ei {{tokens:baseFee}} e cada unitat de calcul còste {{tokens:gasPrice}}. Se crube **tanben quan era tua logica refuse** era operacion, pr’amor qu’es validadors heren eth trabalh. Per aquerò conven comprovar ena pagina çò d’evident (camps uedi, tèxtes longs) abans de demanar era signatura.
+Aué: era basa ei {{tokens:baseFee}}, cada unitat de calcul còste {{tokens:gasPrice}} e cada KB d’operacion, {{tokens:storagePerKb}} (des dera version 5 deth protocòl; eth madeish prètz qu’eth zip). Era mesura ei era dera operacion sancera tau coma se signe: eth nòm dera foncion, es donades que li passes e era signatura, en bytes. Non depen de çò que hèsque era tua logica ne ges deth sòn maxim de calcul. Se crube tot **tanben quan era tua logica refuse** era operacion, pr’amor qu’es validadors heren eth trabalh e era operacion demorèc en libre. Per aquerò conven comprovar ena pagina çò d’evident (camps uedi, tèxtes longs) abans de demanar era signatura, e non enviar en cada operacion mès donades des que cau.
 
-Qui signe a besonh de sòlde entath cas pejor (era basa mès eth maxim sancer), encara que sonque pague çò d’utilizat.
+Qui signe a besonh de sòlde entath cas pejor (era basa, eth maxim sancer de calcul e era mesura), encara que deth calcul sonque pague çò d’utilizat.
 
 ### D’auti limits que fixe eth programa
 
@@ -240,9 +243,9 @@ Qui signe a besonh de sòlde entath cas pejor (era basa mès eth maxim sancer), 
 | --- | --- |
 | Longor d’ua clau | 256 caractèrs |
 | Mesura d’ua valor | 64 KB |
-| Mesura deth resultat d’ua foncion | 16 KB |
+| Mesura deth resultat d’ua foncion | 16 KB (e çò que permete eth calcul: des dera version 5 deth protocòl, ua unitat per byte) |
 | Avisi per operacion | 64, de 1.024 caractèrs |
-| Donades que viatgen damb ua operacion (sense compdar eth zip) | 32 KB |
+| Ua operacion sancera, damb es sues donades e era sua signatura (sense compdar eth zip) | 32 KB (32.768 bytes des dera version 5 deth protocòl; abans, caractèrs) |
 | Nivèus d’anidament enes donades d’entrada e en resultat | 32 |
 | Memòria | Ua resèrva soleta de mès d’1 MB falhe damb eth tèxte `out of memory`; s’er interprèt creish per dessús de 64 MB, era operacion falhe damb `out_of_memory` (ua operacion atau sòl èster ath delà massa lenta: veir era defensa de temps, enjós) |
 | Operacions d’ua madeisha wallet en espèra de confirmacion | 16 |

@@ -177,7 +177,7 @@ Es errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) les ve era 
 
 **`async_logic`.** Era foncion tornèc ua promesa. Era logica ei sincròna.
 
-**`out_of_gas`.** Era operacion sauve massa d’un còp, o recor o torne a escríuer ua lista longa. Çò de mès abituau ei ua lista que creish laguens d’ua soleta clau: cada operacion la torne a escríuer sancera e cada còp còste mès. Utiliza ua clau per element.
+**`out_of_gas`.** Era operacion sauve massa d’un còp, o recor o torne a escríuer ua lista longa. Çò de mès abituau ei ua lista que creish laguens d’ua soleta clau: cada operacion la torne a escríuer sancera e cada còp còste mès. Utiliza ua clau per element. Tanben se passe s’era operacion torne fòrça: des dera version 5 deth protocòl, eth resultat consumís ua unitat de calcul per byte.
 
 **Era lista ges desordenada.** Es numèros des claus non son aumplidi damb zèros.
 
@@ -191,7 +191,7 @@ Es errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) les ve era 
 
 **Era persona clique «Non signar» o barre era hièstra.** `wc.request` refuse damb `not_signed` o damb `cancelled`. Lèu tostemp vò díder que non s’a passat arren en hilat, e çò de normau ei non mostrar cap d’error. I a ua excepcion: s’era persona signèc e eth nòde non confirmèc en 20 segons, era hièstra mòstre er error e contunhe dubèrta; en barrar-la era tua pagina recep `cancelled`, mès era operacion ja s’envièc e se pòt confirmar dempús. Dempús d’un `cancelled`, torna a liéger es donades abans de dar arren per non hèt.
 
-**`cannot_pay_fee` damb «pro» sòlde.** Cau sòlde entath cas pejor dera comission, mès eth pagament adjunt, encara que dempús se’n crube mens.
+**`cannot_pay_fee` damb «pro» sòlde.** Cau sòlde entath cas pejor dera comission (damb era mesura dera operacion), mès eth pagament adjunt, encara que dempús se’n crube mens. `detail.need` ditz guaire.
 
 **`bad_nonce`.** Dues operacions dera madeisha wallet s’an crotzat. Torna-ac a sajar.
 

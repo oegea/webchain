@@ -261,3 +261,14 @@ de protocolo de siempre.
   núcleo del commit anterior validando 665 bloques (1.398 operaciones con relleno, zips, denuncias, peticiones y una
   app que devuelve, falla, borra, escribe y avisa en grande, por las versiones 1 a 4) construidos por el nuevo: mismos recibos y mismas huellas. Sigue sin haber un libro de
   referencia guardado en el repositorio (`PENDIENTES.md`).
+
+## Revisión (ronda 21)
+
+La ronda de ataque de este cambio no encontró nada grave en él. Dos correcciones:
+
+- El texto de un error se cobraba por sus bytes en crudo y no por los que ocupa escrito en el recibo, a diferencia
+  del resultado y del detalle. Ahora las tres salidas se miden igual. Corregido antes de que la versión 5 rija en
+  ninguna red.
+- La vía más barata que queda (escrituras, borrados y avisos, que pagan por carácter) no es de 4,6 MB por token sino
+  de unos 8,2, con claves hechas de caracteres de control. Sigue acotada por el límite de cómputo y sigue anotada en
+  `PENDIENTES.md` con su arreglo de fondo.

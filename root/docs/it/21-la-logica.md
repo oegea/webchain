@@ -29,7 +29,7 @@ Le regole di forma, fissate dal programma:
 - Deve essere una **dichiarazione** `export function nombre(...)` all’inizio di una riga, senza rientro.
 - Il nome comincia con una lettera **minuscola** e contiene solo lettere, numeri e `_` (fino a 64 caratteri). Un’operazione il cui nome non rispetti questo (o cominci per `_`) non si può chiedere dall’esterno: il nodo rifiuta la richiesta con `bad_tx`.
 - Riceve **un unico argomento**: l’oggetto di dati inviato da chi firma. È sempre un oggetto, mai un elenco.
-- Ciò che restituisce torna indietro nella ricevuta. Deve potersi scrivere come JSON e occupare al massimo 16 KB.
+- Ciò che restituisce torna indietro nella ricevuta e resta nel registro. Deve potersi scrivere come JSON e occupare al massimo 16 KB; e dalla versione 5 del protocollo consuma calcolo, un’unità per byte, quindi non ci stanno più byte di quante unità di calcolo restano all’operazione (il limite è, in questo momento, di {{param:gasLimit}}). Restituisci identificatori e cifre, e lascia che sia la pagina a leggere i dati.
 - È **sincrona**. Se restituisce una promise, l’operazione fallisce con `async_logic`. Non c’è niente da attendere: tutto ciò che la funzione può consultare è già disponibile.
 - Le funzioni senza `export` sono ausiliarie.
 - Con una cartella `logic/`, i file vengono uniti uno dopo l’altro in ordine alfabetico e condividono tutto.
@@ -83,7 +83,7 @@ db.del(key)          // cancella la chiave
 
 - **Non c’è `console.log`** né alcun output proprio: l’interprete non offre nient’altro che quanto descritto in questa pagina.
 - **Un errore che non sia un `fail`** (una variabile che non esiste, un errore di sintassi) rifiuta anch’esso l’operazione, e il suo testo arriva in `receipt.error`. È il primo indizio.
-- **Per vedere un valore intermedio**, restituiscilo nel risultato o lascialo in un avviso con `emit('debug', { … })`: entrambi arrivano nella ricevuta **se l’operazione termina bene**. Se fallisce, la ricevuta porta solo l’errore: per estrarre un valore da un’operazione che fallisce, passalo nel fallimento stesso, `fail('debug', { valor })`, e arriva in `receipt.detail`.
+- **Per vedere un valore intermedio**, restituiscilo nel risultato o lascialo in un avviso con `emit('debug', { … })`: entrambi arrivano nella ricevuta **se l’operazione termina bene**. Se fallisce, la ricevuta porta solo l’errore: per estrarre un valore da un’operazione che fallisce, passalo nel fallimento stesso, `fail('debug', { valor })`, e arriva in `receipt.detail` (se è piccolo: dalla versione 5 del protocollo anche l’errore e il suo dettaglio consumano calcolo, e se non ne resta abbastanza l’operazione fallisce con `out_of_gas` e il dettaglio va perso).
 - **Per chiamare un’operazione senza pagina**: `webchain call <identificador> <operación> '<datos en JSON>'` stampa il risultato, o solo il codice dell’errore se l’operazione viene rifiutata (non il `detail`, né gli avvisi: quelli si vedono nel Registro o nel percorso `tx/<huella>` dell’API). Bisogna prima pubblicare; non c’è modo di eseguire la logica senza pubblicarla. `webchain call` non può allegare un pagamento: `ctx.value` si prova solo dalla pagina o da uno script.
 - **Ogni operazione resta nel Registro** del sito, con la sua ricevuta.
 
@@ -215,24 +215,27 @@ Ogni operazione dispone di un massimo di unità di calcolo (in questo momento, {
 
 | Che cosa | Unità |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 ciascuna |
+| `db.get`, `balanceOf` | 5 ciascuna |
+| `db.del` | 5, più una per ogni carattere della chiave completa (dalla versione 5 del protocollo; prima, 5) |
 | `db.set` | 5, più una per ogni carattere della chiave completa (comprende l’identificatore dell’archivio) e del valore scritto come JSON |
 | `emit` | 5, più una per ogni carattere dell’avviso |
 | `pay` | 200 |
 | Il lavoro dell’interprete | 250 per ogni tratto di elaborazione (qualche migliaio di istruzioni) |
 | Cercare nei testi (`indexOf`, `includes`, `split`, `replace`, `match`…) | In più, secondo la dimensione del testo e di ciò che si cerca |
+| `return …`, `fail(código, detalle)` | Una per ogni byte di ciò che resta nella ricevuta (dalla versione 5 del protocollo; prima, niente). Se non resta calcolo per pagarlo, l’operazione fallisce con `out_of_gas` e il dettaglio va perso |
 
-La conseguenza per la progettazione è chiara: **salva poco in ogni operazione**. Un’operazione non può scrivere, in tutto, più caratteri di quante unità ha il limite (in questo momento, {{param:gasLimit}}), meno ciò che spende per il resto. Non accumulare un elenco dentro una sola chiave (ogni volta costerebbe di più riscriverlo) e suddividi ciò che è grande in più operazioni.
+La conseguenza per la progettazione è chiara: **salva e restituisci poco in ogni operazione**. Un’operazione non può scrivere, in tutto, più caratteri di quante unità ha il limite (in questo momento, {{param:gasLimit}}), meno ciò che spende per il resto. Non accumulare un elenco dentro una sola chiave (ogni volta costerebbe di più riscriverlo) e suddividi ciò che è grande in più operazioni.
 
 ### La commissione pagata da chi firma
 
 ```
-commissione = commissione base + calcolo usato × prezzo del calcolo
+commissione = commissione base + calcolo usato × prezzo del calcolo + dimensione
+dimensione  = KB che l’operazione occupa (arrotondando per eccesso) × prezzo per KB
 ```
 
-Oggi: la base è {{tokens:baseFee}} e ogni unità di calcolo costa {{tokens:gasPrice}}. Viene addebitata **anche quando la tua logica rifiuta** l’operazione, perché i validatori hanno fatto il lavoro. Per questo conviene verificare nella pagina ciò che è evidente (campi vuoti, testi lunghi) prima di chiedere la firma.
+Oggi: la base è {{tokens:baseFee}}, ogni unità di calcolo costa {{tokens:gasPrice}} e ogni KB di operazione, {{tokens:storagePerKb}} (dalla versione 5 del protocollo; lo stesso prezzo dello zip). La dimensione è quella dell’intera operazione così come viene firmata: il nome della funzione, i dati che le passi e la firma, in byte. Non dipende da ciò che fa la tua logica né viene tolta dal suo limite di calcolo. Tutto viene addebitato **anche quando la tua logica rifiuta** l’operazione, perché i validatori hanno fatto il lavoro e l’operazione è rimasta nel registro. Per questo conviene verificare nella pagina ciò che è evidente (campi vuoti, testi lunghi) prima di chiedere la firma, e non inviare in ogni operazione più dati di quelli che servono.
 
-Chi firma ha bisogno di saldo per il caso peggiore (la base più l’intero limite), anche se paga solo ciò che è stato usato.
+Chi firma ha bisogno di saldo per il caso peggiore (la base, l’intero limite di calcolo e la dimensione), anche se del calcolo paga solo ciò che è stato usato.
 
 ### Altri limiti fissati dal programma
 
@@ -240,9 +243,9 @@ Chi firma ha bisogno di saldo per il caso peggiore (la base più l’intero limi
 | --- | --- |
 | Lunghezza di una chiave | 256 caratteri |
 | Dimensione di un valore | 64 KB |
-| Dimensione del risultato di una funzione | 16 KB |
+| Dimensione del risultato di una funzione | 16 KB (e quanto consente il calcolo: dalla versione 5 del protocollo, un’unità per byte) |
 | Avvisi per operazione | 64, da 1.024 caratteri |
-| Dati che viaggiano con un’operazione (senza contare lo zip) | 32 KB |
+| Un’operazione intera, con i suoi dati e la sua firma (senza contare lo zip) | 32 KB (32.768 byte dalla versione 5 del protocollo; prima, caratteri) |
 | Livelli di annidamento nei dati in ingresso e nel risultato | 32 |
 | Memoria | Una singola allocazione di più di 1 MB fallisce con il testo `out of memory`; se l’interprete cresce oltre 64 MB, l’operazione fallisce con `out_of_memory` (un’operazione così di solito è inoltre troppo lenta: vedi la difesa sul tempo, sotto) |
 | Operazioni di uno stesso wallet in attesa di conferma | 16 |

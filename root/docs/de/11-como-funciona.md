@@ -64,27 +64,31 @@ Warum zwei Runden und nicht eine? Weil die zweite verhindert, dass zwei verschie
 
 ### Die Gebühr
 
-Jeder Vorgang verbraucht eine Gebühr mit zwei Teilen (nach dem aktuellen Programm gibt es zwei Ausnahmen: die gültige Meldung einer doppelten Unterschrift und die Anforderung von Token, die Erfolg hat; beide sind gratis):
+Jeder Vorgang verbraucht eine Gebühr mit drei Teilen: einem festen Grundbetrag, dem Rechenaufwand, den er verbraucht, und dem Platz, den er im Kontobuch belegt. Deshalb kostet ein großer Vorgang mehr als ein kleiner. Es gibt zwei Ausnahmen, die nach dem aktuellen Programm gratis sind: die Anforderung von Token, die Erfolg hat, und die gültige Meldung einer doppelten Unterschrift (ab Version 5 des Protokolls nur, wenn sie nichts Überflüssiges enthält und die Strafe nicht auf null steht).
 
 ```
-Gebühr = Grundgebühr + verbrauchter Rechenaufwand × Preis des Rechenaufwands
+Gebühr = Grundgebühr + verbrauchter Rechenaufwand × Preis des Rechenaufwands + Größe
+Größe  = KB, die der Vorgang im Kontobuch belegt (aufgerundet) × Preis pro KB
 ```
 
 - **Die Grundgebühr** wird immer gezahlt. Im Moment beträgt sie {{tokens:baseFee}}.
 - **Der Rechenaufwand** misst die Arbeit, die der Vorgang den Validatoren macht, in Einheiten. Er wird auf allen Knoten gleich gezählt. Im Moment kostet jede Einheit {{tokens:gasPrice}}.
+- **Die Größe** ist der Platz, den der Vorgang im Kontobuch belegt: sein vollständiger Text mit seinen Daten und seiner Unterschrift, in Bytes gemessen (das Zip einer Anwendung zählt gesondert: Das wird weiter unten erklärt). Gezahlt wird pro KB, aufgerundet, zum selben Preis wie für dieses Zip: im Moment {{tokens:storagePerKb}} pro KB. Ein gewöhnlicher Vorgang belegt weniger als 1 KB und zahlt 1 KB. Das gehört ab Version 5 des Protokolls zum Mechanismus; davor wurde die Größe nicht berechnet.
 
 Wie der Rechenaufwand gezählt wird, ist Teil des Mechanismus (das Programm legt es fest):
 
 | Was | Einheiten |
 | --- | --- |
-| Jedes Lesen oder Löschen im Datenspeicher | 5 |
+| Jedes Lesen im Datenspeicher | 5 |
 | Jedes Schreiben in den Datenspeicher | 5, plus eine für jedes Zeichen des vollständigen Schlüssels (mit der Kennung des Datenspeichers davor) und des Werts, so wie er gespeichert wird |
+| Jedes Löschen im Datenspeicher | 5, plus eine für jedes Zeichen des vollständigen Schlüssels (ab Version 5 des Protokolls; davor 5) |
 | Jeder öffentliche Hinweis, den der Vorgang ausgibt | 5, plus eine für jedes Zeichen |
 | Jede Zahlung, die die Logik einer Anwendung vornimmt | 200 |
 | Die Arbeit, die Logik auszuführen | 250 für jeden Verarbeitungsabschnitt (einige tausend Anweisungen) |
 | In einem Text suchen, in der Logik einer Anwendung | Zusätzlich, je nach Größe des Textes und des Gesuchten |
+| Was der Vorgang zurückgibt, oder der Fehler und sein Detail, wenn er scheitert | Eine für jedes Byte dessen, was im Beleg bleibt (ab Version 5 des Protokolls; davor nichts) |
 
-Deshalb **kommt es auf die Größe an**: Viel zu speichern kostet viel.
+Deshalb **kommt es auf die Größe an**: Viel zu speichern kostet viel. Viel zurückzugeben ebenfalls: Was ein Vorgang antwortet, bleibt im Kontobuch genauso wie das, was er speichert. Und was mit dem Vorgang reist, wird pro KB bezahlt, ob die Logik es nutzt oder nicht.
 
 Jeder Vorgang hat ein **Rechenlimit**: das Maximum, das er verbrauchen darf. Für die Vorgänge der Anwendungen ist es eine Einstellung (im Moment {{param:gasLimit}} Einheiten). Die Vorgänge des Netzes selbst haben ein vom Programm festgelegtes Mindestlimit:
 
@@ -100,10 +104,10 @@ Wäre die allgemeine Einstellung größer als das Limit der Zeile, gilt die Eins
 **Wie viel freies Guthaben nötig ist.** Um einen Vorgang unterschreiben zu können, muss das Maximum frei sein, das er verbrauchen könnte (der „schlimmste Fall“ seiner Gebühr):
 
 ```
-schlimmster Fall = Grundgebühr + Rechenlimit dieses Vorgangs × Preis des Rechenaufwands
+schlimmster Fall = Grundgebühr + Rechenlimit dieses Vorgangs × Preis des Rechenaufwands + Größe
 ```
 
-Dieser Betrag wird für dich zurückgelegt, der Vorgang wird ausgeführt, und du bekommst zurück, was nicht verbraucht wurde. Verbraucht wird nur das Genutzte, das meist viel weniger ist. Ohne den freien schlimmsten Fall wird der Vorgang aber gar nicht erst angenommen.
+Dieser Betrag wird für dich zurückgelegt, und der Vorgang wird ausgeführt. Vom Rechenaufwand bekommst du zurück, was nicht verbraucht wurde, und das ist meist fast alles. Die Größe wird nicht zurückgegeben: Sie steht fest und ist vor der Ausführung bekannt. Ohne den freien schlimmsten Fall wird der Vorgang gar nicht erst angenommen. Bringt der Vorgang das Zip einer Anwendung mit, muss außerdem frei sein, was dieses Zip kostet.
 
 **Mit den heutigen Einstellungen:**
 
@@ -115,6 +119,8 @@ Dieser Betrag wird für dich zurückgelegt, der Vorgang wird ausgeführt, und du
 | Token senden (nicht gemessen; in derselben Größenordnung) | — | — | {{maxfee:transfer}} |
 | Vorschlagen oder abstimmen | — | — | {{maxfee:vote}} |
 
+Die Zahlen der Tabelle sind die eines Vorgangs mit weniger als 1 KB, was der Normalfall ist. Ab Version 5 des Protokolls verbraucht ein Vorgang mit vielen Daten {{tokens:storagePerKb}} mehr für jedes weitere KB, und so viel mehr muss auch frei sein.
+
 Das Unterschriftsfenster einer Anwendung zeigt das Maximum („nie mehr als …“). Bei den Vorgängen der Website selbst sieht man nur die ungefähre Gebühr.
 
 
@@ -124,7 +130,7 @@ Von jeder Gebühr wird der Teil vernichtet, den eine Einstellung festlegt (im Mo
 
 ### Eine Anwendung beherbergen
 
-Eine Anwendung zu veröffentlichen heißt, ihre komprimierte Datei (ein Zip) im Kontobuch aller Knoten zu speichern. Gezahlt wird nach Größe: im Moment {{tokens:storagePerKb}} pro KB, bei höchstens {{param:maxZipKb}} KB pro Anwendung. Eine neue Version wird erneut vollständig bezahlt. Einen zusätzlichen Datenspeicher anzulegen kostet im Moment {{tokens:storeCreate}}.
+Eine Anwendung zu veröffentlichen heißt, ihre komprimierte Datei (ein Zip) im Kontobuch aller Knoten zu speichern. Gezahlt wird nach Größe: im Moment {{tokens:storagePerKb}} pro KB, bei höchstens {{param:maxZipKb}} KB pro Anwendung. Eine neue Version wird erneut vollständig bezahlt. Es ist derselbe Preis pro KB, der für die Größe jedes Vorgangs gezahlt wird. Einen zusätzlichen Datenspeicher anzulegen kostet im Moment {{tokens:storeCreate}}.
 
 ### Namen und Domains
 
@@ -151,7 +157,7 @@ Ein Vorgang kann aus drei Gründen scheitern: weil die Regeln ihn ablehnen (du h
 In allen drei Fällen geschieht dasselbe:
 
 - **Er wird vollständig zurückgenommen.** Nichts von dem, was er geschrieben hätte, wird gespeichert. Die Zahlungen, die er vorgenommen hätte, finden nicht statt. Trug er eine beigefügte Zahlung, kommt sie nicht zustande. Es bleibt nie ein halbfertiger Zustand zurück.
-- **Die Gebühr wird trotzdem erhoben**: die Grundgebühr plus der Rechenaufwand, den er bis dahin verbraucht hat. Die Validatoren haben die Arbeit geleistet, ihn auszuführen.
+- **Die Gebühr wird trotzdem erhoben**: die Grundgebühr, der Rechenaufwand, den er bis dahin verbraucht hat, und die ganze Größe. Die Validatoren haben die Arbeit geleistet, ihn auszuführen, und der Vorgang wurde ins Kontobuch eingetragen.
 - **Brachte er ein Zip mit** (eine Anwendung veröffentlichen), wird die Beherbergung dieses Zips trotzdem berechnet, weil das Zip bereits übertragen und im Block eingetragen wurde.
 - Er wird im Kontobuch als gescheitert eingetragen, mit dem Grund.
 
@@ -224,7 +230,7 @@ Bei einem Fehler, der gerade ausgenutzt wird, oder einem laufenden Angriff kann 
 
 ## Protokollversionen
 
-Die Regeln des **Kerns** (wie der Rechenaufwand berechnet wird, was einen Block gültig macht) können sich nicht auf einen Schlag ändern: Alle Knoten müssen in jedem Block dieselben anwenden, und ein alter Block muss bei erneuter Ausführung weiterhin dasselbe Ergebnis liefern. Deshalb sind sie nummeriert. Welche Version heute gilt und bis zu welcher das Programm des Knotens reicht, über den du hereinkommst, siehst du in der Website unter **Netz → Governance**. Das aktuelle Programm reicht bis Version 4, die die gebührenfreie Anforderung von Token hinzugefügt hat und verlangt, dass jede Unterschrift in einer einzigen, exakten Form vorliegt.
+Die Regeln des **Kerns** (wie der Rechenaufwand berechnet wird, was einen Block gültig macht) können sich nicht auf einen Schlag ändern: Alle Knoten müssen in jedem Block dieselben anwenden, und ein alter Block muss bei erneuter Ausführung weiterhin dasselbe Ergebnis liefern. Deshalb sind sie nummeriert. Welche Version heute gilt und bis zu welcher das Programm des Knotens reicht, über den du hereinkommst, siehst du in der Website unter **Netz → Governance**. Das aktuelle Programm reicht bis Version 5. Version 4 hat die gebührenfreie Anforderung von Token hinzugefügt und verlangt, dass jede Unterschrift in einer einzigen, exakten Form vorliegt; Version 5 berechnet jedem Vorgang den Platz, den er im Kontobuch belegt, und das, was er in seinem Beleg hinterlässt, und misst seine maximale Größe in Bytes.
 
 Ein Versionswechsel funktioniert so:
 

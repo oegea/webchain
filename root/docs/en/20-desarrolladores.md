@@ -174,7 +174,7 @@ It is the first question of anyone who comes from making ordinary websites, and 
 
 Design on the assumption that most of your visitors will only read.
 
-**How much it uses on the running network, with today’s settings:** publishing costs {{tokens:storagePerKb}} for each KB of the zip (the counter above takes up less than 1 KB); a name of 5 to 7 characters, {{tokens:nameMid}} per day; and each press of the button, in the order of {{fee:300}}, with {{maxfee:app}} free. To publish you must also have {{maxfee:transfer}} free.
+**How much it uses on the running network, with today’s settings:** publishing costs {{tokens:storagePerKb}} for each KB of the zip (the counter above takes up less than 1 KB); a name of 5 to 7 characters, {{tokens:nameMid}} per day; and each press of the button, in the order of {{fee:300}}, with {{maxfee:app}} free. To publish you must also have {{maxfee:transfer}} free. Those figures are those of an operation of less than 1 KB; from protocol version 5, if your application sends a lot of data in one operation, each additional KB uses up {{tokens:storagePerKb}} more.
 
 **If you use a bundler** (Vite and the like), mark `/_/client.js` as external: the node serves it and it must not go into your bundle.
 

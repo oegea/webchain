@@ -27,7 +27,7 @@ Gestire un nodo e governare la rete sono cose diverse. Il voto ce l’ha chi **m
 
 **Stake.** Il nodo valida quando raccoglie il minimo: in questo momento, {{tokens:minStake}}. Può metterlo chi lo gestisce, altre persone o un misto. In questa rete, quello stake lo mette o lo cede l’autore.
 
-**Saldo libero nel wallet del nodo.** Il nodo firma per conto proprio la verifica dei domini, che consuma commissione (segnalare una doppia firma è gratuito). Con le impostazioni di oggi basta pochissimo: ogni verifica richiede di avere liberi {{maxfee:transfer}}. Quel saldo lo invia all’indirizzo del nodo chi lo gestisce, o chiunque altro; basta allo scopo ciò che la rete consegna con **Chiedi token**.
+**Saldo libero nel wallet del nodo.** Il nodo firma per conto proprio la verifica dei domini, che consuma commissione (segnalare una doppia firma è gratuito finché c’è una penalizzazione). Con le impostazioni di oggi basta pochissimo: ogni verifica richiede di avere liberi {{maxfee:transfer}}. Quel saldo lo invia all’indirizzo del nodo chi lo gestisce, o chiunque altro; basta allo scopo ciò che la rete consegna con **Chiedi token**.
 
 **Tempo e voglia di mantenerlo.** È un programma sperimentale: bisognerà aggiornare, guardare ciò che il nodo va annotando e reagire se qualcosa si guasta.
 

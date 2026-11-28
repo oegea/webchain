@@ -78,7 +78,7 @@ Cada coisa que alguém pede que seja anotada no livro. Enviar tokens a outra pes
 
 ### Comissão
 
-Os tokens que cada operação consome. Não é um pagamento em dinheiro: é o gasto do passe. É fixada por umas definições da rede, e é o limite de que falávamos: quem quiser encher o livro de lixo tem de gastar tokens para o fazer, e eles acabam-se. De cada comissão é destruída a parte que outra definição fixa (neste momento, {{param:burnPct}} %) e o resto vai para o nó que escreveu o bloco. O porquê está em [Como se obtêm](03-como-se-obtienen.md).
+Os tokens que cada operação consome. Não é um pagamento em dinheiro: é o gasto do passe. É fixada por umas definições da rede, e é o limite de que falávamos: quem quiser encher o livro de lixo tem de gastar tokens para o fazer, e eles acabam-se. Tem três partes: uma base fixa, a computação que a operação gasta e o que ocupa no livro; por isso uma operação grande consome mais do que uma pequena. De cada comissão é destruída a parte que outra definição fixa (neste momento, {{param:burnPct}} %) e o resto vai para o nó que escreveu o bloco. O porquê está em [Como se obtêm](03-como-se-obtienen.md).
 
 ### Carteira e endereço
 

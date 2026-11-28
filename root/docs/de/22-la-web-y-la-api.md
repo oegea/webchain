@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: Einheiten pro Token. |
 | `wc.balance(account?)` | Das Guthaben, in Einheiten, einer Wallet oder einer Anwendung. Ohne Argument das deiner Anwendung. |
 | `wc.info()` | `{ service, store, name }`: die Kennung deiner Anwendung, die ihres Datenspeichers und der Name, unter dem sie geöffnet wurde. |
-| `wc.status()` | Der Zustand des Netzes: Höhe, Token, geltende Einstellungen (`params`), maximale Gebühr (`maxFee`). |
+| `wc.status()` | Der Zustand des Netzes: Höhe, Token, geltende Einstellungen (`params`), maximale Gebühr eines Vorgangs einer Anwendung ohne seine Größe (`maxFee`) sowie die maximalen Gebühren und der Preis pro KB, die der Knoten anwendet (`fees`). |
 
 Um einen anderen Datenspeicher zu lesen, übergib ihn als zweites Argument. Der des Netzes selbst heißt `'root'`: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 Was im Inneren geschieht:
 
 1. `wc.request` öffnet ein **Fenster der Wallet**. Dieses Fenster gehört zum Knoten, nicht zu deiner Anwendung: Deine Seite kann weder sehen noch anfassen, was darin ist.
-2. Das Fenster zeigt, **an welche Anwendung** der Vorgang **geht** (mit ihrer Kennung, die sich nicht fälschen lässt; es kann nicht wissen, welche Seite es geöffnet hat), welcher Vorgang es ist, mit welchen Daten, die beigefügte Zahlung, falls es eine gibt, und die ungefähre und die maximale Gebühr.
+2. Das Fenster zeigt, **an welche Anwendung** der Vorgang **geht** (mit ihrer Kennung, die sich nicht fälschen lässt; es kann nicht wissen, welche Seite es geöffnet hat), welcher Vorgang es ist, mit welchen Daten, die beigefügte Zahlung, falls es eine gibt, und die ungefähre und die maximale Gebühr dieses Vorgangs, einschließlich seiner Größe.
 3. Die Person wählt, mit welcher Wallet sie unterschreibt, und gibt ihr Passwort ein; in diesem Fenster wird es immer verlangt (mit einer Ledger-Wallet bestätigt sie am Gerät). Deine Seite sieht den Schlüssel nie.
 4. Der Vorgang wird gesendet. Ist der Block endgültig, schließt sich das Fenster, und `wc.request` gibt den Beleg zurück.
 
@@ -219,7 +219,7 @@ Alles, was die Website anzeigt, kommt von hier, als JSON und ohne Authentifizier
 
 | Pfad | Gibt zurück |
 | --- | --- |
-| `status` | Den Zustand des Netzes: Kennung (`chain`), Token, Höhe, Validatoren, Protokollversion, Bestand, **geltende Einstellungen (`params`)**, maximale Gebühr (`maxFee`), den letzten Stopp (`halt`; er läuft noch, wenn `halt.until` nach der aktuellen Zeit liegt), Software des Knotens. |
+| `status` | Den Zustand des Netzes: Kennung (`chain`), Token, Höhe, Validatoren, Protokollversion, Bestand, **geltende Einstellungen (`params`)**, maximale Gebühr eines Vorgangs einer Anwendung ohne seine Größe (`maxFee`), Gebühren (`fees`: `perKb`, was jedes KB eines Vorgangs zahlt, 0 vor Version 5 des Protokolls; `app` und `root`, die maximale Gebühr ohne Größe eines Vorgangs einer Anwendung und eines Vorgangs des Netzes; `methods`, die jedes Vorgangs des Netzes, der ein eigenes Limit hat), den letzten Stopp (`halt`; er läuft noch, wenn `halt.until` nach der aktuellen Zeit liegt), Software des Knotens. |
 | `supply` | Wie viel existiert, wie viel im Stake liegt, wie viel erzeugt und wie viel vernichtet wurde. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` ist die Nummer, die der nächste Vorgang dieser Wallet tragen muss. Die Adresse wird nicht validiert: Bei beliebigem Text antwortet er mit 200 und Nullen. |
 | `stake?address=<dirección>` | Den Stake pro Knoten, wer ihn eingesetzt hat und, für diese Adresse, den noch nicht abgeholten Ertrag. |
@@ -298,8 +298,8 @@ Diese gibt der Knoten zurück, ohne dass der Vorgang in einen Block gelangt (es 
 | `blob_too_big`, `blob_mismatch` | Das Zip überschreitet die maximale Größe oder stimmt nicht mit dem unterschriebenen Hash und der unterschriebenen Größe überein. |
 | `bad_signature` | Die Unterschrift passt nicht. |
 | `bad_nonce` | Er kam außer der Reihe an. Lies `next` erneut und versuch es noch einmal. |
-| `cannot_pay_fee` | Es ist kein freies Guthaben für den schlimmsten Fall der Gebühr vorhanden. `detail.need` nennt den schlimmsten Fall plus die beigefügte Zahlung (ohne andere wartende Vorgänge von dir und ohne die Beherbergung eines Zips). |
-| `tx_too_big` | Die Daten überschreiten das Maximum. |
+| `cannot_pay_fee` | Es ist kein freies Guthaben für das vorhanden, was der Vorgang verbrauchen könnte. `detail.need` ist alles, was vorhanden sein muss: der schlimmste Fall der Gebühr, die Größe des Vorgangs, die Beherbergung des Zips, falls er eines mitbringt, die beigefügte Zahlung und das, was deine anderen wartenden Vorgänge auf diesem Knoten brauchen. |
+| `tx_too_big` | Der Vorgang, mit seinen Daten und seiner Unterschrift, überschreitet das Maximum: 32.768 Bytes ohne das Zip (vor Version 5 des Protokolls 32.768 Zeichen). |
 | `too_many_pending` | Diese Wallet hat zu viele wartende Vorgänge (HTTP 429). |
 | `too_slow` | Ein früherer Vorgang dieser Anwendung hat auf diesem Knoten zu lange gedauert; die folgenden warten einige Minuten (HTTP 429). (Der langsame Vorgang erhält diesen Fehler nicht: Er bleibt in `pending`.) |
 | `queue_full` | Die Warteschlange des Knotens ist voll (HTTP 503). |
@@ -311,7 +311,7 @@ Und diese kommen im Beleg an, mit `ok: false` (der Vorgang gelangte in einen Blo
 | Code | Was er bedeutet |
 | --- | --- |
 | der Text oder Code deines `fail(...)` | Deine Logik hat ihn zurückgewiesen. |
-| `out_of_gas` | Er hat den Rechenaufwand ausgeschöpft. Verteil die Arbeit auf kleinere Vorgänge. |
+| `out_of_gas` | Er hat den Rechenaufwand ausgeschöpft: durch das, was er getan hat, durch das, was er gespeichert hat, oder, ab Version 5 des Protokolls, durch das, was er zurückgeben wollte (auch das Ergebnis oder das Detail eines Fehlers verbrauchen Rechenaufwand). Verteil die Arbeit auf kleinere Vorgänge und gib weniger zurück. |
 | `out_of_memory`, oder der Text `out of memory` | Er hat zu viel Arbeitsspeicher verbraucht (der Interpreter wuchs über 64 MB, oder eine einzelne Reservierung überstieg 1 MB). |
 | `unsupported keyword: export` (oder ein anderer Syntaxfehler) | In der Logik steht ein `export`, das kein `export function` am Zeilenanfang ist, oder ein `import`. Alle Vorgänge scheitern. |
 | `no_method` | Deine Logik hat diesen Vorgang nicht (oder er ist nicht als `export function` exportiert). |

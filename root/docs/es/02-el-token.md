@@ -12,7 +12,7 @@ El token de esta red se llama hoy **{{token:name}}** ({{token:symbol}}). No es d
 
 **2. El programa no tiene un dueño que dé permisos.** Un servicio corriente lo resuelve con permisos y cuotas: «a ti te dejo publicar tanto». Aquí el límite es algo que cada persona puede tener, gastar y pasar a otra sin pedir permiso. Eso es el token. Al empezar, casi todos los tiene una persona, el autor. Se dan gratis: quien quiere probar la red los pide con el botón **Pedir tokens**.
 
-**3. Por eso usar la red consume tokens.** Cada operación que se anota en el libro consume la comisión que fijan los ajustes, y de ella se destruye la parte que fija otro ajuste. Publicar una aplicación, o alquilar un nombre para que sea fácil de encontrar, también consume tokens. Quien quiera inundar la red se queda sin ellos.
+**3. Por eso usar la red consume tokens.** Cada operación que se anota en el libro consume la comisión que fijan los ajustes, mayor cuanto más trabajo da y más ocupa, y de ella se destruye la parte que fija otro ajuste. Publicar una aplicación, o alquilar un nombre para que sea fácil de encontrar, también consume tokens. Quien quiera inundar la red se queda sin ellos.
 
 **4. Quien sostiene la red recibe tokens por hacerlo.** Quien respalda con stake un nodo que firma recibe tokens nuevos, en el porcentaje que fija un ajuste: con ellos puede seguir usando la red y tiene de dónde dar a otros. Quien mantiene un nodo recibe lo que no se destruye de las comisiones de los bloques que propone. Quien no aporta stake ni mantiene un nodo no recibe nada de esto.
 

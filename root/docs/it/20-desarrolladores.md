@@ -174,7 +174,7 @@ Non puoi aprire `index.html` direttamente dal disco per provare: la pagina impor
 
 Progetta pensando che la maggior parte dei tuoi visitatori leggerà soltanto.
 
-**Quanto consuma nella rete in funzione, con le impostazioni di oggi:** pubblicare costa {{tokens:storagePerKb}} per ogni KB dello zip (il contatore qui sopra occupa meno di 1 KB); un nome da 5 a 7 caratteri, {{tokens:nameMid}} al giorno; e ogni pressione del pulsante, nell’ordine di {{fee:300}}, avendo liberi {{maxfee:app}}. Per pubblicare bisogna inoltre avere liberi {{maxfee:transfer}}.
+**Quanto consuma nella rete in funzione, con le impostazioni di oggi:** pubblicare costa {{tokens:storagePerKb}} per ogni KB dello zip (il contatore qui sopra occupa meno di 1 KB); un nome da 5 a 7 caratteri, {{tokens:nameMid}} al giorno; e ogni pressione del pulsante, nell’ordine di {{fee:300}}, avendo liberi {{maxfee:app}}. Per pubblicare bisogna inoltre avere liberi {{maxfee:transfer}}. Quelle cifre sono quelle di un’operazione di meno di 1 KB; dalla versione 5 del protocollo, se la tua applicazione invia molti dati in un’operazione, ogni KB aggiuntivo consuma {{tokens:storagePerKb}} in più.
 
 **Se usi un bundler** (Vite e simili), segna `/_/client.js` come esterno: lo serve il nodo e non deve entrare nel tuo pacchetto.
 

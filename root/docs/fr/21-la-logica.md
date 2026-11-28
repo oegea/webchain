@@ -29,7 +29,7 @@ Les règles de forme, fixées par le programme :
 - Ce doit être une **déclaration** `export function nombre(...)` en début de ligne, sans indentation.
 - Le nom commence par une lettre **minuscule** et ne contient que des lettres, des chiffres et `_` (jusqu’à 64 caractères). Une opération dont le nom ne respecte pas cela (ou commence par `_`) ne peut pas être demandée de l’extérieur : le nœud rejette la requête avec `bad_tx`.
 - Elle reçoit **un seul argument** : l’objet de données envoyé par celui qui signe. C’est toujours un objet, jamais une liste.
-- Ce qu’elle renvoie revient dans le reçu. Cela doit pouvoir s’écrire en JSON et occuper 16 Ko au plus.
+- Ce qu’elle renvoie revient dans le reçu et reste dans le registre. Cela doit pouvoir s’écrire en JSON et occuper 16 Ko au plus ; et depuis la version 5 du protocole cela consomme du calcul, une unité par octet, si bien qu’il n’y tient pas plus d’octets qu’il ne reste d’unités de calcul à l’opération (la limite est, en ce moment, de {{param:gasLimit}}). Renvoie des identifiants et des chiffres, et laisse la page lire les données.
 - Elle est **synchrone**. Si elle renvoie une promesse, l’opération échoue avec `async_logic`. Il n’y a rien à attendre : tout ce que la fonction peut consulter est déjà disponible.
 - Les fonctions sans `export` sont auxiliaires.
 - Avec un dossier `logic/`, les fichiers sont réunis l’un après l’autre par ordre alphabétique et partagent tout.
@@ -83,7 +83,7 @@ db.del(key)          // supprime la clé
 
 - **Il n’y a pas de `console.log`** ni aucune sortie propre : l’interpréteur n’offre rien d’autre que ce qui figure sur cette page.
 - **Une erreur qui n’est pas un `fail`** (une variable qui n’existe pas, une faute de syntaxe) rejette aussi l’opération, et son texte arrive dans `receipt.error`. C’est le premier indice.
-- **Pour voir une valeur intermédiaire**, renvoie-la dans le résultat ou laisse-la dans une notification avec `emit('debug', { … })` : les deux arrivent dans le reçu **si l’opération se termine bien**. Si elle échoue, le reçu ne contient que l’erreur : pour sortir une valeur d’une opération qui échoue, passe-la dans l’échec lui-même, `fail('debug', { valor })`, et elle arrive dans `receipt.detail`.
+- **Pour voir une valeur intermédiaire**, renvoie-la dans le résultat ou laisse-la dans une notification avec `emit('debug', { … })` : les deux arrivent dans le reçu **si l’opération se termine bien**. Si elle échoue, le reçu ne contient que l’erreur : pour sortir une valeur d’une opération qui échoue, passe-la dans l’échec lui-même, `fail('debug', { valor })`, et elle arrive dans `receipt.detail` (si elle est petite : depuis la version 5 du protocole l’erreur et son détail consomment aussi du calcul, et s’il n’en reste pas assez l’opération échoue avec `out_of_gas` et le détail est perdu).
 - **Pour appeler une opération sans page** : `webchain call <identificador> <operación> '<datos en JSON>'` affiche le résultat, ou seulement le code de l’erreur si l’opération est rejetée (pas le `detail`, ni les notifications : celles-ci se voient dans le Registre ou sur la route `tx/<huella>` de l’API). Il faut publier avant ; il n’y a aucun moyen d’exécuter la logique sans la publier. `webchain call` ne peut pas joindre de paiement : `ctx.value` ne se teste que depuis la page ou depuis un script.
 - **Chaque opération reste dans le Registre** du site, avec son reçu.
 
@@ -215,24 +215,27 @@ Chaque opération dispose d’un maximum d’unités de calcul (en ce moment, {{
 
 | Quoi | Unités |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 chacune |
+| `db.get`, `balanceOf` | 5 chacune |
+| `db.del` | 5, plus une par caractère de la clé complète (depuis la version 5 du protocole ; avant, 5) |
 | `db.set` | 5, plus une par caractère de la clé complète (identifiant de l’espace de données compris) et de la valeur écrite en JSON |
 | `emit` | 5, plus une par caractère de la notification |
 | `pay` | 200 |
 | Le travail de l’interpréteur | 250 par tranche de traitement (quelques milliers d’instructions) |
 | Chercher dans des textes (`indexOf`, `includes`, `split`, `replace`, `match`…) | En plus, selon la taille du texte et de ce qui est cherché |
+| `return …`, `fail(código, detalle)` | Une par octet de ce qui reste dans le reçu (depuis la version 5 du protocole ; avant, rien). S’il ne reste pas de calcul pour le payer, l’opération échoue avec `out_of_gas` et le détail est perdu |
 
-La conséquence pour la conception est claire : **conserve peu à chaque opération**. Une opération ne peut pas écrire, au total, plus de caractères que la limite ne compte d’unités (en ce moment, {{param:gasLimit}}), moins ce qu’elle dépense pour le reste. N’accumule pas une liste dans une seule clé (la réécrire coûterait chaque fois plus) et répartis ce qui est gros sur plusieurs opérations.
+La conséquence pour la conception est claire : **conserve et renvoie peu à chaque opération**. Une opération ne peut pas écrire, au total, plus de caractères que la limite ne compte d’unités (en ce moment, {{param:gasLimit}}), moins ce qu’elle dépense pour le reste. N’accumule pas une liste dans une seule clé (la réécrire coûterait chaque fois plus) et répartis ce qui est gros sur plusieurs opérations.
 
 ### Les frais que paie celui qui signe
 
 ```
-frais = frais de base + calcul utilisé × prix du calcul
+frais  = frais de base + calcul utilisé × prix du calcul + taille
+taille = Ko qu’occupe l’opération (arrondis au Ko supérieur) × prix par Ko
 ```
 
-Aujourd’hui : la base est de {{tokens:baseFee}} et chaque unité de calcul coûte {{tokens:gasPrice}}. Ils sont prélevés **aussi quand ta logique rejette** l’opération, parce que les validateurs ont fait le travail. C’est pourquoi il vaut mieux vérifier dans la page ce qui est évident (champs vides, textes longs) avant de demander la signature.
+Aujourd’hui : la base est de {{tokens:baseFee}}, chaque unité de calcul coûte {{tokens:gasPrice}} et chaque Ko d’opération, {{tokens:storagePerKb}} (depuis la version 5 du protocole ; le même prix que le zip). La taille est celle de l’opération entière telle qu’elle est signée : le nom de la fonction, les données que tu lui passes et la signature, en octets. Elle ne dépend pas de ce que fait ta logique et n’est pas prise sur sa limite de calcul. Tout est prélevé **aussi quand ta logique rejette** l’opération, parce que les validateurs ont fait le travail et que l’opération est restée dans le registre. C’est pourquoi il vaut mieux vérifier dans la page ce qui est évident (champs vides, textes longs) avant de demander la signature, et ne pas envoyer à chaque opération plus de données qu’il n’en faut.
 
-Celui qui signe a besoin de solde pour le pire cas (la base plus la limite entière), même s’il ne paie que ce qui est utilisé.
+Celui qui signe a besoin de solde pour le pire cas (la base, la limite de calcul entière et la taille), même si, du calcul, il ne paie que ce qui est utilisé.
 
 ### Autres limites fixées par le programme
 
@@ -240,9 +243,9 @@ Celui qui signe a besoin de solde pour le pire cas (la base plus la limite enti�
 | --- | --- |
 | Longueur d’une clé | 256 caractères |
 | Taille d’une valeur | 64 Ko |
-| Taille du résultat d’une fonction | 16 Ko |
+| Taille du résultat d’une fonction | 16 Ko (et ce que permet le calcul : depuis la version 5 du protocole, une unité par octet) |
 | Notifications par opération | 64, de 1 024 caractères |
-| Données qui voyagent avec une opération (sans compter le zip) | 32 Ko |
+| Une opération entière, avec ses données et sa signature (sans compter le zip) | 32 Ko (32 768 octets depuis la version 5 du protocole ; avant, des caractères) |
 | Niveaux d’imbrication dans les données d’entrée et dans le résultat | 32 |
 | Mémoire | Une allocation isolée de plus de 1 Mo échoue avec le texte `out of memory` ; si l’interpréteur grossit au-delà de 64 Mo, l’opération échoue avec `out_of_memory` (une telle opération est en général aussi trop lente : voir la défense de temps, ci-dessous) |
 | Opérations d’un même portefeuille en attente de confirmation | 16 |

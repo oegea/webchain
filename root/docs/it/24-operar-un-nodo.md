@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - La firma il wallet del nodo, che paga la commissione: ha bisogno di saldo libero.
 - Può pubblicarla solo un nodo che abbia proposto almeno un blocco.
-- Con le regole attuali, il testo deve avere almeno 40 caratteri. Un testo lungo si pubblica in più operazioni, fino a 8, e ciascuna paga la sua commissione.
+- Con le regole attuali, il testo deve avere almeno 40 caratteri. Un testo lungo si pubblica in più operazioni, fino a 8, e ciascuna paga la sua commissione, che comprende lo spazio occupato da quel pezzo di testo.
 - Pubblicarla di nuovo sostituisce la precedente.
 
 Si può pubblicare anche dal sito, nella pagina **Note legali**, con il wallet del nodo.

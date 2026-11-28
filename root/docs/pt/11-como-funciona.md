@@ -64,27 +64,31 @@ Porquê duas rondas e não uma? Porque é a segunda que impede que dois blocos d
 
 ### A comissão
 
-Qualquer operação consome uma comissão com duas partes (há duas exceções, segundo o programa atual: a denúncia válida de uma dupla assinatura e o pedido de tokens que tem êxito, que são gratuitos):
+Qualquer operação consome uma comissão com três partes: uma base fixa, a computação que gasta e o que ocupa no livro. Por isso uma operação grande custa mais do que uma pequena. Há duas exceções, que segundo o programa atual são gratuitas: o pedido de tokens que tem êxito e a denúncia válida de uma dupla assinatura (desde a versão 5 do protocolo, só se não trouxer nada a mais e a penalização não estiver a zero).
 
 ```
-comissão = comissão base + computação usada × preço da computação
+comissão = comissão base + computação usada × preço da computação + tamanho
+tamanho  = KB que a operação ocupa no livro (arredondando para cima) × preço por KB
 ```
 
 - **A comissão base** paga-se sempre. Neste momento é de {{tokens:baseFee}}.
 - **A computação** mede o trabalho que a operação dá aos validadores, em unidades. Conta-se da mesma maneira em todos os nós. Neste momento cada unidade custa {{tokens:gasPrice}}.
+- **O tamanho** é o que a operação ocupa no livro: o seu texto completo, com os seus dados e a sua assinatura, medido em bytes (o zip de uma aplicação vai à parte: explica-se mais abaixo). Paga-se por KB, arredondando para cima, ao mesmo preço que esse zip: neste momento, {{tokens:storagePerKb}} por KB. Uma operação corrente ocupa menos de 1 KB e paga 1 KB. Faz parte do mecanismo desde a versão 5 do protocolo; antes, o tamanho não era cobrado.
 
 A forma de contar a computação faz parte do mecanismo (é fixada pelo programa):
 
 | O quê | Unidades |
 | --- | --- |
-| Cada leitura ou eliminação no armazém | 5 |
+| Cada leitura no armazém | 5 |
 | Cada escrita no armazém | 5, mais uma por cada carácter da chave completa (com o identificador do armazém à frente) e do valor tal como é guardado |
+| Cada eliminação no armazém | 5, mais uma por cada carácter da chave completa (desde a versão 5 do protocolo; antes, 5) |
 | Cada aviso público que a operação emite | 5, mais uma por cada carácter |
 | Cada pagamento feito pela lógica de uma aplicação | 200 |
 | O trabalho de executar a lógica | 250 por cada troço de processamento (uns milhares de instruções) |
 | Procurar dentro de um texto, na lógica de uma aplicação | Além disso, conforme o tamanho do texto e do que se procura |
+| O que a operação devolve, ou o erro e o seu detalhe se falhar | Uma por cada byte do que fica no recibo (desde a versão 5 do protocolo; antes, nada) |
 
-Por isso **o tamanho importa**: guardar muito custa muito.
+Por isso **o tamanho importa**: guardar muito custa muito. Devolver muito, também: o que uma operação responde fica no livro tal como o que guarda. E o que viaja com a operação paga-se por KB, quer a lógica o use quer não.
 
 Cada operação tem um **teto de computação**: o máximo que pode usar. Para as operações das aplicações é uma definição (neste momento, {{param:gasLimit}} unidades). As operações da própria rede têm um teto mínimo fixado pelo programa:
 
@@ -100,10 +104,10 @@ Se a definição geral for maior do que o teto da linha, vale a definição. Ped
 **Que saldo livre é preciso.** Para poderes assinar uma operação tens de ter livre o máximo que ela poderia chegar a consumir (o «pior caso» da sua comissão):
 
 ```
-pior caso = comissão base + teto de computação dessa operação × preço da computação
+pior caso = comissão base + teto de computação dessa operação × preço da computação + tamanho
 ```
 
-Essa quantia é-te posta de parte, a operação é executada e é-te devolvido o que não foi usado. Só se consome o que foi usado, que costuma ser muito menos. Mas, sem o pior caso livre, a operação nem sequer entra.
+Essa quantia é-te posta de parte e a operação é executada. Da computação é-te devolvido o que não foi usado, que costuma ser quase tudo. O tamanho não é devolvido: é fixo e sabe-se antes de executar. Sem o pior caso livre, a operação nem sequer entra. Se a operação trouxer o zip de uma aplicação, é preciso ter livre, além disso, o que esse zip custa.
 
 **Com as definições de hoje:**
 
@@ -115,6 +119,8 @@ Essa quantia é-te posta de parte, a operação é executada e é-te devolvido o
 | Enviar tokens (não medido; da mesma ordem) | — | — | {{maxfee:transfer}} |
 | Propor ou votar | — | — | {{maxfee:vote}} |
 
+Os valores da tabela são os de uma operação de menos de 1 KB, que é o normal. Desde a versão 5 do protocolo, uma operação com muitos dados consome, e precisa de ter livres, {{tokens:storagePerKb}} a mais por cada KB adicional.
+
 A janela de assinatura de uma aplicação mostra o máximo («nunca mais de…»). Nas operações do próprio site só se vê a comissão aproximada.
 
 
@@ -124,7 +130,7 @@ De cada comissão é destruída a parte fixada por uma definição (neste moment
 
 ### Alojar uma aplicação
 
-Publicar uma aplicação é guardar o seu ficheiro comprimido (um zip) no livro de todos os nós. Paga-se pelo tamanho: neste momento, {{tokens:storagePerKb}} por cada KB, com um máximo de {{param:maxZipKb}} KB por aplicação. Uma versão nova paga-se por inteiro outra vez. Criar um armazém de dados adicional custa, neste momento, {{tokens:storeCreate}}.
+Publicar uma aplicação é guardar o seu ficheiro comprimido (um zip) no livro de todos os nós. Paga-se pelo tamanho: neste momento, {{tokens:storagePerKb}} por cada KB, com um máximo de {{param:maxZipKb}} KB por aplicação. Uma versão nova paga-se por inteiro outra vez. É o mesmo preço por KB que paga o tamanho de qualquer operação. Criar um armazém de dados adicional custa, neste momento, {{tokens:storeCreate}}.
 
 ### Nomes e domínios
 
@@ -151,7 +157,7 @@ Uma operação pode falhar por três motivos: porque as regras a rejeitam (não 
 Nos três casos acontece o mesmo:
 
 - **É revertida por inteiro.** Nada do que tivesse escrito é guardado. Os pagamentos que tivesse feito não se concretizam. Se levava um pagamento em anexo, este não chega a ser feito. Nunca fica um estado a meio.
-- **A comissão é cobrada na mesma**: a base mais a computação que chegou a usar. Os validadores fizeram o trabalho de a executar.
+- **A comissão é cobrada na mesma**: a base, a computação que chegou a usar e o tamanho inteiro. Os validadores fizeram o trabalho de a executar e a operação ficou anotada no livro.
 - **Se trazia um zip** (publicar uma aplicação), o alojamento desse zip é cobrado na mesma, porque o zip já viajou e ficou anotado no bloco.
 - Fica anotada no livro como falhada, com o motivo.
 
@@ -224,7 +230,7 @@ Perante uma falha que está a ser explorada ou um ataque em curso, metade ou mai
 
 ## Versões de protocolo
 
-As regras do **núcleo** (como se calcula a computação, o que torna válido um bloco) não podem mudar de repente: todos os nós têm de aplicar as mesmas em cada bloco, e um bloco antigo tem de continuar a dar o mesmo resultado quando volta a ser executado. Por isso vão numeradas. A versão que vigora hoje, e até qual entende o programa do nó por onde entras, veem-se no site, em **Rede → Governação**. O programa atual entende até à versão 4, que acrescentou o pedido gratuito de tokens e exige que toda a assinatura venha numa única forma exata.
+As regras do **núcleo** (como se calcula a computação, o que torna válido um bloco) não podem mudar de repente: todos os nós têm de aplicar as mesmas em cada bloco, e um bloco antigo tem de continuar a dar o mesmo resultado quando volta a ser executado. Por isso vão numeradas. A versão que vigora hoje, e até qual entende o programa do nó por onde entras, veem-se no site, em **Rede → Governação**. O programa atual entende até à versão 5. A 4 acrescentou o pedido gratuito de tokens e exige que toda a assinatura venha numa única forma exata; a 5 cobra a cada operação o que ocupa no livro e o que deixa no seu recibo, e mede em bytes o seu tamanho máximo.
 
 Mudar de versão funciona assim:
 

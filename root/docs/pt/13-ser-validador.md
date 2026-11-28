@@ -27,7 +27,7 @@ Manter um nó e governar a rede são coisas diferentes. O voto é de quem **colo
 
 **Stake.** O nó valida quando reúne o mínimo: neste momento, {{tokens:minStake}}. Pode colocá-lo quem o mantém, outras pessoas ou uma mistura. Nesta rede, esse stake é colocado ou cedido pelo autor.
 
-**Saldo livre na carteira do nó.** O nó assina por conta própria a verificação de domínios, que consome comissão (denunciar uma dupla assinatura é gratuito). Com as definições de hoje basta muito pouco: cada verificação precisa de ter livres {{maxfee:transfer}}. Esse saldo é enviado para o endereço do nó por quem o mantém, ou por qualquer pessoa; serve para isso o que a rede entrega com **Pedir tokens**.
+**Saldo livre na carteira do nó.** O nó assina por conta própria a verificação de domínios, que consome comissão (denunciar uma dupla assinatura é gratuito enquanto houver penalização). Com as definições de hoje basta muito pouco: cada verificação precisa de ter livres {{maxfee:transfer}}. Esse saldo é enviado para o endereço do nó por quem o mantém, ou por qualquer pessoa; serve para isso o que a rede entrega com **Pedir tokens**.
 
 **Tempo e vontade de o manter.** É um programa experimental: será preciso atualizar, ver o que o nó vai registando e reagir se algo falhar.
 

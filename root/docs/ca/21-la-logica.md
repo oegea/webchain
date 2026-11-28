@@ -29,7 +29,7 @@ Les regles de forma, que fixa el programa:
 - Ha de ser una **declaració** `export function nombre(...)` al principi d’una línia, sense sagnat.
 - El nom comença per una lletra **minúscula** i només porta lletres, números i `_` (fins a 64 caràcters). Una operació el nom de la qual no compleixi això (o comenci per `_`) no es pot demanar des de fora: el node rebutja la petició amb `bad_tx`.
 - Rep **un únic argument**: l’objecte de dades que va enviar qui signa. Sempre és un objecte, mai una llista.
-- El que retorna viatja de tornada al rebut. S’ha de poder escriure com a JSON i ocupar com a molt 16 KB.
+- El que retorna viatja de tornada al rebut i queda al llibre. S’ha de poder escriure com a JSON i ocupar com a molt 16 KB; i des de la versió 5 del protocol consumeix còmput, una unitat per byte, de manera que no hi caben més bytes que unitats de còmput li quedin a l’operació (el topall és, ara mateix, de {{param:gasLimit}}). Retorna identificadors i xifres, i deixa que la pàgina llegeixi les dades.
 - És **síncrona**. Si retorna una promesa, l’operació falla amb `async_logic`. No hi ha res a esperar: tot el que la funció pot consultar ja està disponible.
 - Les funcions sense `export` són auxiliars.
 - Amb una carpeta `logic/`, els fitxers s’uneixen l’un darrere l’altre per ordre alfabètic i ho comparteixen tot.
@@ -83,7 +83,7 @@ db.del(key)          // esborra la clau
 
 - **No hi ha `console.log`** ni cap sortida pròpia: l’intèrpret no ofereix res més que el que hi ha en aquesta pàgina.
 - **Un error que no sigui un `fail`** (una variable que no existeix, una fallada de sintaxi) també rebutja l’operació, i el seu text arriba a `receipt.error`. És la primera pista.
-- **Per veure un valor intermedi**, retorna’l al resultat o deixa’l en un avís amb `emit('debug', { … })`: tots dos arriben al rebut **si l’operació acaba bé**. Si falla, el rebut només porta l’error: per treure un valor d’una operació que falla, passa’l a la mateixa fallada, `fail('debug', { valor })`, i arriba a `receipt.detail`.
+- **Per veure un valor intermedi**, retorna’l al resultat o deixa’l en un avís amb `emit('debug', { … })`: tots dos arriben al rebut **si l’operació acaba bé**. Si falla, el rebut només porta l’error: per treure un valor d’una operació que falla, passa’l a la mateixa fallada, `fail('debug', { valor })`, i arriba a `receipt.detail` (si és petit: des de la versió 5 del protocol l’error i el seu detall també consumeixen còmput, i si no en queda prou l’operació falla amb `out_of_gas` i el detall es perd).
 - **Per cridar una operació sense pàgina**: `webchain call <identificador> <operación> '<datos en JSON>'` imprimeix el resultat, o només el codi de l’error si l’operació es rebutja (no el `detail`, ni els avisos: aquests es veuen al Llibre o a la ruta `tx/<huella>` de l’API). Cal publicar abans; no hi ha manera d’executar la lògica sense publicar-la. `webchain call` no pot adjuntar un pagament: `ctx.value` només es prova des de la pàgina o des d’un guió.
 - **Cada operació queda al Llibre** de la web, amb el seu rebut.
 
@@ -215,24 +215,27 @@ Cada operació disposa d’un màxim d’unitats de còmput (ara mateix, {{param
 
 | Què | Unitats |
 | --- | --- |
-| `db.get`, `db.del`, `balanceOf` | 5 cadascuna |
+| `db.get`, `balanceOf` | 5 cadascuna |
+| `db.del` | 5, més una per cada caràcter de la clau completa (des de la versió 5 del protocol; abans, 5) |
 | `db.set` | 5, més una per cada caràcter de la clau completa (inclou l’identificador del magatzem) i del valor escrit com a JSON |
 | `emit` | 5, més una per cada caràcter de l’avís |
 | `pay` | 200 |
 | La feina de l’intèrpret | 250 per cada tram de procés (uns milers d’instruccions) |
 | Cercar en textos (`indexOf`, `includes`, `split`, `replace`, `match`…) | A més, segons la mida del text i del que es busca |
+| `return …`, `fail(código, detalle)` | Una per cada byte del que queda al rebut (des de la versió 5 del protocol; abans, res). Si no queda còmput per pagar-ho, l’operació falla amb `out_of_gas` i el detall es perd |
 
-La conseqüència de disseny és clara: **desa poc a cada operació**. Una operació no pot escriure, entre tot, més caràcters que unitats té el topall (ara mateix, {{param:gasLimit}}), menys el que gasti en la resta. No acumulis una llista dins d’una sola clau (cada vegada costaria més reescriure-la) i reparteix el que és gran en diverses operacions.
+La conseqüència de disseny és clara: **desa i retorna poc a cada operació**. Una operació no pot escriure, entre tot, més caràcters que unitats té el topall (ara mateix, {{param:gasLimit}}), menys el que gasti en la resta. No acumulis una llista dins d’una sola clau (cada vegada costaria més reescriure-la) i reparteix el que és gran en diverses operacions.
 
 ### La comissió que paga qui signa
 
 ```
-comissió = comissió base + còmput usat × preu del còmput
+comissió = comissió base + còmput usat × preu del còmput + mida
+mida     = KB que ocupa l’operació (arrodonint cap amunt) × preu per KB
 ```
 
-Avui: la base és {{tokens:baseFee}} i cada unitat de còmput costa {{tokens:gasPrice}}. Es cobra **també quan la teva lògica rebutja** l’operació, perquè els validadors han fet la feina. Per això convé comprovar a la pàgina el que és evident (camps buits, textos llargs) abans de demanar la signatura.
+Avui: la base és {{tokens:baseFee}}, cada unitat de còmput costa {{tokens:gasPrice}} i cada KB d’operació, {{tokens:storagePerKb}} (des de la versió 5 del protocol; el mateix preu que el zip). La mida és la de l’operació sencera tal com se signa: el nom de la funció, les dades que li passes i la signatura, en bytes. No depèn del que faci la teva lògica ni surt del seu topall de còmput. Es cobra tot **també quan la teva lògica rebutja** l’operació, perquè els validadors han fet la feina i l’operació ha quedat al llibre. Per això convé comprovar a la pàgina el que és evident (camps buits, textos llargs) abans de demanar la signatura, i no enviar a cada operació més dades de les que calen.
 
-Qui signa necessita saldo per al cas pitjor (la base més el topall sencer), encara que només pagui el que s’ha fet servir.
+Qui signa necessita saldo per al cas pitjor (la base, el topall sencer de còmput i la mida), encara que del còmput només pagui el que s’ha fet servir.
 
 ### Altres límits que fixa el programa
 
@@ -240,9 +243,9 @@ Qui signa necessita saldo per al cas pitjor (la base més el topall sencer), enc
 | --- | --- |
 | Longitud d’una clau | 256 caràcters |
 | Mida d’un valor | 64 KB |
-| Mida del resultat d’una funció | 16 KB |
+| Mida del resultat d’una funció | 16 KB (i el que permeti el còmput: des de la versió 5 del protocol, una unitat per byte) |
 | Avisos per operació | 64, de 1.024 caràcters |
-| Dades que viatgen amb una operació (sense comptar el zip) | 32 KB |
+| Una operació sencera, amb les seves dades i la seva signatura (sense comptar el zip) | 32 KB (32.768 bytes des de la versió 5 del protocol; abans, caràcters) |
 | Nivells de niament en les dades d’entrada i en el resultat | 32 |
 | Memòria | Una reserva solta de més d’1 MB falla amb el text `out of memory`; si l’intèrpret creix per sobre de 64 MB, l’operació falla amb `out_of_memory` (una operació així sol ser a més massa lenta: vegeu la defensa de temps, més avall) |
 | Operacions d’una mateixa wallet en espera de confirmació | 16 |

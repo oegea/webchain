@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - Asínaa a wallet do nodo, e paga a comisión: precisa saldo libre.
 - Só pode publicala un nodo que propuxese polo menos un bloque.
-- Coas regras actuais, o texto ten que ter polo menos 40 caracteres. Un longo publícase en varias operacións, ata 8, e cada unha paga a súa comisión.
+- Coas regras actuais, o texto ten que ter polo menos 40 caracteres. Un longo publícase en varias operacións, ata 8, e cada unha paga a súa comisión, que inclúe o que ocupa ese anaco de texto.
 - Publicar outra vez substitúe a anterior.
 
 Tamén se pode publicar desde a web, na páxina **Legal**, coa wallet do nodo.

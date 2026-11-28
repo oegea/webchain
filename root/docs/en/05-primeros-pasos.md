@@ -74,7 +74,7 @@ To send with a restriction, tick **Apply restrictions** on that same form and ch
 
 ### How much free balance is needed
 
-Each operation uses up the fee set by the settings. But to be able to sign it you must have free the most that operation could come to use, even if it then uses much less and the difference is returned to you. With today’s settings:
+Each operation uses up a fee, which is set by the settings and has three parts: a fixed base, the computation it spends and the space it takes up in the ledger. That is why a large operation costs more than a small one; the ones in this table are small. But to be able to sign it you must have free the most that operation could come to use, even if it then uses much less and the difference is returned to you. With today’s settings:
 
 | To | You need to have free | What it usually uses |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Each operation uses up the fee set by the settings. But to be able to sign it yo
 | Propose or vote | {{maxfee:vote}} | somewhat more |
 | Sign an application’s operation | {{maxfee:app}} | in the order of {{fee:300}} |
 
-Without that margin the operation does not go in. That is why it is best never to leave the wallet at zero or to stake everything. An application’s signing window shows you that maximum (“never more than…”); in the web’s own operations you will only see the approximate fee. How it is calculated is in [How it works](11-como-funciona.md).
+Without that margin the operation does not go in. That is why it is best never to leave the wallet at zero or to stake everything. When you send or stake, the web already allows for that margin: it does not let you go beyond your balance minus what must be kept free for that operation, and what is not used up stays in your wallet. An application’s signing window shows you that maximum (“never more than…”); in the web’s own operations you will only see the approximate fee. How it is calculated is in [How it works](11-como-funciona.md).
 
 ## 5. Staking
 

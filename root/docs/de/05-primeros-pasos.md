@@ -74,7 +74,7 @@ Um mit einer Einschränkung zu senden, setz in demselben Formular das Häkchen b
 
 ### Wie viel freies Guthaben nötig ist
 
-Jeder Vorgang verbraucht die Gebühr, die die Einstellungen festlegen. Um ihn aber unterschreiben zu können, muss das Maximum frei sein, das dieser Vorgang verbrauchen könnte, auch wenn er dann viel weniger verbraucht und du die Differenz zurückbekommst. Mit den heutigen Einstellungen:
+Jeder Vorgang verbraucht eine Gebühr, die die Einstellungen festlegen und die drei Teile hat: einen festen Grundbetrag, den Rechenaufwand, den er verbraucht, und den Platz, den er im Kontobuch belegt. Deshalb kostet ein großer Vorgang mehr als ein kleiner; die in dieser Tabelle sind klein. Um ihn aber unterschreiben zu können, muss das Maximum frei sein, das dieser Vorgang verbrauchen könnte, auch wenn er dann viel weniger verbraucht und du die Differenz zurückbekommst. Mit den heutigen Einstellungen:
 
 | Um | Musst du frei haben | Was es üblicherweise verbraucht |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Jeder Vorgang verbraucht die Gebühr, die die Einstellungen festlegen. Um ihn ab
 | Vorzuschlagen oder abzustimmen | {{maxfee:vote}} | etwas mehr |
 | Einen Vorgang einer Anwendung zu unterschreiben | {{maxfee:app}} | in der Größenordnung von {{fee:300}} |
 
-Ohne diesen Spielraum wird der Vorgang nicht angenommen. Deshalb solltest du die Wallet nie auf null bringen und nie alles als Stake einsetzen. Das Unterschriftsfenster einer Anwendung zeigt dir dieses Maximum („nie mehr als …“); bei den Vorgängen der Website selbst siehst du nur die ungefähre Gebühr. Wie das berechnet wird, steht in [Wie es funktioniert](11-como-funciona.md).
+Ohne diesen Spielraum wird der Vorgang nicht angenommen. Deshalb solltest du die Wallet nie auf null bringen und nie alles als Stake einsetzen. Beim Senden oder beim Einsetzen von Stake rechnet die Website diesen Spielraum schon ein: Sie lässt dich nicht über dein Guthaben abzüglich dessen hinausgehen, was für diesen Vorgang frei sein muss, und was nicht verbraucht wird, bleibt in deiner Wallet. Das Unterschriftsfenster einer Anwendung zeigt dir dieses Maximum („nie mehr als …“); bei den Vorgängen der Website selbst siehst du nur die ungefähre Gebühr. Wie das berechnet wird, steht in [Wie es funktioniert](11-como-funciona.md).
 
 ## 5. Stake einsetzen
 

@@ -177,7 +177,7 @@ Gli errori di invio (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) li vede la pers
 
 **`async_logic`.** La funzione ha restituito una promise. La logica è sincrona.
 
-**`out_of_gas`.** L’operazione salva troppo in una volta, o scorre o riscrive un elenco lungo. Il caso più comune è un elenco che cresce dentro una sola chiave: ogni operazione lo riscrive per intero e ogni volta costa di più. Usa una chiave per elemento.
+**`out_of_gas`.** L’operazione salva troppo in una volta, o scorre o riscrive un elenco lungo. Il caso più comune è un elenco che cresce dentro una sola chiave: ogni operazione lo riscrive per intero e ogni volta costa di più. Usa una chiave per elemento. Succede anche se l’operazione restituisce molto: dalla versione 5 del protocollo, il risultato consuma un’unità di calcolo per byte.
 
 **L’elenco esce in disordine.** I numeri delle chiavi non sono riempiti con zeri.
 
@@ -191,7 +191,7 @@ Gli errori di invio (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) li vede la pers
 
 **La persona preme «Non firmare» o chiude la finestra.** `wc.request` rifiuta con `not_signed` o con `cancelled`. Quasi sempre significa che nella rete non è successo niente, e di norma non si mostra alcun errore. C’è un’eccezione: se la persona ha firmato e il nodo non ha confermato entro 20 secondi, la finestra mostra l’errore e resta aperta; quando viene chiusa la tua pagina riceve `cancelled`, ma l’operazione è già stata inviata e può essere confermata in seguito. Dopo un `cancelled`, rileggi i dati prima di dare qualcosa per non fatto.
 
-**`cannot_pay_fee` con saldo «sufficiente».** Serve saldo per il caso peggiore della commissione, più il pagamento allegato, anche se poi viene addebitato meno.
+**`cannot_pay_fee` con saldo «sufficiente».** Serve saldo per il caso peggiore della commissione (con la dimensione dell’operazione), più il pagamento allegato, anche se poi viene addebitato meno. `detail.need` dice quanto.
 
 **`bad_nonce`.** Due operazioni dello stesso wallet si sono incrociate. Riprova.
 

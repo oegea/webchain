@@ -177,7 +177,7 @@ Bidalketa-erroreak (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) pertsonak zorroa
 
 **`async_logic`.** Funtzioak promesa bat itzuli zuen. Logika sinkronoa da.
 
-**`out_of_gas`.** Eragiketak gehiegi gordetzen du aldi berean, edo zerrenda luze bat zeharkatzen edo berridazten du. Ohikoena gako bakar baten barruan hazten den zerrenda bat da: eragiketa bakoitzak oso-osorik berridazten du, eta gero eta gehiago kostatzen da. Erabili gako bat elementu bakoitzeko.
+**`out_of_gas`.** Eragiketak gehiegi gordetzen du aldi berean, edo zerrenda luze bat zeharkatzen edo berridazten du. Ohikoena gako bakar baten barruan hazten den zerrenda bat da: eragiketa bakoitzak oso-osorik berridazten du, eta gero eta gehiago kostatzen da. Erabili gako bat elementu bakoitzeko. Eragiketak asko itzultzen badu ere gertatzen da: protokoloaren 5. bertsiotik aurrera, emaitzak konputazio-unitate bat kontsumitzen du byte bakoitzeko.
 
 **Zerrenda desordenatuta ateratzen da.** Gakoetako zenbakiak ez daude zeroekin beteta.
 
@@ -191,7 +191,7 @@ Bidalketa-erroreak (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) pertsonak zorroa
 
 **Pertsonak «Ez sinatu» sakatzen du edo leihoa ixten du.** `wc.request` deiak `not_signed` edo `cancelled` kodearekin baztertzen du. Ia beti esan nahi du ez dela ezer gertatu sarean, eta ohikoena errorerik ez erakustea da. Salbuespen bat dago: pertsonak sinatu bazuen eta nodoak 20 segundoan berretsi ez bazuen, leihoak errorea erakusten du eta irekita jarraitzen du; ixtean zure orriak `cancelled` jasotzen du, baina eragiketa bidalita dago jada, eta geroago berretsi daiteke. `cancelled` baten ondoren, irakurri berriro datuak ezer egin gabekotzat jo aurretik.
 
-**`cannot_pay_fee` saldo «nahikoarekin».** Saldoa behar da komisioaren kasurik txarrenerako, gehi erantsitako ordainketarako, gero gutxiago kobratzen bada ere.
+**`cannot_pay_fee` saldo «nahikoarekin».** Saldoa behar da komisioaren kasurik txarrenerako (eragiketaren tamaina barne), gehi erantsitako ordainketarako, gero gutxiago kobratzen bada ere. `detail.need` eremuak esaten du zenbat.
 
 **`bad_nonce`.** Zorro beraren bi eragiketa gurutzatu egin dira. Saiatu berriro.
 

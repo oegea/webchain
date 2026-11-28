@@ -177,7 +177,7 @@ Els errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) els veu la
 
 **`async_logic`.** La funció ha retornat una promesa. La lògica és síncrona.
 
-**`out_of_gas`.** L’operació desa massa d’un cop, o recorre o reescriu una llista llarga. El més habitual és una llista que creix dins d’una sola clau: cada operació la reescriu sencera i cada vegada costa més. Fes servir una clau per element.
+**`out_of_gas`.** L’operació desa massa d’un cop, o recorre o reescriu una llista llarga. El més habitual és una llista que creix dins d’una sola clau: cada operació la reescriu sencera i cada vegada costa més. Fes servir una clau per element. També passa si l’operació retorna molt: des de la versió 5 del protocol, el resultat consumeix una unitat de còmput per byte.
 
 **La llista surt desordenada.** Els números de les claus no estan emplenats amb zeros.
 
@@ -191,7 +191,7 @@ Els errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) els veu la
 
 **La persona prem «No signis» o tanca la finestra.** `wc.request` rebutja amb `not_signed` o amb `cancelled`. Gairebé sempre vol dir que no ha passat res a la xarxa, i el més normal és no mostrar cap error. Hi ha una excepció: si la persona ha signat i el node no ha confirmat en 20 segons, la finestra ensenya l’error i continua oberta; en tancar-la la teva pàgina rep `cancelled`, però l’operació ja s’ha enviat i es pot confirmar després. Després d’un `cancelled`, torna a llegir les dades abans de donar res per no fet.
 
-**`cannot_pay_fee` amb saldo «suficient».** Cal saldo per al cas pitjor de la comissió, més el pagament adjunt, encara que després es cobri menys.
+**`cannot_pay_fee` amb saldo «suficient».** Cal saldo per al cas pitjor de la comissió (amb la mida de l’operació), més el pagament adjunt, encara que després es cobri menys. `detail.need` diu quant.
 
 **`bad_nonce`.** Dues operacions de la mateixa wallet s’han creuat. Reintenta-ho.
 

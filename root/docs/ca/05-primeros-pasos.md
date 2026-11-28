@@ -74,7 +74,7 @@ Per enviar amb una restricció, marca **Aplica restriccions** en aquest mateix f
 
 ### Quant saldo lliure cal
 
-Cada operació consumeix la comissió que fixen els ajustos. Però per poder-la signar has de tenir lliure el màxim que aquesta operació podria arribar a consumir, encara que després consumeixi molt menys i se te’n torni la diferència. Amb els ajustos d’avui:
+Cada operació consumeix una comissió, que fixen els ajustos i té tres parts: una base fixa, el còmput que gasta i el que ocupa al llibre. Per això una operació gran costa més que una de petita; les d’aquesta taula són petites. Però per poder-la signar has de tenir lliure el màxim que aquesta operació podria arribar a consumir, encara que després consumeixi molt menys i se te’n torni la diferència. Amb els ajustos d’avui:
 
 | Per a | Has de tenir lliures | El que sol consumir |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Cada operació consumeix la comissió que fixen els ajustos. Però per poder-la 
 | Proposar o votar | {{maxfee:vote}} | una mica més |
 | Signar una operació d’una aplicació | {{maxfee:app}} | de l’ordre de {{fee:300}} |
 
-Sense aquest marge l’operació no entra. Per això convé no deixar mai la wallet a zero ni aportar-ho tot com a stake. La finestra de signatura d’una aplicació t’ensenya aquest màxim («mai més de…»); en les operacions de la mateixa web només veuràs la comissió aproximada. Com es calcula és a [Com funciona](11-como-funciona.md).
+Sense aquest marge l’operació no entra. Per això convé no deixar mai la wallet a zero ni aportar-ho tot com a stake. En enviar o en aportar stake, la web ja compta amb aquest marge: no et deixa passar del teu saldo menys el que cal tenir lliure per a aquesta operació, i el que no s’arriba a consumir es queda a la teva wallet. La finestra de signatura d’una aplicació t’ensenya aquest màxim («mai més de…»); en les operacions de la mateixa web només veuràs la comissió aproximada. Com es calcula és a [Com funciona](11-como-funciona.md).
 
 ## 5. Aportar stake
 

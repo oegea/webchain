@@ -74,7 +74,7 @@ Entà enviar damb ua restriccion, mèrca **Aplicar restriccions** en aguest made
 
 ### Guaire sòlde liure cau
 
-Cada operacion consumís era comission que fixen es ajustaments. Mès entà poder-la signar as d’auer liure eth maxim qu’aguesta operacion poirie arribar a consumir, encara que dempús consumisque fòrça mens e se te torne era diferéncia. Damb es ajustaments d’aué:
+Cada operacion consumís ua comission, que fixen es ajustaments e a tres parts: ua basa fixa, eth calcul que despen e çò qu’ocupe en libre. Per aquerò ua operacion grana còste mès qu’ua de petita; es d’aguesta taula son petites. Mès entà poder-la signar as d’auer liure eth maxim qu’aguesta operacion poirie arribar a consumir, encara que dempús consumisque fòrça mens e se te torne era diferéncia. Damb es ajustaments d’aué:
 
 | Entà | As d’auer liures | Çò que sòl consumir |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Cada operacion consumís era comission que fixen es ajustaments. Mès entà pode
 | Prepausar o votar | {{maxfee:vote}} | quauquarren mès |
 | Signar ua operacion d’ua aplicacion | {{maxfee:app}} | der orde de {{fee:300}} |
 
-Sense aguest marge era operacion non entre. Per aquerò conven non deishar jamès era wallet a zèro ne méter-ac tot coma stake. Era hièstra de signatura d’ua aplicacion te mòstre aguest maxim («jamès mès de…»); enes operacions dera pròpria web sonque veiràs era comission aproximada. Com se calcule ei en [Com foncione](11-como-funciona.md).
+Sense aguest marge era operacion non entre. Per aquerò conven non deishar jamès era wallet a zèro ne méter-ac tot coma stake. En enviar o en méter stake, era web ja compde damb aguest marge: non te dèishe passar deth tòn sòlde mens çò que cau auer liure entad aguesta operacion, e çò que non s’arribe a consumir se demore ena tua wallet. Era hièstra de signatura d’ua aplicacion te mòstre aguest maxim («jamès mès de…»); enes operacions dera pròpria web sonque veiràs era comission aproximada. Com se calcule ei en [Com foncione](11-como-funciona.md).
 
 ## 5. Méter stake
 

@@ -64,27 +64,31 @@ Why two rounds and not one? Because the second is the one that prevents two diff
 
 ### The fee
 
-Every operation uses up a fee with two parts (there are two exceptions, under the current software: a valid report of double-signing and a request for tokens that succeeds, which are free):
+Every operation uses up a fee with three parts: a fixed base, the computation it spends and the space it takes up in the ledger. That is why a large operation costs more than a small one. There are two exceptions, which under the current software are free: a request for tokens that succeeds and a valid report of double-signing (from protocol version 5, only if it carries nothing extra and the penalty is not at zero).
 
 ```
-fee = base fee + computation used × price of computation
+fee  = base fee + computation used × price of computation + size
+size = KB the operation takes up in the ledger (rounded up) × price per KB
 ```
 
 - **The base fee** is always paid. Right now it is {{tokens:baseFee}}.
 - **Computation** measures the work the operation gives the validators, in units. It is counted the same on all nodes. Right now each unit costs {{tokens:gasPrice}}.
+- **Size** is the space the operation takes up in the ledger: its full text, with its data and its signature, measured in bytes (an application’s zip is separate: it is explained further down). It is paid for per KB, rounded up, at the same price as that zip: right now, {{tokens:storagePerKb}} per KB. An ordinary operation takes up less than 1 KB and pays for 1 KB. It has been part of the mechanism since protocol version 5; before that, size was not charged for.
 
 How computation is counted is part of the mechanism (the software fixes it):
 
 | What | Units |
 | --- | --- |
-| Each read or delete in the store | 5 |
+| Each read in the store | 5 |
 | Each write to the store | 5, plus one for each character of the full key (with the store’s identifier in front) and of the value as it is stored |
+| Each delete in the store | 5, plus one for each character of the full key (from protocol version 5; before that, 5) |
 | Each public notice the operation emits | 5, plus one for each character |
 | Each payment made by an application’s logic | 200 |
 | The work of running the logic | 250 for each stretch of processing (a few thousand instructions) |
 | Searching inside a text, in an application’s logic | In addition, according to the size of the text and of what is searched for |
+| What the operation returns, or the error and its detail if it fails | One for each byte of what is left in the receipt (from protocol version 5; before that, nothing) |
 
-That is why **size matters**: storing a lot costs a lot.
+That is why **size matters**: storing a lot costs a lot. So does returning a lot: what an operation answers stays in the ledger just like what it stores. And what travels with the operation is paid for per KB, whether the logic uses it or not.
 
 Each operation has a **computation limit**: the most it can use. For applications’ operations it is a setting (right now, {{param:gasLimit}} units). The network’s own operations have a minimum limit fixed by the software:
 
@@ -100,10 +104,10 @@ If the general setting were greater than the limit in the row, the setting appli
 **What free balance is needed.** To be able to sign an operation you must have free the most it could come to use (the “worst case” of its fee):
 
 ```
-worst case = base fee + that operation’s computation limit × price of computation
+worst case = base fee + that operation’s computation limit × price of computation + size
 ```
 
-That amount is set aside from you, the operation is executed and what was not used is returned to you. Only what is used is consumed, which is usually much less. But without the worst case free, the operation does not even go in.
+That amount is set aside from you and the operation is executed. Of the computation, what was not used is returned to you, which is usually almost all of it. The size is not returned: it is fixed and known before execution. Without the worst case free, the operation does not even go in. If the operation carries an application’s zip, you must also have free what that zip costs.
 
 **With today’s settings:**
 
@@ -115,6 +119,8 @@ That amount is set aside from you, the operation is executed and what was not us
 | Sending tokens (not measured; of the same order) | — | — | {{maxfee:transfer}} |
 | Proposing or voting | — | — | {{maxfee:vote}} |
 
+The figures in the table are those of an operation of less than 1 KB, which is the normal case. From protocol version 5, an operation with a lot of data uses up, and needs free, {{tokens:storagePerKb}} more for each additional KB.
+
 An application’s signing window shows the maximum (“never more than…”). In the web’s own operations only the approximate fee is shown.
 
 
@@ -124,7 +130,7 @@ Of each fee, the part set by a setting is destroyed (right now, {{param:burnPct}
 
 ### Hosting an application
 
-Publishing an application means storing its compressed file (a zip) in the ledger of all the nodes. It is paid for by size: right now, {{tokens:storagePerKb}} for each KB, with a maximum of {{param:maxZipKb}} KB per application. A new version is paid for in full again. Creating an additional data store costs, right now, {{tokens:storeCreate}}.
+Publishing an application means storing its compressed file (a zip) in the ledger of all the nodes. It is paid for by size: right now, {{tokens:storagePerKb}} for each KB, with a maximum of {{param:maxZipKb}} KB per application. A new version is paid for in full again. It is the same price per KB that the size of any operation pays. Creating an additional data store costs, right now, {{tokens:storeCreate}}.
 
 ### Names and domains
 
@@ -151,7 +157,7 @@ An operation can fail for three reasons: because the rules reject it (you have n
 In all three cases the same thing happens:
 
 - **It is reverted in full.** Nothing it had written is stored. The payments it had made do not take place. If it carried a payment attached, that is never made. A half-finished state is never left behind.
-- **The fee is charged all the same**: the base plus the computation it got to use. The validators did the work of executing it.
+- **The fee is charged all the same**: the base, the computation it got to use and the whole size. The validators did the work of executing it and the operation was entered in the ledger.
 - **If it carried a zip** (publishing an application), the hosting of that zip is charged all the same, because the zip has already travelled and been recorded in the block.
 - It is recorded in the ledger as failed, with the reason.
 
@@ -224,7 +230,7 @@ Faced with a flaw that is being exploited or an attack in progress, half or more
 
 ## Protocol versions
 
-The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**. The current software understands up to version 4, which added the free request for tokens and requires every signature to come in a single exact form.
+The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**. The current software understands up to version 5. Version 4 added the free request for tokens and requires every signature to come in a single exact form; version 5 charges each operation for the space it takes up in the ledger and for what it leaves in its receipt, and measures its maximum size in bytes.
 
 Changing version works like this:
 

@@ -64,27 +64,31 @@ Por que dúas roldas e non unha? Porque a segunda é a que impide que dous bloqu
 
 ### A comisión
 
-Toda operación consome unha comisión con dúas partes (hai dúas excepcións, segundo o programa actual: a denuncia válida dunha dobre sinatura e a petición de tokens que prospera, que son gratis):
+Toda operación consome unha comisión con tres partes: unha base fixa, o cómputo que gasta e o que ocupa no libro. Por iso unha operación grande custa máis que unha pequena. Hai dúas excepcións, que segundo o programa actual son gratis: a petición de tokens que prospera e a denuncia válida dunha dobre sinatura (desde a versión 5 do protocolo, só se non leva nada de máis e a penalización non está a cero).
 
 ```
-comisión = comisión base + cómputo usado × prezo do cómputo
+comisión = comisión base + cómputo usado × prezo do cómputo + tamaño
+tamaño   = KB que ocupa a operación no libro (redondeando cara arriba) × prezo por KB
 ```
 
 - **A comisión base** págase sempre. Agora mesmo é de {{tokens:baseFee}}.
 - **O cómputo** mide o traballo que a operación lles dá aos validadores, en unidades. Cóntase igual en todos os nodos. Agora mesmo cada unidade custa {{tokens:gasPrice}}.
+- **O tamaño** é o que a operación ocupa no libro: o seu texto completo, cos seus datos e a súa sinatura, medido en bytes (o zip dunha aplicación vai á parte: explícase máis abaixo). Págase por KB, redondeando cara arriba, ao mesmo prezo que ese zip: agora mesmo, {{tokens:storagePerKb}} por KB. Unha operación corrente ocupa menos de 1 KB e paga 1 KB. É parte do mecanismo desde a versión 5 do protocolo; antes, o tamaño non se cobraba.
 
 Como se conta o cómputo é parte do mecanismo (fíxao o programa):
 
 | Que | Unidades |
 | --- | --- |
-| Cada lectura ou borrado no almacén | 5 |
+| Cada lectura no almacén | 5 |
 | Cada escritura no almacén | 5, máis unha por cada carácter da chave completa (co identificador do almacén diante) e do valor tal como se garda |
+| Cada borrado no almacén | 5, máis unha por cada carácter da chave completa (desde a versión 5 do protocolo; antes, 5) |
 | Cada aviso público que emite a operación | 5, máis unha por cada carácter |
 | Cada pagamento que fai a lóxica dunha aplicación | 200 |
 | O traballo de executar a lóxica | 250 por cada tramo de proceso (uns miles de instrucións) |
 | Buscar dentro dun texto, na lóxica dunha aplicación | Ademais, segundo o tamaño do texto e do buscado |
+| O que a operación devolve, ou o erro e o seu detalle se falla | Unha por cada byte do que queda no recibo (desde a versión 5 do protocolo; antes, nada) |
 
-Por iso **o tamaño importa**: gardar moito custa moito.
+Por iso **o tamaño importa**: gardar moito custa moito. Devolver moito, tamén: o que unha operación responde queda no libro igual que o que garda. E o que viaxa coa operación págase por KB, úseo a lóxica ou non.
 
 Cada operación ten un **tope de cómputo**: o máximo que pode usar. Para as operacións das aplicacións é un axuste (agora mesmo, {{param:gasLimit}} unidades). As operacións da propia rede teñen un tope mínimo fixado polo programa:
 
@@ -100,10 +104,10 @@ Se o axuste xeral fose maior ca o tope da fila, vale o axuste. Pedir tokens vai 
 **Que saldo libre fai falta.** Para poder asinar unha operación tes que ter libre o máximo que podería chegar a consumir (o «caso peor» da súa comisión):
 
 ```
-caso peor = comisión base + tope de cómputo desa operación × prezo do cómputo
+caso peor = comisión base + tope de cómputo desa operación × prezo do cómputo + tamaño
 ```
 
-Apártaseche esa cantidade, execútase a operación e devólveseche o que non se usou. Só se consome o usado, que adoita ser moito menos. Pero sen o caso peor libre, a operación nin sequera entra.
+Apártaseche esa cantidade e execútase a operación. Do cómputo devólveseche o que non se usou, que adoita ser case todo. O tamaño non se devolve: é fixo e sábese antes de executar. Sen o caso peor libre, a operación nin sequera entra. Se a operación trae o zip dunha aplicación, hai que ter libre ademais o que custa ese zip.
 
 **Cos axustes de hoxe:**
 
@@ -115,6 +119,8 @@ Apártaseche esa cantidade, execútase a operación e devólveseche o que non se
 | Enviar tokens (non medido; da mesma orde) | — | — | {{maxfee:transfer}} |
 | Propoñer ou votar | — | — | {{maxfee:vote}} |
 
+As cifras da táboa son as dunha operación de menos de 1 KB, que é o normal. Desde a versión 5 do protocolo, unha operación con moitos datos consome, e precisa libres, {{tokens:storagePerKb}} máis por cada KB adicional.
+
 A xanela de sinatura dunha aplicación mostra o máximo («nunca máis de…»). Nas operacións da propia web só se ve a comisión aproximada.
 
 
@@ -124,7 +130,7 @@ De cada comisión destrúese a parte que fixa un axuste (agora mesmo, o {{param:
 
 ### Aloxar unha aplicación
 
-Publicar unha aplicación é gardar o seu ficheiro comprimido (un zip) no libro de todos os nodos. Págase por tamaño: agora mesmo, {{tokens:storagePerKb}} por cada KB, cun máximo de {{param:maxZipKb}} KB por aplicación. Unha versión nova págase enteira outra vez. Crear un almacén de datos adicional custa, agora mesmo, {{tokens:storeCreate}}.
+Publicar unha aplicación é gardar o seu ficheiro comprimido (un zip) no libro de todos os nodos. Págase por tamaño: agora mesmo, {{tokens:storagePerKb}} por cada KB, cun máximo de {{param:maxZipKb}} KB por aplicación. Unha versión nova págase enteira outra vez. É o mesmo prezo por KB que paga o tamaño de calquera operación. Crear un almacén de datos adicional custa, agora mesmo, {{tokens:storeCreate}}.
 
 ### Nomes e dominios
 
@@ -151,7 +157,7 @@ Unha operación pode fallar por tres motivos: porque as regras a rexeitan (non t
 Nos tres casos pasa o mesmo:
 
 - **Revértese enteira.** Nada do que escribise se garda. Os pagamentos que fixese non se producen. Se levaba un pagamento adxunto, non chega a facerse. Nunca queda un estado a medias.
-- **A comisión cóbrase igualmente**: a base máis o cómputo que chegou a usar. Os validadores fixeron o traballo de executala.
+- **A comisión cóbrase igualmente**: a base, o cómputo que chegou a usar e o tamaño enteiro. Os validadores fixeron o traballo de executala e a operación quedou anotada no libro.
 - **Se traía un zip** (publicar unha aplicación), o aloxamento dese zip cóbrase igualmente, porque o zip xa viaxou e quedou anotado no bloque.
 - Queda anotada no libro como fallida, co motivo.
 
@@ -224,7 +230,7 @@ Ante un fallo que se está a explotar ou un ataque en curso, a metade ou máis d
 
 ## Versións de protocolo
 
-As regras do **núcleo** (como se calcula o cómputo, que fai válido un bloque) non poden cambiar de golpe: todos os nodos teñen que aplicar as mesmas en cada bloque, e un bloque antigo ten que seguir dando o mesmo resultado ao volver executalo. Por iso van numeradas. A versión que rexe hoxe, e ata cal entende o programa do nodo polo que entras, vense na web, en **Rede → Goberno**. O programa actual entende ata a versión 4, que engadiu a petición gratuíta de tokens e esixe que toda sinatura veña nunha única forma exacta.
+As regras do **núcleo** (como se calcula o cómputo, que fai válido un bloque) non poden cambiar de golpe: todos os nodos teñen que aplicar as mesmas en cada bloque, e un bloque antigo ten que seguir dando o mesmo resultado ao volver executalo. Por iso van numeradas. A versión que rexe hoxe, e ata cal entende o programa do nodo polo que entras, vense na web, en **Rede → Goberno**. O programa actual entende ata a versión 5. A 4 engadiu a petición gratuíta de tokens e esixe que toda sinatura veña nunha única forma exacta; a 5 cóbralle a cada operación o que ocupa no libro e o que deixa no seu recibo, e mide en bytes o seu tamaño máximo.
 
 Cambiar de versión funciona así:
 

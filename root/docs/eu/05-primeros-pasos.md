@@ -74,7 +74,7 @@ Murrizketa batekin bidaltzeko, markatu **Aplikatu murrizketak** formulario horre
 
 ### Zenbat saldo libre behar den
 
-Eragiketa bakoitzak doikuntzek finkatzen duten komisioa kontsumitzen du. Baina sinatu ahal izateko, eragiketa horrek gehienez kontsumi lezakeena eduki behar duzu libre, nahiz eta gero askoz gutxiago kontsumitu eta aldea itzuli. Gaurko doikuntzekin:
+Eragiketa bakoitzak komisio bat kontsumitzen du, doikuntzek finkatzen dutena eta hiru zati dituena: oinarri finko bat, gastatzen duen konputazioa eta liburuan hartzen duen lekua. Horregatik eragiketa handi batek txiki batek baino gehiago balio du; taula honetakoak txikiak dira. Baina sinatu ahal izateko, eragiketa horrek gehienez kontsumi lezakeena eduki behar duzu libre, nahiz eta gero askoz gutxiago kontsumitu eta aldea itzuli. Gaurko doikuntzekin:
 
 | Zertarako | Libre eduki behar duzuna | Kontsumitu ohi duena |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Eragiketa bakoitzak doikuntzek finkatzen duten komisioa kontsumitzen du. Baina s
 | Proposatu edo bozkatu | {{maxfee:vote}} | pixka bat gehiago |
 | Aplikazio baten eragiketa bat sinatu | {{maxfee:app}} | {{fee:300}} inguru |
 
-Tarte hori gabe, eragiketa ez da sartzen. Horregatik komeni da zorroa inoiz zeroan ez uztea, ezta dena stake gisa jartzea ere. Aplikazio baten sinadura-leihoak gehieneko hori erakusten dizu («inoiz ez … baino gehiago»); webaren beraren eragiketetan gutxi gorabeherako komisioa bakarrik ikusiko duzu. Nola kalkulatzen den [Nola dabilen](11-como-funciona.md) orrian dago.
+Tarte hori gabe, eragiketa ez da sartzen. Horregatik komeni da zorroa inoiz zeroan ez uztea, ezta dena stake gisa jartzea ere. Bidaltzean edo stake-a jartzean, webak kontuan hartzen du jada tarte hori: ez dizu uzten zure saldoa ken eragiketa horretarako libre eduki behar dena baino gehiago jartzen, eta kontsumitzera iristen ez dena zure zorroan geratzen da. Aplikazio baten sinadura-leihoak gehieneko hori erakusten dizu («inoiz ez … baino gehiago»); webaren beraren eragiketetan gutxi gorabeherako komisioa bakarrik ikusiko duzu. Nola kalkulatzen den [Nola dabilen](11-como-funciona.md) orrian dago.
 
 ## 5. Stake-a jarri
 

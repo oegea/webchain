@@ -174,7 +174,7 @@ Web arruntak egitetik datorrenaren lehen galdera da, eta erantzunak diseinua bal
 
 Diseinatu pentsatuz zure bisitari gehienek irakurri besterik ez dutela egingo.
 
-**Zenbat kontsumitzen duen martxan dagoen sarean, gaurko ezarpenekin:** argitaratzeak {{tokens:storagePerKb}} balio du ziparen KB bakoitzeko (goiko kontagailuak 1 KB baino gutxiago hartzen du); 5 eta 7 karaktere arteko izen batek, {{tokens:nameMid}} eguneko; eta botoiaren sakatze bakoitzak, {{fee:300}} inguru, {{maxfee:app}} libre izanda. Argitaratzeko, gainera, {{maxfee:transfer}} izan behar dira libre.
+**Zenbat kontsumitzen duen martxan dagoen sarean, gaurko ezarpenekin:** argitaratzeak {{tokens:storagePerKb}} balio du ziparen KB bakoitzeko (goiko kontagailuak 1 KB baino gutxiago hartzen du); 5 eta 7 karaktere arteko izen batek, {{tokens:nameMid}} eguneko; eta botoiaren sakatze bakoitzak, {{fee:300}} inguru, {{maxfee:app}} libre izanda. Argitaratzeko, gainera, {{maxfee:transfer}} izan behar dira libre. Zifra horiek 1 KB baino gutxiagoko eragiketa batenak dira; protokoloaren 5. bertsiotik aurrera, zure aplikazioak datu asko bidaltzen baditu eragiketa batean, KB gehigarri bakoitzak {{tokens:storagePerKb}} gehiago kontsumitzen du.
 
 **Paketatzaile bat erabiltzen baduzu** (Vite eta antzekoak), markatu `/_/client.js` kanpoko gisa: nodoak zerbitzatzen du, eta ez du zure paketean sartu behar.
 

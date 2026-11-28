@@ -78,7 +78,7 @@ Ogni cosa che qualcuno chiede di annotare nel registro. Inviare token a un’alt
 
 ### Commissione
 
-I token che ogni operazione consuma. Non è un pagamento in denaro: è il consumo del carnet. La fissano alcune impostazioni della rete, ed è il limite di cui parlavamo: chi volesse riempire il registro di spazzatura deve spendere token per farlo, e gli finiscono. Di ogni commissione viene distrutta la parte fissata da un’altra impostazione (in questo momento, il {{param:burnPct}} %) e il resto va al nodo che ha scritto il blocco. Il perché si trova in [Come si ottengono](03-como-se-obtienen.md).
+I token che ogni operazione consuma. Non è un pagamento in denaro: è il consumo del carnet. La fissano alcune impostazioni della rete, ed è il limite di cui parlavamo: chi volesse riempire il registro di spazzatura deve spendere token per farlo, e gli finiscono. Ha tre parti: una base fissa, il calcolo che l’operazione spende e lo spazio che occupa nel registro; per questo un’operazione grande consuma più di una piccola. Di ogni commissione viene distrutta la parte fissata da un’altra impostazione (in questo momento, il {{param:burnPct}} %) e il resto va al nodo che ha scritto il blocco. Il perché si trova in [Come si ottengono](03-como-se-obtienen.md).
 
 ### Wallet e indirizzo
 

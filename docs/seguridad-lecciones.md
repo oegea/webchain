@@ -946,3 +946,33 @@ navegador del repositorio, no atacándola por HTTP. El paso 3→4 con nodos real
 **Dos avisos preventivos que deja** (no son fallos hoy; anotados en `PENDIENTES.md`): el título de una página en
 `root/md.js` no se escapa en la fuente (hoy no se usa), y `verifyCommit` es permisivo por defecto, lo que es fácil de
 usar mal en un camino nuevo.
+
+### Ronda 21 · el tamaño se paga (protocolo 5): el cambio aguantó
+
+Ronda propia del ADR 0050, que cambia una pieza central: desde la versión 5, todo lo que una operación deja en el
+libro se paga por lo que ocupa. El origen no fue una ronda sino una pregunta de uso: «¿cuánto puedo regalar sin que
+me llenen la red?». Al hacer la cuenta salió que un token compraba unos 310 MB de libro.
+
+- *Qué falló y por qué no se vio.* La comisión no dependía del tamaño de la operación; tampoco se cobraba lo que una
+  app devolvía ni las claves que borraba (143 y 292 MB por token). Veinte rondas buscaron escribir **gratis** y lo
+  cerraron; ninguna midió cuánto libro compra un token. «Barato» no es «gratis», y no había prueba con ese enunciado.
+- *Arreglo de raíz.* No un tope ni un precio nuevo: la regla que ya tenía el zip de una app («cada byte que entra en
+  el libro lo paga quien lo firma») aplicada a la operación entera, fija y por adelantado, fuera del cómputo; y la
+  regla que ya tenían las escrituras («lo que la lógica saca se paga por tamaño») aplicada a las salidas que faltaban,
+  en la única salida del sandbox.
+- *Lo que aguantó, ejecutado.* Ninguna operación del root se queda sin cómputo ni sin saldo con la red llena y viva
+  (la más justa conserva un 48 %); contabilidad exacta en 5.177 bloques con los ajustes en sus extremos; saldo exacto
+  entra y una unidad menos no; proponer = validar = recargar; un nodo con el programa anterior se detiene al llegar
+  la versión 5, no bifurca; la web calcula lo mismo que el núcleo en 2.963 operaciones.
+- *Lo que corrigió.* El texto de un error se medía en crudo y no como queda escrito (un carácter de control ocupa
+  seis bytes): arreglado antes de publicar la versión, con su prueba. Y una cifra de `PENDIENTES.md` y del ADR
+  afirmaba 4,6 MB por token por la vía más barata que queda; son 8,2: corregida.
+
+**Lo que enseña.**
+
+- Preguntar «¿cuánto cuesta el peor uso?» además de «¿se puede hacer gratis?». Queda como prueba permanente: cuánto
+  libro compra un token por cada puerta, con los valores de fábrica.
+- Un cambio de regla que aún no rige se puede corregir sin versión nueva; uno que ya rige, no. Por eso la ronda va
+  antes de proponer la versión en ninguna red.
+- Una cifra en un documento vale lo que mide su prueba: si la prueba usa letras de tres bytes, el documento no puede
+  hablar del peor caso.

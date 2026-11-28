@@ -78,7 +78,7 @@ Norbaitek liburuan idazteko eskatzen duen gauza bakoitza. Beste pertsona bati to
 
 ### Komisioa
 
-Eragiketa bakoitzak kontsumitzen dituen tokenak. Ez da dirutan egindako ordainketa bat: bonuaren gastua da. Sarearen doikuntza batzuek finkatzen dute, eta lehen aipatu dugun muga da: liburua zaborrez bete nahi duenak tokenak gastatu behar ditu horretarako, eta amaitu egiten zaizkio. Komisio bakoitzetik beste doikuntza batek finkatzen duen zatia suntsitzen da (oraintxe bertan, % {{param:burnPct}}), eta gainerakoa blokea idatzi zuen nodoarentzat da. Zergatia [Nola lortzen diren](03-como-se-obtienen.md) orrian dago.
+Eragiketa bakoitzak kontsumitzen dituen tokenak. Ez da dirutan egindako ordainketa bat: bonuaren gastua da. Sarearen doikuntza batzuek finkatzen dute, eta lehen aipatu dugun muga da: liburua zaborrez bete nahi duenak tokenak gastatu behar ditu horretarako, eta amaitu egiten zaizkio. Hiru zati ditu: oinarri finko bat, eragiketak gastatzen duen konputazioa eta liburuan hartzen duen lekua; horregatik eragiketa handi batek txiki batek baino gehiago kontsumitzen du. Komisio bakoitzetik beste doikuntza batek finkatzen duen zatia suntsitzen da (oraintxe bertan, % {{param:burnPct}}), eta gainerakoa blokea idatzi zuen nodoarentzat da. Zergatia [Nola lortzen diren](03-como-se-obtienen.md) orrian dago.
 
 ### Zorroa eta helbidea
 

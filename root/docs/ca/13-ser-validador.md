@@ -27,7 +27,7 @@ Mantenir un node i governar la xarxa són coses diferents. El vot el té qui **a
 
 **Stake.** El node valida quan reuneix el mínim: ara mateix, {{tokens:minStake}}. El pot aportar qui el manté, altres persones o una barreja. En aquesta xarxa, aquest stake l’aporta o el cedeix l’autor.
 
-**Saldo lliure a la wallet del node.** El node signa pel seu compte la comprovació de dominis, que consumeix comissió (denunciar una doble signatura és gratis). Amb els ajustos d’avui n’hi ha prou amb molt poc: cada comprovació necessita lliures {{maxfee:transfer}}. Aquest saldo l’envia a l’adreça del node qui el manté, o qualsevol; hi serveix el que lliura la xarxa amb **Demanar tokens**.
+**Saldo lliure a la wallet del node.** El node signa pel seu compte la comprovació de dominis, que consumeix comissió (denunciar una doble signatura és gratis mentre hi hagi penalització). Amb els ajustos d’avui n’hi ha prou amb molt poc: cada comprovació necessita lliures {{maxfee:transfer}}. Aquest saldo l’envia a l’adreça del node qui el manté, o qualsevol; hi serveix el que lliura la xarxa amb **Demanar tokens**.
 
 **Temps i ganes de mantenir-lo.** És un programa experimental: caldrà actualitzar, mirar el que el node va anotant i reaccionar si alguna cosa falla.
 

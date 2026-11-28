@@ -174,7 +174,7 @@ Es la primera pregunta de quien viene de hacer webs corrientes, y la respuesta c
 
 Diseña pensando que la mayoría de tus visitantes solo leerá.
 
-**Cuánto consume en la red en marcha, con los ajustes de hoy:** publicar cuesta {{tokens:storagePerKb}} por cada KB del zip (el contador de arriba ocupa menos de 1 KB); un nombre de 5 a 7 caracteres, {{tokens:nameMid}} por día; y cada pulsación del botón, del orden de {{fee:300}}, teniendo libres {{maxfee:app}}. Para publicar hay que tener libres además {{maxfee:transfer}}.
+**Cuánto consume en la red en marcha, con los ajustes de hoy:** publicar cuesta {{tokens:storagePerKb}} por cada KB del zip (el contador de arriba ocupa menos de 1 KB); un nombre de 5 a 7 caracteres, {{tokens:nameMid}} por día; y cada pulsación del botón, del orden de {{fee:300}}, teniendo libres {{maxfee:app}}. Para publicar hay que tener libres además {{maxfee:transfer}}. Esas cifras son las de una operación de menos de 1 KB; desde la versión 5 del protocolo, si tu aplicación envía muchos datos en una operación, cada KB adicional consume {{tokens:storagePerKb}} más.
 
 **Si usas un empaquetador** (Vite y similares), marca `/_/client.js` como externo: lo sirve el nodo y no debe entrar en tu paquete.
 

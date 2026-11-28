@@ -174,7 +174,7 @@ Non podes abrir `index.html` directamente desde o disco para probar: a páxina i
 
 Deseña pensando que a maioría dos teus visitantes só lerá.
 
-**Canto consome na rede en marcha, cos axustes de hoxe:** publicar custa {{tokens:storagePerKb}} por cada KB do zip (o contador de arriba ocupa menos de 1 KB); un nome de 5 a 7 caracteres, {{tokens:nameMid}} por día; e cada pulsación do botón, da orde de {{fee:300}}, tendo libres {{maxfee:app}}. Para publicar hai que ter libres ademais {{maxfee:transfer}}.
+**Canto consome na rede en marcha, cos axustes de hoxe:** publicar custa {{tokens:storagePerKb}} por cada KB do zip (o contador de arriba ocupa menos de 1 KB); un nome de 5 a 7 caracteres, {{tokens:nameMid}} por día; e cada pulsación do botón, da orde de {{fee:300}}, tendo libres {{maxfee:app}}. Para publicar hai que ter libres ademais {{maxfee:transfer}}. Esas cifras son as dunha operación de menos de 1 KB; desde a versión 5 do protocolo, se a túa aplicación envía moitos datos nunha operación, cada KB adicional consome {{tokens:storagePerKb}} máis.
 
 **Se usas un empaquetador** (Vite e similares), marca `/_/client.js` como externo: sérveo o nodo e non debe entrar no teu paquete.
 

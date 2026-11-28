@@ -174,7 +174,7 @@ C’est la première question de qui vient du développement de sites ordinaires
 
 Conçois en pensant que la plupart de tes visiteurs se contenteront de lire.
 
-**Combien cela consomme sur le réseau en service, avec les réglages d’aujourd’hui :** publier coûte {{tokens:storagePerKb}} par Ko du zip (le compteur ci-dessus occupe moins de 1 Ko) ; un nom de 5 à 7 caractères, {{tokens:nameMid}} par jour ; et chaque appui sur le bouton, de l’ordre de {{fee:300}}, en ayant {{maxfee:app}} de libre. Pour publier, il faut en plus avoir {{maxfee:transfer}} de libre.
+**Combien cela consomme sur le réseau en service, avec les réglages d’aujourd’hui :** publier coûte {{tokens:storagePerKb}} par Ko du zip (le compteur ci-dessus occupe moins de 1 Ko) ; un nom de 5 à 7 caractères, {{tokens:nameMid}} par jour ; et chaque appui sur le bouton, de l’ordre de {{fee:300}}, en ayant {{maxfee:app}} de libre. Pour publier, il faut en plus avoir {{maxfee:transfer}} de libre. Ces chiffres sont ceux d’une opération de moins de 1 Ko ; depuis la version 5 du protocole, si ton application envoie beaucoup de données dans une opération, chaque Ko supplémentaire consomme {{tokens:storagePerKb}} de plus.
 
 **Si tu utilises un empaqueteur** (Vite et similaires), marque `/_/client.js` comme externe : c’est le nœud qui le sert et il ne doit pas entrer dans ton paquet.
 

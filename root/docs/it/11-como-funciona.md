@@ -64,27 +64,31 @@ Perché due turni e non uno? Perché il secondo è quello che impedisce che due 
 
 ### La commissione
 
-Ogni operazione consuma una commissione con due parti (ci sono due eccezioni, secondo il programma attuale: la segnalazione valida di una doppia firma e la richiesta di token che va a buon fine, che sono gratuite):
+Ogni operazione consuma una commissione con tre parti: una base fissa, il calcolo che spende e lo spazio che occupa nel registro. Per questo un’operazione grande costa più di una piccola. Ci sono due eccezioni, che secondo il programma attuale sono gratuite: la richiesta di token che va a buon fine e la segnalazione valida di una doppia firma (dalla versione 5 del protocollo, solo se non porta nulla in più e la penalizzazione non è a zero).
 
 ```
-commissione = commissione base + calcolo usato × prezzo del calcolo
+commissione = commissione base + calcolo usato × prezzo del calcolo + dimensione
+dimensione  = KB che l’operazione occupa nel registro (arrotondando per eccesso) × prezzo per KB
 ```
 
 - **La commissione base** si paga sempre. In questo momento è di {{tokens:baseFee}}.
 - **Il calcolo** misura il lavoro che l’operazione dà ai validatori, in unità. Viene contato allo stesso modo su tutti i nodi. In questo momento ogni unità costa {{tokens:gasPrice}}.
+- **La dimensione** è lo spazio che l’operazione occupa nel registro: il suo testo completo, con i suoi dati e la sua firma, misurato in byte (lo zip di un’applicazione va a parte: è spiegato più sotto). Si paga per KB, arrotondando per eccesso, allo stesso prezzo di quello zip: in questo momento, {{tokens:storagePerKb}} per KB. Un’operazione comune occupa meno di 1 KB e paga 1 KB. Fa parte del meccanismo dalla versione 5 del protocollo; prima, la dimensione non veniva addebitata.
 
 Come si conta il calcolo fa parte del meccanismo (lo fissa il programma):
 
 | Che cosa | Unità |
 | --- | --- |
-| Ogni lettura o cancellazione nell’archivio | 5 |
+| Ogni lettura nell’archivio | 5 |
 | Ogni scrittura nell’archivio | 5, più una per ogni carattere della chiave completa (con l’identificatore dell’archivio davanti) e del valore così come viene salvato |
+| Ogni cancellazione nell’archivio | 5, più una per ogni carattere della chiave completa (dalla versione 5 del protocollo; prima, 5) |
 | Ogni avviso pubblico emesso dall’operazione | 5, più una per ogni carattere |
 | Ogni pagamento fatto dalla logica di un’applicazione | 200 |
 | Il lavoro di eseguire la logica | 250 per ogni tratto di elaborazione (qualche migliaio di istruzioni) |
 | Cercare all’interno di un testo, nella logica di un’applicazione | In più, secondo la dimensione del testo e di ciò che si cerca |
+| Ciò che l’operazione restituisce, o l’errore e il suo dettaglio se fallisce | Una per ogni byte di ciò che resta nella ricevuta (dalla versione 5 del protocollo; prima, niente) |
 
-Per questo **la dimensione conta**: salvare molto costa molto.
+Per questo **la dimensione conta**: salvare molto costa molto. Anche restituire molto: ciò che un’operazione risponde resta nel registro proprio come ciò che salva. E ciò che viaggia con l’operazione si paga per KB, che la logica lo usi o no.
 
 Ogni operazione ha un **limite di calcolo**: il massimo che può usare. Per le operazioni delle applicazioni è un’impostazione (in questo momento, {{param:gasLimit}} unità). Le operazioni della rete stessa hanno un limite minimo fissato dal programma:
 
@@ -100,10 +104,10 @@ Se l’impostazione generale fosse maggiore del limite della riga, vale l’impo
 **Quanto saldo libero serve.** Per poter firmare un’operazione devi avere libero il massimo che potrebbe arrivare a consumare (il «caso peggiore» della sua commissione):
 
 ```
-caso peggiore = commissione base + limite di calcolo di quell’operazione × prezzo del calcolo
+caso peggiore = commissione base + limite di calcolo di quell’operazione × prezzo del calcolo + dimensione
 ```
 
-Quella quantità ti viene accantonata, l’operazione viene eseguita e ti viene restituito ciò che non è stato usato. Si consuma solo ciò che è stato usato, che di solito è molto meno. Ma senza il caso peggiore libero, l’operazione non entra nemmeno.
+Quella quantità ti viene accantonata e l’operazione viene eseguita. Del calcolo ti viene restituito ciò che non è stato usato, che di solito è quasi tutto. La dimensione non viene restituita: è fissa e si conosce prima dell’esecuzione. Senza il caso peggiore libero, l’operazione non entra nemmeno. Se l’operazione porta lo zip di un’applicazione, bisogna avere libero in più quanto costa quello zip.
 
 **Con le impostazioni di oggi:**
 
@@ -115,6 +119,8 @@ Quella quantità ti viene accantonata, l’operazione viene eseguita e ti viene 
 | Inviare token (non misurato; dello stesso ordine) | — | — | {{maxfee:transfer}} |
 | Proporre o votare | — | — | {{maxfee:vote}} |
 
+Le cifre della tabella sono quelle di un’operazione di meno di 1 KB, che è il caso normale. Dalla versione 5 del protocollo, un’operazione con molti dati consuma, e richiede di avere liberi, {{tokens:storagePerKb}} in più per ogni KB aggiuntivo.
+
 La finestra di firma di un’applicazione mostra il massimo («mai più di…»). Nelle operazioni del sito stesso si vede solo la commissione approssimativa.
 
 
@@ -124,7 +130,7 @@ Di ogni commissione viene distrutta la parte fissata da un’impostazione (in qu
 
 ### Ospitare un’applicazione
 
-Pubblicare un’applicazione significa salvare il suo file compresso (uno zip) nel registro di tutti i nodi. Si paga in base alla dimensione: in questo momento, {{tokens:storagePerKb}} per ogni KB, con un massimo di {{param:maxZipKb}} KB per applicazione. Una nuova versione si paga di nuovo per intero. Creare un archivio dati aggiuntivo costa, in questo momento, {{tokens:storeCreate}}.
+Pubblicare un’applicazione significa salvare il suo file compresso (uno zip) nel registro di tutti i nodi. Si paga in base alla dimensione: in questo momento, {{tokens:storagePerKb}} per ogni KB, con un massimo di {{param:maxZipKb}} KB per applicazione. Una nuova versione si paga di nuovo per intero. È lo stesso prezzo per KB che paga la dimensione di qualsiasi operazione. Creare un archivio dati aggiuntivo costa, in questo momento, {{tokens:storeCreate}}.
 
 ### Nomi e domini
 
@@ -151,7 +157,7 @@ Un’operazione può fallire per tre motivi: perché le regole la rifiutano (non
 In tutti e tre i casi succede la stessa cosa:
 
 - **Viene annullata per intero.** Niente di ciò che aveva scritto viene salvato. I pagamenti che aveva fatto non avvengono. Se portava un pagamento allegato, non viene effettuato. Non resta mai uno stato a metà.
-- **La commissione viene addebitata comunque**: la base più il calcolo che è arrivata a usare. I validatori hanno fatto il lavoro di eseguirla.
+- **La commissione viene addebitata comunque**: la base, il calcolo che è arrivata a usare e l’intera dimensione. I validatori hanno fatto il lavoro di eseguirla e l’operazione è rimasta annotata nel registro.
 - **Se portava uno zip** (pubblicare un’applicazione), l’ospitalità di quello zip viene addebitata comunque, perché lo zip ha già viaggiato ed è rimasto annotato nel blocco.
 - Resta annotata nel registro come fallita, con il motivo.
 
@@ -224,7 +230,7 @@ Di fronte a un difetto che viene sfruttato o a un attacco in corso, la metà o p
 
 ## Versioni di protocollo
 
-Le regole del **nucleo** (come si calcola il calcolo usato, che cosa rende valido un blocco) non possono cambiare di colpo: tutti i nodi devono applicare le stesse a ogni blocco, e un blocco vecchio deve continuare a dare lo stesso risultato quando viene rieseguito. Per questo sono numerate. La versione in vigore oggi, e fino a quale arriva a capire il programma del nodo da cui entri, si vedono nel sito, in **Rete → Governance**. Il programma attuale capisce fino alla versione 4, che ha aggiunto la richiesta gratuita di token ed esige che ogni firma arrivi in un’unica forma esatta.
+Le regole del **nucleo** (come si calcola il calcolo usato, che cosa rende valido un blocco) non possono cambiare di colpo: tutti i nodi devono applicare le stesse a ogni blocco, e un blocco vecchio deve continuare a dare lo stesso risultato quando viene rieseguito. Per questo sono numerate. La versione in vigore oggi, e fino a quale arriva a capire il programma del nodo da cui entri, si vedono nel sito, in **Rete → Governance**. Il programma attuale capisce fino alla versione 5. La 4 ha aggiunto la richiesta gratuita di token ed esige che ogni firma arrivi in un’unica forma esatta; la 5 addebita a ogni operazione lo spazio che occupa nel registro e ciò che lascia nella sua ricevuta, e misura in byte la sua dimensione massima.
 
 Cambiare versione funziona così:
 

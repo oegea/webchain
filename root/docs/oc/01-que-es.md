@@ -78,7 +78,7 @@ Cada causa que quauqu’un demane que s’anòte en libre. Enviar tokens a ua au
 
 ### Comission
 
-Es tokens que consumís cada operacion. Non ei un pagament en sòs: ei era despena der abonament. La fixen uns ajustaments der hilat, e ei eth limit que ne parlàuem: qui volgue aumplir eth libre de lordères a de despéner tokens entà hèr-ac, e se li acaben. De cada comission se destruís era part que fixe un aute ajustament (ara madeish, eth {{param:burnPct}} %) e era rèsta va entath nòde qu’escriuec eth blòc. Eth perqué ei en [Com s’obtien](03-como-se-obtienen.md).
+Es tokens que consumís cada operacion. Non ei un pagament en sòs: ei era despena der abonament. La fixen uns ajustaments der hilat, e ei eth limit que ne parlàuem: qui volgue aumplir eth libre de lordères a de despéner tokens entà hèr-ac, e se li acaben. A tres parts: ua basa fixa, eth calcul que despen era operacion e çò qu’ocupe en libre; per aquerò ua operacion grana consumís mès qu’ua de petita. De cada comission se destruís era part que fixe un aute ajustament (ara madeish, eth {{param:burnPct}} %) e era rèsta va entath nòde qu’escriuec eth blòc. Eth perqué ei en [Com s’obtien](03-como-se-obtienen.md).
 
 ### Wallet e adreça
 

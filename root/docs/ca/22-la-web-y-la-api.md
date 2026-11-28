@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000`: unitats per token. |
 | `wc.balance(account?)` | El saldo, en unitats, d’una wallet o d’una aplicació. Sense argument, el de la teva aplicació. |
 | `wc.info()` | `{ service, store, name }`: l’identificador de la teva aplicació, el del seu magatzem i el nom amb què s’ha obert. |
-| `wc.status()` | L’estat de la xarxa: altura, token, ajustos vigents (`params`), comissió màxima (`maxFee`). |
+| `wc.status()` | L’estat de la xarxa: altura, token, ajustos vigents (`params`), comissió màxima d’una operació d’aplicació sense comptar-ne la mida (`maxFee`) i les comissions màximes i el preu per KB que aplica el node (`fees`). |
 
 Per llegir un altre magatzem, passa’l com a segon argument. El de la mateixa xarxa es diu `'root'`: `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 El que passa per dins:
 
 1. `wc.request` obre una **finestra de la wallet**. Aquesta finestra és del node, no de la teva aplicació: la teva pàgina no pot veure ni tocar el que hi ha a dins.
-2. La finestra mostra **a quina aplicació va** l’operació (amb el seu identificador, que no es pot falsejar; no pot saber quina pàgina l’ha oberta), quina operació és, amb quines dades, el pagament adjunt si n’hi ha, i la comissió aproximada i màxima.
+2. La finestra mostra **a quina aplicació va** l’operació (amb el seu identificador, que no es pot falsejar; no pot saber quina pàgina l’ha oberta), quina operació és, amb quines dades, el pagament adjunt si n’hi ha, i la comissió aproximada i màxima d’aquesta operació, amb la mida inclosa.
 3. La persona tria amb quina wallet signa i escriu la seva contrasenya; en aquesta finestra es demana sempre (amb una wallet de Ledger, confirma a l’aparell). La teva pàgina no veu mai la clau.
 4. L’operació s’envia. Quan el bloc és definitiu, la finestra es tanca i `wc.request` retorna el rebut.
 
@@ -219,7 +219,7 @@ Tot el que mostra la web surt d’aquí, en JSON i sense autenticació. La base 
 
 | Ruta | Retorna |
 | --- | --- |
-| `status` | L’estat de la xarxa: identificador (`chain`), token, altura, validadors, versió de protocol, subministrament, **ajustos vigents (`params`)**, comissió màxima (`maxFee`), l’última aturada (`halt`; està en curs si `halt.until` és posterior a l’hora actual), programari del node. |
+| `status` | L’estat de la xarxa: identificador (`chain`), token, altura, validadors, versió de protocol, subministrament, **ajustos vigents (`params`)**, comissió màxima d’una operació d’aplicació sense comptar-ne la mida (`maxFee`), comissions (`fees`: `perKb`, el que paga cada KB d’operació, 0 abans de la versió 5 del protocol; `app` i `root`, la comissió màxima sense mida d’una operació d’aplicació i d’una de la xarxa; `methods`, la de cada operació de la xarxa que té topall propi), l’última aturada (`halt`; està en curs si `halt.until` és posterior a l’hora actual), programari del node. |
 | `supply` | Quant n’existeix, quant és en stake, quant se’n va crear i quant se’n va destruir. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` és el número que ha de portar l’operació següent d’aquesta wallet. No valida l’adreça: amb qualsevol text respon 200 amb zeros. |
 | `stake?address=<dirección>` | L’stake per node, qui el va aportar i, per a aquesta adreça, el rendiment pendent de cobrar. |
@@ -298,8 +298,8 @@ Aquests els retorna el node sense que l’operació arribi a entrar en un bloc (
 | `blob_too_big`, `blob_mismatch` | El zip supera la mida màxima, o no coincideix amb l’empremta i la mida signades. |
 | `bad_signature` | La signatura no correspon. |
 | `bad_nonce` | Ha arribat fora d’ordre. Torna a llegir `next` i reintenta-ho. |
-| `cannot_pay_fee` | No hi ha saldo lliure per al cas pitjor de la comissió. `detail.need` dona el cas pitjor més el pagament adjunt (sense comptar altres operacions teves en espera ni l’allotjament d’un zip). |
-| `tx_too_big` | Les dades superen el màxim. |
+| `cannot_pay_fee` | No hi ha saldo lliure per al que l’operació pot arribar a consumir. `detail.need` és tot el que cal tenir: el cas pitjor de la comissió, la mida de l’operació, l’allotjament del zip si el porta, el pagament adjunt i el que necessiten les teves altres operacions en espera en aquest node. |
+| `tx_too_big` | L’operació, amb les seves dades i la seva signatura, supera el màxim: 32.768 bytes sense comptar el zip (abans de la versió 5 del protocol, 32.768 caràcters). |
 | `too_many_pending` | Aquesta wallet té massa operacions en espera (HTTP 429). |
 | `too_slow` | Una operació anterior d’aquesta aplicació va trigar massa en aquest node; les següents esperen uns minuts (HTTP 429). (L’operació lenta no rep aquest error: es queda en `pending`.) |
 | `queue_full` | La cua del node és plena (HTTP 503). |
@@ -311,7 +311,7 @@ I aquests arriben al rebut, amb `ok: false` (l’operació ha entrat en un bloc 
 | Codi | Què vol dir |
 | --- | --- |
 | el text o codi del teu `fail(...)` | La teva lògica l’ha rebutjada. |
-| `out_of_gas` | Ha esgotat el còmput. Reparteix la feina en operacions més petites. |
+| `out_of_gas` | Ha esgotat el còmput: pel que ha fet, pel que ha desat o, des de la versió 5 del protocol, pel que intentava retornar (el resultat, o el detall d’un error, també consumeixen). Reparteix la feina en operacions més petites i retorna menys. |
 | `out_of_memory`, o el text `out of memory` | Ha fet servir massa memòria (l’intèrpret ha crescut per sobre de 64 MB, o una sola reserva ha passat d’1 MB). |
 | `unsupported keyword: export` (o un altre error de sintaxi) | Hi ha a la lògica un `export` que no és `export function` al principi de línia, o un `import`. Fallen totes les operacions. |
 | `no_method` | La teva lògica no té aquesta operació (o no està exportada com a `export function`). |

@@ -174,7 +174,7 @@ Ei era prumèra pregunta de qui ven de hèr webs correntes, e era responsa condi
 
 Dessenha en tot pensar qu’era majoritat des tòns visitants sonque liegerà.
 
-**Guaire consumís en hilat en marcha, damb es ajustaments d’aué:** publicar còste {{tokens:storagePerKb}} per cada KB deth zip (eth compdador de dessús ocupe mens d’1 KB); un nòm de 5 a 7 caractèrs, {{tokens:nameMid}} per dia; e cada clic deth boton, der orde de {{fee:300}}, en tot auer liures {{maxfee:app}}. Entà publicar cau auer liures ath delà {{maxfee:transfer}}.
+**Guaire consumís en hilat en marcha, damb es ajustaments d’aué:** publicar còste {{tokens:storagePerKb}} per cada KB deth zip (eth compdador de dessús ocupe mens d’1 KB); un nòm de 5 a 7 caractèrs, {{tokens:nameMid}} per dia; e cada clic deth boton, der orde de {{fee:300}}, en tot auer liures {{maxfee:app}}. Entà publicar cau auer liures ath delà {{maxfee:transfer}}. Aguestes chifres son es d’ua operacion de mens d’1 KB; des dera version 5 deth protocòl, s’era tua aplicacion envie fòrça donades en ua operacion, cada KB addicionau consumís {{tokens:storagePerKb}} mès.
 
 **S’utilizes un empaquetador** (Vite e semblables), mèrca `/_/client.js` coma extèrn: lo servís eth nòde e non a d’entrar en tòn paquet.
 

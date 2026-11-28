@@ -12,7 +12,7 @@ Il token di questa rete oggi si chiama **{{token:name}}** ({{token:symbol}}). No
 
 **2. Il programma non ha un proprietario che dia permessi.** Un servizio comune lo risolve con permessi e quote: «a te lascio pubblicare tanto». Qui il limite è qualcosa che ogni persona può avere, spendere e passare a un’altra senza chiedere il permesso. Questo è il token. All’inizio quasi tutti li ha una persona, l’autore. Vengono dati gratis: chi vuole provare la rete li chiede con il pulsante **Chiedi token**.
 
-**3. Per questo usare la rete consuma token.** Ogni operazione annotata nel registro consuma la commissione fissata dalle impostazioni, e di essa viene distrutta la parte fissata da un’altra impostazione. Anche pubblicare un’applicazione, o affittare un nome perché sia facile da trovare, consuma token. Chi volesse inondare la rete resta senza.
+**3. Per questo usare la rete consuma token.** Ogni operazione annotata nel registro consuma la commissione fissata dalle impostazioni, tanto maggiore quanto più lavoro dà e quanto più spazio occupa, e di essa viene distrutta la parte fissata da un’altra impostazione. Anche pubblicare un’applicazione, o affittare un nome perché sia facile da trovare, consuma token. Chi volesse inondare la rete resta senza.
 
 **4. Chi sostiene la rete riceve token per farlo.** Chi sostiene con il proprio stake un nodo che firma riceve token nuovi, nella percentuale fissata da un’impostazione: con essi può continuare a usare la rete e ha di che darne ad altri. Chi gestisce un nodo riceve ciò che non viene distrutto delle commissioni dei blocchi che propone. Chi non mette in stake né gestisce un nodo non riceve niente di tutto questo.
 

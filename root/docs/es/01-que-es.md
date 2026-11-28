@@ -78,7 +78,7 @@ Cada cosa que alguien pide que se anote en el libro. Enviar tokens a otra person
 
 ### Comisión
 
-Los tokens que consume cada operación. No es un pago en dinero: es el gasto del bono. La fijan unos ajustes de la red, y es el límite del que hablábamos: quien quiera llenar el libro de basura tiene que gastar tokens para hacerlo, y se le acaban. De cada comisión se destruye la parte que fija otro ajuste (ahora mismo, el {{param:burnPct}} %) y lo demás va al nodo que escribió el bloque. El porqué está en [Cómo se obtienen](03-como-se-obtienen.md).
+Los tokens que consume cada operación. No es un pago en dinero: es el gasto del bono. La fijan unos ajustes de la red, y es el límite del que hablábamos: quien quiera llenar el libro de basura tiene que gastar tokens para hacerlo, y se le acaban. Tiene tres partes: una base fija, el cómputo que gasta la operación y lo que ocupa en el libro; por eso una operación grande consume más que una pequeña. De cada comisión se destruye la parte que fija otro ajuste (ahora mismo, el {{param:burnPct}} %) y lo demás va al nodo que escribió el bloque. El porqué está en [Cómo se obtienen](03-como-se-obtienen.md).
 
 ### Wallet y dirección
 

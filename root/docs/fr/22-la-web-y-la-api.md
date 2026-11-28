@@ -32,7 +32,7 @@ import * as wc from '/_/client.js';
 | `wc.UNIT` | `1000000` : unités par jeton. |
 | `wc.balance(account?)` | Le solde, en unités, d’un portefeuille ou d’une application. Sans argument, celui de ton application. |
 | `wc.info()` | `{ service, store, name }` : l’identifiant de ton application, celui de son espace de données et le nom sous lequel elle a été ouverte. |
-| `wc.status()` | L’état du réseau : hauteur, jeton, réglages en vigueur (`params`), frais maximaux (`maxFee`). |
+| `wc.status()` | L’état du réseau : hauteur, jeton, réglages en vigueur (`params`), frais maximaux d’une opération d’application sans compter sa taille (`maxFee`) et les frais maximaux et le prix par Ko qu’applique le nœud (`fees`). |
 
 Pour lire un autre espace de données, passe-le en second argument. Celui du réseau lui-même s’appelle `'root'` : `wc.get('params', 'root')`.
 
@@ -80,7 +80,7 @@ button.onclick = async () => {                   // must start from a click: it 
 Ce qui se passe à l’intérieur :
 
 1. `wc.request` ouvre une **fenêtre du portefeuille**. Cette fenêtre appartient au nœud, pas à ton application : ta page ne peut ni voir ni toucher ce qu’elle contient.
-2. La fenêtre montre **à quelle application va** l’opération (avec son identifiant, qui ne peut pas être falsifié ; elle ne peut pas savoir quelle page l’a ouverte), de quelle opération il s’agit, avec quelles données, le paiement joint s’il y en a un, et les frais approximatifs et maximaux.
+2. La fenêtre montre **à quelle application va** l’opération (avec son identifiant, qui ne peut pas être falsifié ; elle ne peut pas savoir quelle page l’a ouverte), de quelle opération il s’agit, avec quelles données, le paiement joint s’il y en a un, et les frais approximatifs et maximaux de cette opération, taille comprise.
 3. La personne choisit avec quel portefeuille elle signe et saisit son mot de passe ; dans cette fenêtre, il est toujours demandé (avec un portefeuille Ledger, elle confirme sur l’appareil). Ta page ne voit jamais la clé.
 4. L’opération est envoyée. Quand le bloc est définitif, la fenêtre se ferme et `wc.request` renvoie le reçu.
 
@@ -219,7 +219,7 @@ Tout ce que montre le site vient d’ici, en JSON et sans authentification. La b
 
 | Route | Renvoie |
 | --- | --- |
-| `status` | L’état du réseau : identifiant (`chain`), jeton, hauteur, validateurs, version de protocole, masse en circulation, **réglages en vigueur (`params`)**, frais maximaux (`maxFee`), le dernier arrêt (`halt` ; il est en cours si `halt.until` est postérieur à l’heure actuelle), logiciel du nœud. |
+| `status` | L’état du réseau : identifiant (`chain`), jeton, hauteur, validateurs, version de protocole, masse en circulation, **réglages en vigueur (`params`)**, frais maximaux d’une opération d’application sans compter sa taille (`maxFee`), frais (`fees` : `perKb`, ce que paie chaque Ko d’opération, 0 avant la version 5 du protocole ; `app` et `root`, les frais maximaux hors taille d’une opération d’application et d’une opération du réseau ; `methods`, ceux de chaque opération du réseau qui a sa propre limite), le dernier arrêt (`halt` ; il est en cours si `halt.until` est postérieur à l’heure actuelle), logiciel du nœud. |
 | `supply` | Combien il en existe, combien sont en stake, combien ont été créés et combien ont été détruits. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` est le numéro que doit porter la prochaine opération de ce portefeuille. Elle ne valide pas l’adresse : avec n’importe quel texte, elle répond 200 avec des zéros. |
 | `stake?address=<dirección>` | Le stake par nœud, qui l’a apporté et, pour cette adresse, le rendement en attente de perception. |
@@ -298,8 +298,8 @@ Celles-ci sont renvoyées par le nœud sans que l’opération n’entre dans un
 | `blob_too_big`, `blob_mismatch` | Le zip dépasse la taille maximale, ou ne correspond pas à l’empreinte et à la taille signées. |
 | `bad_signature` | La signature ne correspond pas. |
 | `bad_nonce` | Elle est arrivée hors d’ordre. Relis `next` et réessaie. |
-| `cannot_pay_fee` | Il n’y a pas de solde libre pour le pire cas des frais. `detail.need` donne le pire cas plus le paiement joint (sans compter tes autres opérations en attente ni l’hébergement d’un zip). |
-| `tx_too_big` | Les données dépassent le maximum. |
+| `cannot_pay_fee` | Il n’y a pas de solde libre pour ce que l’opération peut en venir à consommer. `detail.need` est tout ce qu’il faut avoir : le pire cas des frais, la taille de l’opération, l’hébergement du zip si elle en apporte un, le paiement joint et ce dont ont besoin tes autres opérations en attente sur ce nœud. |
+| `tx_too_big` | L’opération, avec ses données et sa signature, dépasse le maximum : 32 768 octets sans compter le zip (avant la version 5 du protocole, 32 768 caractères). |
 | `too_many_pending` | Ce portefeuille a trop d’opérations en attente (HTTP 429). |
 | `too_slow` | Une opération précédente de cette application a pris trop de temps sur ce nœud ; les suivantes attendent quelques minutes (HTTP 429). (L’opération lente ne reçoit pas cette erreur : elle reste en `pending`.) |
 | `queue_full` | La file du nœud est pleine (HTTP 503). |
@@ -311,7 +311,7 @@ Et celles-ci arrivent dans le reçu, avec `ok: false` (l’opération est entré
 | Code | Ce qu’il signifie |
 | --- | --- |
 | le texte ou le code de ton `fail(...)` | Ta logique l’a rejetée. |
-| `out_of_gas` | Elle a épuisé le calcul. Répartis le travail en opérations plus petites. |
+| `out_of_gas` | Elle a épuisé le calcul : par ce qu’elle a fait, par ce qu’elle a conservé ou, depuis la version 5 du protocole, par ce qu’elle tentait de renvoyer (le résultat, ou le détail d’une erreur, consomment aussi). Répartis le travail en opérations plus petites et renvoie moins. |
 | `out_of_memory`, ou le texte `out of memory` | Elle a utilisé trop de mémoire (l’interpréteur a grossi au-delà de 64 Mo, ou une seule allocation a dépassé 1 Mo). |
 | `unsupported keyword: export` (ou une autre erreur de syntaxe) | Il y a dans la logique un `export` qui n’est pas `export function` en début de ligne, ou un `import`. Toutes les opérations échouent. |
 | `no_method` | Ta logique n’a pas cette opération (ou elle n’est pas exportée comme `export function`). |

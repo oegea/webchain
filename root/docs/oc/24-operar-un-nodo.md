@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - La signe era wallet deth nòde, e pague era comission: a besonh de sòlde liure.
 - Sonque la pòt publicar un nòde qu’age prepausat aumens un blòc.
-- Damb es règles actuaus, eth tèxte a d’auer aumens 40 caractèrs. Un de long se publique en diuèrses operacions, enquia 8, e cada ua pague era sua comission.
+- Damb es règles actuaus, eth tèxte a d’auer aumens 40 caractèrs. Un de long se publique en diuèrses operacions, enquia 8, e cada ua pague era sua comission, qu’includís çò qu’ocupe aguest tròç de tèxte.
 - Publicar un aute còp substituís era anteriora.
 
 Tanben se pòt publicar des dera web, ena pagina **Legau**, damb era wallet deth nòde.

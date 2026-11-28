@@ -64,27 +64,31 @@ Pourquoi deux tours et pas un seul ? Parce que le second est celui qui empêch
 
 ### Les frais
 
-Toute opération consomme des frais en deux parties (il y a deux exceptions, selon le programme actuel : le signalement valide d’une double signature et la demande de jetons qui aboutit, qui sont gratuits) :
+Toute opération consomme des frais en trois parties : une base fixe, le calcul qu’elle dépense et la place qu’elle occupe dans le registre. C’est pourquoi une grande opération coûte plus qu’une petite. Il y a deux exceptions, qui selon le programme actuel sont gratuites : la demande de jetons qui aboutit et le signalement valide d’une double signature (depuis la version 5 du protocole, seulement s’il ne contient rien de trop et que la pénalité n’est pas à zéro).
 
 ```
-frais = frais de base + calcul utilisé × prix du calcul
+frais  = frais de base + calcul utilisé × prix du calcul + taille
+taille = Ko qu’occupe l’opération dans le registre (arrondis au Ko supérieur) × prix par Ko
 ```
 
 - **Les frais de base** se paient toujours. En ce moment, ils sont de {{tokens:baseFee}}.
 - **Le calcul** mesure le travail que l’opération donne aux validateurs, en unités. Il se compte de la même façon sur tous les nœuds. En ce moment, chaque unité coûte {{tokens:gasPrice}}.
+- **La taille** est la place que l’opération occupe dans le registre : son texte complet, avec ses données et sa signature, mesuré en octets (le zip d’une application est à part : c’est expliqué plus bas). Elle se paie au Ko, en arrondissant au Ko supérieur, au même prix que ce zip : en ce moment, {{tokens:storagePerKb}} par Ko. Une opération courante occupe moins de 1 Ko et paie 1 Ko. Cela fait partie du mécanisme depuis la version 5 du protocole ; avant, la taille ne se payait pas.
 
 La façon de compter le calcul fait partie du mécanisme (c’est le programme qui la fixe) :
 
 | Quoi | Unités |
 | --- | --- |
-| Chaque lecture ou suppression dans l’espace de données | 5 |
+| Chaque lecture dans l’espace de données | 5 |
 | Chaque écriture dans l’espace de données | 5, plus une par caractère de la clé complète (précédée de l’identifiant de l’espace de données) et de la valeur telle qu’elle est conservée |
+| Chaque suppression dans l’espace de données | 5, plus une par caractère de la clé complète (depuis la version 5 du protocole ; avant, 5) |
 | Chaque notification publique émise par l’opération | 5, plus une par caractère |
 | Chaque paiement effectué par la logique d’une application | 200 |
 | Le travail d’exécuter la logique | 250 par tranche de traitement (quelques milliers d’instructions) |
 | Chercher dans un texte, dans la logique d’une application | En plus, selon la taille du texte et de ce qui est cherché |
+| Ce que l’opération renvoie, ou l’erreur et son détail si elle échoue | Une par octet de ce qui reste dans le reçu (depuis la version 5 du protocole ; avant, rien) |
 
-C’est pourquoi **la taille compte** : conserver beaucoup coûte beaucoup.
+C’est pourquoi **la taille compte** : conserver beaucoup coûte beaucoup. Renvoyer beaucoup aussi : ce qu’une opération répond reste dans le registre tout comme ce qu’elle conserve. Et ce qui voyage avec l’opération se paie au Ko, que la logique l’utilise ou non.
 
 Chaque opération a une **limite de calcul** : le maximum qu’elle peut utiliser. Pour les opérations des applications, c’est un réglage (en ce moment, {{param:gasLimit}} unités). Les opérations du réseau lui-même ont une limite minimale fixée par le programme :
 
@@ -100,10 +104,10 @@ Si le réglage général était supérieur à la limite de la ligne, c’est le 
 **Quel solde libre il faut.** Pour pouvoir signer une opération, tu dois avoir de libre le maximum qu’elle pourrait consommer (le « pire cas » de ses frais) :
 
 ```
-pire cas = frais de base + limite de calcul de cette opération × prix du calcul
+pire cas = frais de base + limite de calcul de cette opération × prix du calcul + taille
 ```
 
-Cette quantité est mise de côté, l’opération est exécutée et ce qui n’a pas été utilisé t’est rendu. Seul est consommé ce qui a été utilisé, qui est d’ordinaire bien moindre. Mais sans le pire cas de libre, l’opération n’entre même pas.
+Cette quantité est mise de côté et l’opération est exécutée. Du calcul, ce qui n’a pas été utilisé t’est rendu, et c’est d’ordinaire presque tout. La taille n’est pas rendue : elle est fixe et connue avant l’exécution. Sans le pire cas de libre, l’opération n’entre même pas. Si l’opération apporte le zip d’une application, il faut en plus avoir de libre ce que coûte ce zip.
 
 **Avec les réglages d’aujourd’hui :**
 
@@ -115,6 +119,8 @@ Cette quantité est mise de côté, l’opération est exécutée et ce qui n’
 | Envoyer des jetons (non mesuré ; du même ordre) | — | — | {{maxfee:transfer}} |
 | Proposer ou voter | — | — | {{maxfee:vote}} |
 
+Les chiffres du tableau sont ceux d’une opération de moins de 1 Ko, ce qui est le cas normal. Depuis la version 5 du protocole, une opération avec beaucoup de données consomme, et nécessite d’avoir de libre, {{tokens:storagePerKb}} de plus par Ko supplémentaire.
+
 La fenêtre de signature d’une application montre le maximum (« jamais plus de… »). Dans les opérations du site lui-même, on ne voit que les frais approximatifs.
 
 
@@ -124,7 +130,7 @@ De chaque montant de frais, la part fixée par un réglage est détruite (en ce 
 
 ### Héberger une application
 
-Publier une application, c’est conserver son fichier compressé (un zip) dans le registre de tous les nœuds. On paie à la taille : en ce moment, {{tokens:storagePerKb}} par Ko, avec un maximum de {{param:maxZipKb}} Ko par application. Une nouvelle version se paie de nouveau en entier. Créer un espace de données supplémentaire coûte, en ce moment, {{tokens:storeCreate}}.
+Publier une application, c’est conserver son fichier compressé (un zip) dans le registre de tous les nœuds. On paie à la taille : en ce moment, {{tokens:storagePerKb}} par Ko, avec un maximum de {{param:maxZipKb}} Ko par application. Une nouvelle version se paie de nouveau en entier. C’est le même prix par Ko que paie la taille de n’importe quelle opération. Créer un espace de données supplémentaire coûte, en ce moment, {{tokens:storeCreate}}.
 
 ### Noms et domaines
 
@@ -151,7 +157,7 @@ Une opération peut échouer pour trois raisons : parce que les règles la reje
 Dans les trois cas, il se passe la même chose :
 
 - **Elle est annulée en entier.** Rien de ce qu’elle aurait écrit n’est conservé. Les paiements qu’elle aurait faits n’ont pas lieu. Si elle portait un paiement joint, il n’est pas effectué. Il ne reste jamais d’état à moitié fait.
-- **Les frais sont prélevés quand même** : la base plus le calcul qu’elle a effectivement utilisé. Les validateurs ont fait le travail de l’exécuter.
+- **Les frais sont prélevés quand même** : la base, le calcul qu’elle a effectivement utilisé et la taille entière. Les validateurs ont fait le travail de l’exécuter et l’opération a été inscrite dans le registre.
 - **Si elle apportait un zip** (publier une application), l’hébergement de ce zip est prélevé quand même, parce que le zip a déjà voyagé et a été inscrit dans le bloc.
 - Elle reste inscrite dans le registre comme échouée, avec le motif.
 
@@ -224,7 +230,7 @@ Face à une faille en cours d’exploitation ou à une attaque en cours, la moit
 
 ## Versions de protocole
 
-Les règles du **noyau** (comment le calcul est compté, ce qui rend un bloc valide) ne peuvent pas changer d’un coup : tous les nœuds doivent appliquer les mêmes à chaque bloc, et un bloc ancien doit continuer à donner le même résultat quand on l’exécute de nouveau. C’est pourquoi elles sont numérotées. La version en vigueur aujourd’hui, et celle jusqu’à laquelle comprend le programme du nœud par lequel tu entres, se voient sur le site, dans **Réseau → Gouvernance**. Le programme actuel comprend jusqu’à la version 4, qui a ajouté la demande gratuite de jetons et exige que toute signature se présente sous une seule forme exacte.
+Les règles du **noyau** (comment le calcul est compté, ce qui rend un bloc valide) ne peuvent pas changer d’un coup : tous les nœuds doivent appliquer les mêmes à chaque bloc, et un bloc ancien doit continuer à donner le même résultat quand on l’exécute de nouveau. C’est pourquoi elles sont numérotées. La version en vigueur aujourd’hui, et celle jusqu’à laquelle comprend le programme du nœud par lequel tu entres, se voient sur le site, dans **Réseau → Gouvernance**. Le programme actuel comprend jusqu’à la version 5. La 4 a ajouté la demande gratuite de jetons et exige que toute signature se présente sous une seule forme exacte ; la 5 fait payer à chaque opération la place qu’elle occupe dans le registre et ce qu’elle laisse dans son reçu, et mesure en octets sa taille maximale.
 
 Changer de version fonctionne ainsi :
 

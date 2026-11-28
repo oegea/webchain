@@ -78,7 +78,7 @@ Alles, was jemand ins Kontobuch eintragen lassen will. Token an eine andere Pers
 
 ### Gebühr
 
-Die Token, die jeder Vorgang verbraucht. Sie ist keine Zahlung in Geld: Sie ist der Verbrauch der Mehrfahrtenkarte. Festgelegt wird sie durch Einstellungen des Netzes, und sie ist die Grenze, von der die Rede war: Wer das Kontobuch mit Müll füllen will, muss dafür Token ausgeben, und sie gehen ihm aus. Von jeder Gebühr wird der Teil vernichtet, den eine andere Einstellung festlegt (im Moment {{param:burnPct}} %), und der Rest geht an den Knoten, der den Block geschrieben hat. Das Warum steht in [Wie man sie bekommt](03-como-se-obtienen.md).
+Die Token, die jeder Vorgang verbraucht. Sie ist keine Zahlung in Geld: Sie ist der Verbrauch der Mehrfahrtenkarte. Festgelegt wird sie durch Einstellungen des Netzes, und sie ist die Grenze, von der die Rede war: Wer das Kontobuch mit Müll füllen will, muss dafür Token ausgeben, und sie gehen ihm aus. Sie hat drei Teile: einen festen Grundbetrag, den Rechenaufwand, den der Vorgang verbraucht, und den Platz, den er im Kontobuch belegt; deshalb verbraucht ein großer Vorgang mehr als ein kleiner. Von jeder Gebühr wird der Teil vernichtet, den eine andere Einstellung festlegt (im Moment {{param:burnPct}} %), und der Rest geht an den Knoten, der den Block geschrieben hat. Das Warum steht in [Wie man sie bekommt](03-como-se-obtienen.md).
 
 ### Wallet und Adresse
 

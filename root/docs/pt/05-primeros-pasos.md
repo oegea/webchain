@@ -74,7 +74,7 @@ Para enviares com uma restrição, marca **Aplicar restrições** nesse mesmo fo
 
 ### Quanto saldo livre é preciso
 
-Cada operação consome a comissão fixada pelas definições. Mas, para a poderes assinar, tens de ter livre o máximo que essa operação poderia chegar a consumir, mesmo que depois consuma muito menos e a diferença te seja devolvida. Com as definições de hoje:
+Cada operação consome uma comissão, que as definições fixam e que tem três partes: uma base fixa, a computação que gasta e o que ocupa no livro. Por isso uma operação grande custa mais do que uma pequena; as desta tabela são pequenas. Mas, para a poderes assinar, tens de ter livre o máximo que essa operação poderia chegar a consumir, mesmo que depois consuma muito menos e a diferença te seja devolvida. Com as definições de hoje:
 
 | Para | Tens de ter livres | O que costuma consumir |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Cada operação consome a comissão fixada pelas definições. Mas, para a poder
 | Propor ou votar | {{maxfee:vote}} | um pouco mais |
 | Assinar uma operação de uma aplicação | {{maxfee:app}} | na ordem de {{fee:300}} |
 
-Sem essa margem a operação não entra. Por isso convém nunca deixar a carteira a zero nem colocar tudo como stake. A janela de assinatura de uma aplicação mostra-te esse máximo («nunca mais de…»); nas operações do próprio site só verás a comissão aproximada. Como se calcula está em [Como funciona](11-como-funciona.md).
+Sem essa margem a operação não entra. Por isso convém nunca deixar a carteira a zero nem colocar tudo como stake. Ao enviar ou ao colocar stake, o site já conta com essa margem: não te deixa passar do teu saldo menos o que é preciso ter livre para essa operação, e o que não chega a ser consumido fica na tua carteira. A janela de assinatura de uma aplicação mostra-te esse máximo («nunca mais de…»); nas operações do próprio site só verás a comissão aproximada. Como se calcula está em [Como funciona](11-como-funciona.md).
 
 ## 5. Colocar stake
 

@@ -27,7 +27,7 @@ Mantener un nodo y gobernar la red son cosas distintas. El voto lo tiene quien *
 
 **Stake.** El nodo valida cuando reúne el mínimo: ahora mismo, {{tokens:minStake}}. Puede aportarlo quien lo mantiene, otras personas o una mezcla. En esta red, ese stake lo aporta o lo cede el autor.
 
-**Saldo libre en la wallet del nodo.** El nodo firma por su cuenta la comprobación de dominios, que consume comisión (denunciar una doble firma es gratis). Con los ajustes de hoy basta muy poco: cada comprobación necesita libres {{maxfee:transfer}}. Ese saldo se lo envía a la dirección del nodo quien lo mantiene, o cualquiera; vale para ello lo que entrega la red con **Pedir tokens**.
+**Saldo libre en la wallet del nodo.** El nodo firma por su cuenta la comprobación de dominios, que consume comisión (denunciar una doble firma es gratis mientras haya penalización). Con los ajustes de hoy basta muy poco: cada comprobación necesita libres {{maxfee:transfer}}. Ese saldo se lo envía a la dirección del nodo quien lo mantiene, o cualquiera; vale para ello lo que entrega la red con **Pedir tokens**.
 
 **Tiempo y ganas de mantenerlo.** Es un programa experimental: habrá que actualizar, mirar lo que el nodo va anotando y reaccionar si algo falla.
 

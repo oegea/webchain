@@ -177,7 +177,7 @@ Les erreurs d’envoi (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…), la personne 
 
 **`async_logic`.** La fonction a renvoyé une promesse. La logique est synchrone.
 
-**`out_of_gas`.** L’opération conserve trop d’un coup, ou parcourt ou réécrit une longue liste. Le plus courant est une liste qui grossit dans une seule clé : chaque opération la réécrit en entier et cela coûte chaque fois plus. Utilise une clé par élément.
+**`out_of_gas`.** L’opération conserve trop d’un coup, ou parcourt ou réécrit une longue liste. Le plus courant est une liste qui grossit dans une seule clé : chaque opération la réécrit en entier et cela coûte chaque fois plus. Utilise une clé par élément. Cela arrive aussi si l’opération renvoie beaucoup : depuis la version 5 du protocole, le résultat consomme une unité de calcul par octet.
 
 **La liste sort dans le désordre.** Les nombres des clés ne sont pas complétés par des zéros.
 
@@ -191,7 +191,7 @@ Les erreurs d’envoi (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…), la personne 
 
 **La personne appuie sur « Ne pas signer » ou ferme la fenêtre.** `wc.request` rejette avec `not_signed` ou avec `cancelled`. Cela signifie presque toujours qu’il ne s’est rien passé sur le réseau, et le mieux est en général de n’afficher aucune erreur. Il y a une exception : si la personne a signé et que le nœud n’a pas confirmé en 20 secondes, la fenêtre montre l’erreur et reste ouverte ; à sa fermeture, ta page reçoit `cancelled`, mais l’opération a déjà été envoyée et peut être confirmée plus tard. Après un `cancelled`, relis les données avant de considérer que rien n’a été fait.
 
-**`cannot_pay_fee` avec un solde « suffisant ».** Il faut du solde pour le pire cas des frais, plus le paiement joint, même si l’on prélève moins ensuite.
+**`cannot_pay_fee` avec un solde « suffisant ».** Il faut du solde pour le pire cas des frais (avec la taille de l’opération), plus le paiement joint, même si l’on prélève moins ensuite. `detail.need` dit combien.
 
 **`bad_nonce`.** Deux opérations du même portefeuille se sont croisées. Réessaie.
 

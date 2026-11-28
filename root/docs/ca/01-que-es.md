@@ -78,7 +78,7 @@ Cada cosa que algú demana que s’anoti al llibre. Enviar tokens a una altra pe
 
 ### Comissió
 
-Els tokens que consumeix cada operació. No és un pagament en diners: és la despesa de l’abonament. La fixen uns ajustos de la xarxa, i és el límit de què parlàvem: qui vulgui omplir el llibre de brossa ha de gastar tokens per fer-ho, i se li acaben. De cada comissió se’n destrueix la part que fixa un altre ajust (ara mateix, el {{param:burnPct}} %) i la resta va al node que ha escrit el bloc. El perquè és a [Com s’obtenen](03-como-se-obtienen.md).
+Els tokens que consumeix cada operació. No és un pagament en diners: és la despesa de l’abonament. La fixen uns ajustos de la xarxa, i és el límit de què parlàvem: qui vulgui omplir el llibre de brossa ha de gastar tokens per fer-ho, i se li acaben. Té tres parts: una base fixa, el còmput que gasta l’operació i el que ocupa al llibre; per això una operació gran consumeix més que una de petita. De cada comissió se’n destrueix la part que fixa un altre ajust (ara mateix, el {{param:burnPct}} %) i la resta va al node que ha escrit el bloc. El perquè és a [Com s’obtenen](03-como-se-obtienen.md).
 
 ### Wallet i adreça
 

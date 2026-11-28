@@ -12,7 +12,7 @@ Eth token d’aguest hilat se cride aué **{{token:name}}** ({{token:symbol}}). 
 
 **2. Eth programa non a un patron que dongue permisi.** Un servici corrent ac resòlv damb permisi e quòtes: «a tu te dèishi publicar tant». Aciu eth limit ei quauquarren que cada persona pòt auer, despéner e passar a ua auta sense demanar permís. Aquerò ei eth token. En començar, lèu toti les a ua persona, er autor. Se dan a gratis: qui vò provar er hilat les demane damb eth boton **Demanar tokens**.
 
-**3. Per aquerò utilizar er hilat consumís tokens.** Cada operacion que s’anòte en libre consumís era comission que fixen es ajustaments, e d’era se destruís era part que fixe un aute ajustament. Publicar ua aplicacion, o logar un nòm entà que sigue aisit de trobar, tanben consumís tokens. Qui volgue inondar er hilat se demore sense.
+**3. Per aquerò utilizar er hilat consumís tokens.** Cada operacion que s’anòte en libre consumís era comission que fixen es ajustaments, mès grana com mès trabalh da e mès ocupe, e d’era se destruís era part que fixe un aute ajustament. Publicar ua aplicacion, o logar un nòm entà que sigue aisit de trobar, tanben consumís tokens. Qui volgue inondar er hilat se demore sense.
 
 **4. Qui sosten er hilat recep tokens per hèr-ac.** Qui da supòrt damb stake a un nòde que signe recep tokens naui, en percentatge que fixe un ajustament: damb eri pòt seguir utilizant er hilat e a d’a on dar a d’auti. Qui mantie un nòde recep çò que non se destruís des comissions des blòcs que prepause. Qui non met stake ne mantie un nòde non recep arren d’açò.
 

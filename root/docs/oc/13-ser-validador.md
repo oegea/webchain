@@ -27,7 +27,7 @@ Mantier un nòde e governar er hilat son causes diferentes. Eth vòt l’a qui *
 
 **Stake.** Eth nòde valide quan amasse eth minim: ara madeish, {{tokens:minStake}}. Lo pòt méter qui lo mantie, d’autes persones o ua barreja. En aguest hilat, aguest stake lo met o lo cedís er autor.
 
-**Sòlde liure ena wallet deth nòde.** Eth nòde signe peth sòn compde era comprovacion de domenis, que consumís comission (denonciar ua dobla signatura ei gratuït). Damb es ajustaments d’aué n’i a pro damb fòrça pòc: cada comprovacion a besonh de liures {{maxfee:transfer}}. Aguest sòlde l’envie ara adreça deth nòde qui lo mantie, o quinsevolh; i servís çò que liure er hilat damb **Demanar tokens**.
+**Sòlde liure ena wallet deth nòde.** Eth nòde signe peth sòn compde era comprovacion de domenis, que consumís comission (denonciar ua dobla signatura ei gratuït mentre i age penalizacion). Damb es ajustaments d’aué n’i a pro damb fòrça pòc: cada comprovacion a besonh de liures {{maxfee:transfer}}. Aguest sòlde l’envie ara adreça deth nòde qui lo mantie, o quinsevolh; i servís çò que liure er hilat damb **Demanar tokens**.
 
 **Temps e talents de mantier-lo.** Ei un programa experimentau: calerà actualizar, guardar çò qu’eth nòde va anotant e reaccionar se quauquarren falhe.
 

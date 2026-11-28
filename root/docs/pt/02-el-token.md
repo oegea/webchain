@@ -12,7 +12,7 @@ O token desta rede chama-se hoje **{{token:name}}** ({{token:symbol}}). Não é 
 
 **2. O programa não tem um dono que dê permissões.** Um serviço corrente resolve isso com permissões e quotas: «a ti deixo-te publicar tanto». Aqui o limite é algo que cada pessoa pode ter, gastar e passar a outra sem pedir autorização. Isso é o token. No início, quase todos estão com uma pessoa, o autor. Dão-se gratuitamente: quem quer experimentar a rede pede-os com o botão **Pedir tokens**.
 
-**3. Por isso usar a rede consome tokens.** Cada operação que se anota no livro consome a comissão que as definições fixam, e dela é destruída a parte que outra definição fixa. Publicar uma aplicação, ou alugar um nome para que seja fácil de encontrar, também consome tokens. Quem quiser inundar a rede fica sem eles.
+**3. Por isso usar a rede consome tokens.** Cada operação que se anota no livro consome a comissão que as definições fixam, maior quanto mais trabalho dá e mais ocupa, e dela é destruída a parte que outra definição fixa. Publicar uma aplicação, ou alugar um nome para que seja fácil de encontrar, também consome tokens. Quem quiser inundar a rede fica sem eles.
 
 **4. Quem sustenta a rede recebe tokens por o fazer.** Quem apoia com stake um nó que assina recebe tokens novos, na percentagem que uma definição fixa: com eles pode continuar a usar a rede e tem de onde dar a outros. Quem mantém um nó recebe o que não é destruído das comissões dos blocos que propõe. Quem não coloca stake nem mantém um nó não recebe nada disto.
 

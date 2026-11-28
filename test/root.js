@@ -2606,6 +2606,7 @@ export function text(a) { throw new Error('中'.repeat(a.n)); }
 export function del(a) { for (let i = 0; i < a.n; i++) db.del('中'.repeat(250) + i); return 1; }
 export function wr(a) { for (let i = 0; i < a.n; i++) db.set('中'.repeat(250) + i, 1); return 1; }
 export function ev(a) { for (let i = 0; i < a.n; i++) emit('e', { t: '中'.repeat(1000) }); return 1; }
+export function ctl(a) { throw new Error('\\u0001'.repeat(a.n)); }
 export function small() { return { ok: true, n: 7 }; }`;
     const zip = Buffer.from(zipSync({ 'logic.js': strToU8(LOGIC_OUT) }));
     const net6 = (protocol) => {
@@ -2644,6 +2645,10 @@ export function small() { return { ok: true, n: 7 }; }`;
     assert.deepEqual([fitText.r.ok, fitText.r.error.length, fitText.r.gas], [false, 100, 250 + 300], 'y un mensaje de error libre, también');
     const longText = run('text', { n: 4000 });
     assert.deepEqual([longText.r.ok, longText.r.error.length, longText.r.gas], [false, 300, 250 + 900], 'un mensaje libre sale recortado a 300 caracteres, y paga los bytes de lo que sale');
+    // Ronda 21: el texto del error se mide como queda escrito. Un carácter de control ocupa seis bytes en el recibo
+    // (\u0001); contado en crudo pagaba uno, y el mensaje salía seis veces más barato que cualquier otra salida.
+    const ctl = run('ctl', { n: 300 });
+    assert.deepEqual([ctl.r.ok, ctl.r.error.length, ctl.r.gas], [false, 300, 250 + 1800], 'un mensaje de error con caracteres de control paga los bytes que ocupa escrito');
     // Cuánto libro compra un token por cada puerta de salida, buscando el mejor caso para quien quiere llenar el libro.
     const best = {};
     const probe = (name, m, ns) => { for (const n of ns) { const x = run(m, { n }); if (x.r.ok || m !== 'big') best[name] = Math.max(best[name] ?? 0, x.perToken); } };

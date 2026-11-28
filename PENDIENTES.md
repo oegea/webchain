@@ -301,10 +301,9 @@ protocolo** y las de la red por actualización del root, con migración de datos
   publicar que la lógica carga en el motor (es una regla de validez de la operación `deploy`: por versión de
   protocolo). Mientras tanto lo advierte la documentación para desarrolladores. (Hallado al revisar la documentación.)
 - **Textos de la web que ya no dicen lo que hace el código** (hallados al escribir la documentación nueva; se
-  corrigen cuando la sustituya): el rendimiento «se abona con cada bloque» (hoy se acumula y se cobra); costes de
-  cómputo y de almacenamiento y límite de memoria de la guía de desarrolladores; elección del proponente «por
-  sorteo» (es un turno); textos de «apartar nodos» (mecanismo retirado, ADR 0042); «lo guardado no puede borrarse»
-  frente al borrado por el 80 %; «cualquier wallet con stake puede proponer» (hay un mínimo); el aviso de que la
+  corrigen cuando la sustituya): el rendimiento «se abona con cada bloque» (hoy se acumula y se cobra); elección
+  del proponente «por sorteo» (es un turno); textos de «apartar nodos» (mecanismo retirado, ADR 0042); «lo
+  guardado no puede borrarse» frente al borrado por el 80 %; «cualquier wallet con stake puede proponer» (hay un mínimo); el aviso de que la
   frase debe tener 24 palabras (se admiten de 12 a 24). También el ADR 0022 (recompensa al denunciante) y el 0034 y
   un comentario de la CLI (60 millones en stake al nacer) describen lo anterior.
 
@@ -370,13 +369,13 @@ gratuita se exige en su forma exacta y solo si hay penalización; el nodo public
 (también «enviar todo»). Medido con los valores de fábrica: una transferencia pasa de 0,000728 a 0,001748; con 30 KB
 de relleno, a 0,031748; un método inexistente con 30 KB, de 0,0001 a 0,031131. Un token compraba unos 310 MB de libro
 metiendo relleno, 143 devolviendo texto desde una app y 292 borrando claves; ahora 1,02 por la entrada, lo mismo que
-una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y borrados (punto siguiente).
+una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y borrados con letras de tres bytes (8,2 con caracteres de control: ver el final de este documento).
 
 - **Ronda de ataque propia: pendiente.** Cambia lo que cobra el núcleo a todas las operaciones, lo que cuesta el
   cómputo de todas (unas decenas de unidades) y lo que admite la cola del nodo. No se da por bueno hasta que la pase.
 - **Vía más barata que queda: escrituras, borrados y avisos pagan por carácter, no por byte, y cada clave queda
   anotada dos veces en el acta.** Con claves largas de letras de tres bytes, una app propia deja en el libro hasta
-  **4,6 MB por token** (2,6 con avisos), frente a 1 MB por la entrada. Acotado por el límite de cómputo de una
+  **4,6 MB por token** con letras de tres bytes y **8,2 con caracteres de control** (2,6 con avisos), frente a 1 MB por la entrada. Acotado por el límite de cómputo de una
   operación (`gasLimit`, votable hasta 50.000: el cociente no cambia, porque se paga todo el cómputo). No se ha
   cambiado a propósito: pasar a bytes triplicaría el cómputo de operaciones del root que hoy escriben texto no
   latino (declaración de nodo, motivo de una propuesta). *Arreglo de fondo:* cobrar por los bytes que de verdad
@@ -404,9 +403,6 @@ una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y
   pueden juzgar distinto si se cobra tamaño o qué medida tiene el límite. Lo que decide es el bloque.
 - **Entre que rige la versión 5 y se aprueba la web nueva** (el protocolo va antes que las reglas y la web), la web
   anterior calcula lo que hay que tener libre sin el tamaño. Quien apure su saldo verá el `cannot_pay_fee` del nodo.
-- **Los textos de la guía antigua de desarrolladores en la web** (`dev.cost.*`: «borrar consume 5 unidades con
-  independencia del tamaño») ya estaban anotados como desfasados más arriba; con la versión 5 lo están un poco más
-  (devolver y borrar pagan por tamaño). Se retiran con la documentación nueva.
 - **No probado:** el paso de la versión 4 a la 5 con nodos reales (probado en el núcleo: cambio a mitad de libro y
   fuzz a caballo del cambio); el texto nuevo de la pestaña Costes y la ventana de firma de una app con una operación
   grande, en navegador; la CLI contra una wallet con el saldo justo; una app real de terceros con resultados grandes.
@@ -420,3 +416,19 @@ una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y
   con el texto nuevo propuesto, está en `docs/documentacion/pasada8/CAMBIOS-DOCS.md`.
 - Los textos nuevos (`costs.how.size`, `param.storagePerKb.help`) en aranés y euskera conviene que los repase un
   hablante, como los anteriores.
+
+## Lo que dejó la ronda 21 sobre el cobro por tamaño (no grave; anotado)
+
+- **La vía más barata que queda es de unos 8,2 MB de libro por token, no 4,6.** Escrituras, borrados y avisos pagan
+  por carácter; una clave hecha de caracteres de control paga 1 por carácter y ocupa 6 bytes escrita, y queda anotada
+  dos veces. La cifra de 4,6 que daban este documento y el ADR 0050 se midió con letras de tres bytes: afirmaba más
+  de lo que su prueba medía. Lo acota el límite de cómputo. Arreglo de fondo, el mismo ya descrito: cobrar por los
+  bytes que quedan en el acta, revisando antes los límites de cómputo del root (para no dejar ninguna operación sin
+  presupuesto). Va por versión de protocolo.
+- **Quien propone un bloque recupera la parte no destruida de lo que pagan sus propias operaciones** por tamaño
+  (como ya pasaba con el zip): con `burnPct` 50 le sale a la mitad, y con `burnPct` 0, gratis. Exige ser validador.
+  Si molesta: que la parte del tamaño se destruya entera.
+- **Una app puede guardar en su almacén valores que no son JSON** llamando a la primitiva interna directamente; leerlos
+  falla. Solo afecta a su propio almacén.
+- **La limpieza de la cola estima con la comisión de app** operaciones del root que el bloque exige con más; no
+  atasca (al proponer se rechazan y se descartan).

@@ -297,7 +297,7 @@ webchain statement --remove          # withdraws it
 
 - É assinada pela carteira do nó, que paga a comissão: precisa de saldo livre.
 - Só a pode publicar um nó que tenha proposto pelo menos um bloco.
-- Com as regras atuais, o texto tem de ter pelo menos 40 caracteres. Um texto longo publica-se em várias operações, até 8, e cada uma paga a sua comissão.
+- Com as regras atuais, o texto tem de ter pelo menos 40 caracteres. Um texto longo publica-se em várias operações, até 8, e cada uma paga a sua comissão, que inclui o que esse pedaço de texto ocupa.
 - Publicar outra vez substitui a anterior.
 
 Também se pode publicar a partir do site, na página **Legal**, com a carteira do nó.
