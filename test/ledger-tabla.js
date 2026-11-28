@@ -20,6 +20,10 @@ const NOT_SIGNABLE = {
   report: 'lo firma el nodo con su propia clave al ver una prueba de doble firma (src/node.js); el núcleo solo lo admite con esa prueba',
   domain_attest: 'lo firma el nodo con su propia clave al comprobar un dominio en el DNS; las reglas solo lo admiten de un nodo activo',
   release: 'lo firma la cartera publicadora desde un sistema automático (webchain release, en integración continua): señala como versión del software un zip ya publicado; no es algo que una persona firme desde la web',
+  // Aún no firmables con Ledger: pendiente de la app 0.1.5 (la tabla del aparato, ledger/src/tx.rs, todavía no las
+  // conoce). La web lo dice a quien lo intenta con una cuenta de Ledger; cuando la app las añada pasan a la tabla OPS.
+  handout_claim: 'pendiente de la app 0.1.5: pedir tokens del fondo de entregas (sin argumentos, sin comisión)',
+  handout_fund: 'pendiente de la app 0.1.5: dotar el fondo de entregas (un importe, como un envío)',
   _genesis: 'interno: lo ejecuta el núcleo al crear la red, no es una operación que se firme',
   _tick: 'interno: lo ejecuta el núcleo en cada bloque, no es una operación que se firme',
 };

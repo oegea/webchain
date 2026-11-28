@@ -277,6 +277,55 @@ export class Kernel {
   /** ¿Es una denuncia de doble firma que no paga comisión? (para la cola del nodo) */
   freeReport(tx) { try { return this.protocolAt() >= 3 && this.#freeReport(tx); } catch { return false; } }
 
+  // ── Pedir tokens (versión 4, docs/adr/0049) ─────────────────────────────────
+  // `root.handout_claim` es la segunda operación que no paga comisión, y la primera que puede firmar una wallet sin
+  // saldo. Lo que la hace segura no es un límite, sino su definición: SOLO ES VÁLIDA SI PROSPERA. Una petición que no
+  // entregaría nada (ajuste a 0, intervalo sin cumplir, fondo corto, red parada, un argumento, un pago o un zip de
+  // más, reglas que no la conocen) no es una operación fallida: no es una operación. El nodo no la admite en su
+  // cola, quien propone no la incluye, y un bloque que la lleve no es válido. Así no hay forma de escribir en el
+  // libro gratis: cada petición que entra entrega, y las reglas entregan una por intervalo.
+  //
+  // Si prospera o no lo deciden las reglas (root/logic/handout.js), ejecutadas aquí UNA vez, sobre el estado en ese
+  // punto del bloque: no hay una segunda copia de sus condiciones en el núcleo que pueda discrepar. Lo que el
+  // núcleo añade es lo que no depende de las reglas: la forma exacta de la operación, una sola por bloque y un
+  // tope de cómputo propio.
+  static isClaim(tx) { return tx?.service === ROOT && tx?.method === 'handout_claim'; }
+  /** ¿Rige ya esa regla en el bloque siguiente? (para la cola del nodo; antes de la versión 4 es una operación corriente) */
+  claimsFree(now = Date.now()) { try { return this.protocolAt(this.height + 1, undefined, Math.max(now, this.time + 1)) >= 4; } catch { return false; } }
+  /**
+   * Ejecuta una petición de tokens contra `read` sin aplicar nada. Devuelve el resultado de las reglas si prospera;
+   * si no, lanza el motivo como operación inválida. Solo la llama #execute: es el único sitio donde se decide.
+   */
+  #claim(tx, read, list, ctx, hash, prev) {
+    // Lo que se firma es exactamente { service, method, args: {}, from, nonce }: sin argumentos, sin pago y sin zip.
+    if (tx.value !== undefined || tx.blob !== undefined || Array.isArray(tx.args) || Object.keys(tx.args).length) throw invalid('bad_tx');
+    const halt = JSON.parse(read(`${ROOT}/halt`) ?? 'null');
+    if (halt && halt.until > ctx.time) throw invalid('halted', { until: halt.until });
+    const r = this.#call(read, { list, service: ROOT, method: tx.method, args: tx.args, gasLimit: K.HANDOUT_GAS, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(prev + hash), value: 0 } });
+    if (r.ok && tooDeep([r.result, r.events], K.MAX_DEPTH + 2)) throw invalid('value_too_big');
+    if (!r.ok) throw invalid(typeof r.error === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(r.error) ? r.error : 'handout_failed', r.detail);
+    return r;
+  }
+  /**
+   * Para la cola del nodo: null si esta petición de tokens prosperaría en el siguiente bloque; si no, { code, detail }.
+   * No es otra comprobación: es EXACTAMENTE la que hará quien valide ese bloque. Se ejecuta, sin aplicar nada, un
+   * bloque que llevase solo esta operación, por el mismo camino por el que se validan los bloques propuestos
+   * (#execute en modo estricto): forma, tamaño, firma, nonce y resultado de las reglas. `now` es la hora que tendría
+   * ese bloque en este nodo (la misma regla que build).
+   */
+  claimProblem(tx, now = Date.now()) {
+    if (!Kernel.isClaim(tx)) return { code: 'bad_tx' };
+    const block = { chain: this.chain, height: this.height + 1, prev: this.lastHash, time: Math.max(now, this.time + 1), proposer: this.validators.keys().next().value, lastCommit: this.lastCommit };
+    try {
+      if (this.protocolAt(block.height, undefined, block.time) < 4) return { code: 'no_method' };
+      this.#execute(block, [tx], true);
+      return null;
+    } catch (e) {
+      if (e.invalidTx) return { code: e.code, ...(e.detail ? { detail: e.detail } : {}) };
+      return { code: 'handout_failed' }; // el motor falló, o este software no conoce la versión vigente: este nodo no la admite
+    }
+  }
+
   #call(read, { service, method, args, ctx, gasLimit, system, list, hard, budgetMs }) {
     const none = (error) => ({ ok: false, error, gas: 0, writes: new Map(), events: [] });
     const raw = read(`${ROOT}/svc:${service}`);
@@ -436,6 +485,7 @@ export class Kernel {
     const included = [];
     const rejected = [];
     const deferred = [];
+    let claims = 0; // peticiones de tokens que han entrado en este bloque (versión 4): una como mucho
     for (const tx of txs) {
       try {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
@@ -459,7 +509,18 @@ export class Kernel {
         // si no, bastaba que ningún nodo honrado tuviera saldo libre para que la trampa quedase impune. No se puede
         // abusar: la prueba son dos firmas reales de un validador, y cada una se denuncia una sola vez.
         const freeReport = protocol >= 3 && this.#freeReport(tx, read);
-        const maxFee = freeReport ? 0 : this.maxFee(p, tx.service, tx.method, protocol);
+        // Desde la versión 4, pedir tokens: la operación solo es válida si en este punto del bloque prospera (ver
+        // #claim), y entonces no paga comisión ni necesita saldo. Se ejecuta AQUÍ, antes de anotar nada (ni el nonce):
+        // si no prospera, se rechaza sin haber dejado rastro; si prospera, su resultado es el que se aplica abajo, sin
+        // volver a ejecutarla. Una sola por bloque, digan lo que digan las reglas.
+        let claimed = null;
+        if (protocol >= 4 && Kernel.isClaim(tx)) {
+          if (claims > 0) throw invalid('handout_taken');
+          // (Un fallo del motor no es un resultado: al proponer, la petición no entra; al validar, sigue hacia arriba.)
+          try { claimed = this.#claim(tx, read, list, ctx, hash, block.prev); } catch (e) { if (e.invalidTx || strict || !e.hostFailure) throw e; throw invalid('too_slow'); }
+        }
+        const free = freeReport || !!claimed;
+        const maxFee = free ? 0 : this.maxFee(p, tx.service, tx.method, protocol);
         if (bal(tx.from) < maxFee) throw invalid('cannot_pay_fee', { need: maxFee });
 
         const spec = this.#blobSpec(tx);
@@ -501,9 +562,9 @@ export class Kernel {
         const t0 = budgetMs && tx.service !== ROOT ? performance.now() : 0;
         let r;
         try {
-          r = pre
+          r = claimed ?? (pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } });
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } }));
         } catch (e) {
           // El motor falló (no la operación). Al proponer, esa operación no entra y la app queda apartada; al votar
           // o al aplicar, el error sigue hacia arriba: este nodo no vota ese bloque, o se detiene antes de anotar
@@ -538,7 +599,7 @@ export class Kernel {
         // Publicar una app ya cobra su alojamiento dentro de las reglas. En los demás casos en que un zip queda en el
         // libro (la operación falló, o era una propuesta de root nuevo) el alojamiento se cobra aquí, con la comisión.
         const hosting = storage && !(r.ok && tx.method === 'deploy') ? Math.min(storage, bal(tx.from)) : 0;
-        const fee = freeReport ? 0 : p.baseFee + r.gas * p.gasPrice + hosting;
+        const fee = free ? 0 : p.baseFee + r.gas * p.gasPrice + hosting;
         const burned = Math.floor((fee * p.burnPct) / 100);
         addBal(tx.from, maxFee - fee);
         addBal(block.proposer, fee - burned);
@@ -551,6 +612,7 @@ export class Kernel {
           w: r.ok ? [...r.writes.keys()].filter((k) => !protectedKey(k)).sort() : [], // qué datos de apps escribió
         });
         included.push(tx);
+        if (claimed) claims += 1;
       } catch (e) {
         if (strict || !e.invalidTx) throw e;
         rejected.push(tx);

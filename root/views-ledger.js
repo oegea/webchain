@@ -8,7 +8,7 @@ import { node, st, RE, sym, num, cred, amt, money, pct, when, ago, th, who, acct
 const TABS = () => [['', t('ledger.tab.summary')], ['blocks', t('ledger.tab.blocks')], ['ops', t('ledger.tab.ops')], ['moves', t('ledger.tab.moves')], ['supply', t('ledger.tab.supply')]];
 const finder = () => html`<form class="search slim" data-form="find">${icon('search')}<input name="q" placeholder="${t('ledger.find')}" autocomplete="off" spellcheck="false"><button class="primary small">${t('ledger.find_go')}</button></form>`;
 const top = (cur) => html`<h1>${t('nav.ledger')}</h1><p class="lead">${t('ledger.lead')}</p>${tabs('ledger', cur, TABS())}`;
-const accountName = (a) => (a === 'mint' ? t('acct.mint') : a === 'burn' ? t('acct.burn') : a.startsWith('stake:') ? `${t('acct.stake')} ${labelOf(a.slice(6)) ?? a.slice(6, 14) + '…'}` : labelOf(a) ?? a.slice(0, 10) + '…');
+const accountName = (a) => (a === 'mint' ? t('acct.mint') : a === 'burn' ? t('acct.burn') : a === 'handout' ? t('acct.handout') : a.startsWith('stake:') ? `${t('acct.stake')} ${labelOf(a.slice(6)) ?? a.slice(6, 14) + '…'}` : labelOf(a) ?? a.slice(0, 10) + '…');
 const json = (path) => html`<p><a class="hint" href="/_/api/${path}" target="_blank" rel="noopener">${icon('file')} ${t('ledger.raw')}</a></p>`;
 const query = () => new URLSearchParams(location.hash.split('?')[1] ?? '');
 const blockRows = (blocks) => table([t('col.block'), t('col.when'), t('block.proposed'), t('block.signed'), t('col.ops'), t('block.fees'), t('block.rewards')], blocks.map((b) => [
@@ -34,6 +34,15 @@ export const views = {
         <div class="cta"><a class="btn" href="#/ledger/moves/mint">${t('supply.see_minted')}</a><a class="btn" href="#/ledger/moves/burn">${t('supply.see_burned')}</a></div>
         ${section(2, t('supply.where'), t('supply.where.help'))}
         ${tiles([[t('supply.circulating'), amt(s.circulating)], [t('supply.staked'), amt(s.staked), '#/network'], [t('supply.staked_pct'), pct(s.staked, s.total)]])}
+        ${(() => {
+          // El registro del fondo de entregas (docs/adr/0049): cuánto tiene, cuánto ha entregado, en cuántas veces.
+          const h = S.handout;
+          if (!h) return '';
+          return html`${section(3, t('acct.handout'), t('handout.record.help'))}
+            <div id="handout-record">${tiles([[t('handout.pool'), amt(h.pool)], [t('handout.given'), amt(h.given)], [t('handout.count'), num(h.count)], [t('handout.last'), h.last ? when(h.last) : t('handout.never')]])}</div>
+            <p class="hint" id="handout-rate">${h.amount > 0 ? t('handout.rate', { amount: money(h.amount), hours: num(h.hours) }) : t('handout.rate.off')}</p>
+            <div class="cta"><button class="btn" data-act="handoutFund">${t('handout.fund')}</button><a class="btn" href="#/ledger/moves/handout">${t('handout.see_moves')}</a></div>`;
+        })()}
         ${json('supply')}`;
     }
     if (tab === 'moves') {

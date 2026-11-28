@@ -92,6 +92,40 @@ la pieza más sensible del proyecto. Los riesgos que el autor asume están en el
 - **Las redes ya creadas** no tienen `publisher` ni `release` hasta aprobar un `propose upgrade root` con estas reglas.
 - `bad.json` solo crece (una huella por versión fallida).
 
+## Pedir tokens (ADR 0049, protocolo 4) — lo que falta
+
+Hecho: fondo de entregas (`handout_fund`), petición gratuita que solo existe si prospera (`handout_claim`, núcleo y
+cola del nodo), los dos ajustes votables, API, web (botón, bienvenida, registro, dotar), CLI y pruebas (`test/root.js`,
+`test/gas.js`, `test/e2e.js`, `test/browser.js`).
+
+- **Ronda de ataque propia: pendiente.** Añade una operación que puede firmar una wallet sin saldo y toca núcleo,
+  nodo y reglas. No se da por bueno hasta que la pase. Es la segunda operación gratuita; la primera (`report`) tuvo
+  un fallo grave en su primera versión (ronda 10).
+- **La app del Ledger no firma `handout_claim` ni `handout_fund`** (pendiente de la app 0.1.5). Están en la lista de
+  no firmables de `test/ledger-tabla.js` con ese motivo; la web lo dice a quien lo intenta con una cuenta de Ledger.
+  Al añadirlas a la app pasan a la tabla `OPS` y se quita el aviso (`handout.ledger`) de `root/flows.js`.
+- **Un programa puede llevarse todas las entregas**, y quien propone un bloque va primero. Es un límite del diseño
+  (no se pregunta quién pide); cuesta X cada H horas. Si molesta, la respuesta es de gobierno: bajar X o no dotar.
+- **«No hay un libro antiguo guardado contra el que comparar».** Que un libro en protocolo 1, 2 o 3 da exactamente
+  lo mismo con este núcleo se comprobó una vez, a mano: mismas operaciones y mismas reglas ejecutadas por el núcleo
+  anterior y por el nuevo (189 bloques, pasando por las tres versiones: mismas huellas, recibos y estado). No hay
+  una prueba permanente con ese enunciado, porque exigiría guardar en el repositorio un libro con sus reglas (más de
+  1 MB). *Fondo:* un libro de referencia pequeño por versión de protocolo, con unas reglas mínimas, que cada cambio
+  del núcleo tenga que recargar.
+- **La caché del «no» en la cola del nodo** (`claimRefused` en `src/node.js`) supone que la respuesta de las reglas
+  a una petición no depende de quién pide. Si unas reglas futuras lo cambiasen, hay que quitarla o afinarla.
+- **`prune` descarta de la cola las operaciones de quien no puede pagar** con `kernel.maxFee()` genérico (ya era
+  así): una denuncia gratuita de un nodo sin saldo sale de la cola tras el siguiente bloque si no entró en él. Las
+  peticiones de tokens tienen ya su propio camino en `prune`; la denuncia, no. No demostrado como problema.
+- **No probado:** el paso del protocolo 3 al 4 con nodos reales y carga (probado en el núcleo); una red real con las
+  reglas anteriores y el protocolo 4; el botón con el reloj del navegador muy desviado del de los bloques (el
+  «disponible a partir de» sale del reloj de quien mira); varios nodos con relojes distintos justo al cumplirse el
+  intervalo (un nodo atrasado rechaza en su cola una petición que otro admite; se vuelve a anunciar a los 3 s).
+- **Documentación de usuario (`root/docs/`) sin actualizar**: sigue diciendo que los primeros tokens solo se
+  consiguen pidiéndoselos al autor, que toda operación consume comisión, y no nombra las dos operaciones, los dos
+  ajustes ni el protocolo 4. La actualiza el autor.
+- Los textos nuevos en aranés y euskera conviene que los repase un hablante (como los anteriores).
+
 ## Ledger (app no oficial para Nano S Plus) — lo que falta
 
 Hecho: la app del dispositivo (`ledger/`), el tipo de wallet «Ledger» en la web, la firma en el aparato, el asistente
@@ -182,6 +216,7 @@ protocolo** y las de la red por actualización del root, con migración de datos
 | --- | --- | --- |
 | `HARDEN` en `src/vm.js` | Cobra las búsquedas en texto de las apps según su tamaño (versión 3). Tapa un caso; no cubre operadores ni otras funciones. | La defensa real es poder parar el hilo del motor. O se quita (cambia lo que cuestan las apps: decisión de diseño), o se sustituye por el motor del punto anterior. |
 | `ROOT_GAS_V3` en `src/params.js` | Límites de cómputo distintos por tipo de operación del root, puestos a mano y medidos con `test/gas.js`. | Desde el rediseño del stake solo `report` y `propose` los necesitan de verdad. Revisar si el resto vuelve a un único límite. |
+| `K.HANDOUT_GAS` en `src/params.js` | Tope de cómputo de la petición de tokens, que no paga comisión (versión 4). Es un número, medido con `test/gas.js` (12 % de uso). | Es fijo a propósito (no depende de un ajuste votable). Si las reglas encarecen la petición, deja de prosperar hasta subirlo por versión de protocolo. |
 | `K.APP_MEM_BYTES`, `SLOW_*` en `src/params.js` | Topes de memoria y de tiempo real para las apps. Son números. | Son defensa de cada nodo (tiempo) y regla medible (memoria): se quedan mientras no haya motor propio, pero se revisan con datos de uso real. |
 | Cupos por origen en `src/node.js` (`hits`, tope de operaciones inválidas, cupo de bytes entre nodos) | Limitan por dirección de origen. | Detrás de un proxy con `proxy: true`, alguien con acceso local al servidor puede hacer que se dejen de atender las operaciones de otro cliente. Arreglo: que el nodo escuche solo en local cuando hay proxy y tome la dirección real de forma verificable. |
 

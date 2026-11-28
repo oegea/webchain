@@ -460,6 +460,20 @@ http:// {
 } else if (cmd === 'transfer') {
   const r = await send('root', 'transfer', { to: toAddress(need(sub, 'recipient')), amount: units(rest[0]) });
   say('cli.sent', { height: r.height, fee: cred(r.receipt.fee) });
+} else if (cmd === 'handout') {
+  // Pedir tokens (docs/adr/0049): estado del fondo de entregas, dotarlo o pedir la entrega del intervalo.
+  //   webchain handout · webchain handout fund <cantidad> · webchain handout claim
+  if (sub === 'fund') {
+    const r = await send('root', 'handout_fund', { amount: units(rest[0]) });
+    say('cli.handout.funded', { pool: cred(r.receipt.result.pool), height: r.height, fee: cred(r.receipt.fee) });
+  } else if (sub === 'claim') {
+    const r = await send('root', 'handout_claim', {});
+    say('cli.handout.claimed', { amount: cred(r.receipt.result.amount), height: r.height });
+  } else if (!sub) {
+    const h = (await status()).handout;
+    say(h.amount > 0 ? 'cli.handout.status' : 'cli.handout.off', { amount: cred(h.amount), hours: h.hours, pool: cred(h.pool), given: cred(h.given), count: h.count });
+    if (h.amount > 0 && h.next > Date.now()) say('cli.handout.next', { date: new Date(h.next).toLocaleString(locale()) });
+  } else die(t('cli.need', { what: 'fund <importe> | claim' }));
 } else if (cmd === 'stake' || cmd === 'unstake') {
   const r = await send('root', cmd, { node: toAddress(need(sub, 'node')), amount: units(rest[0]) });
   console.log(t('cli.stake', { stake: cred(r.receipt.result.stake) }) + (r.receipt.result.validates ? t('cli.validates') : ''));
@@ -558,7 +572,7 @@ http:// {
 } else if (cmd === 'ledger') {
   // El libro: movimientos de tokens de toda la red, o de una cuenta.
   await status();
-  const account = sub ? (/^(mint|burn|stake:)/.test(sub) ? sub : toAddress(sub)) : null;
+  const account = sub ? (/^(mint|burn|handout$|stake:)/.test(sub) ? sub : toAddress(sub)) : null;
   const { items } = await api(`ledger?limit=${Number(flags.limit) || 30}${account ? '&account=' + encodeURIComponent(account) : ''}`);
   const name = (a) => (RE.wallet.test(a) ? a.slice(0, 10) + '…' : a.startsWith('stake:') ? 'stake:' + a.slice(6, 14) + '…' : a).padEnd(16);
   for (const m of items.reverse()) console.log(`#${String(m.height).padEnd(5)} ${name(m.from)} → ${name(m.to)} ${cred(m.amount).padStart(24)}  ${t('why.' + m.why)}`);

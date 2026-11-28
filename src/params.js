@@ -47,7 +47,10 @@ export const K = {
   //   2 · el proponente sale de un turno rotatorio ponderado, no de un sorteo (no se puede amañar); la red lleva la
   //       cuenta de qué nodos no firman; tope ajustable al rendimiento acumulado; la versión entra en vigor por
   //       altura Y por hora.
-  PROTOCOL: 3,
+  //   3 · un registro por aportación de stake; medida de forma de las operaciones; adjuntos; denuncia gratuita.
+  //   4 · pedir tokens: `root.handout_claim` solo es válida en un bloque si prospera, y entonces no paga comisión
+  //       ni necesita saldo; como mucho una por bloque (docs/adr/0049).
+  PROTOCOL: 4,
   MAX_DEPTH: 32, // niveles de anidamiento admitidos en los argumentos y el resultado de una operación (versión 3)
   ACC_SCALE: 10n ** 18n, // precisión del rendimiento acumulado por unidad de stake (igual que SCALE en root/logic/stake.js)
   MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)
@@ -67,6 +70,9 @@ export const K = {
   // salvo denunciar una doble firma (los stakers del nodo, con un máximo). El resto vuelve a un límite bajo: el que
   // hace falta para las colas propias de la wallet que firma (sus retiradas en espera, sus cesiones, sus votos).
   ROOT_GAS_V3: { report: 400_000, propose: 150_000, vote: 150_000, close: 150_000, stake: 50_000, unstake: 50_000, withdraw: 50_000, restake: 50_000, claim: 50_000, stake_locked: 50_000, unlock: 50_000, grant: 50_000, grant_accept: 50_000 },
+  // Desde la versión 4. Pedir tokens no paga comisión (la absorbe la red): su cómputo tiene un tope propio y fijo, que no
+  // depende de ningún ajuste votable. La operación lee dos registros y escribe dos (medido en test/gas.js).
+  HANDOUT_GAS: 5_000,
   GAS_PAY: 200, // por cada pago que hace la lógica de una app
   SYSTEM_GAS: 2_000_000, // llamadas del propio núcleo (génesis, mantenimiento)
   MAX_KEY: 256,
@@ -115,6 +121,11 @@ const META = {
   nameMid: [100_000, 0, 100_000 * T, 'names', 'token'],
   nameLong: [10_000, 0, 100_000 * T, 'names', 'token'],
   domainDay: [50_000, 0, 100_000 * T, 'names', 'token'],
+  // Pedir tokens (docs/adr/0049): cuánto entrega la red a quien lo pide y cada cuántas horas, como mucho, hace una
+  // entrega. Con 0 no se puede pedir. Sale de un fondo dotado voluntariamente; el tope acota lo que una votación
+  // puede dejar salir de ese fondo por intervalo.
+  handoutAmount: [0, 0, 1000 * T, 'handout', 'token'],
+  handoutHours: [24, 1, 8760, 'handout', 'int'],
 };
 
 export const DEFAULT_PARAMS = Object.fromEntries(Object.entries(META).map(([k, v]) => [k, v[0]]));

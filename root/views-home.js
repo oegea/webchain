@@ -122,6 +122,17 @@ async function holdings(me, acc) {
   return { total, card: parts.length ? html`<div class="card holdings" id="holdings">${parts}</div>` : '' };
 }
 
+// Pedir tokens (docs/adr/0049): solo existe si la red entrega algo (ajuste mayor que 0). Dice cuánto, y si ahora no
+// se puede, por qué: la entrega de este intervalo ya se hizo (y desde cuándo vuelve a poderse), o el fondo está vacío.
+function handoutCard() {
+  const h = st.S.handout;
+  if (!h || !(h.amount > 0)) return '';
+  const state = h.pool < h.amount ? 'empty' : h.next > Date.now() ? 'wait' : 'ready';
+  return html`<div class="card tip" id="handout" data-state="${state}">${icon('receive')}<span><b>${t('handout.title')}.</b> ${t('handout.text', { amount: money(h.amount), hours: num(h.hours) })}
+    ${state === 'wait' ? html`<br><small id="handout-why">${t('handout.wait', { date: when(h.next) })}</small>` : state === 'empty' ? html`<br><small id="handout-why">${t('handout.empty')}</small>` : ''}</span>
+    <button class="btn primary" data-act="handoutClaim" ${state === 'ready' ? '' : raw('disabled')}>${t('handout.title')}</button></div>`;
+}
+
 export const views = {
   async ''() {
     const S = st.S;
@@ -177,7 +188,8 @@ export const views = {
       <section class="go"><h1>${t('home.where')}</h1>${search}</section>
       ${news}
       ${pending.length ? html`<div class="card tip">${icon('users')}<span>${t('home.pending_votes', { n: pending.length })}</span><a class="btn" href="#/network/gov">${t('home.review')}</a></div>` : ''}
-      ${me && acc.balance === 0 && !acc.staked ? html`<div class="card tip">${icon('receive')}<span><b>${t('home.empty.title')}</b> ${t('home.empty.text', { token: sym() })}</span><button class="btn" data-act="receive">${t('home.empty.cta')}</button></div>` : ''}
+      ${handoutCard()}
+      ${me && acc.balance === 0 && !acc.staked && !(S.handout?.amount > 0) ? html`<div class="card tip">${icon('receive')}<span><b>${t('home.empty.title')}</b> ${t('home.empty.text', { token: sym() })}</span><button class="btn" data-act="receive">${t('home.empty.cta')}</button></div>` : ''}
       <div class="split">
         <div><h2>${t('nav.apps')}</h2>${appGrid}<p class="hint"><a href="#/apps">${t('home.all_apps')}</a> · <a href="#/apps">${t('home.publish_yours')}</a></p></div>
         <aside>

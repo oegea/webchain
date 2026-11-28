@@ -388,6 +388,7 @@ author; and turn automatic updates off on any node whose operator would rather r
 | `webchain wallet list` · `new <alias>` · `import <alias>` · `export <alias\|node>` | Wallets kept in this directory |
 | `webchain transfer` · `stake` · `unstake` · `withdraw` · `restake` · `claim` | Tokens and stake |
 | `webchain grant` · `grant-accept` · `grant-decline` · `grant-cancel` · `unlock` | Transfers with a restriction |
+| `webchain handout` · `handout fund <amount>` · `handout claim` | Requesting tokens: state of the handout fund · contribute to it · ask |
 | `webchain propose …` · `webchain vote <id> yes\|no` | Governance |
 | `webchain deploy <folder>` · `webchain name …` · `webchain domain …` | Apps, names and domains |
 
@@ -436,7 +437,7 @@ There is no right answer, but there are ways to do it badly. What follows is gui
 - **Do it gradually, never all at once.** If you agree 10 % with someone serious, do not transfer 10 % on day one.
   Send part now and part later, and make each part unlock over time (below).
 - **Keep a locked reserve** for the future: people who will join later, things you cannot foresee.
-- **Give small free amounts**, about the same for everyone, to whoever asks for tokens to try the network. A hundred 10 MB apps cost about 1,000 tokens.
+- **Give small free amounts**, about the same for everyone, to whoever asks for tokens to try the network. A hundred 10 MB apps cost about 1,000 tokens. The network can do this by itself, without anyone having to ask you: see [Requesting tokens](#requesting-tokens-the-handout-fund).
 
 **The tool: transfers with a restriction.** When you send tokens (web: *Send → Apply restrictions*; CLI:
 `webchain grant`) you can attach **one** restriction per transfer, and the recipient has to accept it:
@@ -532,6 +533,41 @@ by slice, once other validators exist.
 
 The reasoning behind the defaults is in [docs/adr/0034](docs/adr/0034-valores-de-fabrica.md).
 
+## Requesting tokens: the handout fund
+
+Someone who wants to try the network needs a few tokens, and should not have to ask a person for them. The network
+can hand them out itself: a **Request tokens** button in the web (and `webchain handout claim`) gives a small
+amount to whoever asks. It is free for the person asking, who needs no balance and gives no data.
+
+It is **off by default**. To turn it on (protocol version 4):
+
+```sh
+webchain handout fund 500                                              # 1. put tokens into the handout fund
+webchain propose params '{"handoutAmount":2000000,"handoutHours":24}'  # 2. vote how much, and how often
+webchain handout                                                       # the fund, what has been handed out, and when the next one is due
+```
+
+- **The tokens come out of a fund, not out of anybody's wallet.** Anyone can contribute to it (`handout fund`, or
+  *Ledger → Supply → Contribute to the handout fund* in the web). It is an ordinary, paid operation. What goes in
+  cannot be taken back. When the fund holds less than one handout, nothing is handed out.
+- **Two network settings**, voted like any other (more than 2/3 of the stake): `handoutAmount`, in minimum units
+  (1 token = 1,000,000; `0` turns it off and the button disappears; at most 1,000 tokens) and `handoutHours`
+  (at least 1).
+- **One handout per interval for the whole network**, not one per wallet: wallets are free to create, so a
+  per-wallet limit would limit nothing. Whatever happens, the fund loses at most `handoutAmount` every
+  `handoutHours`. The first valid request gets it. Nothing is asked or checked about who is asking — which also
+  means a program can take every handout; it costs the fund exactly that rate and no more.
+- **A request that would not deliver does not exist.** Requesting pays no fee, so a request is only valid in a
+  block if it actually delivers at that point: nodes do not queue it otherwise, an honest proposer does not include
+  it, and a block that carries one is rejected. Asking too early costs nothing to anyone and leaves no trace.
+- **There is a public record**: `webchain handout`, `/_/api/status` (`handout`), and *Ledger → Supply* in the web
+  show the fund's balance, the total handed out, how many handouts and the last one; each contribution and each
+  handout is a movement in the ledger (`webchain ledger handout`).
+
+On an existing network both pieces are needed: the protocol version (step 2 below) and the new rules (step 3).
+Until both are in place, the two operations simply do not exist. Signing them with a Ledger is not supported yet.
+The design and its limits are in [`docs/adr/0049-pedir-tokens.md`](docs/adr/0049-pedir-tokens.md).
+
 ## Upgrading to a new version
 
 There are three different things that can change, and the order matters.
@@ -565,7 +601,7 @@ With automatic updates, steps 2 and 3 are also offered as buttons in *Network �
 `webchain status` shows the version in force and the one the software supports.
 
 ```sh
-webchain propose protocol 3 12000      # version 3 applies from block 12000 onwards
+webchain propose protocol 4 12000      # version 4 applies from block 12000 onwards
 webchain vote <id> yes                 # other stakers vote, from the CLI or the web
 ```
 

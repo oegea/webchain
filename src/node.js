@@ -156,6 +156,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   };
   const waiters = new Map();
   const pool = new Map(); // cola de operaciones pendientes
+  let claimNo = null; // último «no» de las reglas a una petición de tokens: { height, until, code, detail } (ver claimRefused)
   let consensus;
   let updater = null; // instala las versiones nuevas del software, si a este nodo lo lleva un lanzador
 
@@ -216,12 +217,18 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   function prune(block) {
     for (const tx of block.txs) pool.delete(txHash(tx));
+    // Peticiones de tokens (versión 4): una petición solo existe mientras pueda prosperar. Tras cada bloque se vuelve
+    // a comprobar la que haya en espera; si ya no prosperaría (otra entró antes, cambió un ajuste, se vació el fondo)
+    // se descarta sin más: no deja rastro en el libro ni le cuesta nada a nadie.
+    const free = kernel.claimsFree();
+    if (free) for (const [hash, tx] of pool) if (Kernel.isClaim(tx)) { const why = claimVerdict(tx); if (why) dropClaim(hash, why); }
     const bySender = new Map();
     for (const [hash, tx] of pool) push(bySender, tx.from, [hash, tx]);
     for (const [from, list] of bySender) {
       let expected = kernel.nonce(from) + 1;
       let funds = kernel.balance(from);
       for (const [hash, tx] of list.sort((a, b) => a[1].nonce - b[1].nonce)) {
+        if (free && Kernel.isClaim(tx)) { if (tx.nonce === expected) expected += 1; else dropClaim(hash, { code: 'bad_nonce' }); continue; } // no paga comisión
         funds -= kernel.maxFee();
         if (tx.nonce === expected && funds >= 0) expected += 1; else pool.delete(hash);
       }
@@ -378,6 +385,16 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
     if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw fail(400, 'tx_too_big');
     if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
+    // Pedir tokens (versión 4): la única operación que puede firmar una wallet sin saldo. Lo que no cuesta nada a
+    // quien lo envía tiene su límite en la entrada: en la cola de este nodo cabe UNA petición, y solo si prosperaría
+    // en el bloque siguiente. Lo barato se mira antes que la firma: si ya hay una esperando, o si este nodo ya sabe
+    // que en esta altura ninguna prospera, se rechaza sin más trabajo.
+    const claim = Kernel.isClaim(tx) && kernel.claimsFree();
+    if (claim) {
+      const known = claimRefused();
+      if (known) throw fail(400, known.code, known.detail);
+      for (const t of pool.values()) if (Kernel.isClaim(t)) throw fail(400, 'handout_taken');
+    }
     if (!verifyTx(kernel.chain, tx)) throw fail(400, 'bad_signature');
     kernel.trustSig(hash);
     let pending = 0;
@@ -386,7 +403,8 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
     const blobCost = kernel.blobCost(tx);
-    if (!kernel.freeReport(tx) && kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0) + blobCost) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
+    if (claim) { const why = claimVerdict(tx); if (why) throw fail(400, why.code, why.detail); } // prospera: no paga comisión ni necesita saldo
+    else if (!kernel.freeReport(tx) && kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0) + blobCost) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
     // Un zip adjunto: solo en las operaciones que lo usan, tiene que ser el que la operación firma, y la cola —que
     // vive en memoria— tiene tope de bytes además de tope de operaciones (uno en espera por wallet).
@@ -400,10 +418,33 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     pool.set(hash, tx);
     return { hash, isNew: true };
   }
+  // ¿Prosperaría esta petición de tokens en el bloque siguiente? Lo dicen las reglas, ejecutadas por el núcleo
+  // (kernel.claimProblem): null si sí; si no, { code, detail }. Ejecutarlas cuesta unos milisegundos, y pedir es
+  // gratis: para que nadie pueda hacer trabajar al nodo a base de peticiones que no van a prosperar, un «no» que no
+  // depende de quién pide (ajuste a 0, intervalo sin cumplir, fondo corto, red parada) se recuerda mientras no cambie
+  // el estado (misma altura) ni llegue la hora en que dejaría de ser cierto. Es una caché de la respuesta de las
+  // reglas en la cola de ESTE nodo, no otra copia de las reglas: la validez en un bloque la decide siempre el núcleo.
+  const CLAIM_NO = ['handout_off', 'handout_wait', 'handout_empty', 'halted', 'no_method']; // los «no» que dan las reglas o el núcleo sin mirar quién pide
+  function claimRefused() {
+    if (!claimNo || claimNo.height !== kernel.height) return null;
+    if (claimNo.until !== undefined && Math.max(Date.now(), kernel.time + 1) >= claimNo.until) return null;
+    return { code: claimNo.code, ...(claimNo.detail ? { detail: claimNo.detail } : {}) };
+  }
+  function claimVerdict(tx) {
+    const why = kernel.claimProblem(tx);
+    if (why && CLAIM_NO.includes(why.code)) claimNo = { height: kernel.height, until: Number.isSafeInteger(why.detail?.until) ? why.detail.until : undefined, code: why.code, detail: why.detail };
+    return why;
+  }
+  // Una petición que deja la cola sin haber entrado en un bloque: quien espera la respuesta la recibe ya, con el motivo.
+  function dropClaim(hash, why) {
+    pool.delete(hash);
+    waiters.get(hash)?.forEach((fn) => fn(why));
+    waiters.delete(hash);
+  }
   const mempool = {
     get size() { return pool.size; },
     list: () => [...pool.values()],
-    drop: (txs) => { for (const tx of txs) pool.delete(txHash(tx)); },
+    drop: (txs) => { for (const tx of txs) { const hash = txHash(tx); if (Kernel.isClaim(tx) && kernel.claimsFree()) dropClaim(hash, claimVerdict(tx) ?? { code: 'handout_taken' }); else pool.delete(hash); } },
   };
 
   // ── Red entre nodos (HTTP, mejor esfuerzo) ────────────────────────────────
@@ -913,7 +954,14 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     const supply = () => {
       const total = kernel.get(K.ROOT, 'supply') ?? 0;
       const staked = kernel.get(K.ROOT, 'staked_total') ?? 0;
-      return { total, staked, circulating: total - staked, burned: kernel.get(K.ROOT, 'burned') ?? 0, minted: { genesis: index.totals.genesis, rewards: index.totals.rewards }, burnedBy: { fees: index.totals.feesBurned, services: index.totals.servicesBurned } };
+      return { total, staked, circulating: total - staked, handout: kernel.get(K.ROOT, 'handout')?.pool ?? 0, burned: kernel.get(K.ROOT, 'burned') ?? 0, minted: { genesis: index.totals.genesis, rewards: index.totals.rewards }, burnedBy: { fees: index.totals.feesBurned, services: index.totals.servicesBurned } };
+    };
+
+    // Pedir tokens (docs/adr/0049): los dos ajustes vigentes, el registro del fondo y desde cuándo se puede volver a
+    // pedir. `amount` es 0 mientras la red no esté en la versión 4 del protocolo, aunque el ajuste diga otra cosa.
+    const handout = () => {
+      const p = kernel.params(), h = kernel.get(K.ROOT, 'handout') ?? { pool: 0, given: 0, count: 0, last: 0 };
+      return { amount: kernel.claimsFree() ? p.handoutAmount : 0, hours: p.handoutHours, pool: h.pool, given: h.given, count: h.count, last: h.count ? h.last : null, next: h.count ? h.last + p.handoutHours * 3_600_000 : 0 };
     };
 
     if (a === 'status') {
@@ -926,7 +974,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         // El programa de este nodo y lo que la red dice de sus versiones (docs/adr/0047).
         software: softwareVersion(), autoUpdate: !!updater && liveConfig()?.autoUpdate !== false,
         publisher: kernel.get(K.ROOT, 'publisher') ?? null, release: kernel.get(K.ROOT, 'release') ?? null,
-        halt: kernel.get(K.ROOT, 'halt') ?? null, supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
+        halt: kernel.get(K.ROOT, 'halt') ?? null, handout: handout(), supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
       });
     }
     if (a === 'supply') return json(res, 200, supply());
@@ -987,10 +1035,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       const { hash, isNew } = admit(tx);
       if (isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }); consensus.onTx(); }
       if (!index.txs.has(hash)) {
-        await new Promise((resolve) => {
+        const dropped = await new Promise((resolve) => {
           push(waiters, hash, resolve);
           setTimeout(resolve, 20_000);
         });
+        // Una petición de tokens que salió de la cola sin entrar en un bloque (otra llegó antes): se dice ya, y por qué.
+        if (dropped?.code && !index.txs.has(hash)) throw fail(400, dropped.code, dropped.detail);
       }
       return json(res, 200, txView(hash) ?? { hash, pending: true });
     }

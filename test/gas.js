@@ -22,7 +22,7 @@ const founder = newWallet(), node = newWallet();
 const k = new Kernel({
   chain: 'gas', time: 1_800_000_000_000, founder: founder.address, protocol: K.PROTOCOL,
   rootBlob: ROOT_ZIP.toString('base64'), meta: PARAMS_META,
-  params: { ...DEFAULT_PARAMS, minStake: 1000 * U }, alloc: { [founder.address]: 50_000_000 * U }, validators: { [node.address]: 9_000_000 * U },
+  params: { ...DEFAULT_PARAMS, minStake: 1000 * U, handoutAmount: 1000 * U, handoutHours: 8760 }, alloc: { [founder.address]: 50_000_000 * U }, validators: { [node.address]: 9_000_000 * U },
 });
 const nonces = new Map();
 let now = k.time;
@@ -132,6 +132,14 @@ must(call(node, 'statement', { text: null }), 'statement');
 must(call(founder, 'propose', { kind: 'publisher', data: { wallet: ana.address, delayHours: 720 } }), 'propose');
 must(call(ana, 'release', { tree: 'f'.repeat(64), root: { codeHash: 'e'.repeat(64), size: 10_240 * 1024 }, service: app.service, version: '9999.9999.999999998' }), 'release');
 must(call(ana, 'release', { tree: 'f'.repeat(64), root: { codeHash: 'e'.repeat(64), size: 10_240 * 1024 }, service: app.service, version: '9999.9999.999999999' }), 'release');
+// Pedir tokens: la única operación que no paga su cómputo, así que su tope es propio y fijo (K.HANDOUT_GAS). Su coste
+// no depende de ninguna lista ni de nada que elija un tercero: lee los ajustes, el registro del fondo y el saldo de
+// quien pide. Se mide con las cifras más largas que caben (entrega máxima, fondo y totales enormes, intervalo máximo)
+// y pidiendo una wallet que no ha existido nunca.
+must(call(founder, 'handout_fund', { amount: 40_000_000 * U }), 'handout_fund');
+must(call(newWallet(), 'handout_claim', {}), 'handout_claim');
+must(call(founder, 'handout_fund', { amount: 1 }), 'handout_fund'); // con el registro ya lleno de cifras
+must(call(vip, 'handout_claim', {}, { after: 8761 * H }), 'handout_claim'); // segunda entrega, a una wallet con todo lo suyo lleno
 const allParams = Object.fromEntries(Object.entries(k.params()).filter(([key]) => !['minStake', 'maxValidators'].includes(key)));
 must(call(founder, 'propose', { kind: 'params', data: allParams }), 'propose'); // todos los ajustes a la vez, y se aplica
 must(call(founder, 'propose', { kind: 'halt', data: { category: 'other', reason: reason.padEnd(1200, '.') } }), 'propose');
@@ -140,12 +148,12 @@ must(call(founder, 'propose', { kind: 'erase', data: { targets: Array.from({ len
 must(call(founder, 'close', { id: ids[1] }, { after: 5 * D }), 'close'); // caducada: reparte el depósito entre los primeros votantes
 
 // Resultado: cada operación, frente a su límite.
-const limit = (m) => k.gasLimit('root', k.params(), m);
+const limit = (m) => (m === 'handout_claim' ? K.HANDOUT_GAS : k.gasLimit('root', k.params(), m)); // la petición gratuita tiene su tope aparte
 const rows = Object.entries(worst).sort((a, b) => b[1] / limit(b[0]) - a[1] / limit(a[0]));
 for (const [m, g] of rows) console.log(`  ${m.padEnd(15)} ${String(g).padStart(7)} de ${String(limit(m)).padStart(7)}  ${'█'.repeat(Math.ceil((g / limit(m)) * 30))} ${(100 * g / limit(m)).toFixed(0)} %`);
 const tight = rows.filter(([m, g]) => g > limit(m) * 0.7);
 assert.deepEqual(tight.map(([m, g]) => `${m} (${g})`), [], 'operaciones a menos de un 30 % de quedarse sin cómputo en el peor caso');
 const seen = Object.keys(worst).sort();
-const all = ['claim', 'close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'name_auto', 'name_point', 'name_rent', 'propose', 'release', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
+const all = ['claim', 'close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'handout_claim', 'handout_fund', 'name_auto', 'name_point', 'name_rent', 'propose', 'release', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
 assert.deepEqual(seen, all, 'esta prueba debe cubrir todas las operaciones del root: si se añade una, hay que medirla aquí');
 console.log(`  ✓ las ${seen.length} operaciones caben en su límite con las listas al máximo, todas con más de un 30 % de margen`);

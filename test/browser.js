@@ -779,6 +779,76 @@ try {
   if ((await p.ev(`document.querySelectorAll('#legal-data h3').length`)) !== 7) throw new Error('al apartado sobre el RGPD le faltan partes');
   if (/legal\.gdpr\./.test(await p.text('#legal-data'))) throw new Error('el apartado sobre el RGPD muestra claves sin texto');
 
+  // 10f · Pedir tokens: con el ajuste a 0 el botón no existe; se dota el fondo y se vota el ajuste desde la web; quien
+  // llega de nuevas crea su wallet y recibe su entrega sin saldo ni comisión; el registro queda a la vista.
+  {
+    const SYM = (await api('status')).token.symbol; // la prueba ya ha cambiado el token por votación
+    await useWallet(founder, 'Fundadora');
+    await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1') && document.querySelector('.balance')`, 'inicio, antes de activar las entregas');
+    if ((await api('status')).handout.amount !== 0) throw new Error('la red de la prueba debería nacer con las entregas desactivadas');
+    if (await p.ev(`!!document.querySelector('#handout') || !!document.querySelector('[data-act=handoutClaim]')`)) throw new Error('con el ajuste a 0 aparece el botón de pedir tokens');
+    // El registro del fondo está siempre a la vista; desde ahí se dota, con revisión como en un envío.
+    await p.go(BASE + '/#/ledger/supply'); await p.until(`document.querySelector('#handout-record') && document.querySelector('[data-act=handoutFund]')`, 'registro del fondo de entregas');
+    const rateOff = await p.text('#handout-rate');
+    if (!/no entrega nada/.test(rateOff)) throw new Error('con el ajuste a 0 el registro no dice que no se entrega nada: ' + rateOff);
+    await p.click('[data-act=handoutFund]'); await p.dlgTitle('Dotar el fondo de entregas'); await p.dlg({ amount: 'mucho' });
+    await p.until(`document.querySelector('#dialog .err:not([hidden])')`, 'importe de dotación inválido');
+    await p.dlg({ amount: '10' }); await p.dlgTitle('Revisa la dotación'); await p.shot('H01-dotar');
+    const review = (await p.text('#dialog .review')).replace(/\s+/g, ' ');
+    await p.dlg(); await p.noteHas('Has dotado');
+    await eventually(async () => (await api('status')).handout.pool === 10e6, 'fondo dotado, visto desde otro nodo');
+    log('con el ajuste a 0 no hay botón de pedir tokens · registro: ' + rateOff + ' · dotar el fondo con revisión: ' + review);
+    // Los dos ajustes están en la página de ajustes, con nombre y ayuda, y se votan como los demás.
+    await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('[name=handoutAmount]') && !document.querySelector('[name=handoutAmount]').disabled`, 'ajustes de pedir tokens');
+    const labels = await p.ev(`['handoutAmount', 'handoutHours'].map((k) => document.querySelector('[name=' + k + ']').closest('label').innerText.replace(/\\s+/g, ' ')).join(' | ')`);
+    if (!/Entrega al pedir tokens/.test(labels) || !/Horas entre entregas/.test(labels) || /param\.|group\./.test(labels + await p.text('#view'))) throw new Error('los ajustes de pedir tokens no tienen nombre y ayuda: ' + labels);
+    await p.ev(`(() => { const f = document.querySelector('form[data-form=params]'); f.handoutAmount.value = '3'; f.handoutHours.value = '1'; f.requestSubmit(f.querySelector('.primary')); })()`);
+    await p.noteHas('aprobada');
+    await eventually(async () => { const h = (await api('status')).handout; return h.amount === 3e6 && h.hours === 1; }, 'ajustes de entregas votados');
+    log('ajustes votables: ' + labels.slice(0, 160) + '…');
+    // Una persona nueva (navegador sin nada): crea su primera wallet y la bienvenida le ofrece pedir tokens.
+    const saved = await p.ev(`JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])`);
+    await p.ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem('wc.lang', 'es')`); await p.go(BASE + '/'); await p.until(`document.querySelector('.welcome')`, 'bienvenida de quien llega de nuevas');
+    if (await p.ev(`!!document.querySelector('[data-act=handoutClaim]')`)) throw new Error('sin wallet no hay a quién entregar: el botón no debería estar');
+    await p.click('[data-act=create]'); await p.dlgTitle('Tu frase de recuperación');
+    const w2 = await p.ev(`[...document.querySelectorAll('#dialog .words li')].map((l) => l.textContent)`);
+    await p.dlg({ ok: true }); await p.dlgTitle('Comprobemos');
+    const asked2 = await p.ev(`[...document.querySelectorAll('#dialog .field > span')].map((s) => Number(s.textContent.match(/\\d+/)[0]))`);
+    await p.dlg({ a: w2[asked2[0] - 1], b: w2[asked2[1] - 1] });
+    await p.dlgTitle('Crea tu contraseña'); await p.dlg({ a: PW, b: PW });
+    await p.dlgTitle('Tu wallet está lista'); await p.until(`document.querySelector('#dialog #handout-offer')`, 'oferta de pedir tokens en la bienvenida'); await p.shot('H02-bienvenida');
+    const offer = (await p.text('#dialog #handout-offer')).replace(/\s+/g, ' ');
+    const okText = await p.text('#dialog [data-ok]');
+    if (okText !== 'Pedir tokens' || !/gratis/.test(offer) || !offer.includes('3 ' + SYM) || /faucet|airdrop|grifo|regal/i.test(offer)) throw new Error('la bienvenida no ofrece pedir tokens como debe: ' + okText + ' · ' + offer);
+    const fresh = await p.ev(`JSON.parse(localStorage['wc.wallets'])[0].address`);
+    const acc0 = await api('account/' + fresh);
+    if (acc0.balance !== 0 || acc0.nonce !== 0) throw new Error('la wallet recién creada debería estar vacía');
+    await p.dlg(); await p.noteHas('Has recibido');
+    await eventually(async () => (await api('account/' + fresh)).balance === 3e6, 'entrega vista desde otro nodo');
+    const got = (await api('activity?address=' + fresh)).items[0];
+    if (got.tx.method !== 'handout_claim' || !got.receipt.ok || got.receipt.fee !== 0 || (await api('account/' + fresh)).nonce !== 1) throw new Error('la entrega no es una petición gratuita: ' + JSON.stringify(got.receipt));
+    await p.until(`document.querySelector('#handout')?.dataset.state === 'wait' && document.querySelector('#handout [data-act=handoutClaim]').disabled && document.querySelector('.balance .big').innerText.includes('3')`, 'saldo recibido y botón en espera'); await p.shot('H03-recibido');
+    log('persona nueva: «' + okText + '» en la bienvenida (' + offer.slice(0, 90) + '…) → saldo ' + (await p.text('.balance .big')).replace(/\s+/g, ' ') + ', comisión 0 · después: ' + (await p.text('#handout-why')));
+    // El registro: saldo del fondo, total entregado, número de entregas y la última; y cada movimiento, con su nombre.
+    await p.go(BASE + '/#/ledger/supply'); await p.until(`document.querySelector('#handout-record .tile')`, 'registro tras la entrega'); await p.shot('H04-registro');
+    const record = (await p.text('#handout-record')).replace(/\s+/g, ' ');
+    if (!record.includes(`7 ${SYM} En el fondo`) || !record.includes(`3 ${SYM} Entregado en total`) || !/1 Entregas/.test(record) || /Ninguna todavía/.test(record)) throw new Error('el registro del fondo no cuadra: ' + record);
+    await p.go(BASE + '/#/ledger/moves/handout'); await p.until(`document.querySelectorAll('table.moves tr').length === 3`, 'movimientos del fondo');
+    const moved = (await p.text('table.moves')).replace(/\s+/g, ' ');
+    if (!/Entrega a quien pidió tokens/.test(moved) || !/Dotación del fondo de entregas/.test(moved) || /why\./.test(moved)) throw new Error('los movimientos del fondo no están identificados: ' + moved);
+    await p.go(BASE + '/#/tx/' + got.hash); await p.until(`document.querySelector('.sentence')`, 'ficha de la entrega');
+    log('registro: ' + record + ' · ' + (await p.text('.sentence')).replace(/\s+/g, ' ') + ' · rótulo de la tasa: ' + (await api('status')).handout.hours + ' h');
+    // De vuelta al navegador de antes: sus wallets ven el botón en espera; y al bajar el ajuste a 0, desaparece.
+    await p.ev(`(() => { const [l, s] = ${saved}; localStorage.clear(); sessionStorage.clear(); for (const [k, v] of l) localStorage.setItem(k, v); for (const [k, v] of s) sessionStorage.setItem(k, v); })()`);
+    await p.go(BASE + '/'); await p.until(`document.querySelector('#handout')?.dataset.state === 'wait' && document.querySelector('#handout [data-act=handoutClaim]').disabled`, 'botón en espera para otra wallet');
+    await useWallet(founder, 'Fundadora');
+    await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('[name=handoutAmount]') && !document.querySelector('[name=handoutAmount]').disabled`, 'ajustes, para desactivar');
+    await p.ev(`(() => { const f = document.querySelector('form[data-form=params]'); f.handoutAmount.value = '0'; f.requestSubmit(f.querySelector('.primary')); })()`);
+    await p.noteHas('aprobada');
+    await p.go(BASE + '/#/'); await p.until(`document.querySelector('.go h1') && document.querySelector('.balance') && !document.querySelector('#handout')`, 'sin botón al bajar a 0');
+    log('antes de que pase el intervalo el botón está en espera, diciendo desde cuándo; con el ajuste otra vez a 0, el botón desaparece');
+  }
+
   // 10e · Ledger: el asistente «Usar un Ledger» y la firma en el aparato, con un aparato simulado (test/ledger-web.js)
   await ledgerTests({ p, attach, BASE, PW, log, api, cli, eventually, useWallet, principal });
 

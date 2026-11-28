@@ -8,6 +8,7 @@
 //   domains.js     dominios propios apuntados a una app
 //   apps.js        publicar servicios y almacenes
 //   governance.js  propuestas y votos de los stakers
+//   handout.js     pedir tokens: el fondo de entregas
 //   system.js      génesis y mantenimiento (solo los llama el núcleo)
 //
 // Cada "export function" es una operación que una wallet puede firmar. Para rechazarla se llama a

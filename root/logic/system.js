@@ -31,6 +31,9 @@ const ADDED_PARAMS = {
   haltHours: { def: 2, min: 1, max: 12, group: 'gov', kind: 'int' },
   haltExtendHours: { def: 24, min: 1, max: 72, group: 'gov', kind: 'int' },
   haltCooldownFactor: { def: 3, min: 1, max: 10, group: 'gov', kind: 'int' },
+  // Pedir tokens (handout.js). De fábrica, desactivado.
+  handoutAmount: { def: 0, min: 0, max: 1000000000, group: 'handout', kind: 'token' },
+  handoutHours: { def: 24, min: 1, max: 8760, group: 'handout', kind: 'int' },
 };
 const REMOVED_PARAMS = ['haltCooldownHours', 'inactiveBlocks', 'inactiveHours', 'inactiveMaxPct']; // sustituido por haltCooldownFactor
 function migrate() {

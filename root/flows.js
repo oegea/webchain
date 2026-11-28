@@ -137,11 +137,55 @@ async function createFlow() {
   const w = await V.deriveNext(vault, vault.wallets.length ? t('wallets.account_n', { n: 1 }) : t('wallets.main'));
   await V.save(password, vault);
   activate(w);
-  await ask({
-    title: t('create.done.title'), noCancel: true, ok: t('create.done.ok'),
+  // Quien acaba de crear su primera wallet no tiene tokens con los que probar nada: si la red los entrega ahora
+  // mismo, se le ofrece pedirlos aquí.
+  const h = st.S.handout;
+  const offer = !!h && h.amount > 0 && h.pool >= h.amount && h.next <= Date.now();
+  const want = await ask({
+    title: t('create.done.title'), noCancel: !offer, ok: offer ? t('handout.title') : t('create.done.ok'), cancelText: t('handout.later'),
     body: html`<div class="done"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="m15 27 8 8 14-16"/></svg></div>
-      <p class="lead">${t('create.done.text', { token: sym() })}</p><div class="addr">${avatar(w.address)}<code>${w.address}</code></div>`,
+      <p class="lead">${t('create.done.text', { token: sym() })}</p><div class="addr">${avatar(w.address)}<code>${w.address}</code></div>
+      ${offer ? html`<p class="hint" id="handout-offer">${t('handout.text', { amount: money(h.amount), hours: num(h.hours) })}</p>` : ''}`,
   });
+  if (offer && want) await handoutClaim();
+}
+
+// ── Pedir tokens (docs/adr/0049) ─────────────────────────────────────────────
+// Sin formularios ni datos: firma la wallet activa y la red entrega, si puede. No cuesta comisión ni hace falta
+// saldo. Si no se puede (otra petición llegó antes, el fondo está vacío), la red lo dice y no ha pasado nada.
+// (Con una cuenta de Ledger todavía no: la app del aparato no conoce estas dos operaciones.)
+async function handoutClaim() {
+  const w = await ensureActive();
+  if (w.origin === 'ledger') throw new Error(t('handout.ledger'));
+  const r = await tx('root', 'handout_claim', {});
+  note('ok', t('handout.done', { amount: money(r.amount) }));
+}
+// Dotar el fondo: como un envío, con su revisión. Lo dotado no se recupera.
+async function handoutFund() {
+  const w = await ensureActive();
+  if (w.origin === 'ledger') throw new Error(t('handout.ledger'));
+  const acc = await node.account(w.address);
+  let amount;
+  const v = await ask({
+    title: t('handout.fund'), text: t('handout.fund.text'), ok: t('send.review'),
+    fields: [{ name: 'amount', label: t('send.amount', { token: sym() }), inputmode: 'decimal', placeholder: '0', hint: t('send.from', { label: w.label, balance: money(acc.balance) }) }],
+    validate: (x) => {
+      amount = parseAmount(x.amount);
+      if (!amount) return t('send.bad_amount');
+      if (amount + st.S.maxFee > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
+      return null;
+    },
+  });
+  if (!v) throw cancel();
+  const sure = await ask({
+    title: t('handout.fund.review'), danger: true, ok: t('handout.fund.ok'),
+    body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
+      <dl class="kv"><dt>${t('send.to')}</dt><dd>${t('acct.handout')}</dd><dt>${t('common.fee')}</dt><dd>${t('common.about', { amount: money(feeHint()) })}</dd></dl>
+      <p class="hint">${t('handout.fund.final')}</p></div>`,
+  });
+  if (!sure) throw cancel();
+  await tx('root', 'handout_fund', { amount });
+  note('ok', t('handout.funded', { amount: money(amount) }));
 }
 
 async function restoreFlow() {
@@ -607,6 +651,8 @@ export const acts = {
   remove: removeFlow,
   send: sendFlow,
   receive: receiveFlow,
+  handoutClaim,
+  handoutFund,
   publish: () => { location.hash = '#/apps'; throw keep(); },
   proposeToken,
   proposeUpgrade,

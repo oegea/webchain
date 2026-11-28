@@ -1,9 +1,9 @@
 // Pruebas de la lógica del servicio root (root/logic/), sin red: se ejecuta sobre el núcleo directamente.
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { Kernel, voteBody } from '../src/kernel.js';
+import { Kernel, voteBody, blockHash } from '../src/kernel.js';
 import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
-import { zipDir } from '../src/blobs.js';
+import { zipDir, dirEntries, zipFiles } from '../src/blobs.js';
 import { K, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { zipSync, strToU8 } from 'fflate';
 import { LOGIC } from '../root/dev-examples.js';
@@ -474,8 +474,14 @@ console.log('\n▸ Versión de protocolo: cambiar las reglas del núcleo sin rom
   assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 3, height: k.height + 25 } }).result.status, 'passed');
   for (let i = 0; i < 30; i++) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }).ok, true);
   assert.equal(k.protocolAt(undefined, undefined, k.time), 3, 'la 3 sí la conoce este software');
+  // …y así, de una en una, hasta la última que conoce.
+  for (let v = 4; v <= K.PROTOCOL; v++) {
+    assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: v, height: k.height + 25 } }).result.status, 'passed');
+    for (let i = 0; i < 30; i++) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }).ok, true);
+    assert.equal(k.protocolAt(undefined, undefined, k.time), v, `la ${v} también`);
+  }
   const at3 = k.height + 25;
-  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: 4, height: at3 } }).result.status, 'passed');
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: K.PROTOCOL + 1, height: at3 } }).result.status, 'passed');
   let stopped = null;
   for (let i = 0; i < 40 && !stopped; i++) {
     try { const r = call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }); assert.equal(r.ok, true); } catch (e) { stopped = e; }
@@ -826,6 +832,7 @@ console.log('\n▸ Valores del tipo equivocado: ninguna operación los confunde 
       else if (key.startsWith('root/domchk:') && v.open) sum += v.fee;
       else if (key.startsWith('root/prop:') && v.status === 'open') sum += v.deposit ?? 0;
       else if (key === 'root/rewards_pool') sum += v;
+      else if (key === 'root/handout') sum += v.pool; // fondo de entregas (versión 4)
       else if (key.startsWith('root/stk:')) { const [, n, w] = key.split(':'); const x = v.a; assert.ok(Number.isSafeInteger(x) && x > 0, `${when}: stake inválido ${x}`); stakers += x; perStaker[w] = (perStaker[w] ?? 0) + x; perNode[n] = (perNode[n] ?? 0) + x; }
     }
     assert.equal(sum + get('staked_total'), k.get('root', 'supply'), `${when}: lo que existe no coincide con lo emitido`);
@@ -1874,5 +1881,393 @@ console.log('\n▸ Token configurable');
   assert.deepEqual(k.token(), { name: 'Moneda Libre', symbol: 'MLB', decimals: 6 });
   assert.deepEqual(net().k.token(), { name: 'Crédito', symbol: 'CRED', decimals: 6 });
   ok('nombre y símbolo se eligen al crear la red');
+}
+
+console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)');
+{
+  const H = 3_600_000;
+  const ROOT_SRC = fileURLToPath(new URL('../root', import.meta.url));
+  // Unas reglas con el fichero de «pedir tokens» cambiado (o quitado): para probar lo que garantiza el núcleo por sí
+  // solo, diga lo que diga ese fichero, y una red cuyas reglas todavía no conocen la operación.
+  const rootWith = (edit) => { const e = dirEntries(ROOT_SRC); const src = edit(Buffer.from(e['logic/handout.js']).toString('utf8')); if (src === null) delete e['logic/handout.js']; else e['logic/handout.js'] = Buffer.from(src); return zipFiles(e, false); };
+  // Una red de bolsillo con bloques de varias operaciones, un segundo núcleo que valida cada bloque como lo haría
+  // otro nodo (el camino de votar), y el libro guardado para recargarlo desde cero (el camino de recargar).
+  function pocket({ protocol = K.PROTOCOL, params = {}, rootZip = ROOT_ZIP } = {}) {
+    const founder = newWallet(), node = newWallet();
+    const genesis = { chain: 'test', time: 1_800_000_000_000, founder: founder.address, protocol, params: { ...PARAMS, ...params }, alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: rootZip.toString('base64') };
+    const k = new Kernel(genesis), twin = new Kernel(genesis);
+    const book = [];
+    const nonces = new Map();
+    let now = k.time;
+    const tx = (w, method, args = {}, extra = {}) => ({ ...signTx('test', { service: 'root', method, args, nonce: extra.nonce ?? (nonces.get(w.address) ?? 0) + 1, blob: extra.blob, value: extra.value }, w), ...(extra.fields ?? {}) });
+    // Propone un bloque con esas operaciones como un nodo honrado. Si no entra ninguna no hay bloque (un nodo no
+    // propone bloques vacíos en reposo). Si lo hay, lo valida el otro núcleo y se aplica en los dos.
+    const block = (txs, after = 1000) => {
+      now += after;
+      const { block: b, exec } = k.build(txs, node.address, now);
+      if (!exec.included.length) return { receipts: [], included: [], rejected: exec.rejected, block: null };
+      const cm = { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('test', { t: 'precommit', height: b.height, round: 0, block: b.hash }), node) }] };
+      const seen = twin.validate(b, { checkTime: false });
+      k.commit(b, exec, cm); twin.commit(b, seen, cm);
+      assert.equal(twin.results, k.results, 'quien propone y quien vota calculan lo mismo');
+      book.push({ block: b, commit: cm });
+      for (const t of b.txs) nonces.set(t.from, t.nonce);
+      return { receipts: exec.receipts, included: exec.included, rejected: exec.rejected, block: b };
+    };
+    const call = (w, method, args, opts = {}) => block([tx(w, method, args, opts)], opts.after).receipts[0] ?? { ok: false, error: 'not_included' };
+    // Un bloque armado a mano por un proponente tramposo: las operaciones que él quiera, tal cual.
+    const forged = (txs) => { const b = { chain: 'test', height: k.height + 1, prev: k.lastHash, time: now + 1000, proposer: node.address, lastCommit: k.lastCommit, txs, results: 'f'.repeat(64) }; b.hash = blockHash(b); return b; };
+    const refused = (txs, why) => assert.throws(() => twin.validate(forged(txs), { checkTime: false }), why, 'un bloque así no lo vota nadie');
+    const reload = () => { const x = new Kernel(genesis); for (const { block: b, commit: cm } of book) x.commit(b, x.validate(b, { checkTime: false }), cm); return x; };
+    // Todo el estado, para comprobar que algo «no ha dejado rastro»: ni un registro distinto.
+    const state = () => sha256(JSON.stringify([k.height, k.results, [...k.kv].sort(([a], [b]) => (a < b ? -1 : 1))]));
+    // Las cuentas, exactas: lo emitido = saldos + bloqueado + stake + colas + ofertas + rendimiento por cobrar + fondo de entregas.
+    const audit = (when) => {
+      let sum = 0;
+      for (const [key, raw] of k.kv) {
+        const v = JSON.parse(raw);
+        if (key.startsWith('root/bal:')) { assert.ok(Number.isSafeInteger(v) && v >= 0, `${when}: saldo inválido en ${key}: ${v}`); sum += v; }
+        else if (key.startsWith('root/locks:')) sum += v.bal;
+        else if (key.startsWith('root/unbond:')) for (const e of v) sum += e.amount;
+        else if (key.startsWith('root/offer:')) sum += v.amount;
+        else if (key.startsWith('root/prop:') && v.status === 'open') sum += v.deposit ?? 0;
+        else if (key === 'root/rewards_pool') sum += v;
+        else if (key === 'root/handout') { assert.ok([v.pool, v.given, v.count, v.last].every((x) => Number.isSafeInteger(x) && x >= 0), `${when}: registro del fondo inválido: ${raw}`); sum += v.pool; }
+      }
+      assert.equal(sum + (k.get('root', 'staked_total') ?? 0), k.get('root', 'supply'), `${when}: lo que existe no coincide con lo emitido`);
+    };
+    const set = (data) => assert.equal(call(founder, 'propose', { kind: 'params', data }).result?.status, 'passed', 'el fundador tiene todo el stake: lo que propone se aplica');
+    return { k, twin, founder, node, tx, block, call, forged, refused, reload, state, audit, set, book, time: () => now };
+  }
+
+  // 1) Con el ajuste a 0 (como nace una red) no se puede pedir, aunque el fondo tenga tokens.
+  {
+    const g = pocket();
+    const ana = newWallet();
+    assert.deepEqual([g.k.params().handoutAmount, g.k.params().handoutHours, g.k.protocolAt()], [0, 24, 4], 'de fábrica: desactivado, y la red nace en la versión 4');
+    assert.equal(g.call(g.founder, 'handout_fund', { amount: 5 * U }).ok, true);
+    const before = g.state();
+    assert.deepEqual(g.k.claimProblem(g.tx(ana, 'handout_claim')), { code: 'handout_off' }, 'la cola de un nodo no la admite');
+    assert.equal(g.call(ana, 'handout_claim').error, 'not_included', 'quien propone no la incluye');
+    g.refused([g.tx(ana, 'handout_claim')], /handout_off/);
+    assert.equal(g.state(), before, 'y no ha cambiado ni un registro');
+    ok('con el ajuste a 0 no se puede pedir: la petición no entra en la cola ni en un bloque, haya o no fondo');
+  }
+
+  // 2) Primera petición, intervalo, fondo, ajustes por votación.
+  {
+    const g = pocket();
+    const { k, founder, node } = g;
+    const ana = newWallet(), bea = newWallet(), cam = newWallet();
+    g.set({ handoutAmount: 2 * U, handoutHours: 6 });
+    assert.deepEqual(k.claimProblem(g.tx(ana, 'handout_claim')), { code: 'handout_empty' }, 'activado, pero el fondo está vacío');
+    assert.equal(g.call(ana, 'handout_claim').error, 'not_included');
+    let r = g.call(founder, 'handout_fund', { amount: 5 * U });
+    assert.deepEqual([r.ok, r.result, r.events], [true, { pool: 5 * U }, [{ type: 'move', from: founder.address, to: 'handout', amount: 5 * U, why: 'handout_fund' }]]);
+    assert.ok(r.fee > 0, 'dotar es una operación corriente: paga su comisión');
+    assert.deepEqual(k.get('root', 'handout'), { pool: 5 * U, given: 0, count: 0, last: 0 });
+    g.audit('tras dotar');
+
+    // Primera entrega: a una wallet que no ha existido nunca, sin saldo.
+    const net0 = () => k.get('root', 'supply') - (k.get('root', 'rewards_pool') ?? 0); // lo emitido, sin el rendimiento del stake que se emite en cada bloque
+    const supply = net0(), burned = k.get('root', 'burned'), tips = k.balance(node.address), donor = k.balance(founder.address);
+    assert.deepEqual([k.balance(ana.address), k.nonce(ana.address)], [0, 0]);
+    assert.equal(k.claimProblem(g.tx(ana, 'handout_claim')), null, 'la cola la admite');
+    r = g.call(ana, 'handout_claim');
+    assert.deepEqual([r.ok, r.fee, r.burned, r.tip], [true, 0, 0, 0], 'no paga comisión: ni base ni cómputo');
+    assert.deepEqual(r.events, [{ type: 'move', from: 'handout', to: ana.address, amount: 2 * U, why: 'handout' }], 'queda en el libro como una entrega');
+    assert.deepEqual(r.result, { amount: 2 * U, next: k.time + 6 * H });
+    assert.ok(r.gas > 0 && r.gas < K.HANDOUT_GAS * 0.3, `el cómputo de la petición es mínimo y tiene margen: ${r.gas} de ${K.HANDOUT_GAS}`);
+    assert.deepEqual([k.balance(ana.address), k.nonce(ana.address)], [2 * U, 1], 'recibe exactamente lo que dice el ajuste; su nonce avanza como siempre');
+    assert.deepEqual(k.get('root', 'handout'), { pool: 3 * U, given: 2 * U, count: 1, last: k.time }, 'el registro: saldo del fondo, total entregado, número de entregas y hora de la última');
+    assert.deepEqual([net0(), k.get('root', 'burned'), k.balance(node.address), k.balance(founder.address)], [supply, burned, tips, donor], 'ni se crea ni se destruye nada, y no le cuesta a quien propone ni a quien dotó');
+    g.audit('tras la primera entrega');
+    ok('primera petición: entrega exacta y sin comisión a una wallet con saldo 0; el registro y el suministro cuadran al token');
+
+    // Segunda petición antes de tiempo: de la misma wallet o de otra, no existe.
+    const until = k.get('root', 'handout').last + 6 * H;
+    for (const [w, opts] of [[ana, {}], [bea, {}], [ana, { after: 6 * H - 5000 }], [bea, { after: 1 }]]) {
+      const before = g.state();
+      const t = g.tx(w, 'handout_claim');
+      assert.equal(g.block([t], opts.after).block, null, 'no entra en ningún bloque');
+      assert.deepEqual(k.claimProblem(t, g.time()), { code: 'handout_wait', detail: { until } }, 'la cola dice hasta cuándo');
+      g.refused([t], /handout_wait/);
+      assert.equal(g.state(), before, 'no ha cambiado ni un registro: ni el fondo, ni el proponente, ni quien dotó, ni el nonce de quien pide');
+    }
+    // No se repite una petición ya atendida (su nonce ya pasó), ni vale adelantar el nonce.
+    assert.deepEqual(k.claimProblem(g.tx(ana, 'handout_claim', {}, { nonce: 1 }), until + 1).code, 'bad_nonce');
+    assert.deepEqual(k.claimProblem(g.tx(bea, 'handout_claim', {}, { nonce: 2 }), until + 1).code, 'bad_nonce');
+    // Pasado el intervalo, vale: y entra UNA, aunque lleguen varias a la vez.
+    const many = [bea, cam, ana].map((w) => g.tx(w, 'handout_claim'));
+    const out = g.block(many, 10_000);
+    assert.deepEqual([out.included.length, out.rejected.length, out.included[0].from, out.receipts[0].ok], [1, 2, bea.address, true], 'de tres peticiones válidas a la vez entra la primera; las otras dos se descartan');
+    assert.deepEqual([k.balance(bea.address), k.balance(cam.address), k.nonce(cam.address), k.balance(ana.address), k.nonce(ana.address)], [2 * U, 0, 0, 2 * U, 1], 'las descartadas no dejan rastro');
+    assert.deepEqual(k.get('root', 'handout'), { pool: 1 * U, given: 4 * U, count: 2, last: k.time });
+    g.audit('tras la segunda entrega');
+    ok('segunda petición antes de tiempo, de la misma wallet o de otra: no entra en el libro ni cuesta nada a nadie; pasado el intervalo vale, y de varias a la vez entra una');
+
+    // Fondo insuficiente: queda 1 y la entrega es de 2.
+    const t3 = g.tx(cam, 'handout_claim');
+    let before = g.state();
+    assert.equal(g.block([t3], 7 * H).block, null);
+    assert.deepEqual(k.claimProblem(t3, g.time()), { code: 'handout_empty' });
+    g.refused([t3], /handout_empty/);
+    assert.equal(g.state(), before);
+    // Fondo exacto: se entrega y queda a 0.
+    assert.equal(g.call(founder, 'handout_fund', { amount: 1 * U }).ok, true);
+    r = g.call(cam, 'handout_claim');
+    assert.deepEqual([r.ok, r.fee, k.balance(cam.address), k.get('root', 'handout').pool, k.get('root', 'handout').given, k.get('root', 'handout').count], [true, 0, 2 * U, 0, 6 * U, 3]);
+    before = g.state();
+    assert.equal(g.call(newWallet(), 'handout_claim', {}, { after: 7 * H }).error, 'not_included', 'fondo vacío: no se entrega');
+    assert.equal(g.state(), before);
+    g.audit('con el fondo a cero');
+    ok('fondo insuficiente o vacío: no se entrega nada; fondo exacto: se entrega y queda a 0');
+
+    // Los ajustes cambian por votación y surten efecto en la petición siguiente.
+    assert.equal(g.call(founder, 'handout_fund', { amount: 50 * U }).ok, true);
+    g.set({ handoutAmount: 5 * U }); // subir la cantidad
+    const dan = newWallet(), eli = newWallet(), fer = newWallet();
+    assert.deepEqual([g.call(dan, 'handout_claim', {}, { after: 7 * H }).result?.amount, k.balance(dan.address)], [5 * U, 5 * U], 'subir X: la entrega siguiente es de la cantidad nueva');
+    g.set({ handoutHours: 1 }); // acortar el intervalo
+    assert.equal(g.call(eli, 'handout_claim', {}, { after: 30 * 60_000 }).error, 'not_included', 'a la media hora aún no');
+    assert.equal(g.call(eli, 'handout_claim', {}, { after: 31 * 60_000 }).ok, true, 'cambiar H: con una hora basta');
+    g.set({ handoutHours: 48 }); // alargarlo
+    assert.equal(g.call(fer, 'handout_claim', {}, { after: 47 * H }).error, 'not_included', 'con H = 48, a las 47 horas aún no');
+    g.set({ handoutAmount: 0 }); // desactivar
+    const off = g.state();
+    assert.deepEqual([g.call(fer, 'handout_claim', {}, { after: 100 * H }).error, k.claimProblem(g.tx(fer, 'handout_claim'), g.time())], ['not_included', { code: 'handout_off' }], 'bajar a 0: no se puede pedir');
+    assert.equal(g.state(), off);
+    assert.equal(k.get('root', 'handout').pool, 40 * U, 'lo que queda en el fondo sigue ahí');
+    assert.equal(g.call(founder, 'propose', { kind: 'params', data: { handoutAmount: 1001 * U } }).error, 'param_out_of_range', 'la cantidad tiene un máximo');
+    assert.equal(g.call(founder, 'propose', { kind: 'params', data: { handoutHours: 0 } }).error, 'param_out_of_range', 'el intervalo es de una hora como poco');
+    g.audit('tras cambiar los ajustes');
+    assert.equal(g.reload().results, k.results, 'recargar el libro desde cero da el mismo estado');
+    ok('los ajustes se cambian por votación y surten efecto: subir la cantidad, cambiar el intervalo, bajar a 0');
+  }
+
+  // 3) Un proponente malicioso: lo que un nodo honrado no incluiría, él lo mete a mano. Ningún bloque así se vota.
+  {
+    const g = pocket({ params: { handoutAmount: 1 * U, handoutHours: 1 } });
+    const { k, founder } = g;
+    assert.equal(g.call(founder, 'handout_fund', { amount: 100 * U }).ok, true);
+    const a = newWallet(), b = newWallet();
+    g.refused([g.tx(a, 'handout_claim'), g.tx(b, 'handout_claim')], /handout_taken/); // dos peticiones en un bloque
+    g.refused([g.tx(a, 'handout_claim'), g.tx(founder, 'transfer', { to: b.address, amount: 1 }), g.tx(b, 'handout_claim')], /handout_taken/);
+    // Cada forma de petición que no es exactamente la suya: con argumentos, con pago, con zip, con campos de más.
+    const bad = [
+      ['un argumento', g.tx(a, 'handout_claim', { x: 1 }), /bad_tx/], ['un importe', g.tx(a, 'handout_claim', { amount: 99 * U }), /bad_tx/], ['un destinatario', g.tx(a, 'handout_claim', { to: founder.address }), /bad_tx/],
+      ['argumentos en lista', g.tx(a, 'handout_claim', []), /bad_tx/], ['argumentos en lista con algo', g.tx(a, 'handout_claim', [1]), /bad_tx/],
+      ['un pago adjunto', g.tx(a, 'handout_claim', {}, { value: 5 }), /bad_tx/], ['un zip adjunto', g.tx(a, 'handout_claim', {}, { blob: GUESTBOOK.toString('base64') }), /bad_tx/],
+      ['un zip vacío', { ...g.tx(a, 'handout_claim'), blob: '' }, /bad_tx/], ['la marca de borrada', g.tx(a, 'handout_claim', {}, { fields: { erased: true } }), /falta contenido/],
+      ['una huella', g.tx(a, 'handout_claim', {}, { fields: { hash: 'a'.repeat(64) } }), /bad_tx/], ['un campo inventado', g.tx(a, 'handout_claim', {}, { fields: { nota: 'x'.repeat(2000) } }), /bad_tx/],
+      ['un pago sin firmar', { ...g.tx(a, 'handout_claim'), value: 1 }, /bad_tx|bad_signature/], ['un nonce adelantado', g.tx(a, 'handout_claim', {}, { nonce: 2 }), /bad_nonce/],
+      ['una firma ajena', { ...g.tx(a, 'handout_claim'), from: b.address }, /bad_signature/],
+    ];
+    const before = g.state();
+    for (const [what, t, why] of bad) {
+      assert.equal(g.block([t]).block, null, `petición con ${what}: un nodo honrado no la incluye`);
+      assert.notEqual(k.claimProblem(t, g.time()), null, `petición con ${what}: la cola no la admite`);
+      g.refused([t], why);
+      g.refused([g.tx(founder, 'transfer', { to: b.address, amount: 1 }), t], why);
+    }
+    assert.equal(g.state(), before, 'ninguna ha dejado rastro');
+    assert.equal(g.call(a, 'handout_claim').ok, true, 'y la petición bien formada sí entra');
+    g.refused([g.tx(b, 'handout_claim')], /handout_wait/); // una que no prospera, sola en su bloque
+    g.audit('tras los bloques tramposos');
+    ok(`un bloque con dos peticiones, o con una que no prospera, o con una petición que lleva algo de más (${bad.length} formas): no lo vota nadie, y no se escribe nada gratis`);
+
+    // Durante una parada de emergencia la red solo admite gobierno y denuncias: tampoco se entrega, y la petición
+    // no entra en el libro como operación fallida (que es lo que les pasa a las demás operaciones durante la parada).
+    {
+      const h = pocket({ params: { handoutAmount: 1 * U, handoutHours: 1 } });
+      assert.equal(h.call(h.founder, 'handout_fund', { amount: 5 * U }).ok, true);
+      const reason = 'Motivo desarrollado para que la parada sea válida: se describe qué ocurre, a qué afecta y qué se pretende hacer con ello.';
+      assert.equal(h.call(h.founder, 'propose', { kind: 'halt', data: { category: 'other', reason } }).result?.status, 'passed');
+      const w = newWallet(), t = h.tx(w, 'handout_claim');
+      const stopped = h.state();
+      assert.equal(h.block([t]).block, null);
+      assert.equal(h.k.claimProblem(t, h.time()).code, 'halted');
+      h.refused([t], /halted/);
+      assert.equal(h.state(), stopped);
+      assert.deepEqual([h.call(h.founder, 'handout_fund', { amount: U }).error, h.k.get('root', 'handout').pool], ['halted', 5 * U], 'dotar, durante la parada: operación corriente rechazada, que paga su comisión');
+      assert.equal(h.call(w, 'handout_claim', {}, { after: 3 * H }).ok, true, 'terminada la parada, vale');
+      h.audit('tras la parada');
+    }
+    ok('durante una parada de emergencia tampoco se entrega: la petición no existe; al terminar, vale');
+
+    // Lo que garantiza el núcleo por sí solo: con unas reglas que entregasen sin mirar el intervalo, sigue entrando
+    // una sola petición por bloque (y las siguientes del mismo bloque no se llegan a ejecutar).
+    const loose = pocket({ params: { handoutAmount: 1 * U, handoutHours: 1 }, rootZip: rootWith((src) => { const out = src.replace("if (h.count > 0 && ctx.time < next) fail('handout_wait', { until: next });", ''); assert.notEqual(out, src); return out; }) });
+    assert.equal(loose.call(loose.founder, 'handout_fund', { amount: 100 * U }).ok, true);
+    const ws = Array.from({ length: 5 }, () => newWallet());
+    const one = loose.block(ws.map((w) => loose.tx(w, 'handout_claim')));
+    assert.deepEqual([one.included.length, one.rejected.length, loose.k.get('root', 'handout').count], [1, 4, 1]);
+    loose.refused(ws.slice(1, 3).map((w) => loose.tx(w, 'handout_claim')), /handout_taken/);
+    assert.equal(loose.block(ws.slice(1).map((w) => loose.tx(w, 'handout_claim'))).included.length, 1, 'en el bloque siguiente, otra (ahí el ritmo lo ponen las reglas)');
+    ok('como mucho una petición por bloque lo impone el núcleo, digan lo que digan las reglas; una por intervalo, las reglas');
+  }
+
+  // 4) Tipos raros y campos de más en la dotación: rechazo sin efecto sobre el fondo.
+  {
+    const g = pocket({ params: { handoutAmount: 1 * U, handoutHours: 1 } });
+    const { k, founder } = g;
+    assert.equal(g.call(founder, 'handout_fund', { amount: 3 * U }).ok, true);
+    const pool = () => k.get('root', 'handout').pool;
+    let n = 0;
+    for (const amount of [[5 * U], [5 * U, 5 * U], String(5 * U), '5', 5.5, -5 * U, -1, 0, 1e30, 2 ** 53, Number.MAX_SAFE_INTEGER + 2, null, true, false, {}, { amount: 5 * U }, '']) {
+      const r = g.call(founder, 'handout_fund', { amount });
+      assert.deepEqual([r.ok, r.error, pool()], [false, 'bad_amount', 3 * U], `importe ${JSON.stringify(amount)}`);
+      g.audit(`handout_fund con importe ${JSON.stringify(amount)}`); n += 1;
+    }
+    assert.deepEqual([g.call(founder, 'handout_fund', {}).error, g.call(founder, 'handout_fund', { amount: Number.MAX_SAFE_INTEGER }).error, pool()], ['bad_amount', 'insufficient_funds', 3 * U], 'sin importe, o con más de lo que hay');
+    for (const args of [{ amount: U, to: founder.address }, { amount: U, pool: 0 }, { amount: U, given: 9 }, { amount: U, extra: null }, [U], [{ amount: U }]]) {
+      const r = g.call(founder, 'handout_fund', args);
+      assert.ok(r.error === 'bad_args' || r.error === 'not_included', `argumentos ${JSON.stringify(args)}: ${r.error}`);
+      assert.equal(pool(), 3 * U); n += 1;
+    }
+    for (const extra of [{ value: 5 }, { blob: GUESTBOOK.toString('base64') }, { fields: { erased: true } }, { fields: { hash: 'a'.repeat(64) } }, { fields: { blobHash: 'a'.repeat(64) } }, { fields: { nota: 1 } }]) {
+      const t = g.tx(founder, 'handout_fund', { amount: U }, extra);
+      assert.equal(g.block([t]).block, null, `dotación con ${JSON.stringify(Object.keys(extra))}: no entra en el bloque`);
+      g.refused([t], /bad_tx|falta contenido/); // (un bloque con una operación «borrada» solo se comprueba con un acta, que una propuesta no trae)
+      assert.equal(pool(), 3 * U); n += 1;
+    }
+    // Una wallet sin saldo no puede dotar (ni pagar la comisión): dotar no es gratis.
+    assert.equal(g.call(newWallet(), 'handout_fund', { amount: 1 }).error, 'not_included');
+    // Y el fondo no es una cuenta: no se le puede enviar por otra vía ni sacar nada de él.
+    assert.equal(g.call(founder, 'transfer', { to: 'handout', amount: U }).error, 'bad_recipient');
+    assert.equal(g.call(founder, 'handout_fund', { amount: 1 }).ok, true, 'un importe válido, por pequeño que sea, sí');
+    assert.equal(pool(), 3 * U + 1);
+    g.audit('tras los importes raros');
+    assert.equal(g.reload().results, k.results);
+    ok(`${n} dotaciones con listas, textos, decimales, negativos, importes enormes, argumentos, pago, zip o campos de más: ninguna toca el fondo y las cuentas siguen exactas`);
+  }
+
+  // 5) Antes de la versión 4 nada de esto existe; y los dos órdenes de adopción (reglas antes que protocolo, y al revés).
+  {
+    // Reglas nuevas en una red que sigue en la versión 3.
+    const g = pocket({ protocol: 3, params: { handoutAmount: 1 * U, handoutHours: 1 } });
+    const { k, founder } = g;
+    const rich = newWallet(), poor = newWallet();
+    g.call(founder, 'transfer', { to: rich.address, amount: 10 * U });
+    assert.deepEqual([k.protocolAt(), k.claimsFree()], [3, false]);
+    let r = g.call(founder, 'handout_fund', { amount: 5 * U });
+    assert.deepEqual([r.ok, r.error, r.detail, k.get('root', 'handout')], [false, 'no_method', { method: 'handout_fund' }, undefined], 'dotar: la operación no existe');
+    assert.ok(r.fee > 0, 'se cobra como cualquier operación fallida de una versión anterior');
+    r = g.call(rich, 'handout_claim');
+    assert.deepEqual([r.ok, r.error, r.fee > 0, k.balance(rich.address) < 10 * U], [false, 'no_method', true, true], 'pedir, con saldo: operación desconocida que paga su comisión, como siempre');
+    assert.equal(g.call(poor, 'handout_claim').error, 'not_included', 'pedir, sin saldo: no puede pagar, no entra');
+    g.refused([g.tx(poor, 'handout_claim')], /cannot_pay_fee/);
+    assert.equal(k.get('root', 'handout'), undefined);
+    g.audit('versión 3 con reglas nuevas');
+    const at3 = g.reload();
+    assert.deepEqual([at3.results, at3.height], [k.results, k.height], 'un libro en la versión 3 se recarga igual');
+    // La red vota pasar a la 4: desde ese bloque, y no antes, las dos operaciones valen.
+    const at = k.height + 25;
+    assert.equal(g.call(founder, 'propose', { kind: 'protocol', data: { version: 4, height: at } }).result.status, 'passed');
+    for (let i = 0; i < 26; i++) assert.equal(g.call(rich, 'transfer', { to: founder.address, amount: 1 }).ok, true);
+    assert.deepEqual([k.protocolAt(undefined, undefined, k.time), g.call(poor, 'handout_claim').error], [3, 'not_included'], 'pasada la altura pero no el día de margen: sigue sin existir');
+    assert.equal(g.call(rich, 'transfer', { to: founder.address, amount: 1 }, { after: 24 * H }).ok, true);
+    assert.deepEqual([k.protocolAt(undefined, undefined, k.time), k.get('root', 'protocol').version, k.claimsFree(g.time())], [4, 4, true]);
+    assert.equal(g.call(founder, 'handout_fund', { amount: 5 * U }).ok, true);
+    r = g.call(poor, 'handout_claim');
+    assert.deepEqual([r.ok, r.fee, k.balance(poor.address)], [true, 0, 1 * U], 'activada la 4, la wallet sin saldo recibe su entrega');
+    r = g.call(rich, 'handout_claim');
+    assert.equal(r.error, 'not_included', 'y una petición fuera de plazo ya no se cobra: no existe');
+    g.audit('tras activar la 4');
+    assert.equal(g.reload().results, k.results, 'el libro, con el cambio de versión dentro, se recarga igual');
+    ok('en la versión 3 las dos operaciones no existen (reglas nuevas con protocolo viejo: se niegan limpiamente); al activarse la 4 empiezan a valer; el libro se recarga igual');
+
+    // El otro orden: protocolo 4 con unas reglas que todavía no las conocen.
+    const old = pocket({ rootZip: rootWith(() => null) });
+    const z = newWallet();
+    assert.deepEqual([old.k.protocolAt(), old.k.claimProblem(old.tx(z, 'handout_claim'))], [4, { code: 'no_method', detail: { method: 'handout_claim' } }]);
+    assert.equal(old.call(z, 'handout_claim').error, 'not_included', 'pedir: las reglas no la conocen, así que no prospera, así que no existe');
+    old.refused([old.tx(z, 'handout_claim')], /no_method/);
+    r = old.call(old.founder, 'handout_fund', { amount: U });
+    assert.deepEqual([r.ok, r.error, r.fee > 0], [false, 'no_method', true], 'dotar: operación desconocida, pagada');
+    // Llegan las reglas por votación (propose upgrade root): desde entonces funciona.
+    r = old.call(old.founder, 'propose', { kind: 'upgrade', data: { codeHash: sha256(ROOT_ZIP), size: ROOT_ZIP.length } }, { blob: ROOT_ZIP.toString('base64') });
+    assert.equal(r.result?.status, 'passed', r.error);
+    old.set({ handoutAmount: 1 * U });
+    assert.equal(old.call(old.founder, 'handout_fund', { amount: 2 * U }).ok, true);
+    assert.deepEqual([old.call(z, 'handout_claim').ok, old.k.balance(z.address)], [true, 1 * U]);
+    old.audit('protocolo 4 y reglas después');
+    assert.equal(old.reload().results, old.k.results);
+    ok('protocolo 4 con reglas que aún no conocen la operación: pedir no existe y dotar falla pagando; con las reglas nuevas, funciona');
+  }
+
+  // 6) Una red nacida antes de estos ajustes los incorpora al instalar las reglas, con sus valores de fábrica.
+  {
+    const drop = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !key.startsWith('handout')));
+    const founder = newWallet(), node = newWallet();
+    const k = new Kernel({ chain: 'test', time: 1_800_000_000_000, founder: founder.address, protocol: 3, params: drop(PARAMS), meta: drop(PARAMS_META), alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: ROOT_ZIP.toString('base64') });
+    assert.deepEqual([k.get('root', 'params').handoutAmount, k.get('root', 'params_meta').handoutAmount, k.params().handoutAmount, k.params().handoutHours], [undefined, undefined, 0, 24], 'sin el ajuste en su estado, vale el de fábrica: desactivado');
+    const { block, exec } = k.build([signTx('test', { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 }, nonce: 1 }, founder)], node.address, k.time + 1000);
+    k.commit(block, exec, { round: 0, sigs: [] });
+    assert.deepEqual([k.get('root', 'params').handoutAmount, k.get('root', 'params').handoutHours, k.get('root', 'params_meta').handoutAmount, k.get('root', 'params_meta').handoutHours],
+      [0, 24, { def: 0, min: 0, max: 1000 * U, group: 'handout', kind: 'token' }, { def: 24, min: 1, max: 8760, group: 'handout', kind: 'int' }]);
+    assert.deepEqual([k.get('root', 'params_meta').handoutAmount, k.get('root', 'params_meta').handoutHours], [PARAMS_META.handoutAmount, PARAMS_META.handoutHours], 'los mismos límites que en una red nueva');
+    ok('una red anterior recibe los dos ajustes con el primer bloque de las reglas nuevas, desactivados, y puede votarlos');
+  }
+
+  // 7) Fuzz contable con las dos operaciones mezcladas con el resto: invariantes exactos tras cada bloque, un segundo
+  //    núcleo validando cada bloque, y el libro recargado desde cero al final.
+  {
+    const g = pocket({ params: { handoutAmount: 1 * U, handoutHours: 1 } });
+    const { k, founder, node } = g;
+    let seed = 20261128;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const wallets = Array.from({ length: 10 }, () => newWallet());
+    for (const w of wallets.slice(0, 5)) g.call(founder, 'transfer', { to: w.address, amount: 200 * U });
+    const weird = () => pick([[U], String(U), 1.5, -U, 0, 1e30, null, true, {}]);
+    let funded = 0, given = 0, count = 0, lastAt = 0, blocks = 0, tried = 0, refusedClaims = 0;
+    const BLOCKS = 350;
+    for (let i = 0; i < BLOCKS; i++) {
+      const used = new Set();
+      const txs = [];
+      const n = 1 + Math.floor(rnd() * 5);
+      for (let j = 0; j < n; j++) {
+        const w = rnd() < 0.15 ? newWallet() : rnd() < 0.2 ? founder : pick(wallets);
+        if (used.has(w.address)) continue;
+        used.add(w.address);
+        const x = rnd();
+        if (x < 0.34) txs.push(g.tx(w, 'handout_claim', rnd() < 0.08 ? { amount: U } : {}, rnd() < 0.05 ? { value: 1 } : {}));
+        else if (x < 0.50) txs.push(g.tx(w, 'handout_fund', { amount: rnd() < 0.25 ? weird() : 1 + Math.floor(rnd() * 3 * U) }));
+        else if (x < 0.72) txs.push(g.tx(w, 'transfer', { to: pick(wallets).address, amount: rnd() < 0.1 ? weird() : 1 + Math.floor(rnd() * 5 * U) }));
+        else if (x < 0.82) txs.push(g.tx(w, 'stake', { node: node.address, amount: (1 + Math.floor(rnd() * 3)) * U }));
+        else if (x < 0.88) txs.push(g.tx(w, 'unstake', { node: node.address, amount: 1 * U }));
+        else if (x < 0.92) txs.push(g.tx(w, 'withdraw', {}));
+        else if (x < 0.96) { if (w !== founder && used.has(founder.address)) continue; used.add(founder.address); txs.push(g.tx(founder, 'propose', { kind: 'params', data: rnd() < 0.5 ? { handoutAmount: pick([0, U / 2, U, 3 * U]) } : { handoutHours: pick([1, 2, 5]) } })); }
+        else txs.push(g.tx(w, 'handout_claim'));
+      }
+      tried += txs.length;
+      const out = g.block(txs, pick([1000, 5000, 20 * 60_000, 61 * 60_000, 3 * H]));
+      if (!out.block) continue;
+      blocks += 1;
+      let claimsHere = 0;
+      out.included.forEach((t, idx) => {
+        const r = out.receipts[idx];
+        if (t.method === 'handout_fund' && r.ok) funded += t.args.amount;
+        if (t.method !== 'handout_claim') return;
+        claimsHere += 1;
+        assert.deepEqual([r.ok, r.fee, r.burned, r.tip], [true, 0, 0, 0], 'toda petición que entra en un bloque entrega, y gratis');
+        assert.ok(r.result.amount > 0 && Object.keys(t.args).length === 0 && t.value === undefined);
+        assert.ok(count === 0 || out.block.time - lastAt >= 1 * H, 'nunca dos entregas a menos de una hora, que es el intervalo mínimo');
+        given += r.result.amount; count += 1; lastAt = out.block.time;
+      });
+      refusedClaims += out.rejected.filter((t) => t.method === 'handout_claim').length;
+      assert.ok(claimsHere <= 1, 'como mucho una petición por bloque');
+      const h = k.get('root', 'handout') ?? { pool: 0, given: 0, count: 0, last: 0 };
+      assert.deepEqual([h.pool, h.given, h.count, h.last], [funded - given, given, count, lastAt], `bloque ${k.height}: el registro del fondo no coincide con lo dotado y lo entregado`);
+      g.audit(`bloque ${k.height}`);
+    }
+    assert.ok(count >= 10 && funded > 0 && refusedClaims > 50, `el fuzz tiene que ejercitar entregas (${count}), dotaciones y peticiones descartadas (${refusedClaims})`);
+    // El libro no contiene ni una petición que no entregase.
+    for (const { block } of g.book) assert.ok(block.txs.filter((t) => t.method === 'handout_claim').length <= 1);
+    const again = g.reload();
+    assert.deepEqual([again.results, again.height, g.twin.results], [k.results, k.height, k.results], 'proponer, votar y recargar desde cero dan el mismo estado');
+    ok(`fuzz contable: ${blocks} bloques con ${tried} operaciones mezcladas (${count} entregas, ${refusedClaims} peticiones descartadas sin rastro): cuentas exactas tras cada bloque; proponer = votar = recargar`);
+  }
 }
 console.log('');

@@ -77,6 +77,7 @@ export function acct(a) {
   if (a === 'domaincheck') return html`<span class="tag">${t('acct.domaincheck')}</span>`;
   if (a === 'offers') return html`<span class="tag">${t('acct.offers')}</span>`;
   if (a === 'rewards') return html`<span class="tag">${t('acct.rewards')}</span>`;
+  if (a === 'handout') return html`<a class="tag" href="#/ledger/moves/handout">${t('acct.handout')}</a>`;
   if (a === 'unbonding') return html`<a class="tag" href="#/ledger/moves/unbonding">${t('acct.unbonding')}</a>`;
   if (a?.startsWith('stake:')) return html`<a class="tag" href="#/ledger/moves/${a}">${t('acct.stake')}</a> ${who(a.slice(6))}`;
   if (a?.startsWith('locked:')) return html`<span class="tag">${t('acct.locked')}</span> ${who(a.slice(7))}`;
@@ -92,6 +93,8 @@ export function describe(e) {
   if (service !== 'root') return th(e.tx.value ? 'op.app_pay' : 'op.app', { app: appLink(service), method: html`<code>${method}</code>`, amount: e.tx.value ? amt(e.tx.value) : '' });
   switch (method) {
     case 'transfer': return th('op.transfer', { amount: amt(a.amount), to: who(a.to) });
+    case 'handout_claim': return th('op.handout_claim', { amount: r.amount ? amt(r.amount) : '' });
+    case 'handout_fund': return th('op.handout_fund', { amount: amt(a.amount) });
     case 'stake': return th('op.stake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
     case 'unstake': return th('op.unstake', { amount: amt(a.amount), node: who(a.node ?? e.tx.from) });
     case 'name_rent': return th('op.name_rent', { name: html`<a href="#/find/${a.name}"><b>${a.name}</b></a>`, days: a.days });
@@ -108,7 +111,7 @@ export function describe(e) {
     default: return th('op.other', { method: html`<code>${method}</code>` });
   }
 }
-const KIND = { domain_rent: 'globe', domain_point: 'globe', domain_auto: 'globe', report: 'shield', transfer: 'send', stake: 'shield', unstake: 'shield', name_rent: 'tag', name_point: 'tag', name_auto: 'tag', deploy: 'grid', propose: 'users', vote: 'users' };
+const KIND = { handout_claim: 'receive', handout_fund: 'send', domain_rent: 'globe', domain_point: 'globe', domain_auto: 'globe', report: 'shield', transfer: 'send', stake: 'shield', unstake: 'shield', name_rent: 'tag', name_point: 'tag', name_auto: 'tag', deploy: 'grid', propose: 'users', vote: 'users' };
 
 /** Lista de operaciones: siempre quién firmó, qué hizo, cuándo, en qué bloque y cuánto pagó. */
 export function feed(items, empty, me) {

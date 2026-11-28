@@ -343,6 +343,72 @@ async function main() {
   await converged(all, 'operación con el root nuevo');
   ok('todos los nodos pasan a ejecutar la versión 2 del root');
 
+  step('Pedir tokens: una wallet sin saldo recibe de un fondo dotado; una entrega por intervalo en toda la red');
+  {
+    const via = all.map((n) => wc.connect(n.url));
+    const claim = async (w, i) => { try { const r = await via[i % 4].call(w, 'root', 'handout_claim', {}); return { ok: r.receipt.ok, w, r }; } catch (e) { return { ok: false, code: e.code, detail: e.detail, w }; } };
+    // De fábrica, desactivado: no se puede pedir, y la petición ni siquiera entra en la cola de un nodo.
+    for (const n of all) assert.equal((await status(n)).handout.amount, 0);
+    assert.match(root('handout'), /desactivado/);
+    const nobody = await wc.newWallet();
+    assert.equal((await claim(nobody, 2)).code, 'handout_off');
+    assert.equal((await status(C)).pending, 0);
+    // Se dota el fondo (operación corriente, pagada) y el stake vota cuánto se entrega y cada cuánto.
+    assert.match(root('handout', 'fund', '10'), /Fondo dotado/);
+    root('propose', 'params', '{"handoutAmount":2000000,"handoutHours":1}');
+    s = await converged(all, 'fondo dotado y ajustes votados');
+    assert.deepEqual(s.handout, { amount: 2 * U, hours: 1, pool: 10 * U, given: 0, count: 0, last: null, next: 0 });
+    assert.match(root('handout'), /cada 1 h/);
+    // Una petición que no es exactamente la suya no se admite.
+    for (const extra of [{ args: { x: 1 } }, { args: { amount: 9 * U } }, { blob: 'AAAA' }]) {
+      const tx = await wc.signTx(s.chain, { service: 'root', method: 'handout_claim', args: extra.args ?? {}, nonce: 1, blob: extra.blob }, nobody);
+      assert.equal((await api(B, 'tx', { tx })).error, 'bad_tx', JSON.stringify(extra));
+    }
+    // 200 wallets que no han existido nunca piden a la vez, repartidas entre los cuatro nodos. A la vez se envía una
+    // operación corriente, para medir que la red no se frena.
+    const crowd = await Promise.all(Array.from({ length: 200 }, () => wc.newWallet()));
+    const h0 = s.height, supply0 = s.supply.total - (await wc.connect(A.url).get('rewards_pool', 'root') ?? 0);
+    const t0 = Date.now();
+    const normal = (async () => { const r = await viaC.call(alice, 'root', 'transfer', { to: bob.address, amount: 1 }); return { ms: Date.now() - t0, ok: r.receipt.ok }; })();
+    let slowest = 0;
+    const probe = setInterval(async () => { const t = Date.now(); await status(D); slowest = Math.max(slowest, Date.now() - t); }, 100);
+    const results = await Promise.all(crowd.map(claim));
+    const burst = Date.now() - t0;
+    const paid = await normal;
+    clearInterval(probe);
+    const won = results.filter((x) => x.ok), lost = results.filter((x) => !x.ok);
+    assert.equal(won.length, 1, `entra exactamente una petición: ${JSON.stringify(results.map((x) => x.code ?? 'ok').reduce((o, c) => ({ ...o, [c]: (o[c] ?? 0) + 1 }), {}))}`);
+    assert.deepEqual([...new Set(lost.map((x) => x.code))].filter((c) => !['handout_taken', 'handout_wait'].includes(c)), [], 'las demás se descartan diciendo por qué: otra llegó antes, o ya se hizo la entrega');
+    assert.deepEqual([won[0].r.receipt.fee, won[0].r.receipt.result.amount], [0, 2 * U]);
+    assert.equal(paid.ok, true);
+    s = await converged(all, 'tras las 200 peticiones');
+    for (const n of all) {
+      const st = await status(n);
+      assert.deepEqual([st.handout.pool, st.handout.given, st.handout.count, st.handout.last === won[0].r.time, st.handout.next, st.pending], [8 * U, 2 * U, 1, true, won[0].r.time + 3_600_000, 0], `registro en ${n.name}`);
+    }
+    assert.deepEqual(await api(B, 'account/' + won[0].w.address), { address: won[0].w.address, balance: 2 * U, staked: 0, nonce: 1, next: 2 });
+    // Las 199 descartadas no dejan rastro: sin saldo, sin nonce, sin nada en la cola, y ninguna operación suya en el libro.
+    for (const n of [A, D]) for (const x of lost) { const acc = await api(n, 'account/' + x.w.address); assert.deepEqual([acc.balance, acc.nonce, acc.next], [0, 0, 1]); }
+    const moves = await api(C, 'ledger?limit=200&account=handout');
+    assert.deepEqual(moves.items.map((m) => [m.why, m.amount, m.to === 'handout' ? 'fondo' : m.to]).reverse(), [['handout_fund', 10 * U, 'fondo'], ['handout', 2 * U, won[0].w.address]], 'en el libro: una dotación y una entrega, identificadas como tales');
+    let claimsInBook = 0;
+    for (let h = h0 + 1; h <= s.height; h++) claimsInBook += (await api(A, 'block/' + h)).txs.filter((t) => t.tx.method === 'handout_claim').length;
+    assert.equal(claimsInBook, 1, 'en los bloques producidos solo hay una petición');
+    assert.equal(s.supply.total - (await wc.connect(A.url).get('rewards_pool', 'root') ?? 0) < supply0 + 1, true); // nada se crea: solo se destruye la comisión de la transferencia corriente
+    assert.ok(paid.ms < 15_000 && slowest < 5_000, `la red no se frena: transferencia en ${paid.ms} ms, respuesta más lenta ${slowest} ms`);
+    ok(`200 wallets nuevas pidiendo a la vez en 4 nodos (${burst} ms): entra 1, las otras 199 se descartan sin rastro; los nodos coinciden; una transferencia enviada a la vez se confirmó en ${paid.ms} ms y el nodo respondió siempre en menos de ${slowest + 1} ms`);
+    // Antes de que pase el intervalo no se puede pedir, lo pida quien lo pida, y no se produce ni un bloque.
+    const h1 = (await status(A)).height;
+    const again = await Promise.all([won[0].w, ...crowd.slice(0, 39)].map(claim));
+    assert.deepEqual([...new Set(again.map((x) => x.code))], ['handout_wait']);
+    assert.equal(again[0].detail.until, won[0].r.time + 3_600_000);
+    assert.throws(() => root('handout', 'claim'), /intervalo/);
+    await sleep(1500);
+    for (const n of all) assert.deepEqual([(await status(n)).height, (await status(n)).pending], [h1, 0]);
+    assert.match(root('handout'), /Se podrá volver a pedir/);
+    ok('segunda petición antes de tiempo, de la misma wallet o de otras 40: rechazada en la entrada de cada nodo, sin bloque, sin coste para nadie');
+  }
+
   step('Retirada de contenido: lo piden terceros, lo deciden los stakers, lo aplican los nodos');
   const entryKey = (await wc.connect(A.url).list('entry:', store))[0].key;
   const ask = await viaC.call(alice, 'root', 'propose', { kind: 'hide', data: { targets: [{ kind: 'service', id: club }, { kind: 'record', id: store, key: entryKey }, { kind: 'tx', id: signed.hash }], category: 'fraud', reason: 'Prueba de retirada: contenido que no debe servirse.' } });
@@ -492,6 +558,7 @@ async function main() {
   assert.equal((await wc.connect(E.url).list('entry:', store)).length, 1);
   assert.match(await (await fetch(`${E.url}/guestbook/`)).text(), /Libro de visitas/);
   assert.equal(s.validators.length, 4);
+  assert.deepEqual([s.handout.count, (await status(E)).handout], [1, (await status(A)).handout], 'el registro del fondo de entregas, igual en el nodo que sincroniza desde cero');
   ok('E sirve la web y los datos sin ser validador');
 
   step('Reinicio: el estado se reconstruye desde disco');
@@ -500,6 +567,7 @@ async function main() {
   s = await converged([...all, E], 'reinicio de A');
   root('transfer', bob.address, '1');
   s = await converged([...all, E], 'operación tras el reinicio');
+  assert.deepEqual([(await status(A)).handout.given, (await status(A)).handout], [2 * U, (await status(E)).handout], 'y tras recargar el libro desde disco');
   // Privacidad: tras atender cientos de peticiones, ningún nodo ha dejado en disco la dirección IP de quien le habló.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   // (Los zips de las apps son contenido publicado y van comprimidos: tres bytes al azar pueden parecer «::1». Se
