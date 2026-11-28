@@ -352,3 +352,14 @@ protocolo** y las de la red por actualización del root, con migración de datos
 
 - **Velocidad:** no recompilar la lógica en cada operación; guardar las firmas una sola vez; difundir por huellas.
 - **Interfaz:** `webchain block`; ayuda de la CLI.
+
+## Avisos preventivos de la ronda 20 (no son fallos hoy)
+
+- **`root/md.js` devuelve el título de la página sin escapar** (`inlineText`). Hoy nadie lo usa para pintar y el
+  Markdown viaja en el zip del root (exige 2/3). Arreglo: escaparlo en la fuente, para que usarlo mañana no sea una
+  trampa.
+- **`verifyCommit` comprueba las firmas con manga ancha por defecto** (`lenient = true`), y es `validate` quien pide
+  la forma exacta desde la versión 4. Es correcto, pero un camino nuevo que decida algo con `verifyCommit` sin pasar
+  por `validate` heredaría la manga ancha. Arreglo: que el valor por defecto sea el estricto y lo permisivo se pida.
+- **La ronda 20 no levantó nodos**: el paso de la versión 3 a la 4 con nodos reales y la página de contenido retirado
+  atacada por HTTP quedan sin probar así.

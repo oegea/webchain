@@ -923,3 +923,26 @@ contabilidad exacta en 1.500 bloques, libros anteriores recargados idénticos, a
   recorrer **todos** los campos de la operación, no solo los que el mecanismo usa.
 - La lista de «patrones que ya fallaron» tenía este desde la ronda 13 y volvió a pasar: una lección escrita no
   sustituye a la prueba. Queda una prueba que exige la forma exacta de la firma en todas las operaciones.
+
+### Ronda 20 · confirmación del arreglo de la firma: limpia
+
+Ronda de confirmación tras la 19, sobre el arreglo de la firma, «pedir tokens» entero, la página de contenido
+retirado, el Markdown de la documentación (`root/md.js`, que no se había atacado nunca) y la parte web de la app del
+Ledger 0.1.5. **No encontró nada grave.**
+
+- *El arreglo aguanta.* El guion con el que la ronda 19 escribía gratis en el libro, ejecutado contra este código,
+  falla en la entrada. Seis formas no canónicas de la firma se rechazan en la cola, al proponer, al validar y al
+  recargar. Dos nodos honrados no discrepan: quien adelanta trabajo comprueba con manga ancha, pero la regla la pone
+  `validate`, que es estricta desde la versión 4. El paso de la versión 3 a la 4 a mitad de libro se recarga idéntico.
+- *El «campo hermano».* Recorridos los demás datos firmados o encadenados (direcciones, huellas, adjuntos, rondas y
+  alturas de los votos): todos se exigen en su forma exacta.
+- *Página de contenido retirado y Markdown.* Ningún dato de un tercero llega a su HTML; quince entradas hostiles al
+  Markdown salen escapadas.
+
+**Alcance, dicho con exactitud.** Esta ronda ejecutó contra el núcleo real en proceso y contra las pruebas del
+repositorio; **no levantó nodos**. La página de contenido retirado se revisó leyendo el código y con la prueba de
+navegador del repositorio, no atacándola por HTTP. El paso 3→4 con nodos reales y carga sigue sin probar.
+
+**Dos avisos preventivos que deja** (no son fallos hoy; anotados en `PENDIENTES.md`): el título de una página en
+`root/md.js` no se escapa en la fuente (hoy no se usa), y `verifyCommit` es permisivo por defecto, lo que es fácil de
+usar mal en un camino nuevo.
