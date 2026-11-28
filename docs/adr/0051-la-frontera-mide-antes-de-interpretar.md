@@ -277,3 +277,99 @@ cupos por origen; la memoria de las subidas grandes; y lo no probado.
   código anterior, validan uno anterior y dos nuevos; 18 operaciones y 11 apps (dos de 9,5 MB) por los tres; se unen
   tarde uno anterior desde un nodo nuevo y dos nuevos (uno desde el anterior); reinicios de uno de cada. Los seis
   coinciden y ninguno registra una sincronización fallida ni una propuesta rechazada.
+
+## Revisión (ronda 22): el lector exigía una forma que solo cumplía su propio escritor
+
+La ronda de ataque de este ADR encontró un fallo grave **introducido por él**.
+
+**Qué pasaba.** `blockReader` leía la altura, el bloque anterior y la huella de cada línea del libro con expresiones
+ancladas al orden de las claves del bloque (`chain`, `height`, `prev` delante; `hash` la última). Ese orden no lo
+garantizaba nadie: la huella de un bloque es canónica (no depende del orden de sus claves ni de claves de más), el
+consenso solo exige la huella, y cada nodo guardaba el bloque con `JSON.stringify` de lo que había recibido, que
+conserva el orden que eligió quien lo propuso. Un validador con el 3,2 % del stake proponía un bloque válido con dos
+claves cambiadas de sitio; todos lo confirmaban y lo guardaban así; y desde ese bloque **ningún nodo nuevo podía
+sincronizar el libro, ni ponerse al día uno que hubiera estado parado**. Con el código anterior a este ADR, el mismo
+bloque no hacía nada.
+
+**Causa de fondo.** Dos caminos para «qué es este bloque»: uno indiferente a la forma (la huella, la ejecución) y otro
+que exigía una forma (el lector por bytes), sin nada entre los dos que la impusiera. La forma exacta se exigía **solo
+en el lector**. Y en la primera versión de este ADR se escribió que el nuevo lector leía «lo que escribe uno
+anterior, porque exige la forma en que todos escriben»: era verdad de los nodos honrados, que era lo único que
+escribían las pruebas (generaban los bloques con el mismo `build()` cuyo orden esperaba el lector: el lector se probó
+contra su propio escritor).
+
+**Decisión.** Las dos mitades, porque cada una cubre lo que la otra no puede:
+
+1. **Una sola forma de un bloque en disco y en la red, escrita por un único sitio.** `blockForm` (`src/kernel.js`)
+   define las claves de un bloque y su orden; la usa `build`. `writeLine` (`src/wire.js`) es lo único que escribe una
+   línea del libro: el bloque en esa forma, las firmas como `{ round, sigs: [{ from, sig }] }` y el acta con sus
+   cuatro partes, sus recibos con los campos de un recibo y sus huecos como `{ h }`. `messageForm`
+   (`src/consensus.js`) hace lo mismo con los mensajes de consenso. Lo que un nodo **guarda** (al decidir un bloque,
+   al sincronizarlo, al limpiar un borrado), lo que **reenvía** (una propuesta, un voto, un bloque que vuelve a
+   proponer) y lo que **sirve** (`/_/p2p/blocks`, que entrega las líneas de su libro) ya no es lo que le llegó, sino
+   lo que él mismo escribe después de validarlo. Y al **recargar** su libro, una línea que no esté en esa forma (la
+   guardó una versión anterior tal como le llegó) se reescribe.
+   - *Campos de más.* Un campo que no está en la forma no lo comprueba ninguna huella: no llega al disco ni se
+     reenvía. **No se rechaza al validar**: rechazarlo cambiaría qué bloques son válidos (versión de protocolo), y
+     un nodo anterior los seguiría aceptando. Se normaliza al escribir. `lastCommit` y las operaciones van tal cual:
+     de ellos sí responde la huella del bloque (y un campo de más en una operación ya la invalida desde la versión 3).
+   - No cambia el resultado de ningún bloque ni lo que escribe un nodo honrado: una línea honrada de la versión
+     anterior es, byte a byte, la forma única (`test/frontera.js` lo comprueba), así que no se reescribe nada en un
+     libro que nadie ha atacado.
+2. **El lector no depende del orden.** Aun con lo anterior, los libros ya escritos y los nodos de la versión anterior
+   —con los que la red convive mientras se actualiza— sirven los bloques como los recibieron. `blockFields` recorre
+   las claves de primer nivel del bloque, midiendo cada valor con `valueEnd`, y toma `height`, `prev` y `hash` estén
+   donde estén y haya las claves de más que haya.
+3. **No se puede autenticar un valor e interpretar otro.** Lo que se lee de los bytes solo decide *si* se interpreta
+   el bloque. Una vez interpretado, quien sincroniza exige que el bloque diga lo mismo (`authentic` en `src/node.js`:
+   misma altura, mismo bloque anterior, misma huella, y que esa sea su huella). Además, una de esas tres claves
+   repetida hace que la línea se rechace (`JSON.parse` se quedaría con la última; ningún nodo escribe claves
+   repetidas, porque todos escriben objetos ya interpretados), y una clave escrita con escapes se compara por lo que
+   dice.
+4. **Un lector por bytes menos.** `holes()` decidía, buscando unos bytes en el acta, si a una línea le faltaba
+   contenido borrado (y por tanto si había que comprobar aparte la copia entera de ese nodo). Dependía de cómo
+   estuviera escrito el hueco. Ahora lo dice el núcleo, con exactitud: si el bloque no se ha podido volver a ejecutar
+   y se ha aplicado desde el acta del otro nodo (`replayed`), que es el único caso en que se toma de él algo que este
+   nodo no ha calculado. Entonces, y antes de guardar nada, se comprueba su copia entera.
+
+### Los lectores por bytes que quedan, de qué forma dependen y quién la garantiza
+
+| Lector | De qué forma depende | Quién la escribe | Si no se cumple |
+| --- | --- | --- | --- |
+| `readTxBody` | La clave `"blob"` y su texto sin escapes. | Quien envía la operación. | Solo le afecta a él: su cuerpo no cabe. La garantía (no interpretar más de 132 KB) no depende de acertar; y el resultado se compara con `JSON.parse` en la prueba. |
+| `messageKind` | Que el mensaje empiece por `{"t":"tx",` o `{"t":"proposal",`. | El nodo que lo envía, con su propio código (`gossip({ t: 'tx', tx })`, `messageForm`). | Va por la puerta de los mensajes pequeños (1 KB). |
+| `proposalEnvelope` | El sobre exacto de la propuesta y que `hash` sea la última clave de su bloque. | Quien propone (y quien la reenvía: ahora en la forma única; la versión anterior, tal como llegó de quien propuso). | La propuesta no se interpreta: quien la escribe así pierde su turno. No llega a guardarse nada. En una red donde los nodos anteriores sumen 2/3, ellos sí la confirmarían, y los de esta versión reciben el bloque sincronizando (unos segundos más tarde). |
+| `blockReader`, la línea | `{"block":…,"commit":…,"fx":…}`, en ese orden y sin espacios. | El nodo que sirve su libro, con su propio código, en todas las versiones. **No lo elige quien propuso el bloque.** | A ese servidor no se le lee. De la línea entera no hay otra lectura (nunca se pasa por `JSON.parse`), así que no puede haber dos interpretaciones. |
+| `blockReader`, el bloque (`blockFields`) | Ninguna: un objeto con `height`, `prev` y `hash`, sin repetir. | — | — |
+| Las firmas y el acta de una línea | Ninguna: se interpretan enteras con `JSON.parse` cuando hacen falta. | — | — |
+
+La regla que sale: **un lector que exige una forma solo es correcto si hay un único escritor que la garantiza, o si
+la exige también quien autentica.** Donde quien escribe es un tercero con interés (quien propone un bloque), el
+lector no exige nada; donde se exige (el sobre de una propuesta, el de una línea), quien escribe es el propio emisor
+y desviarse solo le perjudica a él.
+
+### Lo que esta revisión deja a la vista (límite, a `PENDIENTES.md`)
+
+La medida de un bloque (3,4 millones de pasos) se aplica en las dos puertas: al recibir una propuesta y al
+sincronizar. Los nodos de esta versión no interpretan una propuesta que la supere, así que **entre nodos de esta
+versión un bloque así no puede confirmarse**, y todo lo que entra por la puerta de las propuestas cabe por la de la
+sincronización (el bloque guardado es el propuesto menos lo que sobra). Pero un nodo **anterior** no mide: si los
+nodos anteriores suman más de 2/3 del stake y un validador propone un bloque con megas de estructura en un sitio que
+la huella sí cubre (campos de más dentro de las firmas del bloque anterior, `lastCommit`), ellos lo confirman y un
+nodo de esta versión no puede leerlo. Exige ser validador y que la red esté aún mayoritariamente sin actualizar. El
+arreglo de fondo es que la medida sea regla de validez del bloque (versión de protocolo): **decisión del autor**.
+
+### Pruebas de esta revisión
+
+- `test/frontera.js`, parte 1: 4.000 escrituras del mismo bloque real (claves barajadas, con espacios, con escapes,
+  con campos de más cuyo contenido imita a los que se leen): el lector por bytes dice lo mismo que `JSON.parse`, su
+  huella es la misma y lo que se guardaría es la forma única; 4.000 con una clave repetida, rechazadas; campos de más
+  en firmas, acta, recibos y huecos; mensajes de consenso; una línea honrada de la versión anterior es ya la forma
+  única.
+- `test/frontera.js`, parte 4, con nodos reales: un validador con el 3 % del stake que propone bloques con las claves
+  en otro orden y 3 KB de relleno, en una red con dos validadores de esta versión y uno del commit anterior
+  (`0da9895`, que guarda y sirve lo recibido), con el ataque de la ronda 21 en marcha. La red confirma sus bloques;
+  los nodos de esta versión los guardan en la forma única; tres nodos nuevos sincronizan desde el origen pidiendo el
+  libro a un honrado, al malicioso y al anterior; un nodo anterior nuevo sincroniza desde uno de esta versión; un
+  validador parado se pone al día; y el nodo anterior, al actualizarse, reescribe su libro.
+- Los guiones del auditor (`h1_func.mjs`, `h1_orden.mjs`) contra este código, con su copia maliciosa rehecha.

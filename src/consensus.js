@@ -3,7 +3,7 @@
 // definitivo cuando lo precompromete más de 2/3 del stake. Tolera hasta 1/3 de stake caído o malicioso.
 import { K } from './params.js';
 import { sign, verify } from './crypto.js';
-import { blockHash, voteBody } from './kernel.js';
+import { blockHash, blockForm, voteBody } from './kernel.js';
 
 /**
  * Memoria de lo que este nodo ya ha firmado en la altura en curso. Se guarda en disco antes de firmar, para que
@@ -27,6 +27,19 @@ export class VoteLog {
   /** Alturas en las que este nodo no firma nada: las que tuvo que reparar (ya firmó en ellas otro bloque). */
   muted(height) { return height <= (this.mute ?? 0); }
   has(height, t, round) { return this.state.height === height && `${t}:${round}` in this.state.signed; }
+}
+
+/**
+ * La forma única de un mensaje de consenso: sus campos, en su orden, y ninguno más. Un nodo guarda y reenvía los
+ * mensajes en esta forma, no como le llegaron: lo que no va firmado (un campo de más, el orden de las claves) no
+ * viaja de nodo en nodo. El bloque de una propuesta, en la forma única de un bloque (src/kernel.js).
+ */
+export function messageForm(msg) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return msg;
+  const { t, height, round, block, validRound, from, sig } = msg;
+  if (t === 'proposal') return { t, height, round, block: block && typeof block === 'object' && !Array.isArray(block) ? blockForm(block) : block, validRound, from, sig };
+  if (t === 'prevote' || t === 'precommit') return { t, height, round, block, from, sig };
+  return msg;
 }
 
 export class Consensus {
@@ -95,7 +108,7 @@ export class Consensus {
       this.checked.set(block.hash, built.exec);
     }
     this.votes.guard(this.h, 'proposal', this.round, block.hash);
-    const msg = { t: 'proposal', height: this.h, round: this.round, block, validRound: this.validRound, from: this.me };
+    const msg = messageForm({ t: 'proposal', height: this.h, round: this.round, block, validRound: this.validRound, from: this.me, sig: '' });
     msg.sig = sign({ chain: this.kernel.chain, t: 'proposal', height: msg.height, round: msg.round, hash: block.hash, validRound: msg.validRound }, this.wallet);
     this.#emit(msg);
   }
@@ -153,6 +166,7 @@ export class Consensus {
 
   /** Procesa un mensaje de consenso. Devuelve true si era nuevo y válido (para reenviarlo). */
   handle(msg) {
+    msg = messageForm(msg); // lo que se guarda (y lo que este nodo vuelve a proponer) va en la forma única
     // Firma tardía: un nodo confirma un bloque en cuanto reúne dos tercios y guarda las firmas que tenía en ese
     // instante. Las de los nodos más lentos llegan un momento después. Se añaden a las firmas del bloque recién
     // confirmado (que viajan en el siguiente): así quien firmó cobra su rendimiento y no consta como ausente.

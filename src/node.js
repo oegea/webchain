@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
 import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, txBytes } from './kernel.js';
-import { Consensus, VoteLog } from './consensus.js';
+import { Consensus, VoteLog, messageForm } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
 import { writeAtomic } from './files.js';
@@ -18,7 +18,7 @@ import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import { createUpdater } from './update.js';
 import { softwareVersion } from './version.js';
-import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader } from './wire.js';
+import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader, writeLine, inLineForm } from './wire.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
 
@@ -311,7 +311,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         }
         return tx;
       });
-      if (dirty) changes.set(i, JSON.stringify(rec));
+      if (dirty) changes.set(i, writeLine(rec.block, rec.commit, rec.fx));
     }
     // Un zip solo desaparece si ninguna otra app viva usa exactamente el mismo.
     for (const { value } of kernel.list(K.ROOT, 'svc:', 1e9)) if (!value.erased) gone.delete(value.codeHash);
@@ -343,7 +343,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   function commit(block, exec, cm, persist = true) {
     kernel.commit(block, exec, cm);
-    if (persist) lines.append(JSON.stringify({ block, commit: cm, fx: exec.fx })); // al cargar, la línea ya está en el fichero
+    // Lo que se guarda no es lo que llegó, sino el bloque ya validado, escrito por este nodo en la forma única de una
+    // línea (src/wire.js, `writeLine`): ni el orden de las claves ni un campo de más los elige quien lo propuso.
+    if (persist) lines.append(writeLine(block, cm, exec.fx)); // al cargar, la línea ya está en el fichero
     indexBlock(block, exec, cm);
     // Los zips de las apps publicadas en este bloque pasan a disco: en memoria queda solo su lógica.
     // Solo los de una publicación o una propuesta de versión (las únicas operaciones cuyo zip valida el núcleo), y
@@ -390,14 +392,19 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     }
     loading = true;
     let lineNo = 0;
+    const reformed = new Map(); // líneas que no estaban en la forma única (un libro escrito por una versión anterior)
     lines.load((text) => {
       lineNo += 1;
       let rec;
       try { rec = JSON.parse(text); } catch { throw new Error(`el libro de este nodo (${blocksFile}) tiene la línea ${lineNo} ilegible. No se arranca con un libro dañado: restaura una copia o borra el fichero para volver a sincronizar desde la red.`); }
       const { block, commit: cm, fx } = rec;
       commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
+      // Ya validada: si la escribió una versión que guardaba los bloques como los recibía y no está en la forma
+      // única, se reescribe. Así lo que este nodo sirve a otros está siempre en esa forma.
+      if (!inLineForm(rec)) reformed.set(lineNo - 1, writeLine(block, cm, fx));
     });
     loading = false;
+    if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(`libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
     if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
@@ -502,8 +509,6 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   let syncing = false;
   let vetted = 0; // hasta qué altura se ha comprobado ya, entera, una copia con huecos
-  // ¿Le falta contenido borrado a esta línea? En sus operaciones (ya interpretadas) o en su acta (mirando sus bytes).
-  const holes = (block, line) => block.txs.some((t) => t?.erased || t?.blobHash) || line.holes();
   const junk = (why) => Object.assign(new Error(why), { junk: true }); // datos que un nodo honrado no serviría
   const askBlocks = async (peer, from) => blockReader(await fetchBytes(`${peer}/_/p2p/blocks?from=${from}`, { timeout: 15_000, maxBytes: SYNC_REPLY }));
   // Autentica una línea ANTES de interpretar su bloque. De sus bytes ya se han leído la huella que dice tener y sus
@@ -514,8 +519,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     try { cm = line.commit(); signed = k.verifyCommit(line.hash, line.height, cm, validators); } catch { /* firmas mal formadas */ }
     if (!signed) throw junk(`bloque ${line.height} sin firmas válidas`);
     const block = line.block();
+    // Lo leído de los bytes (con lo que se han comprobado las firmas) y lo interpretado tienen que decir lo mismo: no
+    // se autentica un valor y se usa otro. Y la huella de lo interpretado tiene que ser esa.
     let same = false;
-    try { same = block.hash === line.hash && blockHash(block) === line.hash; } catch { /* bloque mal formado */ }
+    try { same = block.hash === line.hash && block.height === line.height && block.prev === line.prev && blockHash(block) === line.hash; } catch { /* bloque mal formado */ }
     if (!same) throw junk(`bloque ${line.height} sin firmas válidas`);
     return { block, commit: cm };
   }
@@ -536,8 +543,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         for (let line; (line = lines.next());) {
           if (line.height !== next) break;
           const { block, commit: cm } = authentic(line, k);
-          k.commit(block, k.validate(block, { checkTime: false, fx: line.fx }), cm);
-          if (holes(block, line)) {
+          const exec = k.validate(block, { checkTime: false, fx: line.fx });
+          k.commit(block, exec, cm);
+          if (exec.replayed) { // este bloque no se ha podido volver a ejecutar: se ha tomado del acta del otro nodo
             const fx = line.fx();
             // De un bloque con huecos se conserva solo lo que hace falta para buscar su orden de borrado (qué falta),
             // no su contenido: guardar la línea entera hacía imposible sincronizar una red con mucho borrado.
@@ -597,16 +605,21 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           if (line.height !== kernel.height + 1) { progressed = kernel.height + 1 !== asked; break; }
           if (line.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${line.height} no continúa el último de este nodo`); }
           const { block, commit: cm } = authentic(line, kernel);
-          // A un bloque le falta contenido. Solo es legítimo si más adelante hay una orden de borrado que lo ampare,
-          // y eso no se sabe hasta ver el resto. Así que antes de guardar nada se descarga todo lo que ofrece ese
-          // nodo y se comprueba entero sobre una copia aparte; si queda un hueco sin orden, se descarta y se deja de
-          // sincronizar con él. (Sin esto, un nodo malicioso podía dejar a otro con una copia recortada.)
-          if (holes(block, line) && vetted < block.height) {
+          // Si el bloque no se puede volver a ejecutar (le falta contenido borrado, o lo lee), se aplica desde el acta
+          // del otro nodo (`replayed`). Es el ÚNICO caso en que se toma de él algo que este nodo no ha calculado, y se
+          // sabe con exactitud: lo dice el núcleo, no una mirada a los bytes del acta. Un hueco solo es legítimo si
+          // más adelante hay una orden de borrado que lo ampare, y eso no se sabe hasta ver el resto: antes de
+          // guardar nada así se descarga todo lo que ofrece ese nodo y se comprueba entero sobre una copia aparte; si
+          // queda un hueco sin orden, se descarta y se deja de sincronizar con él. (Sin esto, un nodo malicioso podía
+          // dejar a otro con una copia recortada.)
+          let exec = kernel.validate(block, { checkTime: false, fx: line.fx });
+          if (exec.replayed && vetted < block.height) {
             const { why, last, keep } = await vetFrom(peer, block.height);
             if (why) { if (!keep) peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
             vetted = last;
+            exec = kernel.validate(block, { checkTime: false, fx: line.fx }); // mientras se comprobaba, el consenso puede haber avanzado
           }
-          commit(block, kernel.validate(block, { checkTime: false, fx: line.fx }), cm);
+          commit(block, exec, cm);
           consensus.reset();
           progressed = true;
         }
@@ -1061,6 +1074,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
             height = msg?.height;
           }
           let fresh = false;
+          msg = messageForm(msg); // lo que se reenvía va en la forma única, no como llegó
           try { fresh = msg ? consensus.handle(msg) : false; } catch { /* mensaje mal formado */ }
           if (fresh) gossip(msg);
           else if (Number.isSafeInteger(height) && height > kernel.height + 1) heartbeat(true);

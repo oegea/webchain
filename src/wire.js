@@ -18,6 +18,7 @@
 // Lo que NO hace este fichero: decidir si algo es válido. Solo acota el trabajo que se hace antes de saberlo.
 import crypto from 'node:crypto';
 import { K, PARAMS_META } from './params.js';
+import { blockForm, BLOCK_KEYS } from './kernel.js';
 
 // `junk`: lo que llegó no es algo que un nodo honrado enviaría (src/node.js lo usa al sincronizar).
 const fail = (status, code) => Object.assign(new Error(code), { status, code, junk: true });
@@ -57,10 +58,12 @@ export const WIRE = {
  * no tiene variantes: de comilla a comilla, saltando lo que va detrás de una barra.
  */
 const NEAR = 64; // hasta aquí una cadena se recorre byte a byte (llamar a la búsqueda nativa por cada clave corta sale más caro)
-export function valueEnd(buf, pos, maxSteps, maxDepth = 96) {
+export function valueEnd(buf, pos, maxSteps, maxDepth = 96, cost = null) {
   const n = buf.length;
   const over = () => fail(413, 'body_too_big');
-  let depth = 0, steps = 0, i = pos;
+  // `cost`: para medir varios valores seguidos contra un mismo tope (las claves de un bloque, una a una).
+  const done = (end) => { if (cost) cost.steps = steps; return end; };
+  let depth = 0, steps = cost?.steps ?? 0, i = pos;
   while (i < n && isSpace(buf[i])) i++;
   for (; i < n; i++) {
     if (++steps > maxSteps) throw over();
@@ -84,15 +87,15 @@ export function valueEnd(buf, pos, maxSteps, maxDepth = 96) {
         e = closed ? q : q + 1;
       }
       i = e;
-      if (depth === 0) return i + 1;
+      if (depth === 0) return done(i + 1);
     } else if (c === 123 || c === 91) {
       if (++depth > maxDepth) throw fail(400, 'bad_request');
     } else if (c === 125 || c === 93) {
-      if (--depth === 0) return i + 1;
+      if (--depth === 0) return done(i + 1);
       if (depth < 0) throw fail(400, 'bad_json');
     } else if (depth === 0) { // un número, true, false o null sueltos: hasta el siguiente separador
-      while (i < n && !isSpace(buf[i]) && buf[i] !== 44 && buf[i] !== 125 && buf[i] !== 93) { i++; if (++steps > maxSteps) throw over(); }
-      return i;
+      while (i < n && !isSpace(buf[i]) && buf[i] !== 44 && buf[i] !== 125 && buf[i] !== 93 && buf[i] !== QUOTE && buf[i] !== COLON) { i++; if (++steps > maxSteps) throw over(); }
+      return done(i);
     }
   }
   throw fail(400, 'bad_json');
@@ -186,16 +189,93 @@ export function proposalEnvelope(buf) {
 /** El mensaje de una propuesta ya autenticada por su sobre: se mide contra lo que cabe en un bloque y se interpreta. */
 export const readProposal = (buf) => readMeasured(buf, WIRE.BLOCK_STEPS + 256);
 
+// ── El libro: una línea por bloque, escrita por un único sitio ──────────────────
+// Revisión de la ronda 22. La primera versión de este fichero leía la altura, el bloque anterior y la huella de cada
+// línea con expresiones ancladas al ORDEN de las claves del bloque. Ese orden no lo garantizaba nadie: el consenso
+// exige la huella canónica de un bloque, no sus bytes, y cada nodo guardaba el bloque tal como lo recibió de quien
+// lo propuso. Un validador con el 3 % del stake proponía un bloque válido con dos claves cambiadas de sitio, todos lo
+// guardaban así, y ningún nodo nuevo podía ya sincronizar ese libro. El lector exigía una forma que solo cumplía su
+// propio escritor. Ahora:
+//   · hay UNA forma de una línea y la escribe `writeLine`, para todo lo que un nodo guarda o reescribe;
+//   · el lector no depende del orden de las claves de un bloque (`blockFields` las recorre), porque los libros ya
+//     escritos y los nodos de la versión anterior sirven los bloques como los recibieron;
+//   · lo que se lee de los bytes solo decide SI se interpreta; una vez interpretado el bloque, quien sincroniza
+//     exige que diga lo mismo (src/node.js, `authentic`). No se puede autenticar un valor e interpretar otro.
+const RECEIPT_KEYS = new Set(['tx', 'ok', 'result', 'events', 'error', 'detail', 'gas', 'fee', 'burned', 'tip', 'w', 'moves', 'c', 'erased']);
+const FX_KEYS = ['writes', 'receipts', 'rewards', 'events'];
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const sameKeys = (o, keys) => { const k = Object.keys(o); return k.length === keys.length && k.every((x, i) => x === keys[i]); };
+/**
+ * La forma única de una línea del libro: { block, commit, fx }, cada parte con sus campos y ninguno más. Lo que no
+ * está aquí no lo comprueba ninguna huella (un campo de más en el bloque, en una firma, en un recibo o en un hueco
+ * del acta), así que no llega al disco ni se sirve a nadie. Lo demás va tal cual: de ello responde una huella.
+ */
+export function lineForm(block, commit, fx) {
+  return {
+    block: blockForm(block),
+    commit: { round: commit.round, sigs: commit.sigs.map(({ from, sig }) => ({ from, sig })) },
+    fx: {
+      writes: fx.writes.map(([k, v]) => [k, isObj(v) ? { h: v.h } : v]),
+      receipts: fx.receipts.map((r) => (isObj(r) && Object.keys(r).some((k) => !RECEIPT_KEYS.has(k)) ? Object.fromEntries(Object.entries(r).filter(([k]) => RECEIPT_KEYS.has(k))) : r)),
+      rewards: fx.rewards, events: fx.events,
+    },
+  };
+}
+/** El texto de una línea del libro. El único sitio que lo escribe. */
+export const writeLine = (block, commit, fx) => JSON.stringify(lineForm(block, commit, fx));
+/** ¿Está ya en la forma única esta línea (interpretada)? Barato: mira claves, no vuelve a escribirla. (Para la recarga.) */
+export function inLineForm(rec) {
+  if (!isObj(rec) || !sameKeys(rec, ['block', 'commit', 'fx'])) return false;
+  const { block, commit, fx } = rec;
+  if (!isObj(block) || !sameKeys(block, BLOCK_KEYS.filter((k) => block[k] !== undefined))) return false;
+  if (!isObj(commit) || !sameKeys(commit, ['round', 'sigs']) || !Array.isArray(commit.sigs) || !commit.sigs.every((x) => isObj(x) && sameKeys(x, ['from', 'sig']))) return false;
+  if (!isObj(fx) || !sameKeys(fx, FX_KEYS) || !Array.isArray(fx.writes) || !Array.isArray(fx.receipts)) return false;
+  return fx.writes.every((w) => Array.isArray(w) && w.length === 2 && (!isObj(w[1]) || sameKeys(w[1], ['h']))) && fx.receipts.every((r) => isObj(r) && Object.keys(r).every((k) => RECEIPT_KEYS.has(k)));
+}
+
 // ── Bloques que sirve otro nodo ──────────────────────────────────────────────
 const LINE_HEAD = Buffer.from('{"block":');
 const COMMIT_KEY = Buffer.from(',"commit":');
 const FX_KEY = Buffer.from(',"fx":');
-const WRITES_KEY = Buffer.from('{"writes":');
-const HOLE = Buffer.from('",{"h":"');
 const at = (buf, pos, key) => buf.length >= pos + key.length && buf.compare(key, 0, key.length, pos, pos + key.length) === 0;
-const BLOCK_HEAD = /^\{"chain":"(?:[^"\\]|\\.)*","height":(\d{1,15}),"prev":"([0-9a-f]{64})",/;
-const BLOCK_TAIL = /"hash":"([0-9a-f]{64})"\}$/;
 const bad = () => Object.assign(new Error('respuesta mal formada'), { junk: true });
+const HASH_TEXT = /^"[0-9a-f]{64}"$/;
+
+/**
+ * Los tres campos de un bloque que hacen falta antes de interpretarlo —altura, bloque anterior y huella—, leídos de
+ * sus bytes SIN depender del orden: se recorren sus claves de primer nivel, midiendo cada valor con `valueEnd` contra
+ * lo que cabe en un bloque. Devuelve también dónde acaba el bloque.
+ *
+ * Una clave repetida: `JSON.parse` se quedaría con la última; aquí, si es una de las tres, el bloque se rechaza (ningún
+ * nodo escribe claves repetidas: todos escriben objetos ya interpretados). Y una clave escrita con escapes se compara
+ * por lo que dice, no por cómo está escrita.
+ */
+function blockFields(buf, pos) {
+  const n = buf.length, cost = { steps: 0 }, found = {};
+  const space = (i) => { while (i < n && isSpace(buf[i])) i++; return i; };
+  let i = pos;
+  if (buf[i] !== 123) throw bad();
+  i = space(i + 1);
+  for (let first = true; buf[i] !== 125; first = false) {
+    if (!first) { if (buf[i] !== 44) throw bad(); i = space(i + 1); }
+    if (buf[i] !== QUOTE) throw bad();
+    const k1 = valueEnd(buf, i, WIRE.BLOCK_STEPS, 96, cost);
+    let key = buf.toString('latin1', i + 1, k1 - 1);
+    if (key.includes('\\')) { if (k1 - i > 64) key = ''; else try { key = JSON.parse(buf.toString('utf8', i, k1)); } catch { throw bad(); } }
+    i = space(k1);
+    if (buf[i] !== COLON) throw bad();
+    i = space(i + 1);
+    const v1 = valueEnd(buf, i, WIRE.BLOCK_STEPS, 96, cost);
+    if (key === 'height' || key === 'prev' || key === 'hash') {
+      if (Object.hasOwn(found, key)) throw bad();
+      found[key] = buf.toString('latin1', i, v1);
+    }
+    i = space(v1);
+    if (i >= n) throw bad();
+  }
+  if (!/^\d{1,15}$/.test(found.height ?? '') || !HASH_TEXT.test(found.prev ?? '') || !HASH_TEXT.test(found.hash ?? '')) throw bad();
+  return { end: i + 1, height: Number(found.height), prev: found.prev.slice(1, -1), hash: found.hash.slice(1, -1) };
+}
 
 /**
  * Recorre la respuesta de `/_/p2p/blocks` (`[línea, línea, …]`, cada línea `{"block":…,"commit":…,"fx":…}` tal como
@@ -203,12 +283,18 @@ const bad = () => Object.assign(new Error('respuesta mal formada'), { junk: true
  *
  * De cada línea se obtiene primero, leyendo solo bytes: su altura, el bloque del que parte, su huella y sus firmas.
  * Con eso quien sincroniza comprueba que el bloque lo firman más de 2/3 del stake, y solo entonces lo interpreta
- * (`block()`). El acta (`fx()`) solo se interpreta si hace falta: un bloque completo se vuelve a ejecutar y su acta
+ * (`block()`). El acta (`fx`) solo se interpreta si hace falta: un bloque completo se vuelve a ejecutar y su acta
  * no se usa. Así, un servidor cualquiera que se presente como nodo y ofrezca megas de datos inventados le cuesta a
  * este nodo medir un bloque, no interpretarlo.
  *
- * `next()` devuelve la línea siguiente, o null si no hay más. Cada línea: { height, prev, hash, commit(), block(),
- * fx(), holes() } (`holes`: ¿le falta contenido borrado a su acta?).
+ * De qué forma depende, y quién la garantiza:
+ *  · El sobre de la línea (`{"block":…,"commit":…,"fx":…}`, en ese orden y sin espacios) lo escribe el nodo que
+ *    sirve, con su propio código, en todas las versiones; no lo elige quien propuso el bloque. Un servidor que lo
+ *    escriba de otro modo solo consigue que no se le lea.
+ *  · Del bloque: nada más que ser un objeto con `height`, `prev` y `hash` (ver `blockFields`).
+ *  · Las firmas y el acta se interpretan enteras con `JSON.parse` cuando hacen falta; no se lee nada de sus bytes.
+ *
+ * `next()` devuelve la línea siguiente, o null si no hay más. Cada línea: { height, prev, hash, commit(), block(), fx() }.
  */
 export function blockReader(buf) {
   let pos = 0, first = true, last = null;
@@ -224,25 +310,19 @@ export function blockReader(buf) {
       first = false;
       if (!at(buf, pos, LINE_HEAD)) throw bad();
       const b0 = pos + LINE_HEAD.length;
-      const b1 = valueEnd(buf, b0, WIRE.BLOCK_STEPS);
+      const { end: b1, height, prev, hash } = blockFields(buf, b0);
       if (!at(buf, b1, COMMIT_KEY)) throw bad();
       const c0 = b1 + COMMIT_KEY.length;
       const c1 = valueEnd(buf, c0, WIRE.COMMIT_STEPS);
       if (!at(buf, c1, FX_KEY)) throw bad();
       const f0 = c1 + FX_KEY.length;
-      const head = BLOCK_HEAD.exec(buf.toString('latin1', b0, Math.min(b1, b0 + 1024)));
-      const tail = BLOCK_TAIL.exec(buf.toString('latin1', Math.max(b0, b1 - 80), b1));
-      if (!head || !tail) throw bad();
       let f1 = -1, block, fx;
       const fxEnd = () => (f1 === -1 ? (f1 = valueEnd(buf, f0, Infinity)) : f1);
       last = {
-        height: Number(head[1]), prev: head[2], hash: tail[1],
+        height, prev, hash,
         commit: () => readMeasured(buf, WIRE.COMMIT_STEPS, { from: c0, to: c1 }),
         block: () => (block ??= readMeasured(buf, WIRE.BLOCK_STEPS, { from: b0, to: b1 })),
         fx: () => (fx ??= readMeasured(buf, Infinity, { from: f0, to: fxEnd() })),
-        // Un valor borrado es, en la lista de escrituras del acta, `["clave",{"h":"…"}]`. Dentro de esa lista todo lo
-        // demás son cadenas (con sus comillas escapadas) o null, así que esos bytes solo aparecen si hay un hueco.
-        holes: () => { if (!at(buf, f0, WRITES_KEY)) return true; const w0 = f0 + WRITES_KEY.length; const w1 = valueEnd(buf, w0, Infinity); return buf.subarray(w0, w1).indexOf(HOLE) !== -1; },
         end: () => { let e = fxEnd(); while (e < buf.length && isSpace(buf[e])) e++; if (buf[e] !== 125) throw bad(); return e + 1; },
       };
       return last;

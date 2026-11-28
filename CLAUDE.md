@@ -4,7 +4,7 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
 
 ## Antes de tocar nada: lee esto
 
-- **`docs/seguridad-lecciones.md`** — veintiuna rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
+- **`docs/seguridad-lecciones.md`** — veintidós rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
   puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
   algo de ese documento, el fallo ya está descrito ahí.
 - **`COMO_PROBAR_SEGURIDAD.md`** — el método: rondas de ataque independiente hasta que salen limpias, cómo se
@@ -47,6 +47,11 @@ Patrones que ya han fallado aquí y no se repiten:
   prueba con varios procesos a la vez.
 - Dar por supuesta una propiedad de un componente ajeno (que aísla, que limita, que es determinista) sin una prueba
   escrita como ataque.
+- Leer de los bytes de un dato una forma (un orden de claves, una posición) que nadie garantiza. Un lector que exige
+  una forma solo es correcto si hay un único escritor que la garantiza, o si la exige también quien autentica. Lo que
+  se guarda o se reenvía lo escribe el propio nodo tras validarlo, no es una copia de lo recibido; y un lector se
+  prueba con el mismo dato escrito de otra manera (otro orden, claves repetidas, escapes, campos de más), no con lo
+  que escribe su propio escritor.
 - Guardar, reenviar o procesar algo antes de autenticarlo.
 - Comprobar un límite después de un trabajo que crece con lo que el límite acota (interpretar megas y luego decir
   «demasiado grande»), o defenderse con un cupo sin haber medido lo que cuesta cada unidad que deja pasar. Lo que

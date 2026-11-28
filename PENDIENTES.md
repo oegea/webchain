@@ -488,9 +488,26 @@ Las cifras son de `test/frontera.js` (tiempo seguido que queda ocupado el hilo d
   milisegundos, pero ocupa memoria mientras llega). Muchas conexiones a la vez desde muchas direcciones siguen siendo
   el límite ya anotado («se pueden abrir muchas conexiones…»). *Mejora posible:* rechazar en cuanto lo ya recibido,
   sin zip, no cabe.
+- **Mientras la red no esté actualizada, un validador puede dejar fuera a los nodos de esta versión con un bloque
+  desmedido** (revisión de la ronda 22). Los nodos de esta versión no interpretan una propuesta cuyo bloque tenga más
+  estructura de la que cabe en un bloque, así que entre ellos un bloque así no se confirma. Un nodo anterior no mide:
+  si los anteriores suman más de 2/3 del stake y un validador propone un bloque con megas de estructura donde la
+  huella sí lo cubre (campos de más dentro de `lastCommit`), lo confirman, y un nodo de esta versión no puede leerlo
+  ni al sincronizar. Exige ser validador y una red aún mayoritariamente sin actualizar. *Arreglo de fondo:* que la
+  medida de un bloque (y «ningún campo de más») sea regla de validez, por versión de protocolo. **Pendiente de
+  decisión del autor.**
+- **Los campos de más de un bloque se quitan al escribir, no se rechazan al validar.** Rechazarlos cambiaría qué
+  bloques son válidos. Mientras tanto, un campo de más dentro de `lastCommit` (que la huella cubre) sí se conserva.
+- **El sobre de una propuesta sigue exigiéndose en su forma exacta** (con `hash` como última clave de su bloque). La
+  escribe quien propone; si se desvía, pierde su turno. En una red con 2/3 de nodos anteriores, ellos sí aceptarían
+  esa propuesta y los de esta versión recibirían el bloque sincronizando.
+- **Recargar un libro escrito por la versión anterior bajo ataque** reescribe el fichero entero una vez (las líneas
+  que no estén en la forma única). Probado con un libro pequeño; no con uno de gigas.
 - **No probado:** nada de esto con el atacante en otra máquina (aquí el ancho de banda no cuesta y el origen se
   comparte); más de tres validadores bajo ataque; cuerpos grandes por HTTPS; una red mixta durante una actualización
   automática real (probada a mano con nodos de las dos versiones, no con el lanzador sustituyendo el programa); un
   libro antiguo con operaciones o firmas escritas por un validador malicioso antes de las versiones 3 y 4 (adjuntos
   no canónicos, firmas con relleno): se leen como cadenas largas y no se rechazan, pero no hay un libro así con el
-  que probarlo.
+  que probarlo. La copia recortada con un hueco disimulado en un bloque que no se puede volver a ejecutar
+  (ronda 22, C3) se probó con el guion del auditor terminado, a mano; en la batería lo cubre `test/e2e.js` con un hueco
+  sin disimular.

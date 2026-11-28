@@ -17,12 +17,13 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Kernel, blockHash, voteBody } from '../src/kernel.js';
+import { Kernel, blockHash, blockForm, voteBody, txBytes, resultsOf } from '../src/kernel.js';
+import { messageForm } from '../src/consensus.js';
 import { K, DEFAULT_PARAMS } from '../src/params.js';
 import { newWallet, sign, signTx, sha256, txHash } from '../src/crypto.js';
 import { zipDir, zipFiles } from '../src/blobs.js';
 import { openWalletFile } from '../src/keystore.js';
-import { WIRE, valueEnd, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader } from '../src/wire.js';
+import { WIRE, valueEnd, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader, writeLine, lineForm, inLineForm } from '../src/wire.js';
 import * as wc from '../src/client.js'; // el mismo código con que la web y las apps firman y envían
 
 process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba';
@@ -222,15 +223,86 @@ step('Los bloques que sirve otro nodo se recorren de uno en uno: altura, huella 
     assert.deepEqual(line.block(), JSON.parse(JSON.stringify(rec.block)));
     assert.equal(blockHash(line.block()), line.hash);
     assert.deepEqual(line.fx(), JSON.parse(JSON.stringify(rec.fx)));
-    assert.equal(line.holes(), false, `línea ${i}: nada borrado, aunque sus argumentos imiten un hueco`);
+    assert.equal(lines[i], writeLine(rec.block, rec.commit, rec.fx), `línea ${i}: lo que escribía la versión anterior con un bloque honrado es, byte a byte, la forma única`);
+    assert.equal(inLineForm(JSON.parse(lines[i])), true);
   }
   assert.equal(reader.next(), null);
-  // Contenido borrado: el acta lleva la huella en lugar del valor. Es lo único que cuenta como hueco.
-  const scrubbed = JSON.parse(lines[0]);
-  scrubbed.fx.writes[0][1] = { h: 'e'.repeat(64) };
-  const r2 = blockReader(Buffer.from(`[${JSON.stringify(scrubbed)},${lines[1]}]`));
-  assert.equal(r2.next().holes(), true);
-  assert.equal(r2.next().holes(), false);
+
+  // ── Ronda 22: el lector no depende del orden de las claves del bloque, y hay una sola forma de escribirlo ──
+  // Lo que hacía el validador malicioso: el mismo bloque (misma huella, mismas firmas) con las claves en otro orden y
+  // con campos de más. Un nodo de la versión anterior lo guardaba y lo servía así, tal cual.
+  let seed = 22;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const shuffle = (l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const H = 'c'.repeat(64);
+  const decoys = [['relleno', 'x'.repeat(500)], ['trampa', { height: 99, prev: H, hash: H }], ['nota', '","height":7,"prev":"' + H + '","hash":"' + H + '"}'], ['lista', [{ hash: H }, '"height":1']], ['height ', 3], ['Hash', H], ['__proto__', { height: 1 }]];
+  const escaped = { height: '"h\\u0065ight"', prev: '"pr\\u0065v"', hash: '"\\u0068ash"' }; // la misma clave, escrita con escapes
+  const spell = (entries, { spaces = false, escapes = false } = {}) => {
+    const sp = () => (spaces ? [' ', '\n', '\t', ''][Math.floor(rnd() * 4)] : '');
+    return '{' + sp() + entries.map(([k, v]) => (escapes && Object.hasOwn(escaped, k) ? escaped[k] : JSON.stringify(k)) + sp() + ':' + sp() + JSON.stringify(v)).join(sp() + ',' + sp()) + sp() + '}';
+  };
+  const lineOf = (blockText, rec) => `{"block":${blockText},"commit":${JSON.stringify(rec.commit)},"fx":${JSON.stringify(rec.fx)}}`;
+  let read = 0, dup = 0;
+  for (let n = 0; n < 4000; n++) {
+    const rec = recs[n % recs.length];
+    const extra = decoys.filter(() => rnd() < 0.3);
+    const entries = shuffle([...Object.entries(rec.block), ...extra]);
+    const text = spell(entries, { spaces: n % 3 === 0, escapes: n % 5 === 0 });
+    const parsed = JSON.parse(text);
+    const line = blockReader(Buffer.from(`[${lineOf(text, rec)}]`)).next();
+    // Lo que se lee de los bytes es lo que dice el bloque interpretado, esté escrito como esté…
+    assert.deepEqual([line.height, line.prev, line.hash], [parsed.height, parsed.prev, parsed.hash]);
+    assert.deepEqual(line.block(), parsed);
+    assert.equal(blockHash(line.block()), rec.block.hash, 'y su huella es la misma: es el mismo bloque');
+    assert.deepEqual(line.commit(), rec.commit);
+    // …y lo que este nodo guardaría es la forma única, sin el orden ni los campos de quien lo propuso.
+    assert.equal(inLineForm({ block: parsed, commit: rec.commit, fx: rec.fx }), extra.length === 0 && Object.keys(parsed).every((k, i) => k === Object.keys(rec.block)[i]));
+    assert.equal(writeLine(parsed, rec.commit, rec.fx), lines[n % recs.length]);
+    read += 1;
+    // Una clave de las que se leen de los bytes, repetida: JSON.parse se quedaría con la última. No se lee: se rechaza,
+    // la repetición vaya delante o detrás, y esté escrita como esté.
+    const key = ['height', 'prev', 'hash'][n % 3];
+    const twice = shuffle([...entries, [key, key === 'height' ? 1 : H]]);
+    let err = null;
+    try { blockReader(Buffer.from(`[${lineOf(spell(twice, { escapes: n % 2 === 0 }), rec)}]`)).next(); } catch (e) { err = e; }
+    assert.ok(err?.junk, `clave ${key} repetida`);
+    dup += 1;
+    // Otra clave repetida no importa a nadie: no se lee de los bytes, y al interpretar gana la última, como siempre.
+    if (n % 50 === 0) { const t2 = spell([...entries, ['time', 5]]); const l2 = blockReader(Buffer.from(`[${lineOf(t2, rec)}]`)).next(); assert.equal(l2.block().time, 5); assert.equal(l2.height, parsed.height); }
+  }
+  // Campos de más donde ninguna huella los comprueba: en las firmas, en el acta, en un recibo, en un hueco del acta.
+  {
+    const rec = JSON.parse(lines[0]);
+    rec.commit.sigs[0].relleno = 'x'.repeat(100); rec.commit.relleno = 1;
+    rec.fx.relleno = [1, 2, 3]; rec.fx.receipts[0].relleno = 'x'.repeat(100);
+    assert.equal(inLineForm(rec), false);
+    assert.equal(writeLine(rec.block, rec.commit, rec.fx), lines[0]);
+    const holed = JSON.parse(lines[0]);
+    holed.fx.writes[0][1] = { relleno: 1, h: 'e'.repeat(64) };
+    assert.equal(inLineForm(holed), false);
+    const out = JSON.parse(writeLine(holed.block, holed.commit, holed.fx));
+    assert.deepEqual(out.fx.writes[0][1], { h: 'e'.repeat(64) });
+    assert.equal(resultsOf('x', out.fx), resultsOf('x', holed.fx), 'quitar lo que sobra no cambia lo que firma el bloque');
+    assert.equal(inLineForm(out), true);
+  }
+  // Los mensajes de consenso, igual: lo que un nodo guarda y reenvía va en su forma única.
+  {
+    const k2 = mkKernel();
+    const { block } = k2.build([], k2.proposer(0), T0 + 1000);
+    const honest = proposalOf(k2, block);
+    const { hash, ...rest } = block;
+    const odd = { sig: honest.sig, extra: 'x', from: honest.from, validRound: -1, block: { relleno: 'x'.repeat(50), time: rest.time, ...rest, hash }, round: 0, height: 1, t: 'proposal' };
+    assert.equal(JSON.stringify(messageForm(odd)), JSON.stringify(honest));
+    assert.ok(proposalEnvelope(Buffer.from(JSON.stringify(messageForm(odd)))));
+    assert.deepEqual(Object.keys(blockForm(odd.block)), Object.keys(block));
+    const vote = { t: 'prevote', height: 1, round: 0, block: hash, from: honest.from, sig: honest.sig };
+    assert.equal(JSON.stringify(messageForm({ relleno: 1, sig: vote.sig, ...vote })), JSON.stringify(vote));
+    // Un bloque propuesto con su huella en otro sitio que el último no tiene sobre: la propuesta no se interpreta.
+    // Eso solo le pasa a quien la escribe así (pierde su turno); un nodo honrado, de esta versión o de la anterior,
+    // escribe el bloque con `build`, que la pone la última.
+    assert.equal(proposalEnvelope(Buffer.from(JSON.stringify({ ...honest, block: { hash, ...rest } }))), null);
+  }
+  ok(`${read} escrituras del mismo bloque (claves barajadas, con espacios, con escapes, con campos que imitan a los que se leen): el lector por bytes dice lo mismo que JSON.parse y lo guardado es siempre la forma única; ${dup} con una clave repetida, rechazadas`);
   // Sin interpretar el acta se puede pasar a la línea siguiente (que es lo normal: un bloque completo se vuelve a ejecutar).
   const r3 = blockReader(reply);
   r3.next();
@@ -467,10 +539,10 @@ for (const f of fakes) f.server.close();
 // ═════════════════════════════════════════════════════════════════════════════
 const NET = PORT + 20;
 const nodes = [];
-function make(name, i) { const n = { name, dir: path.join(TMP, name), port: NET + i, url: `http://localhost:${NET + i}`, log: '' }; nodes.push(n); return n; }
+function make(name, i, bin = BIN) { const n = { name, bin, dir: path.join(TMP, name), port: NET + i, url: `http://localhost:${NET + i}`, log: '' }; nodes.push(n); return n; }
 const api = async (n, p, body) => (await fetch(`${n.url}/_/api/${p}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) } : { signal: AbortSignal.timeout(10_000) })).json();
 async function start(n) {
-  n.proc = spawn('node', [BIN, 'start', '--dir', n.dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+  n.proc = spawn('node', [n.bin, 'start', '--dir', n.dir], { stdio: ['ignore', 'pipe', 'pipe'] });
   n.proc.stdout.on('data', (c) => { n.log += c; });
   n.proc.stderr.on('data', (c) => { n.log += c; });
   await until(async () => (await api(n, 'status')).chain, `arranque de ${n.name}`);
@@ -601,6 +673,33 @@ async function network() {
   const s1 = await converged(all, 'bloque con varios zips');
   ok(`app de 9,5 MB publicada con la CLI y servida por los 3 nodos; 4 apps de 1,5 MB en ${perBlock.length} bloque(s) (${perBlock.join(' + ')} zips), alturas ${h0 + 1}–${s1.height}`);
 
+  step('Uso normal: publicar una versión del software, una operación de exactamente 32.768 bytes y un zip pequeño');
+  // `webchain release` arma el zip del commit de esta copia (unos 6 MB) y lo publica: dos operaciones, la primera con el zip.
+  let released = 'omitido: esta copia no es de git';
+  if (fs.existsSync(fileURLToPath(new URL('../.git', import.meta.url)))) {
+    cli(A.dir, 'propose', 'publisher', 'founder');
+    cli(A.dir, 'release', '--node', C.url);
+    const rel = (await api(A, 'store/root/release')).value;
+    const relSvc = (await api(A, 'store/root/' + encodeURIComponent('svc:' + rel.service))).value;
+    assert.ok(/^\d+\.\d+\.\d+$/.test(rel.version) && relSvc.size > 3e6, JSON.stringify([rel, relSvc]));
+    released = `versión ${rel.version} publicada con «webchain release» (zip de ${(relSvc.size / 1e6).toFixed(1)} MB)`;
+  }
+  // El límite de una operación es exacto y lo pone el núcleo; la frontera no lo mueve: 32.768 bytes entran, 32.769 no.
+  const exact = async (bytes) => {
+    const { next } = await api(B, 'account/' + bank.address);
+    let tx;
+    for (let pad = 32_000; ; pad += bytes - txBytes(tx)) { tx = signTx(s0.chain, { service: 'root', method: 'transfer', args: { to: dest.address, amount: 1, nota: 'x'.repeat(pad) }, nonce: next }, bank); if (txBytes(tx) === bytes) break; }
+    return api(B, 'tx', { tx });
+  };
+  assert.equal((await exact(K.MAX_TX_BYTES + 1)).error, 'tx_too_big');
+  const fits = await exact(K.MAX_TX_BYTES);
+  assert.equal(fits.receipt?.ok, true, JSON.stringify(fits).slice(0, 300));
+  nonce = (await api(A, 'account/' + bank.address)).next - 1;
+  const tiny = await wc.connect(C.url).call(devs[0], 'root', 'deploy', { codeHash: sha256(SMALL_ZIP), size: SMALL_ZIP.length }, SMALL_ZIP.toString('base64'));
+  assert.equal(tiny.receipt?.ok, true);
+  await converged(all, 'uso normal');
+  ok(`${released}; una operación de 32.768 bytes entra y una de 32.769 recibe tx_too_big; un zip de ${SMALL_ZIP.length} bytes (no se aparta) se publica`);
+
   step('Un nodo nuevo se une y sincroniza el libro con sus zips; otro se reinicia');
   cli(D.dir, 'join', A.url, '--port', String(D.port));
   conf(D.dir, (c) => ({ ...c, autoUpdate: false }));
@@ -624,10 +723,129 @@ async function network() {
   for (const n of [C, D]) assert.equal(sha256(Buffer.from(await (await fetch(`${n.url}/${svc}/datos.bin`)).arrayBuffer())), sha256(fromD), n.name);
   const bookMb = fs.statSync(path.join(A.dir, 'blocks.jsonl')).size / 1e6;
   ok(`el nodo nuevo sincronizó el libro (${bookMb.toFixed(0)} MB, con sus zips) en ${(syncMs / 1000).toFixed(1)} s y sirve la app entera; reiniciados él y un validador, recargan su libro y coinciden en el bloque ${s2.height}`);
+  for (const n of [...all, D]) await stop(n);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 4. Un validador minoritario que escribe los bloques a su manera, en una red con un nodo de la versión anterior
+// ═════════════════════════════════════════════════════════════════════════════
+// El ataque de la ronda 22. La huella de un bloque no depende del orden de sus claves ni de campos de más, así que el
+// consenso acepta un bloque válido escrito de cualquier manera. La versión anterior lo guardaba y lo servía como
+// llegaba, y su lector exigía un orden: con UN bloque así, ningún nodo nuevo podía sincronizar el libro.
+const OLD = '0da9895'; // el commit con ese fallo (ADR 0051 antes de su revisión): guarda y sirve lo recibido tal cual
+async function hostile() {
+  step('Red con un validador malicioso (3 % del stake) que propone bloques con las claves en otro orden y campos de más');
+  // El programa del malicioso: este mismo, con la forma del bloque cambiada (lo que propone, guarda, reenvía y sirve).
+  const evilDir = path.join(TMP, 'malicioso');
+  fs.mkdirSync(evilDir);
+  for (const d of ['src', 'bin', 'root', 'package.json']) fs.cpSync(fileURLToPath(new URL('../' + d, import.meta.url)), path.join(evilDir, d), { recursive: true });
+  fs.symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), path.join(evilDir, 'node_modules'));
+  const ek = path.join(evilDir, 'src', 'kernel.js');
+  const honestForm = 'export const blockForm = (b) => ({ chain: b.chain, height: b.height, prev: b.prev, time: b.time, proposer: b.proposer, lastCommit: b.lastCommit, txs: b.txs, results: b.results, hash: b.hash });';
+  const src = fs.readFileSync(ek, 'utf8');
+  assert.ok(src.includes(honestForm));
+  fs.writeFileSync(ek, src.replace(honestForm, "export const blockForm = (b) => ({ results: b.results, height: b.height, txs: b.txs, relleno: 'x'.repeat(3000), chain: b.chain, time: b.time, lastCommit: b.lastCommit, proposer: b.proposer, prev: b.prev, hash: b.hash });"));
+  // El programa de la versión anterior, si esta copia tiene su historial.
+  let oldBin = null;
+  const oldDir = path.join(TMP, 'anterior');
+  try {
+    fs.mkdirSync(oldDir);
+    execFileSync('sh', ['-c', `git -C "${fileURLToPath(new URL('..', import.meta.url))}" archive ${OLD} | tar -x -C "${oldDir}"`], { stdio: 'ignore' });
+    fs.symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), path.join(oldDir, 'node_modules'));
+    if (fs.existsSync(path.join(oldDir, 'bin', 'webchain.js'))) oldBin = path.join(oldDir, 'bin', 'webchain.js');
+  } catch { /* sin git o sin ese commit */ }
+  if (!oldBin) console.log(`  (sin el commit ${OLD} en esta copia: el validador «de la versión anterior» corre el programa actual, y no se prueba la convivencia)`);
+
+  const A = make('ha', 10), B = make('hb', 11), O = make('ho', 12, oldBin ?? BIN), E = make('he', 13, path.join(evilDir, 'bin', 'webchain.js'));
+  const run = (n, ...args) => execFileSync('node', [n.bin, '--dir', n.dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const join = async (n, via) => { run(n, 'join', via.url, '--port', String(n.port)); conf(n.dir, (c) => ({ ...c, autoUpdate: false })); await start(n); };
+  run(A, 'init', '--port', String(A.port), '--supply', '1000000000', '--stake', '1000000');
+  conf(A.dir, (c) => ({ ...c, autoUpdate: false }));
+  await start(A);
+  for (const n of [B, O, E]) await join(n, A);
+  for (const n of [B, O]) run(A, 'stake', n.address, '1000000');
+  run(A, 'stake', E.address, '100000');
+  const vals = [A, B, O, E];
+  const s0 = await until(async () => { const s = await Promise.all(vals.map((n) => api(n, 'status'))); return s.every((x) => x.height === s[0].height && x.validators.length === 4) && s[0]; }, 'cuatro validadores', 60_000);
+  const share = 100 * s0.validators.find((v) => v.address === E.address).stake / s0.totalStake;
+  const bank = newWallet(), dest = newWallet();
+  run(A, 'transfer', bank.address, '100000');
+  await until(async () => (await api(A, 'account/' + bank.address)).balance > 0, 'saldo del usuario');
+  ok(`4 validadores: dos con este programa, uno ${oldBin ? `con el del commit ${OLD}` : 'más con este programa'} y el malicioso con el ${share.toFixed(1)} % del stake`);
+
+  const book = (n) => fs.readFileSync(path.join(n.dir, 'blocks.jsonl'), 'utf8').split('\n').filter(Boolean);
+  const byEvil = async () => (await api(A, 'blocks?limit=200')).blocks.filter((b) => b.proposer === E.address).map((b) => b.height).sort((x, y) => x - y);
+  let nonce = 0, lost = 0, sentTx = 0;
+  const send = async (n = A) => {
+    nonce += 1; sentTx += 1;
+    const r = await api(n, 'tx', { tx: signTx(s0.chain, { service: 'root', method: 'transfer', args: { to: dest.address, amount: 1 }, nonce }, bank) }).catch(() => null);
+    if (!r?.receipt?.ok) { lost += 1; nonce = (await api(A, 'account/' + bank.address)).next - 1; }
+  };
+  const untilEvil = async (more, via = A) => { const had = (await byEvil()).length; for (let i = 0; i < 300 && (await byEvil()).length < had + more; i++) await send(via); const now = await byEvil(); assert.ok(now.length >= had + more, 'el malicioso no llegó a proponer'); return now; };
+
+  // Mientras tanto, el ataque de la ronda 21 contra los dos nodos de este programa (red mixta bajo ataque).
+  let attacking = true, junk = 0;
+  const flood = async (n, route, body) => { while (attacking) { const r = await post(n.url + route, body).catch(() => ({})); junk += 1; if (r.json?.error === 'slow_down' || !r.status) await sleep(400); } };
+  const floods = [A, B].flatMap((n) => [flood(n, '/_/api/tx', ATTACK), flood(n, '/_/p2p/msg', ATTACK_P2P)]);
+  let evil = await untilEvil(2, O); // el usuario entra por el nodo que no está bajo el ataque (aquí todo sale del mismo origen)
+  attacking = false;
+  await Promise.all(floods);
+  await sleep(10_500); // la ventana de cupos de este origen en los nodos atacados
+  assert.equal(lost, 0, 'ninguna operación del usuario se pierde con el ataque en marcha y el malicioso proponiendo');
+  await until(async () => { const s = await Promise.all(vals.map((n) => api(n, 'status'))); return s.every((x) => x.height === s[0].height && x.results === s[0].results); }, 'los cuatro coinciden');
+  // Los bloques del malicioso están confirmados. Él los guarda a su manera; los de este programa, en la forma única.
+  const h = evil[0];
+  assert.ok(book(E)[h - 1].includes('"relleno"') && !book(E)[h - 1].startsWith('{"block":{"chain"'), 'el malicioso no escribió el bloque a su manera: la prueba no prueba nada');
+  for (const n of [A, B]) for (const [i, l] of book(n).entries()) { const rec = JSON.parse(l); assert.ok(inLineForm(rec) && writeLine(rec.block, rec.commit, rec.fx) === l && !l.includes('"relleno"'), `${n.name}, bloque ${i + 1}: no está en la forma única`); }
+  if (oldBin) assert.ok(book(O)[h - 1].includes('"relleno"'), 'la versión anterior guarda el bloque como le llegó (es lo que hacía)');
+  ok(`${sentTx} operaciones confirmadas (con ${junk} cuerpos de 25 MB cayendo sobre dos nodos); el malicioso propuso los bloques ${evil.join(', ')} y la red los confirmó; él los guarda con «${book(E)[h - 1].slice(0, 44)}…»${oldBin ? ', el nodo anterior también,' : ''} y los de este programa en la forma única`);
+
+  step('Un nodo nuevo sincroniza ese libro desde el origen, lo sirva quien lo sirva; y uno que estaba parado se pone al día');
+  // Cada nodo nuevo solo conoce, al arrancar, a quien se indica: uno honrado, el malicioso (que sirve sus bloques a
+  // su manera) y el de la versión anterior (que sirve lo que recibió, tal cual).
+  const J1 = make('hj1', 14), J2 = make('hj2', 15), J3 = make('hj3', 16);
+  for (const [n, via] of [[J1, A], [J2, E], [J3, O]]) await join(n, via);
+  let s = await converged([...vals, J1, J2, J3], 'nodos nuevos');
+  for (const n of [J1, J2, J3]) {
+    assert.ok(!/fallida/.test(n.log), `${n.name}: ${n.log.split('\n').filter((l) => l.includes('fallida')).slice(0, 2)}`);
+    for (const l of book(n)) assert.ok(inLineForm(JSON.parse(l)) && !l.includes('"relleno"'), `${n.name}: guarda algo que no está en la forma única`);
+  }
+  // Un nodo de la versión anterior que se une ahora desde uno de este programa también puede: lo que se le sirve está
+  // en la forma que su lector exigía. (Desde el malicioso o desde otro anterior no podría: era el fallo.)
+  let healed = '';
+  if (oldBin) { const J4 = make('hj4', 17, oldBin); await join(J4, A); s = await converged([...vals, J1, J4], 'nodo anterior nuevo'); healed = '; un nodo nuevo de la versión anterior sincroniza desde uno de este programa'; await stop(J4); }
+  // Un nodo honrado se para; el malicioso propone más bloques mientras tanto; al volver, se pone al día pidiéndolos.
+  // (Se para uno que no valida: con un validador parado el turno casi nunca llega al malicioso. Después se reinicia
+  // también un validador.)
+  await stop(J1);
+  evil = await untilEvil(2);
+  await start(J1);
+  s = await converged([...vals, J1, J2, J3], 'nodo que vuelve');
+  assert.ok(book(J1).length >= evil.at(-1) && !/fallida/.test(J1.log.split('webchain · red').at(-1)), J1.log.slice(-800));
+  await stop(B);
+  await start(B);
+  await send();
+  s = await converged([...vals, J1, J2, J3], 'validador que vuelve');
+  ok(`tres nodos nuevos llegan al bloque ${s.height} sincronizando desde un nodo honrado, desde el malicioso y desde el de la versión anterior, y guardan la forma única${healed}; el nodo que estuvo parado mientras el malicioso proponía los bloques ${evil.slice(-2).join(' y ')} se pone al día, y un validador reiniciado también`);
+
+  if (oldBin) {
+    step('El nodo de la versión anterior se actualiza: su libro, escrito como le llegó, queda en la forma única');
+    await stop(O);
+    const before = book(O).filter((l) => !inLineForm(JSON.parse(l))).length;
+    O.bin = BIN;
+    await start(O);
+    await send();
+    s = await converged([...vals, J1], 'tras actualizar el nodo anterior');
+    assert.ok(before >= 2 && /reescritos en la forma única/.test(O.log));
+    for (const [i, l] of book(O).entries()) { const rec = JSON.parse(l); assert.ok(inLineForm(rec) && writeLine(rec.block, rec.commit, rec.fx) === l, `bloque ${i + 1}`); }
+    const blocksOf = (n) => book(n).map((l) => JSON.stringify(JSON.parse(l).block));
+    assert.deepEqual(blocksOf(O), blocksOf(A).slice(0, book(O).length), 'y sus bloques son, byte a byte, los de un nodo que siempre corrió este programa');
+    ok(`${before} bloques guardados a la manera del malicioso, reescritos al arrancar; sus bloques son idénticos, byte a byte, a los de un nodo de este programa`);
+  }
 }
 
 let failed = null;
-try { await network(); } catch (e) { failed = e; }
+try { await network(); await hostile(); } catch (e) { failed = e; }
 for (const n of nodes) await stop(n).catch(() => {});
 if (failed) {
   console.error('\n✗', failed.stack ?? failed);

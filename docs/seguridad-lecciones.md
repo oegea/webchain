@@ -1034,3 +1034,45 @@ solo con la que se escribe para él; por eso `npm test` entero es obligatorio an
 **Lo que enseña.** El peor caso tiene dos mitades: lo que cuesta lo que se acepta y lo que cuesta lo que se rechaza.
 La segunda no la paga nadie, así que es la primera que busca un atacante. Y una ronda encuentra más donde menos se
 espera: la zona puesta en el encargo «para completar» fue la única con un hallazgo grave.
+
+### Ronda 22 · el arreglo de la 21 abría otra forma de dejar la red sin nodos nuevos
+
+Ronda propia del ADR 0051 (la frontera mide antes de interpretar). El fallo de la ronda 21 quedó cerrado por las dos
+vías, y el fuzz diferencial del auditor no encontró diferencias entre apartar el zip y `JSON.parse`. Lo grave estaba,
+otra vez, en el arreglo.
+
+- *Qué falló.* Para autenticar un bloque antes de interpretarlo, el lector nuevo (`blockReader`) leía su altura, su
+  bloque anterior y su huella de los bytes, con expresiones ancladas al orden de las claves. Un validador con el 3,2 %
+  del stake proponía un bloque válido con `height` delante de `chain`. Los demás lo confirmaban y lo guardaban así.
+  Desde ese bloque, ningún nodo nuevo podía sincronizar el libro y ningún nodo que hubiera estado parado podía
+  ponerse al día. La red seguía «bien»: había dejado de poder crecer y de recuperar a quien se reinicia.
+- *Por qué se pudo abusar.* La huella de un bloque es canónica: no depende del orden de sus claves. El consenso exige
+  la huella, no los bytes. Y cada nodo guardaba el bloque como lo recibió. **La forma de lo guardado la elegía quien
+  proponía**, y el lector exigía una. Dos caminos para lo mismo; la forma exacta, exigida solo en el lector.
+- *Por qué no se vio.* Las pruebas del lector generaban los bloques con el mismo `build()` cuyo orden esperaba el
+  lector: **el lector se probó contra su propio escritor**. Hasta escribí «argumentos que imitan firmas y huecos»
+  para intentar engañarlo desde dentro de una operación, y no lo más simple: el mismo bloque escrito de otra manera
+  por quien tiene derecho a escribirlo. Y el ADR afirmaba que el lector leía lo que escribe cualquier nodo «porque
+  exige la forma en que todos escriben», sin una prueba con ese enunciado: era la forma en que escriben los honrados.
+  La red mixta se probó con nodos honrados de las dos versiones.
+- *Arreglo de raíz.* Las dos mitades. (1) Una sola forma de un bloque, una línea y un mensaje, escrita por un único
+  sitio: un nodo no guarda, reenvía ni sirve lo que le llegó, sino lo que él mismo escribe después de validarlo; y al
+  recargar reescribe lo que guardó una versión anterior. Lo que sobra (campos que ninguna huella cubre) no llega al
+  disco. (2) El lector no depende del orden —los libros ya escritos y los nodos anteriores siguen sirviendo lo
+  recibido—, rechaza una clave repetida y, una vez interpretado el bloque, se exige que diga lo mismo que se leyó de
+  sus bytes. De paso se quitó un lector por bytes (`holes`), que decidía mirando cómo estaba escrito un hueco lo que
+  el núcleo puede decir con exactitud.
+- *Cómo puede repetirse.*
+  1. Cada vez que algo se **lea de los bytes** de un dato que también se interpreta: ¿quién escribe esos bytes?, ¿le
+     conviene escribirlos de otra manera?, ¿qué ve cada lector si una clave está dos veces, o en otro sitio?
+  2. Cada vez que un dato tenga una huella canónica y además se guarde: lo que se guarda tiene que ser una función
+     de lo autenticado, no una copia de lo recibido. (Es la ronda 13 —«o se exige la forma canónica, o se mide
+     exactamente lo que se guarda»— en el bloque en vez de en el zip.)
+  3. Cada vez que una prueba de un lector construya su entrada con el escritor de casa. La entrada hostil más barata
+     es el mismo dato, válido, escrito de otra manera: claves en otro orden, repetidas, con escapes, con espacios,
+     con campos de más.
+  4. «Red mixta» no es solo versiones distintas honradas: es un malicioso con la versión que más le convenga.
+
+**Lo que enseña.** Por cuarta vez el hallazgo grave es el arreglo anterior. Y la regla que faltaba en la lista: **un
+lector que exige una forma solo es correcto si hay un único escritor que la garantiza, o si la exige también quien
+autentica.**

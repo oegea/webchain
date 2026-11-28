@@ -19,6 +19,17 @@ export function blockHash(b) {
   }));
 }
 
+/**
+ * La forma ÚNICA de un bloque: estas claves, en este orden, y ninguna más. Es lo que escribe `build`, lo que un nodo
+ * guarda en su libro, lo que sirve a otros y lo que reenvía; todo pasa por aquí (docs/adr/0051, revisión de la ronda
+ * 22). La huella de un bloque es canónica —no depende del orden de sus claves ni de claves de más—, así que el
+ * consenso acepta el mismo bloque escrito de muchas maneras; si cada nodo guardase la que recibió, la forma de lo
+ * guardado la elegiría quien propone. Un campo que no está en esta lista no forma parte del bloque (no va en su
+ * huella): no se guarda ni se reenvía. `lastCommit` y `txs` van tal cual: de ellos sí responde la huella.
+ */
+export const BLOCK_KEYS = ['chain', 'height', 'prev', 'time', 'proposer', 'lastCommit', 'txs', 'results', 'hash'];
+export const blockForm = (b) => ({ chain: b.chain, height: b.height, prev: b.prev, time: b.time, proposer: b.proposer, lastCommit: b.lastCommit, txs: b.txs, results: b.results, hash: b.hash });
+
 // ── Borrado de contenido ────────────────────────────────────────────────────
 // El libro distingue dos cosas en cada operación. La parte CONTABLE (quién firmó, qué pagó, qué tokens movió y
 // todo lo que guarda el root: saldos, stake, gobierno) se conserva y se comprueba siempre. El CONTENIDO (lo que
@@ -746,10 +757,9 @@ export class Kernel {
       if (blobBytes > 8 * 1024 * 1024 && picked.length) break;
       picked.push(tx);
     }
-    const block = { chain: this.chain, height: this.height + 1, prev: this.lastHash, time: Math.max(now, this.time + 1), proposer, lastCommit: this.lastCommit };
-    const exec = this.#execute(block, picked, false, K.SLOW_TX_MS, K.SLOW_BLOCK_MS);
-    block.txs = exec.included;
-    block.results = exec.results;
+    const draft = { chain: this.chain, height: this.height + 1, prev: this.lastHash, time: Math.max(now, this.time + 1), proposer, lastCommit: this.lastCommit };
+    const exec = this.#execute(draft, picked, false, K.SLOW_TX_MS, K.SLOW_BLOCK_MS);
+    const block = blockForm({ ...draft, txs: exec.included, results: exec.results }); // la forma única (arriba)
     block.hash = blockHash(block);
     return { block, exec };
   }
