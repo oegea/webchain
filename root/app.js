@@ -4,7 +4,7 @@
 import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
-import { when, node, st, RE, sym, num, cred, money, short, feeHint, holdFor, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
+import { when, node, st, RE, sym, num, cred, money, short, feeHint, holdFor, feeQuote, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
 import { forms, acts, signAndSend, publishFiles, filesFromDrop, filesFromInput, lockIfExpired } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
@@ -316,7 +316,8 @@ function signMode() {
         <div class="card"><dl class="kv"><dt>${t('sign.action')}</dt><dd><code>${req.method}</code></dd>
           ${Object.keys(req.args).length ? html`<dt>${t('sign.data')}</dt><dd><pre>${JSON.stringify(req.args, null, 2)}</pre></dd>` : ''}
           <dt>${t('sign.cost')}</dt><dd>${value ? html`${t('sign.cost_pay', { pay: money(value), fee: money(feeHint(op)) })}<br><b>${t('sign.cost_total', { total: money(value + feeHint(op)) })}</b>` : html`<b>${t('common.about', { amount: money(feeHint(op)) })}</b>`}
-            <small>${t('sign.cost_max', { max: money(holdFor(op)) })}</small></dd></dl></div>
+            <small>${t('sign.cost_max', { max: money(holdFor(op)) })}</small></dd></dl>
+          ${feeQuote(op)}</div>
         ${list.length ? html`<form id="sign"><h2>${t('sign.with')}</h2>${chooser}
           ${first < 0 ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.none_enough', { need: money(need) })}</span></div>` : html`
           <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>

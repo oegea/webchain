@@ -45,6 +45,51 @@ export function parseAmount(str, allowZero = false) {
 // `op` es { service, method, args, value, from, nonce }; sin él, feeHint da el de una operación de menos de 1 KB.
 export const feeHint = (op) => F.feeHint(st.S, op);
 export const holdFor = (op) => F.holdFor(st.S, op);
+
+// El desglose de una comisión, a la vista. Las cuentas son de root/fees.js (`quote`, `paid`): aquí solo se pintan.
+// Cada caja lleva sus cifras en `data-parts` y `data-total` (unidades mínimas), para que las pruebas comprueben que
+// lo que se enseña suma.
+const feeRow = (label, amount, cls = '') => html`<div class="feerow ${cls}"><span>${label}</span><b>${money(amount)}</b></div>`;
+/**
+ * Antes de firmar: lo máximo que puede costar la operación, por partes, diciendo qué se cobra entero (la base, lo que
+ * ocupa y el zip) y qué es un tope del que se devuelve lo no gastado (el cómputo). `zipBytes`: tamaño del .zip, si lleva.
+ */
+export function feeQuote(op, { zipBytes = 0 } = {}) {
+  const q = F.quote(st.S, op, zipBytes);
+  return html`<div class="feebox" data-fee="quote" data-total="${q.total}" data-parts="${[q.base, q.gasMax, q.size, q.zip].join(' ')}">
+    <div class="feehead">${t('fee.q.title')}</div>
+    ${feeRow(html`${t('fee.base')} <em>${t('fee.whole')}</em>`, q.base)}
+    ${feeRow(html`${t('fee.gas_max', { units: q.gasUnits === null ? '—' : num(q.gasUnits) })} <em class="upto">${t('fee.upto')}</em>`, q.gasMax)}
+    ${q.perKb > 0 ? feeRow(html`${t('fee.size', { kb: num(q.kb), price: money(q.perKb) })} <em>${t('fee.whole')}</em>`, q.size) : ''}
+    ${q.zipKb ? feeRow(html`${t('fee.zip', { kb: num(q.zipKb), price: money(q.zipPerKb) })} <em>${t('fee.whole')}</em>`, q.zip) : ''}
+    ${feeRow(t('fee.q.total'), q.total, 'total')}
+    <small>${t('fee.q.note')}</small></div>`;
+}
+/**
+ * Después: en qué se fue la comisión de una operación hecha (`tx` como la sirve el nodo, y su recibo). Si los
+ * ajustes han cambiado desde entonces y las partes no suman el total del recibo, se dice y solo se enseña lo cierto.
+ */
+export function feePaid(tx, receipt, proposer) {
+  const f = F.paid(st.S, tx, receipt);
+  if (f.free) return html`<div class="feebox" data-fee="paid" data-total="0" data-parts="">${feeRow(t('fee.total'), 0, 'total')}<small>${t('fee.free')}</small></div>`;
+  return html`<div class="feebox" data-fee="paid" data-total="${f.total}" data-parts="${f.exact ? [f.base, f.gasCost, f.size, f.zip].join(' ') : ''}" data-split="${f.burned} ${f.tip}">
+    ${f.exact ? html`${feeRow(t('fee.base'), f.base)}
+    ${feeRow(t('fee.gas_used', { units: num(f.gas), price: money(f.gasPrice) }), f.gasCost)}
+    ${f.size > 0 ? feeRow(t('fee.size', { kb: num(f.kb), price: money(f.perKb) }), f.size) : ''}
+    ${f.zip > 0 ? feeRow(t('fee.zip', { kb: num(f.zipKb), price: money(f.zipPerKb) }), f.zip) : ''}` : ''}
+    ${feeRow(t('fee.total'), f.total, 'total')}
+    ${feeRow(t('tx.fee_burned'), f.burned, 'sub')}
+    ${feeRow(html`${t('tx.fee_tip')}${proposer ? html` → ${who(proposer)}` : ''}`, f.tip, 'sub')}
+    ${f.exact ? '' : html`<small>${t('fee.inexact', { gas: num(f.gas) })}</small>`}</div>`;
+}
+/** El aviso tras pagar: «Hecho · comisión X», con sus partes si se pueden dar con exactitud. */
+export function feeDone(tx, receipt) {
+  const done = t('tx.done', { fee: money(receipt.fee) });
+  const f = tx ? F.paid(st.S, tx, receipt) : null;
+  if (!f || !f.exact) return done;
+  const parts = [[t('fee.s.base'), f.base], [t('fee.s.gas'), f.gasCost], [t('fee.s.size'), f.size], [t('fee.s.zip'), f.zip]].filter(([, v], i) => i < 2 || v > 0);
+  return `${done} = ${parts.map(([k, v]) => `${k} ${cred(v)}`).join(' + ')}`;
+}
 export const errOf = (receiptOrError) => errorText(receiptOrError.error ?? receiptOrError.code ?? receiptOrError.message, receiptOrError.detail, money);
 /** Texto con {huecos} en los que se intercalan elementos (enlaces, importes) respetando el orden de cada idioma. */
 export const th = (key, vars = {}) => raw(parts(key, vars).map((p) => out('text' in p ? p.text : p.value)).join(''));

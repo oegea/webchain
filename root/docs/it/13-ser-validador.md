@@ -83,7 +83,7 @@ Per un nodo stabile, lascia che sia il sistema ad avviarlo (il `README.md` conti
 ## Come si mantiene
 
 - **Aggiornare.** Per impostazione predefinita il nodo si aggiorna da solo con ciò che pubblica il wallet autorizzato. Puoi vederlo e cambiarlo con `webchain autoupdate status`, `off` e `on`. A mano: `git pull && npm ci` e `webchain restart`.
-- **Le versioni di protocollo hanno una data.** Quando ne viene approvata una, il tuo nodo deve essere aggiornato prima del blocco in cui entra in vigore. Altrimenti, si ferma da solo finché non lo aggiorni.
+- **Le versioni di protocollo hanno una data.** Quando ne viene approvata una, il tuo nodo deve essere aggiornato prima dell’ora in cui entra in vigore: in questo momento, {{param:protocolHours}} ore dopo l’approvazione (se quel termine è 0, subito). Altrimenti, si ferma da solo finché non lo aggiorni.
 - **Copie.** Conserva una copia della directory del nodo, ma **non ripristinare mai un vecchio file delle firme** su un validatore in funzione: potrebbe firmare di nuovo qualcosa che ha già firmato.
 - **Guardare.** `webchain status` mostra il numero dell’ultimo blocco e quanti validatori e nodi noti ci sono; `webchain logs`, ciò che il nodo va annotando. Nel sito, **Rete** mostra se il tuo nodo sta firmando.
 - **Ripartire il rischio.** Non mettere più validatori sulla stessa macchina né presso lo stesso fornitore.

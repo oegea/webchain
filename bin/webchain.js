@@ -10,6 +10,7 @@ import { zipDir } from '../src/blobs.js';
 import { seal, unseal, isSealed, prepareRekey, finishRekey } from '../src/keystore.js';
 import { writeJson } from '../src/files.js';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
+import { protocolRule } from '../root/offers.js';
 import { softwareVersion, isNewer } from '../src/version.js';
 
 const argv = process.argv.slice(2);
@@ -552,7 +553,22 @@ http:// {
     const st = await (await fetch(`${nodeUrl()}/_/api/status`)).json();
     if ((st.protocol?.version ?? 1) < K.PROTOCOL && !flags.force) die(t('cli.upgrade_needs_protocol', { version: K.PROTOCOL }));
     const buf = packed(need(rest[0], 'path')); out = await send('root', 'propose', { kind: 'upgrade', data: { codeHash: sha256(buf), size: buf.length } }, buf.toString('base64')); }
-  else if (sub === 'protocol') out = await send('root', 'propose', { kind: 'protocol', data: rest[0] === 'cancel' ? { cancel: true } : { version: int(need(rest[0], 'version'), 'version'), height: int(need(rest[1], 'height'), 'height'), ...(flags.urgent ? { urgent: true } : {}) } }); // nueva versión de las reglas del núcleo, desde un bloque
+  else if (sub === 'protocol') {
+    // Nueva versión de las reglas del núcleo. Hasta la versión 5 (o con unas reglas que no conocen el plazo votable)
+    // la propuesta fija un bloque; desde la 6 no lleva bloque: entra en vigor cuando pasa el plazo de su ajuste.
+    let data = { cancel: true };
+    if (rest[0] !== 'cancel') {
+      const version = int(need(rest[0], 'version'), 'version');
+      const st = await api('status'), meta = (await api('store/root/params_meta')).value;
+      const hours = flags.urgent ? st.params.protocolUrgentHours ?? 1 : st.params.protocolHours ?? 24;
+      if (protocolRule(st, meta) === 'time') {
+        if (rest[1] !== undefined) die(t('cli.protocol_no_height', { hours }));
+        data = { version, ...(flags.urgent ? { urgent: true } : {}) };
+        say('cli.protocol_timed', { version, hours });
+      } else data = { version, height: int(need(rest[1], 'height'), 'height'), ...(flags.urgent ? { urgent: true } : {}) };
+    }
+    out = await send('root', 'propose', { kind: 'protocol', data });
+  }
   else if (['halt', 'halt_extend', 'erase'].includes(sub)) out = await send('root', 'propose', { kind: sub, data: JSON.parse(need(rest[0], 'json')) }); // parada de emergencia y borrado
   else if (sub === 'publisher') {
     // Autoriza a una cartera a publicar las versiones del software del nodo, o retira la autorización (none).

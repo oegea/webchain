@@ -297,6 +297,19 @@ dialog form.shake { animation: shake .35s; }
 .words li::before { content: counter(w); color: var(--muted); font-size: 11px; margin-right: 7px; }
 .words li:nth-child(n+7) { animation-delay: .05s; } .words li:nth-child(n+13) { animation-delay: .1s; } .words li:nth-child(n+19) { animation-delay: .15s; }
 .review { text-align: center; }
+/* Desglose de una comisión (antes de firmar y después de pagar): una fila por parte, la cifra siempre entera a la derecha. */
+.feebox { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 14px 0 6px; font-size: 13.5px; background: var(--bg); max-width: 100%; }
+.card > .feebox:first-child { margin-top: 0; }
+.feebox .feehead { font-weight: 600; margin-bottom: 4px; }
+.feerow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; padding: 4px 0; flex-wrap: wrap; }
+.feerow > span { color: var(--muted); min-width: 0; flex: 1 1 12em; overflow-wrap: anywhere; }
+.feerow > b { white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
+.feerow em { font-style: normal; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--accent); white-space: nowrap; }
+.feerow em.upto { background: var(--ok-soft); color: var(--ok); white-space: normal; }
+.feerow.total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
+.feerow.total > span { color: var(--fg); font-weight: 600; }
+.feerow.sub > span { padding-left: 12px; }
+.feebox > small { display: block; margin-top: 6px; }
 .review .kv { text-align: left; margin: 18px 0 4px; }
 .done { display: grid; place-items: center; margin: 6px 0 14px; }
 .done svg { width: 72px; height: 72px; fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -306,6 +319,8 @@ dialog form.shake { animation: shake .35s; }
 /* ── Aviso inferior ── */
 #note { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 24px); display: flex; align-items: center; gap: 11px; background: var(--fg); color: var(--bg); padding: 12px 18px 12px 14px; border-radius: 999px; max-width: calc(100vw - 28px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .35s var(--ease); z-index: 9999; box-shadow: 0 14px 40px rgba(0, 0, 0, .28); font-weight: 500; }
 #note.show { opacity: 1; transform: translate(-50%, 0); }
+#note.long { border-radius: 16px; font-size: 13.5px; }
+#note span { min-width: 0; overflow-wrap: anywhere; }
 #note.bad { background: var(--bad); color: #fff; border-radius: 16px; }
 .spin { width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
 .tick { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; flex: none; }

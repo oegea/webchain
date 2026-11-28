@@ -119,6 +119,11 @@ try {
   const [principal, , ahorros] = list;
   log('wallets: ' + list.map((w) => `${w.label} (${w.origin}${w.index !== undefined ? ' nº' + (w.index + 1) : ''})`).join(', '));
 
+  // El desglose de una comisión que haya en pantalla (dentro de `scope`): sus cifras (unidades mínimas, las mismas
+  // con que se pintan), si las partes suman el total y si cabe en la pantalla sin desbordar.
+  const feeBox = (scope) => `(() => { const b = document.querySelector(${JSON.stringify(scope + ' .feebox')}); if (!b) return null; const nums = (x) => (x ?? '').split(' ').filter(Boolean).map(Number); const parts = nums(b.dataset.parts); const r = b.getBoundingClientRect(); return { kind: b.dataset.fee, total: Number(b.dataset.total), sum: parts.reduce((a, c) => a + c, 0), parts, split: nums(b.dataset.split), rows: b.querySelectorAll('.feerow').length, out: r.right > innerWidth + 1 || r.left < -1 || r.width < 120 || document.documentElement.scrollWidth > innerWidth + 1 || [...b.querySelectorAll('.feerow > b, .feerow > span, small')].some((x) => x.getBoundingClientRect().right > r.right + 1 || x.getBoundingClientRect().left < r.left - 1), bg: getComputedStyle(b).backgroundColor, text: b.innerText.replace(/\\s+/g, ' ') }; })()`;
+  const feeOk = (f, what) => { if (!f || f.out || !f.total || f.sum !== f.total || /fee\.|tx\./.test(f.text)) throw new Error(`desglose de la comisión (${what}): ` + JSON.stringify(f)); return f; };
+  const money6 = (u) => (u / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 6 });
   // 3 · Entrar en Root (pide contraseña) y enviar a Ahorros, con paso de revisión
   await p.click(`[data-wallet="${list[1].address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
   await p.until(`document.querySelector('#who').innerText.includes('Fundadora')`, 'fundadora activa');
@@ -126,7 +131,31 @@ try {
   await p.dlg({ to: 'no-es-una-direccion', amount: '5' });
   await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('no es válida')`, 'dirección inválida');
   await p.dlg({ to: ahorros.address, amount: '1250,5' });
-  await p.dlgTitle('¿Todo correcto?'); await p.shot('n04-revision'); await p.dlg(); await p.noteHas('Hecho');
+  await p.dlgTitle('¿Todo correcto?'); await p.shot('n04-revision');
+  {
+    // Antes de firmar: la comisión máxima por partes. Base y tamaño se cobran enteros; el cómputo es un máximo.
+    const S0 = await api('status');
+    const q = feeOk(await p.ev(feeBox('#dialog')), 'diálogo de envío');
+    const want = [S0.params.baseFee, F.maxFeeOf(S0, 'root', 'transfer') - S0.params.baseFee, S0.fees.perKb, 0];
+    if (q.kind !== 'quote' || JSON.stringify(q.parts) !== JSON.stringify(want) || q.rows !== 4) throw new Error('el desglose del envío no es base + cómputo máximo + 1 KB: ' + JSON.stringify(q) + ' ≠ ' + want);
+    for (const piece of ['Base fija', 'se cobra entero', 'Cómputo: hasta', 'es un máximo', 'Lo que ocupa en el libro: 1 KB', money6(q.total), money6(want[1]), 'solo se cobra el que la operación gaste']) if (!q.text.includes(piece)) throw new Error(`al desglose del envío le falta «${piece}»: ${q.text}`);
+    await p.shot('F01-envio-desglose');
+    log(`diálogo de envío · desglose antes de firmar: ${q.text.slice(0, 260)} · partes ${q.parts.join(' + ')} = ${q.total}`);
+  }
+  await p.dlg(); await p.noteHas('Hecho');
+  {
+    // Después de pagar: «Hecho · comisión X = base + cómputo + tamaño», y las cifras son las del recibo.
+    await p.noteHas('tamaño');
+    const said = (await p.text('#note')).replace(/\s+/g, ' ').trim();
+    const S0 = await api('status');
+    const last = (await api('blocks?limit=1')).blocks[0];
+    const made = await api('tx/' + (await api('block/' + last.height)).txs.at(-1).hash);
+    const f = F.paid(S0, made.tx, made.receipt);
+    if (!f.exact || f.base + f.gasCost + f.size + f.zip !== made.receipt.fee || f.size !== S0.fees.perKb) throw new Error('el recibo del envío no se desglosa: ' + JSON.stringify(f));
+    for (const piece of [money6(made.receipt.fee), 'base ' + money6(f.base), 'cómputo ' + money6(f.gasCost), 'tamaño ' + money6(f.size)]) if (!said.includes(piece)) throw new Error(`al aviso tras pagar le falta «${piece}»: ${said}`);
+    if (await p.ev(`(() => { const r = document.querySelector('#note').getBoundingClientRect(); return r.right > innerWidth || r.left < 0; })()`)) throw new Error('el aviso tras pagar no cabe en la pantalla');
+    log('aviso tras pagar: ' + said);
+  }
   log('envío con revisión: ' + (await p.text('#note')).replace(/\n/g, ' ') + ' · saldo de Ahorros en otro nodo: ' + (await api('account/' + ahorros.address)).balance / 1e6);
   await p.click('.wallet.on [data-act=send]'); await p.dlgTitle('Enviar'); await p.dlg({ to: principal.address, amount: '300' }); await p.dlgTitle('¿Todo correcto?'); await p.dlg(); await p.noteHas('Hecho');
   // La wallet «se bloquea sola»: pasado su plazo, la siguiente acción vuelve a pedir la contraseña AUNQUE la pestaña
@@ -228,6 +257,14 @@ try {
   await p.ev(`(() => { const f = document.querySelector('#form'); f.name.value = 'Oriol'; f.msg.value = 'hola internet libre'; f.requestSubmit(); })()`);
   const w = await attach((u) => u.includes('sign=1') && u.startsWith(BASE));
   await w.until(`document.querySelector('#sign')`, 'ventana de firma'); await w.shot('M03-firma');
+  {
+    const S0 = await api('status');
+    const q = feeOk(await w.ev(feeBox('#view')), 'ventana de firma de una app');
+    if (q.kind !== 'quote' || q.parts[0] !== S0.params.baseFee || q.parts[0] + q.parts[1] !== S0.fees.app || q.parts[2] !== S0.fees.perKb || q.parts[3] !== 0) throw new Error('el desglose de la ventana de firma no es el de una operación de app: ' + JSON.stringify(q));
+    if (!q.text.includes(`hasta ${S0.params.gasLimit.toLocaleString('es-ES')} unidades`)) throw new Error('la ventana de firma no dice el cómputo máximo de una app: ' + q.text);
+    await w.ev(`document.querySelector('.feebox').scrollIntoView({ block: 'center' })`); await w.shot('F02-firma-desglose');
+    log(`ventana de firma de una app · desglose: ${q.text.slice(0, 200)} · partes ${q.parts.join(' + ')} = ${q.total}`);
+  }
   log('sello en la ventana de firma: ' + (await w.text('.seal span')));
   // El nombre de la app lo pone su autor: va siempre con el identificador del servicio y con el aviso de quién lo puso.
   const asker = await w.ev(`({ id: document.querySelector('#svcid')?.textContent, by: !!document.querySelector('.signhead .by'), text: document.querySelector('.signhead').innerText.replace(/\\s+/g, ' ') })`);
@@ -440,6 +477,30 @@ try {
   await p.go(BASE + '/#/block/' + h); await p.until(`document.querySelector('.kv')`, 'bloque'); await p.shot('L02-bloque');
   log('bloque: ' + (await p.text('.kv')).replace(/\s+/g, ' ').slice(0, 230));
   await p.click('.feed .row'); await p.until(`location.hash.startsWith('#/tx/') && document.querySelector('.sentence')`, 'operación'); await p.shot('L03-operacion');
+  {
+    const hash = (await p.ev(`location.hash`)).slice('#/tx/'.length);
+    const made = await api('tx/' + hash), S0 = await api('status');
+    const check = async (what) => {
+      const f = feeOk(await p.ev(feeBox('#tx-cost')), what);
+      const want = [S0.params.baseFee, made.receipt.gas * S0.params.gasPrice, Math.ceil(F.txBytes(made.tx) / 1024) * S0.fees.perKb, 0];
+      if (f.kind !== 'paid' || f.total !== made.receipt.fee || JSON.stringify(f.parts) !== JSON.stringify(want) || f.split[0] !== made.receipt.burned || f.split[1] !== made.receipt.tip || f.split[0] + f.split[1] !== f.total) throw new Error(`${what}: el desglose no es el del recibo: ` + JSON.stringify(f) + ' · recibo ' + JSON.stringify(made.receipt));
+      for (const piece of ['Base fija', `Cómputo consumido: ${made.receipt.gas.toLocaleString('es-ES')} unidades`, 'Lo que ocupa en el libro', 'Comisión total', money6(made.receipt.fee), 'se destruyó', 'validador']) if (!f.text.includes(piece)) throw new Error(`${what}: falta «${piece}»: ${f.text}`);
+      return f;
+    };
+    const f = await check('detalle de una operación');
+    await p.ev(`document.querySelector('#tx-cost').scrollIntoView({ block: 'center' })`); await p.shot('F03-operacion-desglose');
+    // En móvil y con el tema oscuro: mismas cifras, sin desbordar, y con los colores del tema.
+    await p.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 760, deviceScaleFactor: 2, mobile: true });
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await p.go(BASE + '/#/tx/' + hash); await p.until(`!!document.querySelector('#tx-cost .feebox')`, 'operación en móvil');
+    const m = await check('detalle de una operación, en móvil y oscuro');
+    const lum = (rgb) => { const [r, g, b] = rgb.match(/\d+/g).map(Number); return (r + g + b) / 3; };
+    if (lum(m.bg) > 80 || lum(f.bg) < 180) throw new Error(`el desglose no sigue el tema: claro ${f.bg}, oscuro ${m.bg}`);
+    await p.ev(`document.querySelector('#tx-cost').scrollIntoView({ block: 'center' })`); await p.shot('F04-operacion-desglose-movil-oscuro');
+    await p.send('Emulation.setEmulatedMedia', { features: [] });
+    await p.send('Emulation.clearDeviceMetricsOverride');
+    log(`detalle de una operación · desglose: ${f.text.slice(0, 240)} · partes ${f.parts.join(' + ')} = ${f.total} = recibo · en móvil (360 px) y tema oscuro: sin desborde, fondo ${m.bg}`);
+  }
   log('operación: ' + (await p.text('.sentence')).replace(/\s+/g, ' ') + ' | ' + (await p.ev(`[...document.querySelectorAll('.kv dt')].map((d) => d.innerText).join(' · ')`)));
   await p.go(BASE + '/#/block/0'); await p.until(`document.querySelector('table.moves')`, 'génesis'); await p.shot('L04-genesis');
   log('bloque 0: ' + (await p.ev(`[...document.querySelectorAll('table.moves tr')].slice(1).map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
@@ -467,6 +528,12 @@ try {
   await p.go(BASE + '/#/network'); await p.until(`document.querySelectorAll('.vnode').length === 3`, 'tarjetas de nodos'); await p.shot('Q02-nodos');
   const myNode = await p.ev(`document.querySelector('.vnode [data-act=stakeAdd]').dataset.node`);
   await p.click('.vnode [data-act=stakeAdd]'); await p.dlgTitle('Aportar stake'); await p.shot('Q03-aportar');
+  {
+    const S0 = await api('status');
+    const q = feeOk(await p.ev(feeBox('#dialog')), 'diálogo de aportar stake');
+    if (q.parts[0] + q.parts[1] !== F.maxFeeOf(S0, 'root', 'stake') || q.parts[2] !== S0.fees.perKb) throw new Error('el desglose de aportar stake no usa el tope de esa operación: ' + JSON.stringify(q));
+    log(`diálogo de aportar stake · desglose: partes ${q.parts.join(' + ')} = ${q.total}`);
+  }
   log('diálogo de aportar: ' + (await p.ev(`[...document.querySelectorAll('#dialog .facts3 > div')].map((d) => d.innerText.replace(/\\s+/g, ' ')).join(' · ')`)));
   await p.dlg({ amount: '25' }); await p.noteHas('Has aportado');
   await p.until(`document.querySelector('.vnode [data-act=stakeOut]')`, 'mi aportación en la tarjeta del nodo');
@@ -530,6 +597,21 @@ try {
   await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('al menos')`, 'un envío con restricciones tiene un mínimo');
   await p.dlg({ to: founder, amount: '150', restrict: true, kind: 'hold', days: '30' });
   await p.dlgTitle('Revisa la cesión'); await p.shot('U02-revisar-cesion');
+  {
+    const S0 = await api('status');
+    const q = feeOk(await p.ev(feeBox('#dialog')), 'revisión de una cesión');
+    if (q.parts[0] + q.parts[1] !== F.maxFeeOf(S0, 'root', 'grant') || q.parts[2] !== S0.fees.perKb) throw new Error('el desglose de la cesión no usa el tope de esa operación: ' + JSON.stringify(q));
+    await p.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 760, deviceScaleFactor: 2, mobile: true });
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await sleep(400);
+    const m = feeOk(await p.ev(feeBox('#dialog')), 'revisión de una cesión, en móvil y oscuro');
+    if (m.total !== q.total) throw new Error('el desglose cambia de cifras en móvil');
+    await p.ev(`document.querySelector('#dialog .feebox').scrollIntoView({ block: 'center' })`); await p.shot('F05-cesion-desglose-movil-oscuro');
+    await p.send('Emulation.setEmulatedMedia', { features: [] });
+    await p.send('Emulation.clearDeviceMetricsOverride');
+    await sleep(300);
+    log(`revisión de una cesión · desglose: partes ${q.parts.join(' + ')} = ${q.total} · en móvil (360 px) y tema oscuro: sin desborde`);
+  }
   log('envío con restricciones, antes de firmar: ' + (await p.ev(`[...document.querySelectorAll('#dialog ul.list li')].map((li) => li.innerText).join(' ‖ ')`)));
   await p.dlg({}); await p.noteHas('Hecho');
   await eventually(async () => (await api('store/root/locks:' + founder)).value?.bal === 150e6, 'envío con restricciones a una misma');
@@ -608,13 +690,37 @@ try {
   await p.go(BASE + '/#/network/gov'); await p.until(`!!document.querySelector('[data-act=proposeProtocol]:not([disabled])')`, 'opción de proponer versión de protocolo');
   const proto = (await api('status')).protocol;
   await p.click('[data-act=proposeProtocol]'); await p.dlgTitle('Proponer una versión nueva de las reglas del núcleo'); await p.shot('W01-proponer-protocolo');
-  log('proponer versión · versión propuesta: ' + (await p.ev(`document.querySelector('#dialog [name=version]').value + (document.querySelector('#dialog [name=version]').readOnly ? ' (fija)' : '')`)) + ' · casilla: ' + (await p.ev(`document.querySelector('#dialog [name=urgent]').closest('label').innerText.trim()`)) + ' · aviso: ' + ((await p.text('#dialog .tip.warn')) ?? '—').replace(/\s+/g, ' ').slice(0, 110));
-  await p.dlg({ height: '5' }); await p.until(`document.querySelector('#dialog .err:not([hidden])')?.innerText.includes('Como pronto')`, 'el bloque de entrada en vigor tiene un mínimo');
-  const protoAt = (await api('status')).height + 500000; // muy lejos: esta red de prueba no tiene el software de la versión siguiente
-  await p.dlg({ height: String(protoAt) }); await p.noteHas('aprobada');
-  await eventually(async () => { const n = (await api('status')).protocol.next; return n?.version === proto.version + 1 && n.height === protoAt; }, 'versión de protocolo aprobada');
-  await p.until(`!!document.querySelector('[data-act=proposeProtocolCancel]:not([disabled])') && !document.querySelector('[data-act=proposeProtocol]')`, 'con una versión pendiente, la opción es anularla'); await p.shot('W02-protocolo-pendiente');
-  log(`versión ${proto.version + 1} de las reglas aprobada para el bloque ${protoAt} (vigente: ${proto.version}) · propuesta: ` + (await p.ev(`[...document.querySelectorAll('.prop .ptitle b')].find((b) => b.innerText.includes('Versión ${proto.version + 1}'))?.innerText`)) + ' · opción ahora: ' + (await p.text('[data-act=proposeProtocolCancel] b')));
+  // Desde la versión 6 el diálogo no pide un bloque: dice el plazo vigente (un ajuste), y la casilla de urgente, el suyo.
+  const protoDlg = await p.ev(`({ fields: [...document.querySelectorAll('#dialog [name]')].map((e) => e.name).join(), lead: document.querySelector('#dialog .lead').innerText, urgent: document.querySelector('#dialog [name=urgent]').closest('label').innerText.trim(), version: document.querySelector('#dialog [name=version]').value + (document.querySelector('#dialog [name=version]').readOnly ? ' (fija)' : ''), warn: (document.querySelector('#dialog .tip.warn')?.innerText ?? '—').replace(/\\s+/g, ' ') })`);
+  if (protoDlg.fields !== 'version,urgent' || !protoDlg.lead.includes('24 horas después') || !protoDlg.urgent.includes('1 h') || !protoDlg.warn.includes('se detendrá cuando entre en vigor')) throw new Error('el diálogo de proponer protocolo no es el de la versión 6: ' + JSON.stringify(protoDlg));
+  log('proponer versión · campos: ' + protoDlg.fields + ' (sin bloque) · versión propuesta: ' + protoDlg.version + ' · casilla: ' + protoDlg.urgent + ' · aviso: ' + protoDlg.warn.slice(0, 110));
+  await p.dlg({}); await p.noteHas('aprobada');
+  const protoNext = await eventually(async () => { const st = await api('status'); const n = st.protocol.next; return n?.version === proto.version + 1 && n.height === st.height + 1 && n.notBefore - st.time === 24 * 3_600_000 && n; }, 'versión de protocolo aprobada, con un día de plazo');
+  await p.until(`!!document.querySelector('[data-act=proposeProtocolCancel]:not([disabled])') && !document.querySelector('[data-act=proposeProtocol]')`, 'con una versión pendiente, la opción es anularla');
+  // El aviso dice qué falta exactamente: solo la hora (y cuál es), no bloques.
+  await p.until(`document.querySelector('#protocol-pending')?.dataset.state === 'time'`, 'aviso de versión aprobada y pendiente');
+  const pendText = (await p.text('#protocol-pending')).replace(/\s+/g, ' ');
+  if (!pendText.includes(`La versión ${proto.version + 1}`) || !pendText.includes('rige desde') || !pendText.includes('el primer bloque a partir de esa hora ya la aplica') || /bloque \d/.test(pendText) || !pendText.includes(String(new Date(protoNext.notBefore).getFullYear()))) throw new Error('el aviso de versión pendiente no dice qué falta: ' + pendText);
+  await p.ev(`document.querySelector('#protocol-pending').scrollIntoView({ block: 'center' })`); await p.shot('W02-protocolo-pendiente');
+  log(`versión ${proto.version + 1} de las reglas aprobada (vigente: ${proto.version}) · aviso: ${pendText} · propuesta: ` + (await p.ev(`[...document.querySelectorAll('.prop .ptitle b')].find((b) => b.innerText.includes('Versión ${proto.version + 1}'))?.innerText`)) + ' · ' + (await p.ev(`[...document.querySelectorAll('.prop')].find((x) => x.querySelector('.ptitle b').innerText.includes('Versión ${proto.version + 1}')).querySelector('.changes').innerText.replace(/\\s+/g, ' ')`)) + ' · opción ahora: ' + (await p.text('[data-act=proposeProtocolCancel] b')) + ' — ' + (await p.text('[data-act=proposeProtocolCancel] small')));
+  {
+    // El caso visto en uso real (regla anterior a la versión 6): aprobada para un bloque que la red, en reposo, no
+    // alcanza. Se le sirve a la página ese estado (el nodo de esta prueba no puede estar en él) y se mira qué dice:
+    // qué bloque falta y cuántos, que hacen falta operaciones, y por qué el botón de reglas y web está apagado.
+    const real = await api('status');
+    const fake = { ...real, protocol: { version: 5, supported: 6, next: { version: 6, height: real.height + 31, notBefore: Date.now() - 3_600_000, case: 1 } }, publisher: { wallet: 'w' + 'ab'.repeat(32), delayHours: 0, since: 1 }, release: { by: 'w' + 'ab'.repeat(32), time: 2, version: '9.9.9', service: 's' + 'ab'.repeat(12), codeHash: 'cd'.repeat(32), root: { codeHash: 'ef'.repeat(32), size: 1234 } } };
+    await p.ev(`(() => { const real = window.fetch; window.__fetch = real; window.fetch = async (u, o) => { if (String(u).endsWith('/_/api/status') && !o) return new Response(${JSON.stringify(JSON.stringify(fake))}, { headers: { 'content-type': 'application/json' } }); return real(u, o); }; })()`);
+    await p.ev(`location.hash = '#/network'`); await sleep(300); await p.ev(`location.hash = '#/network/gov'`);
+    await p.until(`document.querySelector('#protocol-pending')?.dataset.state === 'blocks' && !!document.querySelector('#root-offer-why')`, 'aviso con la regla anterior: faltan bloques');
+    const old = await p.ev(`({ pend: document.querySelector('#protocol-pending').innerText.replace(/\\s+/g, ' '), why: document.querySelector('#root-offer-why').innerText.replace(/\\s+/g, ' '), off: document.querySelector('#root-offer [data-act=proposeReleaseRoot]').disabled, wide: document.documentElement.scrollWidth > innerWidth })`);
+    for (const piece of [`bloque ${(real.height + 31).toLocaleString('es-ES')}`, `va por el ${real.height.toLocaleString('es-ES')}: faltan 30`, 'solo produce bloques cuando hay operaciones', 'hasta que alguien las envíe']) if (!old.pend.includes(piece)) throw new Error(`al aviso de versión pendiente (regla anterior) le falta «${piece}»: ${old.pend}`);
+    if (!old.off || !old.why.includes('Este botón está apagado') || !old.why.includes('protocolo 6') || !old.why.includes('aprobado pero aún no rige') || old.wide) throw new Error('el botón de reglas y web no explica por qué está apagado: ' + JSON.stringify(old));
+    await p.ev(`document.querySelector('#protocol-pending').scrollIntoView({ block: 'start' })`); await p.shot('W02b-protocolo-pendiente-faltan-bloques');
+    await p.ev(`(() => { window.fetch = window.__fetch; })()`);
+    await p.ev(`location.hash = '#/network'`); await sleep(300); await p.ev(`location.hash = '#/network/gov'`);
+    await p.until(`document.querySelector('#protocol-pending')?.dataset.state === 'time' && !document.querySelector('#root-offer')`, 'de vuelta al estado real');
+    log(`(estado servido a la página: versión 5, la 6 aprobada para un bloque a 31 de distancia, red en reposo) aviso: ${old.pend} · botón de reglas y web: apagado — ${old.why}`);
+  }
   await sleep(4000); // que se vaya el aviso anterior: el siguiente dice lo mismo («aprobada»)
   await p.click('[data-act=proposeProtocolCancel]'); await p.dlgTitle('Anular la versión'); await p.dlg({}); await p.noteHas('aprobada');
   await eventually(async () => (await api('status')).protocol.next === null, 'versión pendiente anulada');
@@ -836,6 +942,9 @@ try {
     log('con el ajuste a 0 no hay botón de pedir tokens · registro: ' + rateOff + ' · dotar el fondo con revisión: ' + review);
     // Los dos ajustes están en la página de ajustes, con nombre y ayuda, y se votan como los demás.
     await p.go(BASE + '/#/network/costs'); await p.until(`document.querySelector('[name=handoutAmount]') && !document.querySelector('[name=handoutAmount]').disabled`, 'ajustes de pedir tokens');
+    const protoLabels = await p.ev(`['protocolHours', 'protocolUrgentHours', 'storagePerKb'].map((k) => document.querySelector('[name=' + k + ']').closest('label').innerText.replace(/\\s+/g, ' ') + ' [' + document.querySelector('[name=' + k + ']').value + ', ' + document.querySelector('[name=' + k + ']').min + '–' + document.querySelector('[name=' + k + ']').max + ']').join(' | ')`);
+    if (!/Plazo de una versión de protocolo .*Con 0 rige desde el bloque siguiente.*\[24, 0–720\]/.test(protoLabels) || !/Plazo de una versión de protocolo urgente .*80 %.*\[1, 0–720\]/.test(protoLabels) || !/Guardar en el libro, por KB/.test(protoLabels) || /Publicar, por KB/.test(protoLabels)) throw new Error('los ajustes de plazo de protocolo (o el nombre del precio por KB) no están como deben: ' + protoLabels);
+    log('ajustes · ' + protoLabels.slice(0, 420));
     const labels = await p.ev(`['handoutAmount', 'handoutHours'].map((k) => document.querySelector('[name=' + k + ']').closest('label').innerText.replace(/\\s+/g, ' ')).join(' | ')`);
     if (!/Entrega al pedir tokens/.test(labels) || !/Horas entre entregas/.test(labels) || /param\.|group\./.test(labels + await p.text('#view'))) throw new Error('los ajustes de pedir tokens no tienen nombre y ayuda: ' + labels);
     await p.ev(`(() => { const f = document.querySelector('form[data-form=params]'); f.handoutAmount.value = '3'; f.handoutHours.value = '1'; f.requestSubmit(f.querySelector('.primary')); })()`);

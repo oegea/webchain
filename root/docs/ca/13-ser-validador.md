@@ -83,7 +83,7 @@ Per a un node estable, deixa que l’arrenqui el sistema (el `README.md` en port
 ## Com es manté
 
 - **Actualitzar.** Per defecte el node s’actualitza sol amb el que publiqui la wallet autoritzada. Ho pots veure i canviar amb `webchain autoupdate status`, `off` i `on`. A mà: `git pull && npm ci` i `webchain restart`.
-- **Les versions de protocol tenen data.** Quan se n’aprova una, el teu node ha d’estar actualitzat abans del bloc en què entra en vigor. Si no, s’atura sol fins que l’actualitzis.
+- **Les versions de protocol tenen data.** Quan se n’aprova una, el teu node ha d’estar actualitzat abans de l’hora en què entra en vigor: ara mateix, {{param:protocolHours}} hores després d’aprovar-se (si aquest termini és 0, a l’instant). Si no, s’atura sol fins que l’actualitzis.
 - **Còpies.** Desa una còpia del directori del node, però **no restauris mai un fitxer de signatures antic** en un validador en marxa: podria tornar a signar una cosa que ja va signar.
 - **Mirar.** `webchain status` ensenya el número de l’últim bloc i quants validadors i nodes coneguts hi ha; `webchain logs`, el que el node va anotant. A la web, **Xarxa** mostra si el teu node està signant.
 - **Repartir el risc.** No posis diversos validadors a la mateixa màquina ni al mateix proveïdor.

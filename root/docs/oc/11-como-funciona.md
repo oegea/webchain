@@ -14,7 +14,7 @@ En [Qué ei webchain](01-que-es.md) se presentèren tres capes que cambien de ma
 | --- | --- | --- |
 | **Ajustaments** | Es numèros der hilat (comissions, tèrmes, prètzi). | Ua votacion damb mès de 2/3. S’apliquen de seguit. |
 | **Règles e web** (eth servici **root**) | Qui a guaire, er stake, es nòms, eth govèrn, e era pròpria web. Son sauvades en hilat coma ua aplicacion mès, sense patron. | Ua votacion damb mès de 2/3 les remplace sanceres. S’apliquen de seguit. |
-| **Programa deth nòde** (eth **nuclèu**) | Çò qu’ei installat en cada maquina: compròve signatures, bastís e valide blòcs, se met d’acòrd damb es auti, execute es règles e era logica des aplicacions, e cobre es comissions. | Cada nòde installe eth programa nau, e ua votacion fixe des de quin blòc regissen es sues règles naues (era «version de protocòl»). |
+| **Programa deth nòde** (eth **nuclèu**) | Çò qu’ei installat en cada maquina: compròve signatures, bastís e valide blòcs, se met d’acòrd damb es auti, execute es règles e era logica des aplicacions, e cobre es comissions. | Cada nòde installe eth programa nau, e ua votacion apròve que regisquen es sues règles naues (era «version de protocòl»), passat un tèrme. |
 
 Ath dessús i son **es aplicacions** que publique era gent.
 
@@ -204,7 +204,7 @@ Es majoritats se calculen sus **tot er stake der hilat**, non sus es vòts emetu
 | Ajustaments | Cambie un o diuèrsi ajustaments der hilat | Mès de 2/3 | {{param:voteDays}} dies |
 | Nòm deth token | Cambie eth nòm e eth simbèu | Mès de 2/3 | {{param:voteDays}} dies |
 | Règles e web | Remplace eth servici root per ua version naua | Mès de 2/3 | {{param:voteDays}} dies |
-| Version de protocòl | Fixe des de quin blòc regís era version seguenta des règles deth nuclèu | Mès de 2/3 (80 % s’ei urgenta) | {{param:voteDays}} dies |
+| Version de protocòl | Apròve eth pas entara version seguenta des règles deth nuclèu, qu’entre en vigor passat un tèrme | Mès de 2/3 (80 % s’ei urgenta) | {{param:voteDays}} dies |
 | Wallet publicadora | Autorize, o dèishe d’autorizar, era wallet que publique eth programa deth nòde | Mès de 2/3 | {{param:voteDays}} dies |
 | Retirar un contengut / tornar-lo a mostrar | Es nòdes dèishen de servir-lo, o tornen a hèr-ac | Mès de 2/3 | {{param:flagDays}} dies |
 | Esfaçar un contengut | Es nòdes l’eliminen deth sòn disc | 80 % | {{param:flagDays}} dies |
@@ -214,7 +214,7 @@ Es majoritats se calculen sus **tot er stake der hilat**, non sus es vòts emetu
 ### Com se debane ua votacion
 
 - **Prepausar ei votar a favor.** Qui prepause damb stake vòte a favor ena madeisha operacion.
-- **S’aplique de seguit.** Tanlèu es vòts a favor arriben ara majoritat, eth cambi entre en vigor en aqueth madeish blòc, en toti es nòdes (exceptat ua version de protocòl, que demore ath sòn blòc). Non se demore ara fin deth tèrme.
+- **S’aplique de seguit.** Tanlèu es vòts a favor arriben ara majoritat, eth cambi entre en vigor en aqueth madeish blòc, en toti es nòdes (exceptat ua version de protocòl, que demore ath sòn tèrme). Non se demore ara fin deth tèrme.
 - Des dues causes amassa ne ges ua conseqüéncia importanta: **se qui prepause a per eth solet era majoritat de besonh, era prepausa s’apròve e s’aplique en instant que la presente**, sense qu’arrés mès vòte. Mentre er autor age aguesta majoritat, aquerò ei çò que passe damb es sues prepauses; com ei en cada moment se ve en **Hilat**.
 - **Se refuse de seguit** quan es vòts en contra hèn impossible d’arribar ara majoritat (un tèrç o mès en contra, en cas generau).
 - **Se pòt cambiar eth vòt** mentre era prepausa contunhe dubèrta.
@@ -230,17 +230,23 @@ Dauant d’ua fauta que s’ei en tot explotar o d’un atac en cors, era mitat 
 
 ## Versions de protocòl
 
-Es règles deth **nuclèu** (com se calcule eth calcul, qué hè valid un blòc) non pòden cambiar d’un còp: toti es nòdes an d’aplicar es madeishes en cada blòc, e un blòc ancian a de seguir dant eth madeish resultat en tornar-lo a executar. Per aquerò van numerotades. Era version que regís aué, e enquia quina compren eth programa deth nòde que per eth entres, se ven ena web, en **Hilat → Govèrn**. Eth programa actuau compren enquiara version 5. Era 4 ahigec era peticion gratuïta de tokens e exigís que tota signatura venga en ua soleta forma exacta; era 5 cobre a cada operacion çò qu’ocupe en libre e çò que dèishe en sòn recebut, e mesure en bytes era sua mesura maxima.
+Es règles deth **nuclèu** (com se calcule eth calcul, qué hè valid un blòc) non pòden cambiar d’un còp: toti es nòdes an d’aplicar es madeishes en cada blòc, e un blòc ancian a de seguir dant eth madeish resultat en tornar-lo a executar. Per aquerò van numerotades. Era version que regís aué, e enquia quina compren eth programa deth nòde que per eth entres, se ven ena web, en **Hilat → Govèrn**. Eth programa actuau compren enquiara version 6. Era 4 ahigec era peticion gratuïta de tokens e exigís que tota signatura venga en ua soleta forma exacta; era 5 cobre a cada operacion çò qu’ocupe en libre e çò que dèishe en sòn recebut, e mesure en bytes era sua mesura maxima; era 6 hè qu’eth pas entà ua version naua depene sonque dera ora, damb un tèrme qu’ei un ajustament der hilat.
 
 Cambiar de version foncione atau:
 
 1. Se publique un programa nau, que pòrte es règles naues mès contunhe d’aplicar es de tostemp.
 2. Es operadors actualizen es sòns nòdes.
-3. Qui a stake vòte a compdar de quin blòc regissen es naues. Es versions van d’ua en ua.
-4. Aprovada, entre en vigor en prumèr blòc qu’arribe ad aqueth numèro (era «nautada» d’un blòc ei eth sòn numèro d’orde en libre) **e** quan a passat aumens un dia des dera aprovacion: i a marge entà reaccionar, e entà anullar-la damb ua auta votacion.
+3. Qui a stake vòte eth pas entara version seguenta. Es versions van d’ua en ua.
+4. Aprovada, entre en vigor quan passe un tèrme des dera aprovacion (ara madeish, {{param:protocolHours}} ores): en prumèr blòc qu’era sua ora complís aguest tèrme. Mentretant i a marge entà reaccionar, e entà anullar-la damb ua auta votacion. Non cau qu’er hilat age activitat: s’ei en repaus, era version naua s’aplique ath prumèr blòc que i age a compdar d’aquera ora.
 5. Des d’aqueth blòc, toti es nòdes apliquen es règles naues ath còp. **Un nòde que non s’age actualizat s’arture solet**, en lòc de seguir damb es règles vielhes e demorar-se en un libre diferent sense saber-ac.
 
-Entà ua reparacion que non pòt demorar existís era varianta **urgenta**: n’i a pro damb ua ora en lòc d’un dia, mès exigís eth 80 % der stake.
+Entà ua reparacion que non pòt demorar existís era varianta **urgenta**: a un tèrme pròpri (ara madeish, {{param:protocolUrgentHours}} ores), mès exigís eth 80 % der stake.
+
+Es dus tèrmes son ajustaments der hilat e se càmbien per votacion. Cambiar-les non afècte ua version ja aprovada: era sua ora demorèc fixada en aprovar-se.
+
+**Es dus tèrmes pòden valer 0.** Alavetz era version regís des deth blòc següent ath que l’apròve: non i a temps entà anullar-la, e un nòde que non age ja eth programa nau s’arture de seguit. Ei un risc que sonque a sentit assumir mentre er hilat ei petit e es sòns nòdes s’actualizen ath còp.
+
+**Enquiara version 5** ère diferent. Era prepausa fixaue ath delà un blòc, damb 20 de marge coma minim, e eth tèrme ère fix: un dia, o ua ora s’ère urgenta. Era version entraue en vigor en complir-se es dues condicions; coma qu’er hilat non produsís blòcs mentre ei en repaus, aqueth blòc podie non arribar enquia que bèth un envièsse operacions. Eth pas dera version 5 ara 6 se hè encara atau.
 
 ## Actualizacion automatica deth programa
 

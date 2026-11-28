@@ -133,7 +133,7 @@ async function main() {
   step('Lo que ocupa una operación se paga: relleno, método inexistente, saldo justo y «enviar todo»');
   {
     const S = await status(C);
-    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [5, S.fees], `${n.name}: mismas comisiones publicadas`); }
+    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [6, S.fees], `${n.name}: mismas comisiones publicadas`); }
     assert.deepEqual([S.fees.perKb, S.fees.app, S.fees.root, S.fees.methods.stake, S.fees.methods.vote], [S.params.storagePerKb, S.maxFee, S.params.baseFee + 25_000 * S.params.gasPrice, S.params.baseFee + 50_000 * S.params.gasPrice, S.params.baseFee + 150_000 * S.params.gasPrice]);
     const pad = 'x'.repeat(30 * 1024);
     // El ataque medido: 30 KB de relleno en una transferencia, y en un método que no existe. Ahora cuestan lo que ocupan.
@@ -363,12 +363,13 @@ async function main() {
   assert.equal(s.params.baseFee, 250);
   assert.throws(() => root('propose', 'params', '{"burnPct":250}'), /fuera de los límites/);
   ok('sin stake no se puede proponer; con más de 2/3 el cambio se aplica en toda la red');
-  // Versión de protocolo: la red aprueba pasar a la versión 2 en un bloque lejano; todos lo anotan y siguen igual.
+  // Versión de protocolo: la red aprueba pasar a la siguiente; entra en vigor por hora (un día de fábrica), no por
+  // altura (desde la versión 6). Todos lo anotan y siguen igual. (El cambio completo, con la red en reposo: test/protocolo.js.)
   const pv = s.protocol.version; // una red nueva nace en la versión del software
   assert.equal(pv, s.protocol.supported);
-  root('propose', 'protocol', String(pv + 1), String(s.height + 100000));
+  root('propose', 'protocol', String(pv + 1));
   s = await converged(all, 'versión de protocolo aprobada');
-  for (const n of all) { const st = await status(n); assert.deepEqual([st.protocol.version, st.protocol.next.version, st.protocol.next.height > st.height], [pv, pv + 1, true]); }
+  for (const n of all) { const st = await status(n); assert.deepEqual([st.protocol.version, st.protocol.next.version, st.protocol.next.height, st.protocol.next.notBefore - st.time], [pv, pv + 1, st.height + 1, 24 * 3_600_000]); }
   // Como ningún nodo conoce todavía esa versión, se anula antes de que llegue su bloque.
   root('propose', 'protocol', 'cancel');
   s = await converged(all, 'versión anulada');

@@ -3,7 +3,7 @@
 import { t } from './i18n.js';
 import { html, icon, avatar } from './ui.js';
 import * as V from './vault.js';
-import { node, st, RE, sym, num, cred, amt, money, pct, when, ago, th, who, acct, labelOf, contacts, describe, feed, movesTable, table, tabs, tiles, notFound, errOf, directory, appCard, crumbs, help } from './state.js';
+import { node, st, RE, sym, num, cred, amt, money, pct, when, ago, th, who, acct, labelOf, contacts, describe, feed, movesTable, table, tabs, tiles, notFound, errOf, directory, appCard, crumbs, help, feePaid } from './state.js';
 
 const TABS = () => [['', t('ledger.tab.summary')], ['blocks', t('ledger.tab.blocks')], ['ops', t('ledger.tab.ops')], ['moves', t('ledger.tab.moves')], ['supply', t('ledger.tab.supply')]];
 const finder = () => html`<form class="search slim" data-form="find">${icon('search')}<input name="q" placeholder="${t('ledger.find')}" autocomplete="off" spellcheck="false"><button class="primary small">${t('ledger.find_go')}</button></form>`;
@@ -129,10 +129,8 @@ export const views = {
         <dt>${t('tx.included')}</dt><dd><a href="#/block/${e.height}">${t('feed.block', { n: num(e.height) })}</a> · ${th('tx.proposed_by', { who: who(e.proposer) })}</dd>
         ${r.ok ? html`<dt>${t('tx.result')}</dt><dd><pre>${JSON.stringify(r.result, null, 2)}</pre></dd>` : ''}</dl></div>
       ${section(2, t('tx.cost'))}
-      <div class="card"><dl class="kv">
-        <dt>${t('common.fee')}</dt><dd>${amt(r.fee)}<small>${t('tx.fee.help', { base: money(st.S.params.baseFee), gas: num(r.gas) })}</small></dd>
-        <dt>${t('tx.fee_burned')}</dt><dd>${amt(r.burned)}</dd>
-        <dt>${t('tx.fee_tip')}</dt><dd>${amt(r.tip)} → ${who(e.proposer)}</dd></dl></div>
+      <div class="card" id="tx-cost">${feePaid(e.tx, r, e.proposer)}
+        ${r.ok && e.tx.blobBytes && e.tx.service === 'root' && e.tx.method === 'deploy' ? html`<p class="hint">${t('fee.zip_apart', { kb: num(Math.ceil(e.tx.blobBytes / 1024)) })}</p>` : ''}</div>
       ${section(3, t('tx.moves'), t('tx.moves.help'))}${movesTable(e.moves, { empty: t('tx.no_moves') })}
       <details class="card"><summary>${t('tx.raw')}</summary><pre>${JSON.stringify({ hash, tx: e.tx, receipt: r }, null, 2)}</pre></details>
       ${json('tx/' + hash)}

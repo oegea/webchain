@@ -2,7 +2,7 @@
 import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
-import { rootOffer, protocolOffer, upgradeMatch } from './offers.js';
+import { rootOffer, protocolOffer, upgradeMatch, protocolPending } from './offers.js';
 import { holdings } from './views-home.js';
 import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound } from './state.js';
 
@@ -50,7 +50,7 @@ function proposalCard(p, meta, me, myPower, { expanded = p.status === 'open', si
     ? html`<ul class="changes">${Object.entries(p.data).map(([k, v]) => html`<li>${t('param.' + k)}: ${p.before && meta[k] ? html`<s>${showParam(meta[k], p.before[k])}</s> → ` : ''}<b>${meta[k] ? showParam(meta[k], v) : v}</b></li>`)}</ul>`
     : p.kind === 'token' ? html`<ul class="changes"><li>${t('gov.token.name')}: ${p.before ? html`<s>${p.before.name}</s> → ` : ''}<b>${p.data.name}</b></li><li>${t('gov.token.symbol')}: ${p.before ? html`<s>${p.before.symbol}</s> → ` : ''}<b>${p.data.symbol}</b></li></ul>`
       : p.kind === 'protocol' && p.data.cancel ? html`<p class="hint">${t('gov.protocol.cancel.help', { version: p.data.version })}</p>`
-      : p.kind === 'protocol' ? html`<ul class="changes"><li>${t('gov.protocol.change', { version: p.data.version, height: num(p.data.height) })}</li>${p.data.urgent ? html`<li><span class="tag burn">${t('gov.protocol.urgent')}</span></li>` : ''}</ul><p class="hint">${t('gov.protocol.help')}</p>`
+      : p.kind === 'protocol' ? html`<ul class="changes"><li>${p.data.height === undefined ? t(p.data.urgent ? 'gov.protocol.change_urgent' : 'gov.protocol.change_timed', { version: p.data.version, hours: (p.data.urgent ? st.S.params.protocolUrgentHours : st.S.params.protocolHours) ?? (p.data.urgent ? 1 : 24) }) : t('gov.protocol.change', { version: p.data.version, height: num(p.data.height) })}</li>${p.data.urgent ? html`<li><span class="tag burn">${t(p.data.height === undefined ? 'gov.protocol.urgent_timed' : 'gov.protocol.urgent')}</span></li>` : ''}</ul><p class="hint">${t('gov.protocol.help')}</p>`
       : p.kind === 'publisher' ? html`<ul class="changes"><li>${t('gov.publisher.ask.wallet')}: ${p.before ? html`<s>${publisherName(p.before.wallet)}</s> → ` : ''}<b>${publisherName(p.data.wallet)}</b></li>${p.data.wallet ? html`<li>${t('software.delay')}: ${p.before ? html`<s>${t('gov.publisher.hours', { hours: p.before.delayHours })}</s> → ` : ''}<b>${t('gov.publisher.hours', { hours: p.data.delayHours })}</b></li>` : ''}</ul><p class="hint">${t(p.data.wallet ? 'gov.publisher.help' : 'gov.publisher.help_none')}</p>`
       : p.kind === 'upgrade' ? html`<ul class="changes"><li>${t('app.code')}: <code class="tiny">${p.data.codeHash}</code></li><li>${num(p.data.size)} bytes</li></ul><p class="hint relhelp">${umHelp}</p>`
         : p.kind === 'halt' || p.kind === 'halt_extend' ? html`<p class="reason">${p.data.category ? html`<span class="tag">${t('mod.cat.' + p.data.category)}</span> ` : ''}«${p.data.reason}»</p><p class="hint">${t(p.kind === 'halt' ? 'halt.card.halt' : 'halt.card.extend', { hours: st.S.params.haltHours ?? 2, extend: st.S.params.haltExtendHours ?? 24 })}</p>`
@@ -126,11 +126,15 @@ export const views = {
       // Lo que trae el software publicado y aún no rige: reglas y web nuevas, o un protocolo que los nodos ya
       // entienden. La cartera publicadora no lo propone: lo propone, desde aquí, quien tiene stake (root/offers.js).
       const ro = rootOffer(S, list), po = protocolOffer(S, list);
+      // Una versión de protocolo aprobada y aún no anotada como vigente: qué le falta exactamente (root/offers.js).
+      const pend = protocolPending(S);
+      const pendVars = pend ? { version: pend.version, date: when(pend.notBefore), height: num(pend.height), now: num(S.height), left: num(pend.blocksLeft) } : null;
       return html`${head('gov')}
         <div class="card tip">${icon('users')}<span>${power > 0 ? th('gov.power', { amount: amt(power), pct: pct(power, S.supply.staked) }) : t(me ? 'gov.no_power' : 'gov.no_wallet')}</span></div>
+        ${pend ? html`<div class="card tip ${pend.ready ? '' : 'warn'}" id="protocol-pending" data-state="${pend.ready ? 'ready' : pend.blocksLeft ? 'blocks' : 'time'}">${icon('gear')}<span>${t(pend.ready ? 'gov.protocol.pending.ready' : pend.blocksLeft ? 'gov.protocol.pending.blocks' : 'gov.protocol.pending.time', pendVars)}</span></div>` : ''}
         ${po ? html`<div class="card" id="protocol-offer"><div class="row">${icon('gear')}<span class="grow">${t('gov.protocol_offer.text', { supported: po.supported, current: po.current })}</span>
           <button class="ghost" data-act="proposeProtocol" ${can ? '' : raw('disabled')}>${t('gov.protocol_offer.button', { version: po.version })}</button></div></div>` : ''}
-        ${ro ? html`<div class="card" id="root-offer"><div class="row">${icon('up')}<span class="grow">${t('gov.release_root.text', { version: ro.version })}<br><small class="hint">${t('app.code')}: <code class="tiny">${ro.codeHash}</code>${ro.protocolFirst ? html`<br>${t('gov.release_root.protocol_first', { version: ro.protocolFirst })}` : ''}</small></span>
+        ${ro ? html`<div class="card" id="root-offer"><div class="row">${icon('up')}<span class="grow">${t('gov.release_root.text', { version: ro.version })}<br><small class="hint">${t('app.code')}: <code class="tiny">${ro.codeHash}</code>${ro.protocolFirst ? html`<br><span id="root-offer-why">${t(pend && !pend.ready && pend.version >= ro.protocolFirst ? 'gov.release_root.waiting' : 'gov.release_root.protocol_first', { version: ro.protocolFirst })}</span>` : ''}</small></span>
           <button class="ghost" data-act="proposeReleaseRoot" ${can && !ro.protocolFirst ? '' : raw('disabled')}>${t('gov.release_root.button')}</button></div></div>` : ''}
         <h2>${t('gov.list')}</h2>
         ${(await loadVotes(list, me), proposalList(list, meta, me, power, t('gov.none')))}
@@ -156,8 +160,8 @@ export const views = {
           <button class="option" data-act="proposeErase" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('erase.propose')}</b><small>${t('erase.rule')}</small></button>
           <button class="option" data-act="proposeUpgrade" ${can ? '' : raw('disabled')}>${icon('up')}<b>${t('gov.new.upgrade')}</b><small>${t('gov.new.upgrade.help', { n: S.root.version })}</small></button>
           <button class="option" data-act="proposePublisher" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('gov.new.publisher')}</b><small>${t('gov.new.publisher.help', { now: S.publisher ? S.publisher.wallet.slice(0, 10) + '…' : t('gov.publisher.none') })}</small></button>
-          ${S.protocol?.next
-    ? html`<button class="option" data-act="proposeProtocolCancel" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('gov.new.protocol_cancel', { version: S.protocol.next.version })}</b><small>${t('gov.new.protocol_cancel.help', { version: S.protocol.next.version, height: num(S.protocol.next.height) })}</small></button>`
+          ${pend && !pend.ready
+    ? html`<button class="option" data-act="proposeProtocolCancel" ${can ? '' : raw('disabled')}>${icon('shield')}<b>${t('gov.new.protocol_cancel', { version: pend.version })}</b><small>${t(pend.blocksLeft ? 'gov.new.protocol_cancel.help' : 'gov.new.protocol_cancel.help_time', pendVars)}</small></button>`
     : html`<button class="option" data-act="proposeProtocol" ${can ? '' : raw('disabled')}>${icon('gear')}<b>${t('gov.new.protocol')}</b><small>${t('gov.new.protocol.help', { now: S.protocol?.version ?? 1, supported: S.protocol?.supported ?? 1 })}</small></button>`}
         </div>
         ${help('help.threshold')}
@@ -169,7 +173,7 @@ export const views = {
         </div>
         <h2>${t('gov.root')}</h2>
         <div class="card"><dl class="kv"><dt>${t('block.network')}</dt><dd>${S.chain}</dd><dt>${t('gov.token')}</dt><dd>${S.token.name} (${S.token.symbol})</dd>
-          <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('gov.protocol')}</dt><dd>${S.protocol?.version ?? 1}${S.protocol?.next ? html` · <span class="tag ${S.protocol.next.version > S.protocol.supported ? 'burn' : ''}">${t(S.protocol.next.version > S.protocol.supported ? 'gov.protocol.outdated' : 'gov.protocol.next', { version: S.protocol.next.version, height: num(S.protocol.next.height) })}</span>` : ''}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
+          <dt>${t('app.version')}</dt><dd>${S.root.version}</dd><dt>${t('gov.protocol')}</dt><dd>${S.protocol?.version ?? 1}${pend && !pend.ready ? html` · <span class="tag ${pend.version > S.protocol.supported ? 'burn' : ''}">${t(pend.version > S.protocol.supported ? (pend.blocksLeft ? 'gov.protocol.outdated' : 'gov.protocol.outdated_time') : (pend.blocksLeft ? 'gov.protocol.next' : 'gov.protocol.next_time'), pendVars)}</span>` : ''}</dd><dt>${t('app.code')}</dt><dd class="mono tiny">${S.root.codeHash}</dd></dl>
           <p class="hint">${t('gov.root.help')}</p></div>
         <h2>${t('software.title')}</h2>
         <div class="card" id="software"><dl class="kv"><dt>${t('software.node')}</dt><dd>${S.software ?? '—'} · ${t(S.autoUpdate ? 'software.auto_on' : 'software.auto_off')}</dd>

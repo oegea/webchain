@@ -14,7 +14,7 @@ On this page, when a figure is a **setting** of the network (something a vote ca
 | --- | --- | --- |
 | **Settings** | The network’s numbers (fees, periods, prices). | A vote with more than 2/3. They apply at once. |
 | **Rules and web** (the **root** service) | Who holds how much, stake, names, governance, and the web itself. They are stored on the network like one more application, with no owner. | A vote with more than 2/3 replaces them as a whole. They apply at once. |
-| **Node software** (the **kernel**) | What is installed on each machine: it checks signatures, assembles and validates blocks, reaches agreement with the others, runs the rules and the applications’ logic, and charges the fees. | Each node installs the new software, and a vote fixes from which block its new rules apply (the “protocol version”). |
+| **Node software** (the **kernel**) | What is installed on each machine: it checks signatures, assembles and validates blocks, reaches agreement with the others, runs the rules and the applications’ logic, and charges the fees. | Each node installs the new software, and a vote approves its new rules coming into force (the “protocol version”), once a period has passed. |
 
 On top are **the applications** people publish.
 
@@ -204,7 +204,7 @@ Majorities are calculated over **all the stake on the network**, not over the vo
 | Settings | Changes one or more of the network’s settings | More than 2/3 | {{param:voteDays}} days |
 | Token name | Changes the name and the symbol | More than 2/3 | {{param:voteDays}} days |
 | Rules and web | Replaces the root service with a new version | More than 2/3 | {{param:voteDays}} days |
-| Protocol version | Fixes from which block the next version of the kernel rules applies | More than 2/3 (80% if urgent) | {{param:voteDays}} days |
+| Protocol version | Approves the move to the next version of the kernel rules, which comes into force once a period has passed | More than 2/3 (80% if urgent) | {{param:voteDays}} days |
 | Publishing wallet | Authorises, or stops authorising, the wallet that publishes the node software | More than 2/3 | {{param:voteDays}} days |
 | Withdrawing content / showing it again | The nodes stop serving it, or serve it again | More than 2/3 | {{param:flagDays}} days |
 | Erasing content | The nodes remove it from their disk | 80% | {{param:flagDays}} days |
@@ -214,7 +214,7 @@ Majorities are calculated over **all the stake on the network**, not over the vo
 ### How a vote unfolds
 
 - **Proposing is voting in favour.** Whoever proposes with stake votes in favour in the same operation.
-- **It is applied at once.** As soon as the votes in favour reach the majority, the change comes into force in that same block, on all nodes (except a protocol version, which waits for its block). There is no waiting for the end of the period.
+- **It is applied at once.** As soon as the votes in favour reach the majority, the change comes into force in that same block, on all nodes (except a protocol version, which waits for its period). There is no waiting for the end of the period.
 - From the two things together an important consequence follows: **if whoever proposes holds the necessary majority alone, the proposal is approved and applied at the instant they submit it**, without anyone else voting. As long as the author holds that majority, that is what happens with his proposals; how things stand at any moment can be seen under **Network**.
 - **It is rejected at once** when the votes against make it impossible to reach the majority (a third or more against, in the general case).
 - **The vote can be changed** while the proposal remains open.
@@ -230,17 +230,23 @@ Faced with a flaw that is being exploited or an attack in progress, half or more
 
 ## Protocol versions
 
-The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**. The current software understands up to version 5. Version 4 added the free request for tokens and requires every signature to come in a single exact form; version 5 charges each operation for the space it takes up in the ledger and for what it leaves in its receipt, and measures its maximum size in bytes.
+The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**. The current software understands up to version 6. Version 4 added the free request for tokens and requires every signature to come in a single exact form; version 5 charges each operation for the space it takes up in the ledger and for what it leaves in its receipt, and measures its maximum size in bytes; version 6 makes the move to a new version depend only on the time, with a period that is a network setting.
 
 Changing version works like this:
 
 1. New software is published, which brings the new rules but goes on applying the usual ones.
 2. The operators update their nodes.
-3. Whoever has stake votes on the block from which the new ones apply. Versions go one at a time.
-4. Once approved, it comes into force at the first block that reaches that number (a block’s “height” is its order number in the ledger) **and** when at least one day has passed since approval: there is room to react, and to cancel it with another vote.
+3. Whoever has stake votes on the move to the next version. Versions go one at a time.
+4. Once approved, it comes into force when a period has passed since approval (right now, {{param:protocolHours}} hours): at the first block whose time meets that period. In the meantime there is room to react, and to cancel it with another vote. The network does not need to have activity: if it is at rest, the new version is applied to the first block there is from that time on.
 5. From that block on, all nodes apply the new rules at the same time. **A node that has not been updated stops by itself**, instead of carrying on with the old rules and ending up on a different ledger without knowing it.
 
-For a fix that cannot wait there is the **urgent** variant: one hour is enough instead of a day, but it requires 80% of the stake.
+For a fix that cannot wait there is the **urgent** variant: it has a period of its own (right now, {{param:protocolUrgentHours}} hours), but it requires 80% of the stake.
+
+Both periods are network settings and are changed by vote. Changing them does not affect a version already approved: its time was fixed when it was approved.
+
+**Both periods can be 0.** Then the version applies from the block after the one that approves it: there is no time to cancel it, and a node that does not already have the new software stops at once. It is a risk that only makes sense to take while the network is small and its nodes are updated at the same time.
+
+**Up to version 5** it was different. The proposal also fixed a block, with a margin of at least 20, and the period was fixed: one day, or one hour if it was urgent. The version came into force when both conditions were met; since the network does not produce blocks while it is at rest, that block might not arrive until someone sent operations. The move from version 5 to version 6 is still made that way.
 
 ## Automatic updating of the software
 

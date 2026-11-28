@@ -14,7 +14,7 @@ A [Què és webchain](01-que-es.md) es van presentar tres capes que canvien de m
 | --- | --- | --- |
 | **Ajustos** | Els números de la xarxa (comissions, terminis, preus). | Una votació amb més de 2/3. S’apliquen a l’instant. |
 | **Regles i web** (el servei **root**) | Qui té quant, l’stake, els noms, el govern, i la mateixa web. Estan desades a la xarxa com una aplicació més, sense amo. | Una votació amb més de 2/3 les substitueix senceres. S’apliquen a l’instant. |
-| **Programa del node** (el **nucli**) | El que està instal·lat a cada màquina: comprova signatures, munta i valida blocs, es posa d’acord amb els altres, executa les regles i la lògica de les aplicacions, i cobra les comissions. | Cada node instal·la el programa nou, i una votació fixa des de quin bloc regeixen les seves regles noves (la «versió de protocol»). |
+| **Programa del node** (el **nucli**) | El que està instal·lat a cada màquina: comprova signatures, munta i valida blocs, es posa d’acord amb els altres, executa les regles i la lògica de les aplicacions, i cobra les comissions. | Cada node instal·la el programa nou, i una votació aprova que regeixin les seves regles noves (la «versió de protocol»), passat un termini. |
 
 A sobre hi ha **les aplicacions** que publica la gent.
 
@@ -204,7 +204,7 @@ Les majories es calculen sobre **tot l’stake de la xarxa**, no sobre els vots 
 | Ajustos | Canvia un o diversos ajustos de la xarxa | Més de 2/3 | {{param:voteDays}} dies |
 | Nom del token | Canvia el nom i el símbol | Més de 2/3 | {{param:voteDays}} dies |
 | Regles i web | Substitueix el servei root per una versió nova | Més de 2/3 | {{param:voteDays}} dies |
-| Versió de protocol | Fixa des de quin bloc regeix la versió següent de les regles del nucli | Més de 2/3 (80 % si és urgent) | {{param:voteDays}} dies |
+| Versió de protocol | Aprova el pas a la versió següent de les regles del nucli, que entra en vigor passat un termini | Més de 2/3 (80 % si és urgent) | {{param:voteDays}} dies |
 | Wallet publicadora | Autoritza, o deixa d’autoritzar, la wallet que publica el programa del node | Més de 2/3 | {{param:voteDays}} dies |
 | Retirar un contingut / tornar-lo a mostrar | Els nodes deixen de servir-lo, o tornen a fer-ho | Més de 2/3 | {{param:flagDays}} dies |
 | Esborrar un contingut | Els nodes l’eliminen del seu disc | 80 % | {{param:flagDays}} dies |
@@ -214,7 +214,7 @@ Les majories es calculen sobre **tot l’stake de la xarxa**, no sobre els vots 
 ### Com transcorre una votació
 
 - **Proposar és votar a favor.** Qui proposa amb stake vota a favor en la mateixa operació.
-- **S’aplica a l’instant.** Tan bon punt els vots a favor arriben a la majoria, el canvi entra en vigor en aquell mateix bloc, a tots els nodes (tret d’una versió de protocol, que espera el seu bloc). No s’espera el final del termini.
+- **S’aplica a l’instant.** Tan bon punt els vots a favor arriben a la majoria, el canvi entra en vigor en aquell mateix bloc, a tots els nodes (tret d’una versió de protocol, que espera el seu termini). No s’espera el final del termini.
 - De les dues coses juntes en surt una conseqüència important: **si qui proposa té tot sol la majoria necessària, la proposta s’aprova i s’aplica en l’instant en què la presenta**, sense que ningú més voti. Mentre l’autor tingui aquesta majoria, això és el que passa amb les seves propostes; com està en cada moment es veu a **Xarxa**.
 - **Es rebutja a l’instant** quan els vots en contra fan impossible arribar a la majoria (un terç o més en contra, en el cas general).
 - **Es pot canviar el vot** mentre la proposta continuï oberta.
@@ -230,17 +230,23 @@ Davant d’una fallada que s’està explotant o d’un atac en curs, la meitat 
 
 ## Versions de protocol
 
-Les regles del **nucli** (com es calcula el còmput, què fa vàlid un bloc) no poden canviar de cop: tots els nodes han d’aplicar les mateixes a cada bloc, i un bloc antic ha de continuar donant el mateix resultat en tornar-lo a executar. Per això van numerades. La versió que regeix avui, i fins a quina entén el programa del node pel qual entres, es veuen a la web, a **Xarxa → Govern**. El programa actual entén fins a la versió 5. La 4 va afegir la petició gratuïta de tokens i exigeix que tota signatura vingui en una única forma exacta; la 5 cobra a cada operació el que ocupa al llibre i el que deixa al seu rebut, i mesura en bytes la seva mida màxima.
+Les regles del **nucli** (com es calcula el còmput, què fa vàlid un bloc) no poden canviar de cop: tots els nodes han d’aplicar les mateixes a cada bloc, i un bloc antic ha de continuar donant el mateix resultat en tornar-lo a executar. Per això van numerades. La versió que regeix avui, i fins a quina entén el programa del node pel qual entres, es veuen a la web, a **Xarxa → Govern**. El programa actual entén fins a la versió 6. La 4 va afegir la petició gratuïta de tokens i exigeix que tota signatura vingui en una única forma exacta; la 5 cobra a cada operació el que ocupa al llibre i el que deixa al seu rebut, i mesura en bytes la seva mida màxima; la 6 fa que el pas a una versió nova depengui només de l’hora, amb un termini que és un ajust de la xarxa.
 
 Canviar de versió funciona així:
 
 1. Es publica un programa nou, que porta les regles noves però continua aplicant les de sempre.
 2. Els operadors actualitzen els seus nodes.
-3. Qui té stake vota a partir de quin bloc regeixen les noves. Les versions van d’una en una.
-4. Aprovada, entra en vigor al primer bloc que arriba a aquell número (l’«altura» d’un bloc és el seu número d’ordre al llibre) **i** quan ha passat almenys un dia des de l’aprovació: hi ha marge per reaccionar, i per anul·lar-la amb una altra votació.
+3. Qui té stake vota el pas a la versió següent. Les versions van d’una en una.
+4. Aprovada, entra en vigor quan passa un termini des de l’aprovació (ara mateix, {{param:protocolHours}} hores): al primer bloc l’hora del qual compleix aquest termini. Mentrestant hi ha marge per reaccionar, i per anul·lar-la amb una altra votació. No cal que la xarxa tingui activitat: si està en repòs, la versió nova s’aplica al primer bloc que hi hagi a partir d’aquella hora.
 5. Des d’aquell bloc, tots els nodes apliquen les regles noves alhora. **Un node que no s’hagi actualitzat s’atura sol**, en comptes de continuar amb les regles velles i quedar-se en un llibre diferent sense saber-ho.
 
-Per a un arranjament que no pot esperar existeix la variant **urgent**: n’hi ha prou amb una hora en comptes d’un dia, però exigeix el 80 % de l’stake.
+Per a un arranjament que no pot esperar existeix la variant **urgent**: té un termini propi (ara mateix, {{param:protocolUrgentHours}} hores), però exigeix el 80 % de l’stake.
+
+Tots dos terminis són ajustos de la xarxa i es canvien per votació. Canviar-los no afecta una versió ja aprovada: la seva hora va quedar fixada en aprovar-se.
+
+**Tots dos terminis poden valer 0.** Aleshores la versió regeix des del bloc següent al que l’aprova: no hi ha temps per anul·lar-la, i un node que no tingui ja el programa nou s’atura a l’instant. És un risc que només té sentit assumir mentre la xarxa és petita i els seus nodes s’actualitzen alhora.
+
+**Fins a la versió 5** era diferent. La proposta fixava a més un bloc, amb 20 de marge com a mínim, i el termini era fix: un dia, o una hora si era urgent. La versió entrava en vigor en complir-se les dues condicions; com que la xarxa no produeix blocs mentre està en repòs, aquell bloc podia no arribar fins que algú enviés operacions. El pas de la versió 5 a la 6 encara es fa així.
 
 ## Actualització automàtica del programa
 

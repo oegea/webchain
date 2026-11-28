@@ -282,7 +282,7 @@ Se mantiveres vários nós, atualiza-os um a um. O lançador é a única peça q
 
 ### As versões de protocolo têm data
 
-Quando a rede aprova uma versão de protocolo nova, esta entra em vigor num bloco concreto. O teu nó tem de estar atualizado antes. Caso contrário, deixa de propor e de assinar até o atualizares, e anota-o no seu registo.
+Quando a rede aprova uma versão de protocolo nova, esta entra em vigor passado um prazo desde a aprovação: neste momento, {{param:protocolHours}} horas, ou {{param:protocolUrgentHours}} se foi aprovada como urgente. São definições da rede e podem valer 0; nesse caso vigora a partir do bloco seguinte. A data exata vê-se em **Rede → Governação**. O teu nó tem de estar atualizado antes. Caso contrário, deixa de propor e de assinar até o atualizares, e anota-o no seu registo.
 
 ## A tua declaração
 

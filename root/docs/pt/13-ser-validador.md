@@ -83,7 +83,7 @@ Para um nó estável, deixa que seja o sistema a arrancá-lo (o `README.md` traz
 ## Como se mantém
 
 - **Atualizar.** Por omissão, o nó atualiza-se sozinho com o que a carteira autorizada publicar. Podes vê-lo e alterá-lo com `webchain autoupdate status`, `off` e `on`. À mão: `git pull && npm ci` e `webchain restart`.
-- **As versões de protocolo têm data.** Quando uma é aprovada, o teu nó tem de estar atualizado antes do bloco em que entra em vigor. Caso contrário, para sozinho até o atualizares.
+- **As versões de protocolo têm data.** Quando uma é aprovada, o teu nó tem de estar atualizado antes da hora em que entra em vigor: neste momento, {{param:protocolHours}} horas depois de ser aprovada (se esse prazo for 0, de imediato). Caso contrário, para sozinho até o atualizares.
 - **Cópias.** Guarda uma cópia do diretório do nó, mas **nunca restaures um ficheiro de assinaturas antigo** num validador em funcionamento: poderia voltar a assinar algo que já assinou.
 - **Observar.** `webchain status` mostra o número do último bloco e quantos validadores e nós conhecidos há; `webchain logs`, o que o nó vai registando. No site, **Rede** mostra se o teu nó está a assinar.
 - **Repartir o risco.** Não ponhas vários validadores na mesma máquina nem no mesmo fornecedor.

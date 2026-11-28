@@ -14,7 +14,7 @@ Dans [Qu’est-ce que webchain](01-que-es.md), trois couches qui changent de fa�
 | --- | --- | --- |
 | **Réglages** | Les nombres du réseau (frais, délais, prix). | Un vote à plus de 2/3. Ils s’appliquent sur-le-champ. |
 | **Règles et site** (le service **root**) | Qui a combien, le stake, les noms, la gouvernance, et le site lui-même. Elles sont conservées sur le réseau comme une application parmi d’autres, sans propriétaire. | Un vote à plus de 2/3 les remplace en bloc. Elles s’appliquent sur-le-champ. |
-| **Programme du nœud** (le **noyau**) | Ce qui est installé sur chaque machine : il vérifie les signatures, assemble et valide les blocs, se met d’accord avec les autres, exécute les règles et la logique des applications, et prélève les frais. | Chaque nœud installe le nouveau programme, et un vote fixe à partir de quel bloc ses nouvelles règles s’appliquent (la « version de protocole »). |
+| **Programme du nœud** (le **noyau**) | Ce qui est installé sur chaque machine : il vérifie les signatures, assemble et valide les blocs, se met d’accord avec les autres, exécute les règles et la logique des applications, et prélève les frais. | Chaque nœud installe le nouveau programme, et un vote approuve que ses nouvelles règles s’appliquent (la « version de protocole »), passé un délai. |
 
 Au-dessus se trouvent **les applications** que les gens publient.
 
@@ -204,7 +204,7 @@ Les majorités se calculent sur **tout le stake du réseau**, non sur les votes 
 | Réglages | Change un ou plusieurs réglages du réseau | Plus de 2/3 | {{param:voteDays}} jours |
 | Nom du jeton | Change le nom et le symbole | Plus de 2/3 | {{param:voteDays}} jours |
 | Règles et site | Remplace le service root par une nouvelle version | Plus de 2/3 | {{param:voteDays}} jours |
-| Version de protocole | Fixe à partir de quel bloc s’applique la version suivante des règles du noyau | Plus de 2/3 (80 % si c’est urgent) | {{param:voteDays}} jours |
+| Version de protocole | Approuve le passage à la version suivante des règles du noyau, qui entre en vigueur passé un délai | Plus de 2/3 (80 % si c’est urgent) | {{param:voteDays}} jours |
 | Portefeuille de publication | Autorise, ou cesse d’autoriser, le portefeuille qui publie le programme du nœud | Plus de 2/3 | {{param:voteDays}} jours |
 | Retirer un contenu / le montrer de nouveau | Les nœuds cessent de le servir, ou recommencent | Plus de 2/3 | {{param:flagDays}} jours |
 | Effacer un contenu | Les nœuds l’éliminent de leur disque | 80 % | {{param:flagDays}} jours |
@@ -214,7 +214,7 @@ Les majorités se calculent sur **tout le stake du réseau**, non sur les votes 
 ### Comment se déroule un vote
 
 - **Proposer, c’est voter pour.** Qui propose en ayant du stake vote pour dans la même opération.
-- **Il s’applique sur-le-champ.** Dès que les votes pour atteignent la majorité, le changement entre en vigueur dans ce même bloc, sur tous les nœuds (sauf une version de protocole, qui attend son bloc). On n’attend pas la fin du délai.
+- **Il s’applique sur-le-champ.** Dès que les votes pour atteignent la majorité, le changement entre en vigueur dans ce même bloc, sur tous les nœuds (sauf une version de protocole, qui attend son délai). On n’attend pas la fin du délai.
 - Des deux choses réunies découle une conséquence importante : **si celui qui propose détient à lui seul la majorité nécessaire, la proposition est approuvée et appliquée à l’instant où il la présente**, sans que personne d’autre ne vote. Tant que l’auteur détient cette majorité, c’est ce qui se passe avec ses propositions ; l’état des choses à chaque instant se voit dans **Réseau**.
 - **Elle est rejetée sur-le-champ** quand les votes contre rendent impossible d’atteindre la majorité (un tiers ou plus contre, dans le cas général).
 - **On peut changer son vote** tant que la proposition reste ouverte.
@@ -230,17 +230,23 @@ Face à une faille en cours d’exploitation ou à une attaque en cours, la moit
 
 ## Versions de protocole
 
-Les règles du **noyau** (comment le calcul est compté, ce qui rend un bloc valide) ne peuvent pas changer d’un coup : tous les nœuds doivent appliquer les mêmes à chaque bloc, et un bloc ancien doit continuer à donner le même résultat quand on l’exécute de nouveau. C’est pourquoi elles sont numérotées. La version en vigueur aujourd’hui, et celle jusqu’à laquelle comprend le programme du nœud par lequel tu entres, se voient sur le site, dans **Réseau → Gouvernance**. Le programme actuel comprend jusqu’à la version 5. La 4 a ajouté la demande gratuite de jetons et exige que toute signature se présente sous une seule forme exacte ; la 5 fait payer à chaque opération la place qu’elle occupe dans le registre et ce qu’elle laisse dans son reçu, et mesure en octets sa taille maximale.
+Les règles du **noyau** (comment le calcul est compté, ce qui rend un bloc valide) ne peuvent pas changer d’un coup : tous les nœuds doivent appliquer les mêmes à chaque bloc, et un bloc ancien doit continuer à donner le même résultat quand on l’exécute de nouveau. C’est pourquoi elles sont numérotées. La version en vigueur aujourd’hui, et celle jusqu’à laquelle comprend le programme du nœud par lequel tu entres, se voient sur le site, dans **Réseau → Gouvernance**. Le programme actuel comprend jusqu’à la version 6. La 4 a ajouté la demande gratuite de jetons et exige que toute signature se présente sous une seule forme exacte ; la 5 fait payer à chaque opération la place qu’elle occupe dans le registre et ce qu’elle laisse dans son reçu, et mesure en octets sa taille maximale ; la 6 fait dépendre le passage à une nouvelle version de l’heure seule, avec un délai qui est un réglage du réseau.
 
 Changer de version fonctionne ainsi :
 
 1. Un nouveau programme est publié, qui apporte les nouvelles règles mais continue d’appliquer les anciennes.
 2. Les opérateurs mettent à jour leurs nœuds.
-3. Qui a du stake vote à partir de quel bloc les nouvelles s’appliquent. Les versions avancent une par une.
-4. Une fois approuvée, elle entre en vigueur au premier bloc qui atteint ce numéro (la « hauteur » d’un bloc est son numéro d’ordre dans le registre) **et** quand au moins un jour s’est écoulé depuis l’approbation : il y a une marge pour réagir, et pour l’annuler par un autre vote.
+3. Qui a du stake vote le passage à la version suivante. Les versions avancent une par une.
+4. Une fois approuvée, elle entre en vigueur quand un délai s’est écoulé depuis l’approbation (en ce moment, {{param:protocolHours}} heures) : au premier bloc dont l’heure respecte ce délai. En attendant, il y a une marge pour réagir, et pour l’annuler par un autre vote. Il n’est pas nécessaire que le réseau ait de l’activité : s’il est au repos, la nouvelle version s’applique au premier bloc qu’il y aura à partir de cette heure.
 5. À partir de ce bloc, tous les nœuds appliquent les nouvelles règles en même temps. **Un nœud qui ne s’est pas mis à jour s’arrête tout seul**, au lieu de continuer avec les anciennes règles et de rester sur un registre différent sans le savoir.
 
-Pour une correction qui ne peut pas attendre, il existe la variante **urgente** : une heure suffit au lieu d’un jour, mais elle exige 80 % du stake.
+Pour une correction qui ne peut pas attendre, il existe la variante **urgente** : elle a son propre délai (en ce moment, {{param:protocolUrgentHours}} heures), mais elle exige 80 % du stake.
+
+Les deux délais sont des réglages du réseau et se changent par un vote. Les changer n’affecte pas une version déjà approuvée : son heure a été fixée à son approbation.
+
+**Les deux délais peuvent valoir 0.** La version s’applique alors dès le bloc qui suit celui qui l’approuve : il n’y a pas le temps de l’annuler, et un nœud qui n’a pas déjà le nouveau programme s’arrête sur-le-champ. C’est un risque qu’il n’est raisonnable de prendre que tant que le réseau est petit et que ses nœuds se mettent à jour en même temps.
+
+**Jusqu’à la version 5**, c’était différent. La proposition fixait en plus un bloc, avec une marge d’au moins 20, et le délai était fixe : un jour, ou une heure si elle était urgente. La version entrait en vigueur quand les deux conditions étaient remplies ; comme le réseau ne produit pas de blocs tant qu’il est au repos, ce bloc pouvait ne pas arriver tant que personne n’envoyait d’opérations. Le passage de la version 5 à la 6 se fait encore ainsi.
 
 ## Mise à jour automatique du programme
 

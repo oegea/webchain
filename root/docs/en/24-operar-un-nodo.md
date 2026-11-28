@@ -282,7 +282,7 @@ If you maintain several nodes, update them one at a time. The launcher is the on
 
 ### Protocol versions have a date
 
-When the network approves a new protocol version, it comes into force at a specific block. Your node has to be updated before then. If not, it stops proposing and signing until you update it, and notes it in its log.
+When the network approves a new protocol version, it comes into force once a period has passed since approval: right now, {{param:protocolHours}} hours, or {{param:protocolUrgentHours}} if it was approved as urgent. They are network settings and can be 0; then it applies from the next block. The exact date can be seen under **Network → Governance**. Your node has to be updated before then. If not, it stops proposing and signing until you update it, and notes it in its log.
 
 ## Your statement
 

@@ -282,7 +282,7 @@ Pflegst du mehrere Knoten, aktualisiere sie einen nach dem anderen. Der Starter 
 
 ### Protokollversionen haben einen Termin
 
-Nimmt das Netz eine neue Protokollversion an, tritt sie mit einem bestimmten Block in Kraft. Dein Knoten muss vorher aktualisiert sein. Sonst hört er auf vorzuschlagen und zu unterschreiben, bis du ihn aktualisierst, und vermerkt das in seinem Log.
+Nimmt das Netz eine neue Protokollversion an, tritt sie nach Ablauf einer Frist ab der Annahme in Kraft: im Moment {{param:protocolHours}} Stunden oder {{param:protocolUrgentHours}}, wenn sie als dringend angenommen wurde. Das sind Einstellungen des Netzes, und sie können 0 betragen; dann gilt sie ab dem nächsten Block. Den genauen Termin siehst du unter **Netz → Governance**. Dein Knoten muss vorher aktualisiert sein. Sonst hört er auf vorzuschlagen und zu unterschreiben, bis du ihn aktualisierst, und vermerkt das in seinem Log.
 
 ## Deine Erklärung
 

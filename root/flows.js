@@ -6,10 +6,10 @@ import * as V from './vault.js';
 import * as zip from './zip.js';
 import { t, getLocale } from './i18n.js';
 import { nodeList } from './views-home.js';
-import { rootOffer, releaseRootBytes } from './offers.js';
+import { rootOffer, releaseRootBytes, protocolRule } from './offers.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
 import { ledgerSign, ledgerWizard, ledgerCheck } from './ledger-ui.js';
-import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, holdFor, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, holdFor, feeQuote, feeDone, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -98,7 +98,10 @@ export async function tx(service, method, args, blob) {
   let res;
   try { res = await signAndSend(w, service, method, args, blob); } catch (e) { note(null); throw e.message === 'cancel' ? e : new Error(errOf(e)); }
   if (!res.receipt.ok) throw new Error(t('tx.rejected', { reason: errOf(res.receipt) }));
-  note('ok', t('tx.done', { fee: money(res.receipt.fee) }));
+  // «Hecho · comisión X», con sus partes. Para medir lo que ocupó hace falta la operación tal como quedó firmada: se
+  // pide al nodo; si no la da, se enseña solo el total.
+  const made = await node.api('tx/' + res.receipt.tx).catch(() => null);
+  note('ok', feeDone(made?.tx, res.receipt));
   V.saveSession(st.active);
   return res.receipt.result;
 }
@@ -179,6 +182,7 @@ async function handoutFund() {
     title: t('handout.fund.review'), danger: true, ok: t('handout.fund.ok'),
     body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
       <dl class="kv"><dt>${t('send.to')}</dt><dd>${t('acct.handout')}</dd><dt>${t('common.fee')}</dt><dd>${t('common.about', { amount: money(feeHint()) })}</dd></dl>
+      ${feeQuote({ service: 'root', method: 'handout_fund', args: { amount }, from: w.address, nonce: acc.next })}
       <p class="hint">${t('handout.fund.final')}</p></div>`,
   });
   if (!sure) throw cancel();
@@ -345,7 +349,7 @@ async function sendFlow() {
   if (grant) {
     // Con restricciones: se enseña en claro qué se envía y con qué condición, y que quien recibe tiene que aceptarla.
     const sure = await ask({ title: t('grant.review'), danger: true, ok: t('grant.ok'), text: t(to === w.address ? 'grant.review.text' : 'grant.review.offer'),
-      body: html`<div class="addr">${avatar(to)}<code>${to}</code></div>${grantTerms(grant)}` });
+      body: html`<div class="addr">${avatar(to)}<code>${to}</code></div>${grantTerms(grant)}${feeQuote({ service: 'root', method: 'grant', args: grant, from: w.address, nonce: acc.next })}` });
     if (!sure) throw cancel();
     const r = await tx('root', 'grant', grant);
     if (!r.accepted) note('ok', t('send.restrict.offered'));
@@ -355,6 +359,7 @@ async function sendFlow() {
     title: t('send.confirm.title'), ok: t('send.confirm.ok'),
     body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
       <dl class="kv"><dt>${t('send.to')}</dt><dd>${who(to)}<br><code class="tiny">${to}</code></dd><dt>${t('common.fee')}</dt><dd>${t('common.about', { amount: money(feeHint()) })}</dd></dl>
+      ${feeQuote({ service: 'root', method: 'transfer', args: { to, amount }, from: w.address, nonce: acc.next })}
       <p class="hint">${t('send.final')}</p></div>`,
   });
   if (!sure) throw cancel();
@@ -453,7 +458,8 @@ export async function publishFiles(list, service) {
         ${check(names.includes('app.json'), t(names.includes('app.json') ? 'drop.has_card' : 'drop.no_card'))}
         ${check(true, t('drop.size', { n: num(names.length), kb: num(kb) }))}
       </ul>
-      <details class="help"><summary>${t('drop.files_list')}</summary><ul class="filelist">${pkg.entries.slice(0, 200).map((e) => html`<li><code>${e.name}</code><small>${num(e.size)} B</small></li>`)}</ul></details>`,
+      <details class="help"><summary>${t('drop.files_list')}</summary><ul class="filelist">${pkg.entries.slice(0, 200).map((e) => html`<li><code>${e.name}</code><small>${num(e.size)} B</small></li>`)}</ul></details>
+      ${feeQuote({ service: 'root', method: 'deploy', args: { codeHash: 'f'.repeat(64), size: pkg.bytes.length, service: 's' + 'f'.repeat(24) } }, { zipBytes: pkg.bytes.length })}`,
     fields: mine.length ? [{ name: 'service', label: t('publish.what'), type: 'select', value: '', options: [['', t('publish.new')], ...mine.map((a) => [a.id, t('publish.update', { app: a.label })])] }] : [],
   });
   if (!v) throw cancel();
@@ -482,11 +488,30 @@ async function proposeToken() {
 
 // Versión de las reglas del núcleo: la siguiente a la vigente, desde un bloque. Los nodos deben tener ya el software
 // que la entiende: el que no lo tenga cuando llegue ese bloque se detiene hasta actualizarse.
-const PROTOCOL_MARGIN = 30; // bloques de margen entre la propuesta y la entrada en vigor (la red exige 20)
+// Desde la versión 6 (con las reglas que la conocen) la propuesta no lleva bloque: la versión entra en vigor cuando pasa,
+// desde que se aprueba, el plazo de su ajuste (el normal o el urgente). Antes, se pide el bloque.
+const PROTOCOL_MARGIN = 30; // regla anterior: bloques de margen entre la propuesta y la entrada en vigor (la red exige 20)
 async function proposeProtocol() {
   await ensureActive();
-  const pr = st.S.protocol ?? { version: 1, supported: 1 };
+  const [S, meta] = await Promise.all([node.status(), node.get('params_meta', 'root')]);
+  st.S = S;
+  const pr = S.protocol ?? { version: 1, supported: 1 };
   const version = pr.version + 1;
+  if (protocolRule(S, meta) === 'time') {
+    const hours = S.params.protocolHours ?? 24, urgentHours = S.params.protocolUrgentHours ?? 1;
+    const v = await ask({
+      title: t('gov.protocol.ask.title'), text: t('gov.protocol.ask.text_timed', { hours }), ok: t('gov.propose'),
+      body: html`${version > pr.supported ? html`<div class="card tip warn">${icon('shield')}<span>${t('gov.protocol.ask.unsupported_timed', { version, supported: pr.supported })}</span></div>` : ''}
+        ${hours === 0 ? html`<div class="card tip warn" id="protocol-now">${icon('shield')}<span>${t('gov.protocol.ask.now')}</span></div>` : ''}`,
+      fields: [
+        { name: 'version', label: t('gov.protocol.ask.version'), value: String(version), readonly: true, hint: t('gov.protocol.ask.version.hint', { now: pr.version, supported: pr.supported }) },
+        { name: 'urgent', label: t('gov.protocol.ask.urgent_timed', { hours: urgentHours }), type: 'check', optional: true },
+      ],
+    });
+    if (!v) throw cancel();
+    await propose('protocol', { version, ...(v.urgent === 'on' ? { urgent: true } : {}) });
+    return;
+  }
   const v = await ask({
     title: t('gov.protocol.ask.title'), text: t('gov.protocol.ask.text'), ok: t('gov.propose'),
     body: version > pr.supported ? html`<div class="card tip warn">${icon('shield')}<span>${t('gov.protocol.ask.unsupported', { version, supported: pr.supported })}</span></div>` : '',
@@ -753,7 +778,8 @@ export const acts = {
     const v = await ask({
       title: t('stake.add.title'), ok: t('stake.add.ok'),
       text: t('stake.add.text', { rate: p.rewardBps / 100 }),
-      body: html`<div class="facts3"><div><small>${t('stake.have')}</small><b>${money(acc.balance)}</b></div><div><small>${t('validators.yield')}</small><b>${p.rewardBps / 100} %</b></div><div><small>${t('stake.wait')}</small><b>${t('stake.days', { days: p.unstakeDays ?? 3 })}</b></div></div>`,
+      body: html`<div class="facts3"><div><small>${t('stake.have')}</small><b>${money(acc.balance)}</b></div><div><small>${t('validators.yield')}</small><b>${p.rewardBps / 100} %</b></div><div><small>${t('stake.wait')}</small><b>${t('stake.days', { days: p.unstakeDays ?? 3 })}</b></div></div>
+        ${feeQuote({ service: 'root', method: 'stake', args: { node: target ?? acc.address, amount: Math.max(acc.balance, UNIT) }, from: acc.address, nonce: acc.next })}`,
       fields: [
         ...(target ? [] : [{ name: 'node', label: t('validators.node_address'), placeholder: 'w…', hint: t('stake.node.hint') }]),
         { name: 'amount', label: t('send.amount', { token: st.S.token.symbol }), inputmode: 'decimal', autofocus: true, hint: t('stake.add.hint', { pct: p.slashPct ?? 5 }) },
