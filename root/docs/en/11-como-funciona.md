@@ -1,0 +1,268 @@
+# How the network works
+
+**Who this is for:** those who want to understand the whole mechanism without reading the code: how a block is decided, what each thing costs, how it is governed and where the limits are.
+
+**What to read first:** the pages of the first part, and [Why it exists and what it stands for](10-valores.md).
+
+On this page, when a figure is a **setting** of the network (something a vote can change), it appears with today’s value. When something is part of the **mechanism** (the software fixes it; changing it requires approving new software), it is stated as such.
+
+## The pieces
+
+[What webchain is](01-que-es.md) introduced three layers that change in different ways. Here they are with their technical names:
+
+| Layer | What it is | How it changes |
+| --- | --- | --- |
+| **Settings** | The network’s numbers (fees, periods, prices). | A vote with more than 2/3. They apply at once. |
+| **Rules and web** (the **root** service) | Who holds how much, stake, names, governance, and the web itself. They are stored on the network like one more application, with no owner. | A vote with more than 2/3 replaces them as a whole. They apply at once. |
+| **Node software** (the **kernel**) | What is installed on each machine: it checks signatures, assembles and validates blocks, reaches agreement with the others, runs the rules and the applications’ logic, and charges the fees. | Each node installs the new software, and a vote fixes from which block its new rules apply (the “protocol version”). |
+
+On top are **the applications** people publish.
+
+## Nodes and validators
+
+Any node keeps a full copy of the ledger and serves it to whoever comes in through it. A node is also a **validator** when the stake added in its name reaches the minimum (right now, {{tokens:minStake}}). The set of validators is recalculated with every block.
+
+A validator’s weight is its stake. All the majorities this page talks about are majorities **of stake**, not of the number of nodes. To confirm a block, what counts is the validators’ stake; for a governance vote, all the stake on the network.
+
+## How a block is decided
+
+The network uses a well-known procedure (Tendermint’s) that has a valuable property: a confirmed block is final. There are no competing alternative versions of the ledger.
+
+For each block:
+
+1. **Proposal.** It is one validator’s turn to propose. The turn rotates and is weighted: in the long run each validator proposes in proportion to its stake, and the order is public. The proposer takes operations from those waiting their turn on its node, executes them and broadcasts the block with the result.
+2. **First round (prevote).** Each validator executes the block for itself. If it obtains exactly the same result and the block meets the rules, it signs a yes; if not, it signs a “none”. (This is not the governance vote, which is something else and is explained further down.)
+3. **Second round (precommit).** If a validator sees that more than two thirds of the validating stake said yes to that block in the first round, it commits to it and signs it again.
+4. **Confirmation.** When more than two thirds of the stake has committed, the block is final. All nodes apply its result.
+
+Why two rounds and not one? Because the second is the one that prevents two different blocks from obtaining a majority at the same time: whoever has committed to a block does not vote for another at that same place in the ledger, unless they see a new majority in a later attempt.
+
+**If the proposer does not show up**, the others wait a while and move on to the next attempt, with another proposer. The waiting times grow with each attempt.
+
+**If a node goes down**, the network carries on as long as more than two thirds of the stake remains online. With less, **it stops**: it confirms nothing, but it does not split in two either. When enough stake returns, it continues. One consequence follows: whoever runs validators adding up to a third or more of the validating stake can stop the network, even though they cannot falsify anything.
+
+**If there are no operations**, no blocks are produced. The ledger does not grow at rest.
+
+## Types of operation
+
+| Family | What it does | Who can |
+| --- | --- | --- |
+| Transfer | Sends tokens to another address | Any wallet with a balance |
+| Stake | Staking, getting stake back, collecting what has come back, moving to another node, collecting the yield | Any wallet |
+| Double-signing report | Submits two contradictory signatures by a validator | Anyone; in practice the nodes do it by themselves |
+| Restricted handovers | Offering, accepting, declining or cancelling a handover; staking what is locked; releasing what has matured | Whoever hands over and whoever receives |
+| Names | Renting a name by the day, pointing it at an application, turning on renewal | Any wallet |
+| Domains | Renting a custom domain, pointing it, asking for it to be checked | Any wallet; the check is recorded by the validators |
+| Publishing applications | Publishing an application or a new version; creating an additional store | Any wallet; a new version, only its holder |
+| An application’s operations | Whatever each application’s logic allows | As that logic decides |
+| Governance | Proposing, voting, closing an expired proposal | Proposing and voting, whoever has stake; asking for content to be withdrawn, anyone |
+| Operator’s statement (the operator is whoever runs a node) | Publishing a node’s legal text | The wallet of a node that has proposed some block |
+| Software version | Announcing a new version of the node software | Only the authorised publishing wallet (explained further down) |
+
+## How what an operation costs is decided
+
+### The fee
+
+Every operation uses up a fee with two parts (the only exception, under the current software, is a valid report of double-signing, which is free):
+
+```
+fee = base fee + computation used × price of computation
+```
+
+- **The base fee** is always paid. Right now it is {{tokens:baseFee}}.
+- **Computation** measures the work the operation gives the validators, in units. It is counted the same on all nodes. Right now each unit costs {{tokens:gasPrice}}.
+
+How computation is counted is part of the mechanism (the software fixes it):
+
+| What | Units |
+| --- | --- |
+| Each read or delete in the store | 5 |
+| Each write to the store | 5, plus one for each character of the full key (with the store’s identifier in front) and of the value as it is stored |
+| Each public notice the operation emits | 5, plus one for each character |
+| Each payment made by an application’s logic | 200 |
+| The work of running the logic | 250 for each stretch of processing (a few thousand instructions) |
+| Searching inside a text, in an application’s logic | In addition, according to the size of the text and of what is searched for |
+
+That is why **size matters**: storing a lot costs a lot.
+
+Each operation has a **computation limit**: the most it can use. For applications’ operations it is a setting (right now, {{param:gasLimit}} units). The network’s own operations have a minimum limit fixed by the software:
+
+| Operations | Minimum limit |
+| --- | --- |
+| Sending, names, domains, publishing, declining or cancelling a handover | 25,000 units |
+| Stake operations; offering or accepting a handover | 50,000 units |
+| Proposing, voting and closing a proposal | 150,000 units |
+| Reporting double-signing | 400,000 units |
+
+If the general setting were greater than the limit in the row, the setting applies.
+
+**What free balance is needed.** To be able to sign an operation you must have free the most it could come to use (the “worst case” of its fee):
+
+```
+worst case = base fee + that operation’s computation limit × price of computation
+```
+
+That amount is set aside from you, the operation is executed and what was not used is returned to you. Only what is used is consumed, which is usually much less. But without the worst case free, the operation does not even go in.
+
+**With today’s settings:**
+
+| Operation | Units it usually uses | What it uses up | What you need to have free |
+| --- | --- | --- | --- |
+| An ordinary operation of an application (the estimate the web uses) | 300 | {{fee:300}} | {{maxfee:app}} |
+| Staking (measured in a test: 1,146) | about 1,200 | {{fee:1200}} | {{maxfee:stake}} |
+| Collecting the yield (measured: 735) | about 800 | {{fee:800}} | {{maxfee:stake}} |
+| Sending tokens (not measured; of the same order) | — | — | {{maxfee:transfer}} |
+| Proposing or voting | — | — | {{maxfee:vote}} |
+
+An application’s signing window shows the maximum (“never more than…”). In the web’s own operations only the approximate fee is shown.
+
+
+### Where it goes
+
+Of each fee, the part set by a setting is destroyed (right now, {{param:burnPct}}%; it can be nothing or all of it) and the rest goes to the wallet of the node that proposed the block.
+
+### Hosting an application
+
+Publishing an application means storing its compressed file (a zip) in the ledger of all the nodes. It is paid for by size: right now, {{tokens:storagePerKb}} for each KB, with a maximum of {{param:maxZipKb}} KB per application. A new version is paid for in full again. Creating an additional data store costs, right now, {{tokens:storeCreate}}.
+
+### Names and domains
+
+They are rented by the day (at most 365 at a time, under the current rules). Today’s prices, per day:
+
+| What | Price per day |
+| --- | --- |
+| Name of 3 or 4 characters | {{tokens:nameShort}} |
+| Name of 5 to 7 characters | {{tokens:nameMid}} |
+| Name of 8 or more characters | {{tokens:nameLong}} |
+| Custom domain | {{tokens:domainDay}} |
+| Asking for a domain to be checked | {{tokens:domainCheckFee}} (once; it is shared among the nodes that respond) |
+
+Rents are split in the same way as a fee: the part set by that setting is destroyed and the rest goes to the node that proposes the block.
+
+### Payments to an application
+
+An operation addressed to an application can carry a payment attached. That payment is not a fee: it goes to the application’s balance, and its logic decides what to do with it (the [developer guide](20-desarrolladores.md) explains it).
+
+## What happens if an operation fails or exhausts its computation limit
+
+An operation can fail for three reasons: because the rules reject it (you have no balance, the name is already taken), because an application’s logic rejects it, or because it **exhausts its computation limit**.
+
+In all three cases the same thing happens:
+
+- **It is reverted in full.** Nothing it had written is stored. The payments it had made do not take place. If it carried a payment attached, that is never made. A half-finished state is never left behind.
+- **The fee is charged all the same**: the base plus the computation it got to use. The validators did the work of executing it.
+- **If it carried a zip** (publishing an application), the hosting of that zip is charged all the same, because the zip has already travelled and been recorded in the block.
+- It is recorded in the ledger as failed, with the reason.
+
+**Seen from whoever uses an application.** If an operation exhausts its computation limit, it appears as failed with that reason. There is no point repeating it: it would exhaust it again. It is almost always a defect in the application, which tries to do too much at once, and not something you have done wrong.
+
+An **invalid** operation is a different matter: badly signed, without the balance for the worst case, or out of order (a wallet’s operations are numbered, and one that arrives with a number out of turn is rejected). That one does not go into any block and is charged nothing.
+
+## Governance
+
+### Who can propose
+
+Proposing a change of rules requires having stake, and a minimum of it. The minimum rises the more concentrated the stake is. Two examples: if ten people hold the same, {{param:proposeShare}}% of what one of them holds is enough; if one person holds almost all of it, {{param:proposeShare}}% of what that person holds is needed. The web tells you under **Network → Governance** how much is needed and how much you have.
+
+Asking for content to be withdrawn does not require stake: anyone can do it, leaving a deposit.
+
+### Types of proposal, majorities and periods
+
+Majorities are calculated over **all the stake on the network**, not over the votes cast: not voting amounts to not supporting. The majorities are set by the current rules; changing them requires approving new rules. The periods that carry today’s value are settings.
+
+| Proposal | What it decides | Majority | Voting period |
+| --- | --- | --- | --- |
+| Settings | Changes one or more of the network’s settings | More than 2/3 | {{param:voteDays}} days |
+| Token name | Changes the name and the symbol | More than 2/3 | {{param:voteDays}} days |
+| Rules and web | Replaces the root service with a new version | More than 2/3 | {{param:voteDays}} days |
+| Protocol version | Fixes from which block the next version of the kernel rules applies | More than 2/3 (80% if urgent) | {{param:voteDays}} days |
+| Publishing wallet | Authorises, or stops authorising, the wallet that publishes the node software | More than 2/3 | {{param:voteDays}} days |
+| Withdrawing content / showing it again | The nodes stop serving it, or serve it again | More than 2/3 | {{param:flagDays}} days |
+| Erasing content | The nodes remove it from their disk | 80% | {{param:flagDays}} days |
+| Emergency halt | Stops the network for {{param:haltHours}} hours | Half or more | 1 day |
+| Extension of the halt | Lengthens it by {{param:haltExtendHours}} hours, once only | More than 2/3 | While the halt lasts |
+
+### How a vote unfolds
+
+- **Proposing is voting in favour.** Whoever proposes with stake votes in favour in the same operation.
+- **It is applied at once.** As soon as the votes in favour reach the majority, the change comes into force in that same block, on all nodes (except a protocol version, which waits for its block). There is no waiting for the end of the period.
+- From the two things together an important consequence follows: **if whoever proposes holds the necessary majority alone, the proposal is approved and applied at the instant they submit it**, without anyone else voting. As long as the author holds that majority, that is what happens with his proposals; how things stand at any moment can be seen under **Network**.
+- **It is rejected at once** when the votes against make it impossible to reach the majority (a third or more against, in the general case).
+- **The vote can be changed** while the proposal remains open.
+- **The vote follows the stake.** If you get stake back with a proposal open, your vote on it falls to the same extent.
+- If the period ends without a decision, the proposal expires.
+- The current rules limit to 8 the open proposals on which a wallet can have a vote at the same time.
+
+Which content can be withdrawn or erased, and why, is in [Why it exists and what it stands for](10-valores.md).
+
+### The emergency halt
+
+Faced with a flaw that is being exploited or an attack in progress, half or more of the stake can stop the network. While it lasts (right now, {{param:haltHours}} hours), only governance operations and double-signing reports are admitted; what is already published can still be read. It lifts by itself. It can be extended once only (right now, {{param:haltExtendHours}} more hours), and for that more than two thirds are needed. When it ends, another cannot be triggered until a time proportional to how long it lasted has passed (right now, {{param:haltCooldownFactor}} times). Those limits exist so that the halt cannot be used to block the network. It does not act on any content.
+
+## Protocol versions
+
+The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**.
+
+Changing version works like this:
+
+1. New software is published, which brings the new rules but goes on applying the usual ones.
+2. The operators update their nodes.
+3. Whoever has stake votes on the block from which the new ones apply. Versions go one at a time.
+4. Once approved, it comes into force at the first block that reaches that number (a block’s “height” is its order number in the ledger) **and** when at least one day has passed since approval: there is room to react, and to cancel it with another vote.
+5. From that block on, all nodes apply the new rules at the same time. **A node that has not been updated stops by itself**, instead of carrying on with the old rules and ending up on a different ledger without knowing it.
+
+For a fix that cannot wait there is the **urgent** variant: one hour is enough instead of a day, but it requires 80% of the stake.
+
+## Automatic updating of the software
+
+The node software can update itself. It is convenient, and it is also **the greatest power that exists in the project**, so it is worth understanding in full.
+
+**How it works.**
+
+- The stake does not vote on each version. It authorises **a publishing wallet**: a governance proposal, approved by more than two thirds, names a wallet and how many hours the nodes wait before installing what it publishes (under the current rules, from 0 to 720; if not stated, 0). Without an authorised wallet there are no automatic updates.
+- **Who controls it.** The author sets the publishing wallet. It is authorised, and can be removed at any time, by whoever holds the stake: at the beginning, he himself. Which one it is at any moment and with what delay can be seen on the web, under **Network → Governance**, in the **Node software** section.
+- A version is a zip stored in the ledger plus an operation that announces it. The rules only accept that operation from the authorised wallet, and only with a version number greater than the previous one.
+- **Each node decides for itself.** A node with the option turned on installs a version when, according to the ledger it has itself validated, whoever published it is still the authorised wallet, the version is newer than its own and the delay has passed. The operator can turn it off at any time (`webchain autoupdate off`). New nodes start out with the option **turned on**.
+- The publishing wallet only publishes the software. It neither proposes nor applies anything: the network’s rules and the protocol versions still require a vote.
+- If an installed version fails to start (it dies three times in a row in its first minute), the node goes back to the previous one.
+
+**The risks.**
+
+- **Whoever controls the publishing wallet runs code on every node that updates itself**, with the permissions of the user that runs the node, and can therefore read that node’s key. It is a power distinct from the one stake gives: two thirds of the stake can change the network’s rules, but cannot run a program on the machine of someone who runs a node. The publishing wallet can.
+- **That power depends on a single key.** If publishing is automated (each change to the software being published by itself), that key has to be kept in the external service that does it, and it is as secure as that service.
+- **With a delay of zero, what is published is installed straight away**, with no intermediate review. A mistake, or a malicious change that gets published, is installed just like any other version. Removing the authorisation does not uninstall what is already installed; with a delay greater than zero, removing it in time does cancel a version.
+- **All nodes run the same version at the same time.** The rollback covers “it does not start”; it does not cover “it starts and misbehaves”.
+- The software’s dependencies do not travel in the zip: their content is pinned, but installing them needs an external package service.
+- **It is the most recent piece and the least tried.** Two rounds of attack (what they are is explained in [Security of the project](14-seguridad-del-proyecto.md)) reviewed it without finding anything serious; one of them, largely by reading the code, which is not a confirmation. Even so, the document that records that decision asks for a round of its own before it is used on a network with more operators than the author, part of what was added afterwards has had no round, and automatic publishing from the repository has never been run.
+
+What the software cannot impose and each operator decides: running the node under a dedicated system user, asking for a delay greater than zero as soon as there are more operators than the author, and turning off automatic updating if they prefer to review each version.
+
+## Known limits
+
+A summary of what the project itself has noted down as unresolved. According to that list, none of the known design problems allows someone without a majority of stake to create, steal or freeze tokens.
+
+**Of design, deferred to the next major version:**
+
+- **Node slots on a first-come basis.** The network admits stake on a limited number of nodes (right now, {{param:maxValidators}}) and counts any address with stake, whether it validates or not. Someone could occupy the slots with very little so that new validators cannot come in, until a vote raises the maximum.
+- **A maximum of 100 wallets with stake per node.** With little, the slots of someone else’s node can be filled.
+- **Computation counts instructions, not time.** There are operations that take longer than their computation suggests. Each node defends itself with real-time limits when proposing and when voting, but it is not an exact measure.
+- **Starting a node executes the whole ledger again**, and the history is kept in memory: with a long ledger, it takes time and space.
+- **A simultaneous power cut of all the validators** just as a block is being confirmed can leave the ledger forked. The affected node repairs itself on restarting, but the fork can occur. That is why it is advisable for validators to be on different machines and providers.
+- **Badly made new rules**, approved by mistake, could leave every operation on the network failing, including the vote that would fix them. Today there is no way out provided within the network itself for that case.
+- **An application can change its code** between someone preparing an operation and its being executed.
+
+**Of trust:**
+
+- **Your browser trusts the node you come in through.** A dishonest node can serve you a tampered web (see [Practical security](04-seguridad-practica.md)).
+- **Do not use the same key on another network.** A network created with the same identifier as this one accepts the same signatures.
+- **Only double-signing is penalised.** A validator that does not take part loses nothing, except what it fails to earn.
+
+**Not tested:**
+
+- Machines of different kinds executing the same ledger: almost everything has been tested on a single machine.
+- Network cuts that split the validators into two halves; a truly full disk; real issuance of HTTPS certificates.
+- Real use with many people.
+
+The full list, with the root fix planned for each point, is in the repository’s `PENDIENTES.md` file.
+
+**Next:** [Distribution and governance](12-reparto-y-gobierno.md)

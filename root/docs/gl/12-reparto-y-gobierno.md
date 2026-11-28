@@ -1,0 +1,98 @@
+# Reparto e goberno: como pasaría a rede a outras mans
+
+**Para quen é:** para quen quere saber con precisión quen decide, que tería que pasar para que iso cambie e que ocorre en cada paso.
+
+**Que convén ter lido antes:** [O token](02-el-token.md). A parada de emerxencia e a wallet publicadora, que aquí se mencionan, están explicadas en [Como funciona a rede](11-como-funciona.md).
+
+**Mentres o autor teña máis de dous terzos do stake, decide el.** Así empeza a rede. Esta páxina explica que permite cada parte do stake e que cambiaría se se repartise. Non predí que vaia ocorrer: non hai un plan con datas.
+
+## O que conta é o stake, non os tokens
+
+Cantos tokens existen é só unha escala. O que decide é **canto stake hai e de quen é**. Os tokens soltos nunha wallet non votan.
+
+Segundo as regras actuais, isto é o que permite cada parte do stake. Nas votacións mídese sobre todo o stake da rede:
+
+| Parte do stake | Que permite |
+| --- | --- |
+| Un terzo ou máis | **Bloquear**: sen ti non se pode aprobar nada que esixa máis de dous terzos. |
+| A metade ou máis | Activar unha **parada de emerxencia**. |
+| Máis de dous terzos | **Decidir**: axustes, regras, versións de protocolo, a wallet publicadora, retirar contido. |
+| 80 % ou máis | **Borrar** contido e aprobar unha versión de protocolo urxente. |
+
+Estas fraccións son parte das regras, non axustes. Cambialas esixe aprobar unhas regras novas, cousa que á súa vez pide máis de dous terzos.
+
+Hai un segundo limiar, distinto: para confirmar bloques fai falta máis de dous terzos do stake **dos validadores**. Quen mantén validadores que sumen un terzo ou máis dese stake pode deter a confirmación de bloques deixando de asinar. Ese poder é de quen mantén os nodos, non de quen achegou o stake.
+
+## Que pode facer quen ten máis de dous terzos
+
+Cambiar calquera regra. Unhas regras novas son código novo e poden cambiar calquera cousa de aí en diante: os axustes, as maiorías, como se crean os tokens, e mesmo o saldo dunha wallet ou unha cesión xa aceptada. Non hai unha imposibilidade técnica que o impida.
+
+O que non pode é facelo ás agachadas nin cambiar o xa ocorrido: a proposta, o código das regras e os votos quedan no libro, e o pasado do libro non se reescribe.
+
+O que protexe os demais son, por tanto, dúas cousas: que faga falta esa maioría e que todo cambio quede escrito e á vista. A protección que falta é que o stake estea repartido, e ao empezar non o está.
+
+## Como empeza
+
+Unha rede nace con todos os seus tokens na wallet de quen a crea. O programa, se non se lle indica outra cousa, pon en stake só o mínimo para que o primeiro nodo valide e deixa o resto libre. Mentres o stake sexa tan pouco, abondaría que outra persoa achegase algo máis do dobre para decidir ela: por iso quen crea unha rede ten que achegar o seu antes de repartir.
+
+De aí en diante non hai un plan pechado. A rede empeza con pouco uso, case de uso persoal, aberta a coñecidos. Pode quedar así, ou medrar se alguén quere unirse voluntariamente como validador. Ou o que se vaia vendo.
+
+## O orzamento e o que suporía para o control
+
+O orzamento está en [O token](02-el-token.md), coa súa táboa e co cálculo completo. É a orientación de partida do autor: non é unha regra, nin un compromiso, nin un plan con datas. As porcentaxes son do total de tokens: 60 % para o autor en stake, 20 % para validadores iniciais en stake, 10 % de reserva, 5 % para validadores posteriores, 3 % para quen probe a rede e 2 % libre para o autor.
+
+En resumo, se o reparto fose exactamente ese: o autor tería 60 dos 80 millóns en stake, o 75 %, e **seguiría decidindo só**. Deixaría de facelo ao pasar a outras persoas, para que os acheguen elas, algo máis de 6,66 millóns (6.666.667 tokens) dos seus propios 60.
+
+Tres cousas que pesan nese cálculo:
+
+- **A reserva é do autor e xestiónaa el.** Os seus tokens levan a restrición «non se pode transferir» durante anos: non pode gastalos nin envialos antes de tempo. Esa restrición non impide achegalos como stake, e entón votan con el: 70 de 90, o 77,8 %.
+- **O rendemento.** O stake nun nodo que valida produce tokens novos para quen o achega, na porcentaxe que fixa un axuste (agora mesmo, o {{pct:rewardBps}} % ao ano), e ese rendemento é libre. Quen ten máis stake recibe máis. Se o volve achegar, a súa parte non baixa co tempo.
+- **As comisións.** Os bloques propóñense en proporción ao stake de cada validador, así que o que non se destrúe das comisións vai, sobre todo, aos nodos con máis stake.
+
+**O que recibiría un validador.** Non hai unha cifra fixada: como moito, da orde dun 5 % ou un 10 % do total, e segundo se vaia vendo; seguramente con restrición e por tramos, segundo o caso. Non é unha oferta: fálase caso a caso.
+
+## Como pasaría o goberno a outras mans
+
+Non hai un acto de traspaso. O mecanismo é o de sempre:
+
+1. O autor cédelle tokens a outra persoa, normalmente como «obrigado a stake» ata unha data e en varios envíos con datas distintas.
+2. Esa persoa acepta cada cesión. Desde ese instante eses tokens son seus, están en stake e votan con ela.
+3. O libro reflícteo: calquera pode ver canto stake ten cada enderezo e que prazos o atan.
+
+Dúas propiedades das regras actuais danlle peso a isto:
+
+- **Non existe ningunha operación que desfaga unha cesión aceptada.** Mentres alguén reúna máis de dous terzos pode cambiar esas regras; canto máis repartido estea o stake, máis acordo fará falta para facelo.
+- **O autor pode poñerse a mesma restrición** sobre os seus propios tokens libres, que entran así en stake ata unha data. (O que xa ten en stake tería que recuperalo antes e agardar o prazo.) Non perde voto, pero xa non pode sacalos do stake. Ten un custo: o que ten restrición tampouco pode cedelo ata que venza. Por iso o orzamento fala de vencementos anuais: cada ano queda libre un tramo que pode cederse.
+
+As restricións non son unha forma de reter o control para sempre: os tramos van deixando libres os tokens, e ceder stake é xusto como pasa o goberno a outros. Para que máis serven está en [O token](02-el-token.md).
+
+## Que pasaría se o autor deixase de ter máis de dous terzos
+
+**Nas votacións:**
+
+- Xa non podería aprobar só ningunha proposta que esixa máis de dous terzos: nin axustes, nin regras novas, nin unha retirada de contido, nin cambiar a wallet publicadora. Precisaría que outros votasen a favor.
+- As súas propostas deixarían de aplicarse no instante en que as presenta.
+- Mentres conservase un terzo ou máis, **nada se aprobaría sen el**: seguiría podendo bloquear.
+- Mentres conservase a metade ou máis, podería activar só unha parada de emerxencia.
+- Só ao baixar dun terzo poderían os demais decidir sen contar con el, se reúnen máis de dous terzos entre eles.
+
+Hai por tanto un tramo intermedio, entre dous terzos e un terzo, no que ninguén decide só e o autor conserva o veto. É o que sae do cálculo.
+
+**No que non depende do stake:**
+
+- **A wallet publicadora.** Quen a controla publica o programa que instalan os nodos con actualización automática (ver [Como funciona](11-como-funciona.md)). Ponna o autor. Autorízaa, e pode quitala cando queira, quen teña o stake: mentres o autor decida só, el; despois, quen reúna máis de dous terzos. Cada persoa que mantén un nodo pode desactivar a actualización automática no seu.
+- **O repositorio.** O código é aberto e calquera pode copialo, pero o repositorio de referencia manténo o autor.
+
+**Na posición do autor.** A páxina **Legal** da web di que, cando o autor deixe de ter máis de dous terzos, non responderá do que decida a rede, porque xa non poderá impoñer nin impedir nada. O segundo non é exacto: cun terzo ou máis aínda pode impedir, e mentres controle a wallet publicadora conserva ese outro poder. Que obrigas legais tería cadaquén está en [O token e a lei](15-el-token-y-la-ley.md).
+
+**E a rede podería tomar outro rumbo.** É unha hipótese, non un plan: co goberno repartido, outros poderían decidir cousas que o autor non decidiría, incluído o que se fai co token. Está explicado en [O token](02-el-token.md), en «Prezo, venda, e se isto é un negocio».
+
+## O que esta páxina non pode asegurar
+
+- Que o reparto vaia ser o do orzamento. É unha orientación de partida.
+- Cando se cruzaría cada limiar, ou se se cruzará. Non hai calendario: depende de que haxa persoas que queiran manter nodos.
+- Que o goberno chegue a repartirse. A rede pode quedar pequena.
+
+Como está o reparto en cada momento si se pode ver: en **Rede** e en **Libro**.
+
+**Seguinte:** [Ser validador](13-ser-validador.md)

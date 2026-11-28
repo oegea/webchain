@@ -3,32 +3,304 @@
     {
       "id": "start",
       "pages": [
-        { "file": "01-que-es", "title": { "es": "Qué es webchain" } },
-        { "file": "02-el-token", "title": { "es": "El token" } },
-        { "file": "03-como-se-obtienen", "title": { "es": "Cómo se obtienen, se generan y se destruyen los tokens" } },
-        { "file": "04-seguridad-practica", "title": { "es": "Seguridad práctica: cómo cuidar tu wallet" } },
-        { "file": "05-primeros-pasos", "title": { "es": "Primeros pasos" } }
+        {
+          "file": "01-que-es",
+          "title": {
+            "es": "Qué es webchain",
+            "ca": "Què és webchain",
+            "de": "Was webchain ist",
+            "en": "What webchain is",
+            "eu": "Zer da webchain",
+            "fr": "Qu’est-ce que webchain",
+            "gl": "Que é webchain",
+            "it": "Che cos’è webchain",
+            "ja": "webchain とは",
+            "oc": "Qué ei webchain",
+            "pt": "O que é a webchain",
+            "ru": "Что такое webchain",
+            "zh": "什么是 webchain"
+          }
+        },
+        {
+          "file": "02-el-token",
+          "title": {
+            "es": "El token",
+            "ca": "El token",
+            "de": "Der Token",
+            "en": "The token",
+            "eu": "Tokena",
+            "fr": "Le jeton",
+            "gl": "O token",
+            "it": "Il token",
+            "ja": "トークン",
+            "oc": "Eth token",
+            "pt": "O token",
+            "ru": "Токен",
+            "zh": "代币"
+          }
+        },
+        {
+          "file": "03-como-se-obtienen",
+          "title": {
+            "es": "Cómo se obtienen, se generan y se destruyen los tokens",
+            "ca": "Com s’obtenen, es generen i es destrueixen els tokens",
+            "de": "Wie man Token bekommt, wie sie entstehen und wie sie vernichtet werden",
+            "en": "How tokens are obtained, created and destroyed",
+            "eu": "Nola lortzen, sortzen eta suntsitzen diren tokenak",
+            "fr": "Comment on obtient, on génère et on détruit les jetons",
+            "gl": "Como se obteñen, se xeran e se destrúen os tokens",
+            "it": "Come si ottengono, si generano e si distruggono i token",
+            "ja": "トークンの入手、生成、バーンのしくみ",
+            "oc": "Com s’obtien, se genèren e se destruïssen es tokens",
+            "pt": "Como se obtêm, se geram e se destroem os tokens",
+            "ru": "Как токены получают, создают и уничтожают",
+            "zh": "代币如何获得、产生和销毁"
+          }
+        },
+        {
+          "file": "04-seguridad-practica",
+          "title": {
+            "es": "Seguridad práctica: cómo cuidar tu wallet",
+            "ca": "Seguretat pràctica: com tenir cura de la teva wallet",
+            "de": "Sicherheit in der Praxis: wie du auf deine Wallet aufpasst",
+            "en": "Practical security: how to look after your wallet",
+            "eu": "Segurtasun praktikoa: nola zaindu zure zorroa",
+            "fr": "Sécurité pratique : comment prendre soin de ton portefeuille",
+            "gl": "Seguridade práctica: como coidar a túa wallet",
+            "it": "Sicurezza pratica: come avere cura del tuo wallet",
+            "ja": "実践的なセキュリティ: ウォレットの守り方",
+            "oc": "Seguretat practica: com suenhar era tua wallet",
+            "pt": "Segurança prática: como cuidar da tua carteira",
+            "ru": "Практическая безопасность: как беречь свой кошелёк",
+            "zh": "实用安全：如何保管好你的钱包"
+          }
+        },
+        {
+          "file": "05-primeros-pasos",
+          "title": {
+            "es": "Primeros pasos",
+            "ca": "Primers passos",
+            "de": "Erste Schritte",
+            "en": "First steps",
+            "eu": "Lehen urratsak",
+            "fr": "Premiers pas",
+            "gl": "Primeiros pasos",
+            "it": "Primi passi",
+            "ja": "はじめの一歩",
+            "oc": "Prumèrs passi",
+            "pt": "Primeiros passos",
+            "ru": "Первые шаги",
+            "zh": "入门"
+          }
+        }
       ]
     },
     {
       "id": "project",
       "pages": [
-        { "file": "10-valores", "title": { "es": "Por qué existe y qué defiende" } },
-        { "file": "11-como-funciona", "title": { "es": "Cómo funciona la red" } },
-        { "file": "12-reparto-y-gobierno", "title": { "es": "Reparto y gobierno: cómo pasaría la red a otras manos" } },
-        { "file": "13-ser-validador", "title": { "es": "Ser validador" } },
-        { "file": "14-seguridad-del-proyecto", "title": { "es": "Seguridad del proyecto: cómo se ha puesto a prueba y cómo avisar de un fallo" } },
-        { "file": "15-el-token-y-la-ley", "title": { "es": "El token y la ley: por qué el autor entiende que, en esta fase, no le alcanzan las obligaciones de MiCA" } },
-        { "file": "16-datos-personales", "title": { "es": "Datos personales: qué es público, qué no escribir y cómo pedir que algo se retire" } }
+        {
+          "file": "10-valores",
+          "title": {
+            "es": "Por qué existe y qué defiende",
+            "ca": "Per què existeix i què defensa",
+            "de": "Warum es das gibt und wofür es steht",
+            "en": "Why it exists and what it stands for",
+            "eu": "Zergatik existitzen den eta zer defendatzen duen",
+            "fr": "Pourquoi il existe et ce qu’il défend",
+            "gl": "Por que existe e que defende",
+            "it": "Perché esiste e che cosa difende",
+            "ja": "なぜ存在し、何を守るのか",
+            "oc": "Per qué existís e qué defen",
+            "pt": "Porque existe e o que defende",
+            "ru": "Зачем существует проект и что он отстаивает",
+            "zh": "它为什么存在，又坚持什么"
+          }
+        },
+        {
+          "file": "11-como-funciona",
+          "title": {
+            "es": "Cómo funciona la red",
+            "ca": "Com funciona la xarxa",
+            "de": "Wie das Netz funktioniert",
+            "en": "How the network works",
+            "eu": "Nola dabilen sarea",
+            "fr": "Comment fonctionne le réseau",
+            "gl": "Como funciona a rede",
+            "it": "Come funziona la rete",
+            "ja": "ネットワークのしくみ",
+            "oc": "Com foncione er hilat",
+            "pt": "Como funciona a rede",
+            "ru": "Как работает сеть",
+            "zh": "网络如何运作"
+          }
+        },
+        {
+          "file": "12-reparto-y-gobierno",
+          "title": {
+            "es": "Reparto y gobierno: cómo pasaría la red a otras manos",
+            "ca": "Repartiment i govern: com passaria la xarxa a altres mans",
+            "de": "Verteilung und Governance: wie das Netz in andere Hände überginge",
+            "en": "Distribution and governance: how the network would pass into other hands",
+            "eu": "Banaketa eta gobernua: nola igaroko litzatekeen sarea beste esku batzuetara",
+            "fr": "Répartition et gouvernance : comment le réseau passerait en d’autres mains",
+            "gl": "Reparto e goberno: como pasaría a rede a outras mans",
+            "it": "Distribuzione e governance: come la rete passerebbe in altre mani",
+            "ja": "配分とガバナンス: ネットワークはどのように他の人の手に渡るか",
+            "oc": "Repartiment e govèrn: com passarie er hilat a d’autes mans",
+            "pt": "Repartição e governação: como passaria a rede para outras mãos",
+            "ru": "Распределение и управление: как сеть перешла бы в другие руки",
+            "zh": "分配与治理：网络如何转到他人手中"
+          }
+        },
+        {
+          "file": "13-ser-validador",
+          "title": {
+            "es": "Ser validador",
+            "ca": "Ser validador",
+            "de": "Validator sein",
+            "en": "Being a validator",
+            "eu": "Balidatzaile izatea",
+            "fr": "Être validateur",
+            "gl": "Ser validador",
+            "it": "Essere validatore",
+            "ja": "バリデーターになる",
+            "oc": "Èster validador",
+            "pt": "Ser validador",
+            "ru": "Быть валидатором",
+            "zh": "成为验证者"
+          }
+        },
+        {
+          "file": "14-seguridad-del-proyecto",
+          "title": {
+            "es": "Seguridad del proyecto: cómo se ha puesto a prueba y cómo avisar de un fallo",
+            "ca": "Seguretat del projecte: com s’ha posat a prova i com avisar d’una fallada",
+            "de": "Sicherheit des Projekts: wie es auf die Probe gestellt wurde und wie man einen Fehler meldet",
+            "en": "Security of the project: how it has been tested and how to report a flaw",
+            "eu": "Proiektuaren segurtasuna: nola jarri den proban eta nola eman akats baten berri",
+            "fr": "Sécurité du projet : comment il a été mis à l’épreuve et comment signaler une faille",
+            "gl": "Seguridade do proxecto: como se puxo a proba e como avisar dun fallo",
+            "it": "Sicurezza del progetto: come è stato messo alla prova e come segnalare un difetto",
+            "ja": "プロジェクトのセキュリティ: どのように検証してきたか、不具合の知らせ方",
+            "oc": "Seguretat deth projècte: com s’a metut a pròva e com avisar d’ua falha",
+            "pt": "Segurança do projeto: como foi posto à prova e como avisar de uma falha",
+            "ru": "Безопасность проекта: как его испытывали и как сообщить об ошибке",
+            "zh": "项目安全：它经受过怎样的检验，以及如何报告漏洞"
+          }
+        },
+        {
+          "file": "15-el-token-y-la-ley",
+          "title": {
+            "es": "El token y la ley: por qué el autor entiende que, en esta fase, no le alcanzan las obligaciones de MiCA",
+            "ca": "El token i la llei: per què l’autor entén que, en aquesta fase, no l’afecten les obligacions de MiCA",
+            "de": "Der Token und das Recht: warum der Autor davon ausgeht, dass ihn in dieser Phase die Pflichten aus MiCA nicht treffen",
+            "en": "The token and the law: why the author understands that, at this stage, the MiCA obligations do not reach him",
+            "eu": "Tokena eta legea: zergatik uste duen egileak, fase honetan, MiCAren betebeharrak ez zaizkiola iristen",
+            "fr": "Le jeton et la loi : pourquoi l’auteur estime que, à ce stade, les obligations de MiCA ne l’atteignent pas",
+            "gl": "O token e a lei: por que o autor entende que, nesta fase, non lle alcanzan as obrigas de MiCA",
+            "it": "Il token e la legge: perché l’autore ritiene che, in questa fase, gli obblighi di MiCA non lo riguardino",
+            "ja": "トークンと法律: この段階では MiCA の義務が自分に及ばないと作者が考える理由",
+            "oc": "Eth token e era lei: per qué er autor compren que, en aguesta fasa, non l’artenhen es obligacions de MiCA",
+            "pt": "O token e a lei: porque entende o autor que, nesta fase, as obrigações do MiCA não o abrangem",
+            "ru": "Токен и закон: почему автор считает, что на этом этапе обязанности по MiCA на него не распространяются",
+            "zh": "代币与法律：作者为何认为现阶段 MiCA 的义务不适用于他"
+          }
+        },
+        {
+          "file": "16-datos-personales",
+          "title": {
+            "es": "Datos personales: qué es público, qué no escribir y cómo pedir que algo se retire",
+            "ca": "Dades personals: què és públic, què no s’ha d’escriure i com demanar que alguna cosa es retiri",
+            "de": "Personenbezogene Daten: was öffentlich ist, was du nicht schreiben solltest und wie man die Sperrung von etwas beantragt",
+            "en": "Personal data: what is public, what not to write and how to ask for something to be withdrawn",
+            "eu": "Datu pertsonalak: zer den publikoa, zer ez idatzi eta nola eskatu zerbait ken dadin",
+            "fr": "Données à caractère personnel : ce qui est public, ce qu’il ne faut pas écrire et comment demander qu’un contenu soit retiré",
+            "gl": "Datos persoais: que é público, que non escribir e como pedir que algo se retire",
+            "it": "Dati personali: che cosa è pubblico, che cosa non scrivere e come chiedere che qualcosa venga rimosso",
+            "ja": "個人データ: 何が公開され、何を書くべきでなく、配信停止をどう求めるか",
+            "oc": "Donades personaus: qué ei public, qué non escríuer e com demanar que quauquarren se retire",
+            "pt": "Dados pessoais: o que é público, o que não escrever e como pedir que algo seja retirado",
+            "ru": "Персональные данные: что публично, чего не писать и как попросить что-то снять",
+            "zh": "个人数据：哪些是公开的、哪些不该写，以及如何请求下架"
+          }
+        }
       ]
     },
     {
       "id": "dev",
       "pages": [
-        { "file": "20-desarrolladores", "title": { "es": "Guía para desarrolladores: el modelo" } },
-        { "file": "21-la-logica", "title": { "es": "La lógica: el código que ejecutan los validadores" } },
-        { "file": "22-la-web-y-la-api", "title": { "es": "La web, la firma y la API" } },
-        { "file": "23-ejemplo-y-buenas-practicas", "title": { "es": "Un ejemplo completo, errores frecuentes y lista de comprobación" } }
+        {
+          "file": "20-desarrolladores",
+          "title": {
+            "es": "Guía para desarrolladores: el modelo",
+            "ca": "Guia per a desenvolupadors: el model",
+            "de": "Leitfaden für Entwickler: das Modell",
+            "en": "Developer guide: the model",
+            "eu": "Garatzaileentzako gida: eredua",
+            "fr": "Guide pour les développeurs : le modèle",
+            "gl": "Guía para desenvolvedores: o modelo",
+            "it": "Guida per sviluppatori: il modello",
+            "ja": "開発者ガイド: モデル",
+            "oc": "Guida entà desvolopaires: eth modèl",
+            "pt": "Guia para programadores: o modelo",
+            "ru": "Руководство для разработчиков: модель",
+            "zh": "开发者指南：模型"
+          }
+        },
+        {
+          "file": "21-la-logica",
+          "title": {
+            "es": "La lógica: el código que ejecutan los validadores",
+            "ca": "La lògica: el codi que executen els validadors",
+            "de": "Die Logik: der Code, den die Validatoren ausführen",
+            "en": "The logic: the code validators run",
+            "eu": "Logika: balidatzaileek exekutatzen duten kodea",
+            "fr": "La logique : le code qu’exécutent les validateurs",
+            "gl": "A lóxica: o código que executan os validadores",
+            "it": "La logica: il codice eseguito dai validatori",
+            "ja": "ロジック: バリデーターが実行するコード",
+            "oc": "Era logica: eth còdi qu’executen es validadors",
+            "pt": "A lógica: o código que os validadores executam",
+            "ru": "Логика: код, который выполняют валидаторы",
+            "zh": "逻辑：验证者执行的代码"
+          }
+        },
+        {
+          "file": "22-la-web-y-la-api",
+          "title": {
+            "es": "La web, la firma y la API",
+            "ca": "La web, la signatura i l’API",
+            "de": "Die Website, die Unterschrift und die API",
+            "en": "The web, signing and the API",
+            "eu": "Weba, sinadura eta APIa",
+            "fr": "Le site, la signature et l’API",
+            "gl": "A web, a sinatura e a API",
+            "it": "Il sito, la firma e l’API",
+            "ja": "ウェブ、署名、API",
+            "oc": "Era web, era signatura e era API",
+            "pt": "O site, a assinatura e a API",
+            "ru": "Сайт, подпись и API",
+            "zh": "网页、签名与 API"
+          }
+        },
+        {
+          "file": "23-ejemplo-y-buenas-practicas",
+          "title": {
+            "es": "Un ejemplo completo, errores frecuentes y lista de comprobación",
+            "ca": "Un exemple complet, errors freqüents i llista de comprovació",
+            "de": "Ein vollständiges Beispiel, häufige Fehler und Prüfliste",
+            "en": "A complete example, common mistakes and a checklist",
+            "eu": "Adibide oso bat, ohiko akatsak eta egiaztapen-zerrenda",
+            "fr": "Un exemple complet, erreurs fréquentes et liste de vérification",
+            "gl": "Un exemplo completo, erros frecuentes e lista de comprobación",
+            "it": "Un esempio completo, errori frequenti e lista di controllo",
+            "ja": "完全な例、よくあるエラー、チェックリスト",
+            "oc": "Un exemple complet, errors frequents e lista de comprovacion",
+            "pt": "Um exemplo completo, erros frequentes e lista de verificação",
+            "ru": "Полный пример, частые ошибки и контрольный список",
+            "zh": "完整示例、常见错误与检查清单"
+          }
+        }
       ]
     }
   ]
