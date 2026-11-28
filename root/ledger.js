@@ -115,6 +115,21 @@ export async function signMessage(transport, account, message) {
 }
 
 /**
+ * Compara dos versiones «a.b.c» número a número: -1 si `a` es anterior a `b`, 0 si son la misma, 1 si es posterior
+ * («0.1.10» es posterior a «0.1.9»). NaN si alguna no es una lista de números.
+ */
+export function compareVersions(a, b) {
+  const parts = (v) => (/^\d+(\.\d+)*$/.test(String(v)) ? String(v).split('.').map(Number) : null);
+  const [x, y] = [parts(a), parts(b)];
+  if (!x || !y) return NaN;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
  * Qué hay abierto en el aparato, con la orden del sistema `B0 01` (no pide nada al usuario).
  * Devuelve { name, version }: en el panel el nombre es «BOLOS» y la versión, la del firmware.
  * Se pregunta siempre esto primero: `E0 01` significa cosas distintas en el panel y dentro de la app.
@@ -274,6 +289,9 @@ export const OPS = {
   domain_auto: ['Domain auto-renew', [['domain', 'Domain', 'text', true], ['auto', 'Auto-renew', 'bool', true]]],
   domain_check: ['Check domain', [['domain', 'Domain', 'text', true], ['wallet', 'Wallet', 'wallet', false, 'Own wallet']]],
   store_create: ['Create data store', [['services', 'Services', 'raw', true]]],
+  // Pedir tokens (protocolo 4): pedir no lleva argumentos; dotar el fondo mueve el importe del saldo de quien firma.
+  handout_claim: ['Request tokens', []],
+  handout_fund: ['Fund handouts', [['amount', 'Amount', 'amount', true]]],
 };
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /**

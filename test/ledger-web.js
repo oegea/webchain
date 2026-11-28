@@ -257,6 +257,57 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   if ((await sim(`return L.seen.length`)) !== sentSoFar) throw new Error('se ha enviado al aparato una operación que no admite');
   log('Ledger · demasiado grande: «' + tooBig + '» ‖ números no enteros: «' + notInt + '»');
 
+  // I2 · La versión de la app. La web no opera con una app anterior a la que publica la red: no envía nada a firmar,
+  // lo explica y ofrece actualizarla ahí mismo; al terminar, la firma pendiente sigue. Con la misma versión, firma;
+  // con una posterior (instalada desde otro nodo ya actualizado), firma con un aviso.
+  const signs = () => sim(`return L.seen.filter((x) => x.kind === 'sign').length`);
+  // Igual que la publicada (el aparato simulado, si no se le dice otra cosa, lleva la versión que publica la red).
+  had = await received();
+  await sim(`L.version = null; L.approve = 'wait'`);
+  await send('1'); await review();
+  if (await p.ev(`!!document.querySelector('#hw-old, #hw-newer, #hw-nopub')`)) throw new Error('con la versión publicada, el diálogo de firma avisa de la versión');
+  await sim(`L.press(true)`); await p.noteHas('Hecho');
+  await eventually(async () => (await received()) === had + 1e6, 'envío con la versión publicada');
+  // Posterior: firma, con una línea que lo dice.
+  had = await received();
+  await sim(`L.version = [99, 0, 0]`);
+  await send('1'); await review();
+  await p.until(`document.querySelector('#hw-newer')`, 'aviso de app posterior a la publicada'); await p.shot('H15b-version-posterior');
+  const newerText = (await p.text('#hw-newer')).trim();
+  if (!newerText.includes('99.0.0') || !newerText.includes(app.version)) throw new Error('el aviso de versión posterior no dice las dos versiones: ' + newerText);
+  await noRawKeys('la firma con una app posterior');
+  await sim(`L.press(true)`); await p.noteHas('Hecho');
+  await eventually(async () => (await received()) === had + 1e6, 'envío con una app posterior a la publicada');
+  // Anterior: no se envía nada a firmar.
+  had = await received();
+  const signsBefore = await signs();
+  const nonceOld = (await api('account/' + ledger1)).next;
+  await sim(`L.version = [0, 0, 1]`);
+  await send('1');
+  await p.until(`document.querySelector('#hw-old') && document.querySelector('#hw-update')`, 'aviso de app anterior a la publicada, con «Actualizar la app»'); await p.shot('H15c-version-anterior');
+  const oldText = (await p.text('#hw-old')).trim();
+  if (!oldText.includes('0.0.1') || !oldText.includes(app.version)) throw new Error('el aviso de versión anterior no dice qué versión hay y cuál hace falta: ' + oldText);
+  await noRawKeys('la firma con una app anterior');
+  await sleep(1500);
+  if ((await signs()) !== signsBefore || await sim(`return L.waiting`) || await p.ev(`!!document.querySelector('#hw-fields')`)) throw new Error('con una app anterior a la publicada se ha enviado algo a firmar');
+  if ((await api('account/' + ledger1)).next !== nonceOld) throw new Error('con una app anterior a la publicada ha llegado una operación a la red');
+  // «Actualizar la app»: guía para salir de la app antigua, y el instalador de un botón.
+  await p.click('#hw-update');
+  await p.until(`document.querySelector('#hw-quit') && document.querySelector('#hw-web-go')`, 'guía para salir de la app e instalador'); await p.shot('H15d-actualizar');
+  await noRawKeys('la actualización de la app');
+  // Con la app antigua aún abierta, el instalador lo dice y no instala nada.
+  await p.click('#hw-web-go');
+  const stillOpen = await webProblem('aviso de que hay que salir de la app antes de instalar');
+  // El usuario sale al panel y pulsa otra vez: se instala la publicada (el aparato pregunta y aquí se acepta todo),
+  // se abre, y la firma que estaba pendiente sigue sola hasta el final.
+  await sim(`L.app = 'BOLOS'; L.approve = 'yes'`);
+  await p.click('#hw-web-go');
+  await p.until(`window.__ledger.seen.filter((x) => x.kind === 'sign').length === ${signsBefore + 1}`, 'firma pendiente pedida al aparato tras actualizar la app', 300);
+  await eventually(async () => (await received()) === had + 1e6, 'envío firmado tras actualizar la app');
+  const after = await sim(`return { installed: L.bolos.installed.has('Webchain'), asked: L.seen.slice(-4).map((x) => x.kind).join(','), version: L.version.join('.'), signs: L.seen.filter((x) => x.kind === 'sign').length }`);
+  if (!after.installed || after.version !== app.version || after.asked !== 'manager,install,open,sign' || after.signs !== signsBefore + 1) throw new Error('la actualización no ha instalado la app publicada y firmado después una sola vez: ' + JSON.stringify(after));
+  log(`Ledger · versión de la app → igual a la publicada (${app.version}): firma sin avisos ‖ posterior: firma con «${newerText}» ‖ anterior: «${oldText.slice(0, 110)}…», nada se envía a firmar; «Actualizar la app» → con la app aún abierta: «${stillOpen.slice(0, 60)}…» → desde el panel instala la ${app.version} (permitir → instalar → abrir) y la firma pendiente sigue sola`);
+
   // J · Firma a ciegas desde una app de terceros (el puente de la wallet): se avisa ANTES, con la huella a comparar.
   await p.go(BASE + '/visitas/'); await p.until(`document.querySelector('#form')`, 'app de visitas');
   await p.ev(`(() => { const f = document.querySelector('#form'); f.name.value = 'Ledger'; f.msg.value = 'firmado en el aparato: canción y eñe'; f.requestSubmit(); })()`);
@@ -291,6 +342,15 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   await p.until(`document.querySelector('#hw-dev')?.dataset.stage === 'ready' && !document.querySelector('#hw-allok').hidden`, 'Ledger comprobado'); await p.shot('H18-comprobar');
   const checks = await p.ev(`[...document.querySelectorAll('#hw-dev li.ok')].map((l) => l.innerText.trim()).join(' ✓ ')`);
   await noRawKeys('«Comprobar mi Ledger»');
+  if (await p.ev(`!!document.querySelector('#hw-old, #hw-newer, #hw-nopub')`)) throw new Error('«Comprobar mi Ledger» avisa de la versión con la app publicada');
+  await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'comprobación cerrada');
+  // Con una app anterior a la publicada, «Comprobar mi Ledger» no dice que todo está bien: ofrece actualizarla.
+  await sim(`L.version = [0, 0, 1]`);
+  await p.click(`[data-wallet="${ledger2}"] [data-act=ledgerCheck]`);
+  await p.until(`document.querySelector('#hw-ver #hw-old') && document.querySelector('#hw-ver #hw-update')`, 'comprobación con una app anterior a la publicada'); await p.shot('H18b-comprobar-version-anterior');
+  if (!(await p.ev(`document.querySelector('#hw-allok').hidden`))) throw new Error('«Comprobar mi Ledger» da por bueno un aparato con una app anterior a la publicada');
+  await noRawKeys('«Comprobar mi Ledger» con una app anterior');
+  await sim(`L.version = null`);
   await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'comprobación cerrada');
   await p.go(BASE + '/#/help/ledger'); await p.until(`document.querySelectorAll('.doc').length === 7 && document.querySelector('[data-act=ledgerSetup]')`, 'ayuda del Ledger'); await p.shot('H19-ayuda');
   if (/\bhw\.[a-z0-9_.]+/.test(await p.text('#view')) || await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('la ayuda del Ledger muestra claves sin texto o desborda');

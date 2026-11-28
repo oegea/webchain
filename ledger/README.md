@@ -38,9 +38,24 @@ the node they are connected to. The device shows the **identifier** before insta
 
 | Version | Device | Identifier (shown by the device) | SHA-256 of `webchain.apdu` |
 | --- | --- | --- | --- |
-| 0.1.4 | Nano S Plus (API level 27) | `108e276d2e7d5d6d7240eadcbf3e9e18b4c7760c952425ee522fc770ce161c72` | `9fc20e70f0bf62778e03774845506d50cef85f8b23232ed4d4958acd1e3fbcd4` |
+| 0.1.5 | Nano S Plus (API level 27) | `9def27ff2660ee34ca6554afed59860d91ede38c38c9e2573f153088bdca82a1` | `c9c3569dbf4d7aa58a9cc45d6d2b6eac432c7b8f7f14977ade0e82ae5e56ead0` |
 
 `test/ledger-instalador.js` fails if this table and `root/ledger-app/app.json` disagree.
+
+**Minimum version.** The network's website does not operate with an app older than the one in this
+table: before signing, when checking the device and when adding an account, it reads the version of
+the app that is open and compares it, number by number, with the published one
+(`root/ledger-app/app.json`). With an older app nothing is sent to be signed; the site says which
+version is there and which is needed, and offers to update it on the spot with the same one-button
+installer (quit the app on the device first; the new one is installed over the old one and the
+accounts do not change). With a newer app (installed from a node that is already ahead) it goes on
+and says so in one line; it also goes on, saying so, when the published version cannot be read.
+
+This is a protection of the website, **not of the device**: an old app still signs whatever it is
+asked to. A dishonest entry node can serve a site that does not check, or that announces an old
+version as the current one. To be sure, compare the version the device shows (in the app, the
+screen after "app is ready") and the identifier it showed when installing with the table above,
+taken from a copy of this repository you trust.
 
 ## Supported devices
 
@@ -121,6 +136,8 @@ The end-to-end tests press the emulator's buttons, read every screen and check, 
 * the token name and the record keys of a proposal are shown exactly, with `\uXXXX` escapes,
   and two proposals that differ in one non-ASCII character (`ñ`/`ň`, `é`/`è`, two CJK
   characters) give different screens (attack round 17);
+* asking for tokens (`handout_claim`, no argument) and funding the handout pool (`handout_fund`)
+  have a readable view, and any other argument in them is refused;
 * a name, domain, address or service with a look-alike character (a Cyrillic "а") is refused,
   not simplified; a `root` method outside the table is refused, neither raw nor blind;
 * a root operation with a readable view is refused (`0x6A80`, nothing shown) when it carries an
@@ -242,7 +259,8 @@ is unchanged.
   ignore arguments they do not know, so any other policy would let whoever prepares the message
   decide that a transfer is signed without its destination and amount being shown. Everything
   the network's website lets a person do is in the table. Not in it, on purpose: the methods
-  nodes sign by themselves (`report`, `domain_attest`). The price, accepted on purpose, is that
+  nodes sign by themselves (`report`, `domain_attest`) and the one an automated publisher signs
+  (`release`). The price, accepted on purpose, is that
   these operations, which the network may accept, cannot be signed with the device:
   * `restake` without `amount` (the rules then move everything: send the amount);
   * `grant` with `stake: false` and a `node` (send it without `node`);

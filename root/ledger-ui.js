@@ -87,6 +87,45 @@ function deviceWatch(box, { account, address, onReady }) {
   return () => { stopped = true; clearTimeout(timer); box.removeEventListener('click', onClick); };
 }
 
+// ── La versión de la app ────────────────────────────────────────────────────
+// La web no opera con una app anterior a la que publica la red: cada versión corrige cómo el aparato enseña lo que
+// se firma, y firmar con una vieja es firmar con los fallos ya conocidos. Antes de firmar, al comprobar el aparato
+// y al añadir una cuenta se compara la versión de la app abierta con la de `/ledger-app/app.json`.
+//
+// Es una protección de ESTA WEB, no del aparato: la app antigua sigue firmando si se le pide. Un nodo de entrada
+// deshonesto puede servir una web que no lo compruebe (o que anuncie una versión vieja como la vigente). Quien
+// quiera estar seguro compara la versión que enseña su Ledger con la tabla «Published build» de ledger/README.md.
+
+/**
+ * Cómo es la app del aparato (versión `have`) frente a la publicada: { age, have, need, app }.
+ *   age: 'old' (anterior: no se opera) · 'same' · 'newer' (se sigue, con un aviso) · 'unknown' (no se ha podido leer
+ *   qué publica la red: se sigue, y se dice).
+ */
+async function appAge(have) {
+  let app;
+  try { app = await installer.load(); } catch { return { age: 'unknown', have }; }
+  const order = L.compareVersions(have, app.version);
+  return { age: order < 0 ? 'old' : order > 0 ? 'newer' : order === 0 ? 'same' : 'unknown', have, need: app.version, app };
+}
+/** La línea que acompaña a una app posterior a la publicada, o cuya versión no se ha podido contrastar. */
+const ageNote = (a) => (a.age === 'newer' ? html`<p class="hint" id="hw-newer">${t('hw.ver.newer', a)}</p>` : a.age === 'unknown' ? html`<p class="hint" id="hw-nopub">${t('hw.ver.unknown', a)}</p>` : '');
+/**
+ * Pinta en `box` que la app es anterior a la publicada y ofrece actualizarla ahí mismo, con el instalador de un
+ * botón (instala encima de la anterior). Cuando la app nueva queda instalada llama a `done()`.
+ */
+function offerUpdate(box, a, done) {
+  box.innerHTML = out(html`<div class="card tip warn" id="hw-old">${icon('shield')}<span>${t('hw.ver.old', a)}</span></div>
+    <button type="button" class="primary wide" id="hw-update">${icon('ledger')} ${t('hw.ver.update')}</button>`);
+  $('#hw-update', box).onclick = async () => {
+    await HID.release(); // desde aquí el aparato es del instalador
+    // Para instalar hay que estar en la pantalla principal del aparato: se sale de la app antigua a mano.
+    box.innerHTML = out(html`<div class="card tip" id="hw-quit">${icon('ledger')}<span>${t('hw.ver.quit')}</span></div>
+      <ul class="hwsee"><li>${screen('Quit app')}${buttons('both')}<span>${t('hw.ver.quit.see')}</span></li></ul>
+      <div id="hw-install">${installer.view({ app: a.app, os: environment().os })}</div>`);
+    installer.mount($('#hw-install', box), { app: a.app, explain: ledgerErr, release: () => HID.release(), installed: done });
+  };
+}
+
 // ── Firmar en el aparato ────────────────────────────────────────────────────
 /**
  * Firma una operación con la cuenta de Ledger `w` y devuelve la operación firmada, lista para enviar a un nodo.
@@ -122,8 +161,13 @@ export function ledgerSign(w, { service, method, args = {}, value }) {
       // Lo que el aparato no admitiría se dice antes de pedir nada (con el número de operación real se vuelve a mirar).
       try { L.precheck(chain, { service, method, args, value, from: w.address, nonce: 0 }); } catch (e) { return problem(e, false); }
       body.innerHTML = out(html`<ul class="checks" id="hw-dev"></ul>`);
-      stop = deviceWatch($('#hw-dev', d), { account: w.index, address: w.address, onReady: async (transport) => {
+      stop = deviceWatch($('#hw-dev', d), { account: w.index, address: w.address, onReady: async (transport, dev) => {
         try {
+          // Con una app anterior a la publicada no se envía nada a firmar: se ofrece actualizarla, y al terminar
+          // (app nueva instalada y abierta) esta misma firma sigue donde estaba.
+          const age = await appAge(dev.version);
+          if (over) return;
+          if (age.age === 'old') return offerUpdate(body, age, start);
           const { next } = await node.api('account/' + w.address);
           const tx = { service, method, args, from: w.address, nonce: next };
           if (value) tx.value = value;
@@ -139,6 +183,7 @@ export function ledgerSign(w, { service, method, args = {}, value }) {
             ${rv.blind ? html`<p class="hint">${t('hw.blind.compare')}</p>${digestBox(rv.digest)}` : ''}
             ${rv.fields.some(([name]) => L.isSimplified(name)) ? html`<p class="hint" id="hw-simplified">${t('hw.sign.simplified')}</p>` : ''}
             ${rv.fields.some(([name]) => L.isEscaped(name)) ? html`<p class="hint" id="hw-escaped">${t('hw.sign.escaped')}</p>` : ''}
+            ${ageNote(age)}
             <ol class="hwfields" id="hw-fields">${rv.fields.map(([name, v]) => html`<li>${screen(name, v)}</li>`)}</ol>
             <ul class="hwsee"><li>${screen('Sign operation')}${buttons('both')}<span>${t('hw.sign.accept')}</span></li>
               <li>${screen('Reject operation')}${buttons('both')}<span>${t('hw.sign.reject')}</span></li></ul>`);
@@ -160,10 +205,22 @@ export function ledgerCheck(w) {
   const d = dialog();
   return new Promise((resolve) => {
     d.innerHTML = out(html`<form class="hw" novalidate><h3>${t('hw.check.title')}</h3><p class="lead">${t('hw.check.lead', { label: w.label })}</p>
-      <ul class="checks" id="hw-dev"></ul><p class="hint" id="hw-allok" hidden>${t('hw.check.ok')}</p>
+      <ul class="checks" id="hw-dev"></ul><p class="hint" id="hw-allok" hidden>${t('hw.check.ok')}</p><div id="hw-ver"></div>
       <div class="addr">${spell(w.address)}</div>
       <div class="actions"><button type="button" class="primary" data-cancel>${t('common.done')}</button></div></form>`);
-    const stop = deviceWatch($('#hw-dev', d), { account: w.index, address: w.address, onReady: () => { $('#hw-allok', d).hidden = false; } });
+    let stop = () => {};
+    // Todo bien solo si, además, la app no es anterior a la publicada; si lo es, se ofrece actualizarla aquí mismo.
+    const watch = () => {
+      $('#hw-ver', d).innerHTML = '';
+      stop = deviceWatch($('#hw-dev', d), { account: w.index, address: w.address, onReady: async (_, dev) => {
+        const age = await appAge(dev.version);
+        if (!d.open || !$('#hw-ver', d)) return;
+        if (age.age === 'old') return offerUpdate($('#hw-ver', d), age, watch);
+        $('#hw-allok', d).hidden = false;
+        $('#hw-ver', d).innerHTML = out(ageNote(age));
+      } });
+    };
+    watch();
     $('form', d).onsubmit = (ev) => ev.preventDefault();
     $('[data-cancel]', d).onclick = () => d.close();
     d.onclose = closed(d, () => { stop(); d.onclose = null; HID.release(); resolve(); });
@@ -243,10 +300,23 @@ export function ledgerWizard({ startAt = 1, authorize, activate }) {
       next: !!s.found,
       body: html`<h3>${t('hw.install.title')}</h3><p class="lead">${t('hw.install.lead')}</p>
         <div id="hw-found" ${s.found ? '' : 'hidden'}><ul class="checks"><li class="ok">${icon('check')}<span><b>${t('hw.install.found', { version: s.found ?? '' })}</b></span></li></ul></div>
+        <div id="hw-outdated" hidden></div>
         <div id="hw-install">${s.app ? installer.view({ app: s.app, os: env.os }) : html`<div class="skeleton"></div>`}</div>
         <ul class="checks" id="hw-dev" hidden></ul>`,
       async mount() {
         const found = (version) => {
+          // Una app anterior a la publicada no vale: se dice, y el instalador de abajo la actualiza (hay que salir
+          // antes de ella en el aparato; la nueva se instala encima).
+          if (s.app && L.compareVersions(version, s.app.version) < 0) {
+            stop(); stop = () => {};
+            $('#hw-dev', d).hidden = true;
+            const box = $('#hw-outdated', d);
+            box.hidden = false;
+            box.innerHTML = out(html`<div class="card tip warn" id="hw-old">${icon('shield')}<span>${t('hw.ver.old', { have: version, need: s.app.version })}</span></div>
+              <div class="card tip" id="hw-quit">${icon('ledger')}<span>${t('hw.ver.quit')}</span></div>`);
+            return HID.release();
+          }
+          $('#hw-outdated', d).hidden = true;
           s.found = version;
           $('#hw-found', d).hidden = false; $('#hw-found b', d).textContent = t('hw.install.found', { version });
           $('#hw-install', d).hidden = true; $('#hw-dev', d).hidden = true;
@@ -321,7 +391,11 @@ export function ledgerWizard({ startAt = 1, authorize, activate }) {
         if ($('#hw-save', d)) $('#hw-save', d).onclick = save;
         if ($('#hw-again', d)) $('#hw-again', d).onclick = begin;
         if ($('#hw-more', d)) $('#hw-more', d).onclick = begin;
-        if ($('#hw-dev', d)) stop = deviceWatch($('#hw-dev', d), { onReady: (transport) => ask(transport) });
+        // No se añade una cuenta con una app anterior a la publicada: se vuelve al paso de instalar, que la actualiza.
+        if ($('#hw-dev', d)) stop = deviceWatch($('#hw-dev', d), { onReady: async (transport, dev) => {
+          if ((await appAge(dev.version)).age === 'old') { if (s.step === 5) { s.found = null; go(4); } return; }
+          if (s.step === 5) ask(transport);
+        } });
       },
     }),
     6: () => ({

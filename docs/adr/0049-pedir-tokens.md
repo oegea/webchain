@@ -147,3 +147,13 @@ Libro › Suministro. CLI: `webchain handout`, `handout fund <cantidad>`, `hando
   reglas nuevas, aprobadas por 2/3.
 - **Sin probar:** un aparato Ledger (no las firma); máquinas distintas; el paso del protocolo 3 al 4 en una red
   real con carga (está probado en el núcleo, no con nodos); una red real cuyas reglas sean las anteriores.
+
+## Revisión (ronda 19)
+
+La ronda de ataque de este mecanismo encontró que se podía escribir gratis en el libro rellenando el campo de la
+firma de la petición: la firma se leía como hexadecimal «hasta donde se pueda», y lo que venía detrás viajaba con la
+operación. La afirmación de este documento («la forma es exacta») no cubría ese campo.
+
+Decisión: **una firma tiene una sola forma** (64 bytes en hexadecimal, en minúsculas), y se exige en la función que
+verifica (`isSig`, `verify` en `src/crypto.js`), para todo lo firmado en la red. Rige desde la versión 4 del
+protocolo; los bloques anteriores se reejecutan con la lectura antigua. La entrada de un nodo la exige siempre.

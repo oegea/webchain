@@ -2062,6 +2062,12 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
       ['una huella', g.tx(a, 'handout_claim', {}, { fields: { hash: 'a'.repeat(64) } }), /bad_tx/], ['un campo inventado', g.tx(a, 'handout_claim', {}, { fields: { nota: 'x'.repeat(2000) } }), /bad_tx/],
       ['un pago sin firmar', { ...g.tx(a, 'handout_claim'), value: 1 }, /bad_tx|bad_signature/], ['un nonce adelantado', g.tx(a, 'handout_claim', {}, { nonce: 2 }), /bad_nonce/],
       ['una firma ajena', { ...g.tx(a, 'handout_claim'), from: b.address }, /bad_signature/],
+      // Ronda 19: la firma, en su forma exacta. Seguida de texto «verificaba» (Node deja de leer hexadecimal en el
+      // primer carácter que no lo es) y ese texto entraba gratis en el libro; en mayúsculas daba otra huella.
+      ['la firma seguida de 30 KB de relleno', ((t) => ({ ...t, sig: t.sig + 'Z' + 'relleno '.repeat(3700) }))(g.tx(a, 'handout_claim')), /bad_signature/],
+      ['la firma seguida de más hexadecimal', ((t) => ({ ...t, sig: t.sig + 'ab' }))(g.tx(a, 'handout_claim')), /bad_signature/],
+      ['la firma en mayúsculas', ((t) => ({ ...t, sig: t.sig.toUpperCase() }))(g.tx(a, 'handout_claim')), /bad_signature/],
+      ['la firma con un espacio delante', ((t) => ({ ...t, sig: ' ' + t.sig }))(g.tx(a, 'handout_claim')), /bad_signature/],
     ];
     const before = g.state();
     for (const [what, t, why] of bad) {
@@ -2071,6 +2077,12 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
       g.refused([g.tx(founder, 'transfer', { to: b.address, amount: 1 }), t], why);
     }
     assert.equal(g.state(), before, 'ninguna ha dejado rastro');
+    // Lo mismo vale para cualquier operación desde la versión 4, también las que pagan: la firma tiene una sola forma.
+    for (const mut of [(x) => x + 'Zrelleno', (x) => x.toUpperCase(), (x) => x + '00']) {
+      const t = g.tx(founder, 'transfer', { to: b.address, amount: 1 }); t.sig = mut(t.sig);
+      assert.equal(g.block([t]).block, null); g.refused([t], /bad_signature/);
+    }
+    assert.equal(g.state(), before, 'ni una transferencia con la firma en otra forma deja rastro');
     assert.equal(g.call(a, 'handout_claim').ok, true, 'y la petición bien formada sí entra');
     g.refused([g.tx(b, 'handout_claim')], /handout_wait/); // una que no prospera, sola en su bloque
     g.audit('tras los bloques tramposos');

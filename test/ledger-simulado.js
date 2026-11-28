@@ -11,6 +11,8 @@
 //
 // Desde la prueba se maneja con `window.__ledger`:
 //   hid, plugged, granted, productId, locked, app, phrase   estado del navegador y del aparato
+//   version: [a, b, c] | null          versión de la app Webchain del aparato; null = la que publica la red
+//                                      (/ledger-app/app.json), que es también la que queda tras instalar desde la web
 //   approve: 'yes' | 'no' | 'wait'     qué hace «el usuario» cuando el aparato le pregunta; con 'wait', espera a press()
 //   press(true|false)                  pulsa aceptar o rechazar            waiting: ¿hay una pregunta en pantalla?
 //   unplug() / replug({ forget })      desenchufa / el aparato se reconecta (forget: el navegador olvida el permiso)
@@ -29,7 +31,7 @@ export const fakeLedgerSource = (cfg = {}) => `(${install.toString()})(${JSON.st
 function install(cfg, makeBolos) {
   if (window.__ledger) { Object.assign(window.__ledger, cfg); return; }
   const sim = window.__ledger = {
-    hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: [0, 1, 4], phrase: '',
+    hid: true, plugged: true, granted: false, productId: 0x5011, locked: false, app: 'Webchain', version: null, phrase: '',
     approve: 'yes', waiting: false, seen: [], sent: 0, asked: 0, bridge: false, ...cfg,
   };
   const enc = new TextEncoder();
@@ -62,13 +64,16 @@ function install(cfg, makeBolos) {
   };
   sim.press = (yes) => { const r = resolveAsk; resolveAsk = null; sim.waiting = false; r?.(yes); };
   const integersOnly = (v) => (typeof v === 'number' ? Number.isSafeInteger(v) : !v || typeof v !== 'object' || Object.values(v).every(integersOnly));
+  // La versión de la app: la que diga la prueba o, si no dice nada, la publicada por la red (así el aparato simulado
+  // está «al día» sin tener que tocar este fichero con cada versión).
+  const appVersion = async () => (sim.version ??= await fetch('/ledger-app/app.json').then((r) => r.json()).then((a) => a.version.split('.').map(Number)).catch(() => [0, 0, 0]));
   let msg = null; // firma por trozos en curso: { n, bytes }
   async function app(a) {
     const [cla, ins, p1, p2, lc] = a;
     const data = a.slice(5, 5 + lc);
     if (sim.locked) return sw(0x5515);
     if (cla === 0xb0 && ins === 0x01) { // orden del sistema: qué hay abierto
-      const name = enc.encode(sim.app), ver = enc.encode(sim.app === 'Webchain' ? sim.version.join('.') : '1.1.2');
+      const name = enc.encode(sim.app), ver = enc.encode(sim.app === 'Webchain' ? (await appVersion()).join('.') : '1.1.2');
       return [1, name.length, ...name, ver.length, ...ver, 1, 0, ...sw(0x9000)];
     }
     // En el panel, las órdenes del cargador (instalar una app) las atiende el panel simulado de test/bolos-simulado.mjs.
@@ -77,14 +82,15 @@ function install(cfg, makeBolos) {
         const [k1, loader] = await Promise.all([import('/secp256k1.js'), import('/ledger-loader.js')]);
         sim.bolos = makeBolos({ k1, records: loader.records }, { approve: (q) => ask(q) });
         // Al abrir una app el aparato se reconecta por USB: la orden de abrir se queda sin respuesta.
-        sim.bolos.onOpen = (name) => { sim.app = name; sim.replug({ forget: !!sim.forgetOnOpen }); };
+        // (La app que se abre desde el panel es la recién instalada: la publicada.)
+        sim.bolos.onOpen = (name) => { sim.app = name; sim.version = null; sim.replug({ forget: !!sim.forgetOnOpen }); };
       }
       return [...(await sim.bolos.exchange(a))];
     }
     if (sim.app !== 'Webchain') return sw(0x6d00); // otra app: no entiende nuestras órdenes
     if (cla !== 0xe0) return sw(0x6e00);
     if (ins !== 0x03) msg = null; // cualquier otra orden descarta el mensaje a medias
-    if (ins === 0x01) return p1 || p2 ? sw(0x6a86) : [...sim.version, ...sw(0x9000)];
+    if (ins === 0x01) return p1 || p2 ? sw(0x6a86) : [...(await appVersion()), ...sw(0x9000)];
     if (ins === 0x02) {
       if (p1 > 1 || p2) return sw(0x6a86);
       if (lc !== 4) return sw(0x6700);

@@ -94,7 +94,22 @@ export function sign(obj, wallet) {
   return crypto.sign(null, Buffer.from(canonical(obj)), key).toString('hex');
 }
 
-export function verify(obj, sig, address) {
+/**
+ * Una firma tiene UNA forma: 64 bytes en hexadecimal, en minúsculas (128 caracteres). Ni más larga, ni con
+ * mayúsculas, ni con nada detrás. Node, al leer hexadecimal, se para en el primer carácter que no lo es y da por
+ * bueno lo anterior: una firma seguida de texto arbitrario «verificaba», y ese texto entraba en el libro con la
+ * operación (ronda 19: relleno gratis en una operación sin comisión; y la misma firma en mayúsculas daba otra huella
+ * de operación). Lo que va firmado o encadenado se exige en su forma exacta, no se interpreta con manga ancha: la
+ * misma lección que el base64 de los adjuntos (ronda 13).
+ */
+export const isSig = (sig) => typeof sig === 'string' && /^[0-9a-f]{128}$/.test(sig);
+
+/**
+ * ¿Firmó `address` este objeto? La firma debe venir en su forma exacta. `lenient` solo es para reejecutar bloques
+ * anteriores a la versión 4 del protocolo, donde la forma no se exigía y no puede cambiarse su validez.
+ */
+export function verify(obj, sig, address, lenient = false) {
+  if (lenient ? typeof sig !== 'string' : !isSig(sig)) return false;
   try {
     const key = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: pubX(address) }, format: 'jwk' });
     return crypto.verify(null, Buffer.from(canonical(obj)), key, Buffer.from(sig, 'hex'));
@@ -114,5 +129,5 @@ export function signTx(chain, tx, wallet) {
   if (tx.blob) signed.blob = tx.blob;
   return signed;
 }
-export const verifyTx = (chain, tx) => typeof tx.sig === 'string' && verify(txBody(chain, tx), tx.sig, tx.from);
+export const verifyTx = (chain, tx, lenient = false) => verify(txBody(chain, tx), tx.sig, tx.from, lenient);
 export const txHash = (tx) => sha256(canonical({ service: tx.service, method: tx.method, args: tx.args, from: tx.from, nonce: tx.nonce, value: tx.value, sig: tx.sig }));

@@ -883,3 +883,43 @@ el mismo argumento por el que la ronda 17 no se dio por buena: leer produce sosp
 
 **Sin probar:** un `npm` de verdad, disco lleno, otras máquinas; una red con reglas anteriores; los botones firmando
 con Ledger; la acción del repositorio (solo leída). Las observaciones menores están en `PENDIENTES.md`.
+
+### Ronda 19 · «pedir tokens»: la operación gratuita dejaba escribir gratis en el libro por la firma
+
+Ronda dedicada al mecanismo nuevo (ADR 0049, versión 4 del protocolo): una operación **gratuita** que firma una
+wallet sin saldo. Se esperaba que no saliera limpia, porque las dos veces anteriores que hubo operaciones gratis se
+pudo abusar de ellas. No salió limpia, pero no por donde se había reforzado.
+
+**Aguantó todo lo que se diseñó:** 39 formas de petición mal hecha, bloques tramposos de un proponente, avalancha de
+peticiones con nodos reales (una entrega por intervalo, la red no se frena, las operaciones de otros se confirman),
+contabilidad exacta en 1.500 bloques, libros anteriores recargados idénticos, ajustes al límite.
+
+**Lo que falló: una firma seguida de texto arbitrario «verificaba» (grave).**
+
+- *Qué falló.* Una wallet sin stake ni saldo podía escribir unos 30 KB de datos arbitrarios y permanentes en el
+  libro de todos los nodos, con comisión cero, en cada intervalo de entrega: bastaba añadir cualquier cosa detrás de
+  la firma de su petición. Y además cobraba la entrega.
+- *Por qué se pudo abusar.* La firma se comprobaba convirtiéndola de hexadecimal a bytes, y Node, al leer
+  hexadecimal, **se para en el primer carácter que no lo es y da por bueno lo anterior**. La firma real seguía ahí
+  delante, así que verificaba; pero el texto entero viajaba en la operación, se encadenaba en su huella y se guardaba.
+  La misma firma en mayúsculas verificaba igual y daba otra huella de operación.
+- *Por qué no se vio antes.* El fallo existía desde el principio para toda operación, pero una operación corriente
+  paga comisión y ocupa su sitio: no era gratis. Al aparecer una operación sin comisión, el relleno pasó a ser
+  gratuito. El ADR 0049 afirmaba «la forma es exacta… no hay forma de escribir gratis», y se había exigido la forma
+  de los argumentos, del pago y del adjunto, pero no la de la firma. Es exactamente la lección de la ronda 13 (el
+  base64 no canónico de los adjuntos) sin aplicar al campo de al lado: **el «campo hermano»**.
+- *Arreglo de raíz.* Una firma tiene una sola forma: 64 bytes en hexadecimal y en minúsculas. Se exige en la propia
+  función que verifica, para todo lo que se firma en la red (operaciones, votos, propuestas, pruebas de doble firma),
+  no solo para la petición. Como cambia qué bloques son válidos, rige desde la versión 4 del protocolo; al
+  reejecutar bloques anteriores se lee como se leía. Poner un tope al tamaño de la firma habría sido el arreglo-número:
+  una firma no tiene «tamaño máximo», tiene un tamaño.
+- *Cómo puede repetirse.* Cualquier dato externo que se **interpreta** en lugar de **exigirse en su forma exacta**:
+  hexadecimal, base64, números escritos como texto, fechas, direcciones. Si algo va firmado o encadenado, dos
+  escrituras distintas del mismo valor son dos cosas distintas para la red, y una de ellas puede llevar equipaje.
+
+**Lo que enseña.**
+
+- Una operación gratuita convierte en grave cualquier holgura que antes solo era fea. Antes de añadir otra, hay que
+  recorrer **todos** los campos de la operación, no solo los que el mecanismo usa.
+- La lista de «patrones que ya fallaron» tenía este desde la ronda 13 y volvió a pasar: una lección escrita no
+  sustituye a la prueba. Queda una prueba que exige la forma exacta de la firma en todas las operaciones.

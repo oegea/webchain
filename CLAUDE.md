@@ -4,7 +4,7 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
 
 ## Antes de tocar nada: lee esto
 
-- **`docs/seguridad-lecciones.md`** — dieciocho rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
+- **`docs/seguridad-lecciones.md`** — diecinueve rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
   puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
   algo de ese documento, el fallo ya está descrito ahí.
 - **`COMO_PROBAR_SEGURIDAD.md`** — el método: rondas de ataque independiente hasta que salen limpias, cómo se
@@ -39,6 +39,9 @@ Patrones que ya han fallado aquí y no se repiten:
   prueba que los compara.
 - Actuar sobre lo que diga un fichero o un dato ajeno (un PID, un guion servido por la red, una dirección en una
   copia) sin que el destinatario demuestre ser quien se cree.
+- Interpretar con manga ancha un dato que va firmado o encadenado (hexadecimal, base64, números como texto) en vez
+  de exigirlo en su forma exacta. Y, al añadir una operación gratuita, revisar solo los campos que usa: hay que
+  recorrerlos todos.
 - Comprobar y luego actuar sobre un nombre compartido (leer un fichero, decidir, borrarlo): otro puede haber
   actuado entre medias. Se crea de forma exclusiva o no se toca. Y toda pieza que toca disco compartido lleva una
   prueba con varios procesos a la vez.

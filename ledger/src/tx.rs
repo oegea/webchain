@@ -334,6 +334,14 @@ static OPS: &[Op] = &[
         "Create data store",
         &[req("services", "Services", Ty::Raw)],
     ),
+    // Handouts (protocol 4). Asking takes no argument; funding moves the amount out of the
+    // sender's balance for good. The rules refuse any other argument, and so does the review.
+    op("handout_claim", "Request tokens", &[]),
+    op(
+        "handout_fund",
+        "Fund handouts",
+        &[req("amount", "Amount", Ty::Amount)],
+    ),
 ];
 
 /// What a character outside printable ASCII becomes in [`Simplified`] text, for U+00A0 to
@@ -586,9 +594,12 @@ impl<'a> Escaped<'a> {
         }
     }
 
-    /// Whether escaping changes anything: the string holds a character outside printable ASCII.
+    /// Whether the string, as displayed, holds the code of a character instead of the character:
+    /// one written by this iterator, or one already written as an escape in the signed JSON (a
+    /// line break, a lone surrogate). That is: whether the string holds anything but printable
+    /// ASCII. The "Escaped" notice is shown for both.
     pub fn changes(body: &[u8]) -> bool {
-        !json::is_printable(body)
+        Simplified::changes(body)
     }
 }
 

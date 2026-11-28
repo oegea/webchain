@@ -153,17 +153,15 @@ async function createFlow() {
 // ── Pedir tokens (docs/adr/0049) ─────────────────────────────────────────────
 // Sin formularios ni datos: firma la wallet activa y la red entrega, si puede. No cuesta comisión ni hace falta
 // saldo. Si no se puede (otra petición llegó antes, el fondo está vacío), la red lo dice y no ha pasado nada.
-// (Con una cuenta de Ledger todavía no: la app del aparato no conoce estas dos operaciones.)
+// (Con una cuenta de Ledger, igual que con cualquier otra: la app del aparato las conoce desde la 0.1.5.)
 async function handoutClaim() {
-  const w = await ensureActive();
-  if (w.origin === 'ledger') throw new Error(t('handout.ledger'));
+  await ensureActive();
   const r = await tx('root', 'handout_claim', {});
   note('ok', t('handout.done', { amount: money(r.amount) }));
 }
 // Dotar el fondo: como un envío, con su revisión. Lo dotado no se recupera.
 async function handoutFund() {
   const w = await ensureActive();
-  if (w.origin === 'ledger') throw new Error(t('handout.ledger'));
   const acc = await node.account(w.address);
   let amount;
   const v = await ask({

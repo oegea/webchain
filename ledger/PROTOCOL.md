@@ -1,6 +1,6 @@
 # Webchain Ledger app: APDU protocol
 
-Version of this document: app `0.1.4`. The reference host implementation is
+Version of this document: app `0.1.5`. The reference host implementation is
 [`lib/webchain-ledger.mjs`](lib/webchain-ledger.mjs); the device side is `src/main.rs`
 (dispatch), `src/keys.rs` (GET_ADDRESS) and `src/sign.rs` (SIGN). Every statement below about
 status words and behaviour is exercised by `tests/e2e.test.mjs` on the Speculos emulator.
@@ -133,7 +133,8 @@ All of these are refused with `0x6A80`, without any screen and without signing:
    text"). **There is no raw review and no blind signing for the `root` service**: its rules
    ignore arguments they do not know, so one effect must have one presentation, and a method the
    device has no view for is not signed. Left out on purpose are the methods that nodes sign by
-   themselves with their own key (`report`, `domain_attest`) and the internal ones (`_genesis`,
+   themselves with their own key (`report`, `domain_attest`), the one an automated publisher
+   signs (`release`) and the internal ones (`_genesis`,
    `_tick`); `test/ledger-tabla.js` in the webchain repository fails when the rules gain a method
    that is neither in the table nor in that list. Consequences, accepted on purpose: with the
    device one cannot sign `restake` without `amount`, `grant` with `stake: false` and a `node`,
@@ -180,6 +181,8 @@ argument:
 | `domain_auto {domain, auto}` | Domain auto-renew | Domain, Auto-renew (Yes/No) |
 | `domain_check {domain, wallet?}` | Check domain | Domain, Wallet (or "Own wallet" with the account's address when `wallet` is absent) |
 | `store_create {services}` | Create data store | Services (the raw JSON text of the list) |
+| `handout_claim {}` | Request tokens | (no argument: any argument is refused) |
+| `handout_fund {amount}` | Fund handouts | Amount |
 
 Every such review is: `Network` (the chain), `Operation`, the screens above, `Nonce`. Amounts are
 shown in tokens (the integer divided by 1 000 000, without trailing zeros: `12500000` is `12.5`).
@@ -217,8 +220,9 @@ them (a surrogate pair) for a character beyond U+FFFF: `año` reads `a\u00f1o`. 
 characters, `"` and `\` already are escapes in the signed text (`\n`, `\"`, `\\`) and stay as
 written, so a literal backslash followed by `u00f1` reads `\\u00f1` and cannot be taken for
 `ñ`. Nothing is lost: parsing what is displayed gives back the signed string, and two different
-values always give different screens. When any such escape was written, a screen of its own
-comes before the field: title `Escaped`, text "Below, each character the screen cannot draw is
+values always give different screens. When such a string holds anything but printable ASCII
+(so that a code is on the screen: one written by the device, or one that already was an escape
+in the signed text, like a line break), a screen of its own comes before the field: title `Escaped`, text "Below, each character the screen cannot draw is
 shown as its exact code, \uXXXX."
 
 *Free text* is signed as it was sent; what the device displays is that text simplified,

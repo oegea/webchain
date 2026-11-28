@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { OPS, simplify, escaped, isSimplified, isEscaped, unreviewable, precheck, review, txBody } from '../root/ledger.js';
+import { OPS, simplify, escaped, isSimplified, isEscaped, unreviewable, precheck, review, txBody, compareVersions } from '../root/ledger.js';
 
 const here = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 let n = 0;
@@ -20,10 +20,6 @@ const NOT_SIGNABLE = {
   report: 'lo firma el nodo con su propia clave al ver una prueba de doble firma (src/node.js); el núcleo solo lo admite con esa prueba',
   domain_attest: 'lo firma el nodo con su propia clave al comprobar un dominio en el DNS; las reglas solo lo admiten de un nodo activo',
   release: 'lo firma la cartera publicadora desde un sistema automático (webchain release, en integración continua): señala como versión del software un zip ya publicado; no es algo que una persona firme desde la web',
-  // Aún no firmables con Ledger: pendiente de la app 0.1.5 (la tabla del aparato, ledger/src/tx.rs, todavía no las
-  // conoce). La web lo dice a quien lo intenta con una cuenta de Ledger; cuando la app las añada pasan a la tabla OPS.
-  handout_claim: 'pendiente de la app 0.1.5: pedir tokens del fondo de entregas (sin argumentos, sin comisión)',
-  handout_fund: 'pendiente de la app 0.1.5: dotar el fondo de entregas (un importe, como un envío)',
   _genesis: 'interno: lo ejecuta el núcleo al crear la red, no es una operación que se firme',
   _tick: 'interno: lo ejecuta el núcleo en cada bloque, no es una operación que se firme',
 };
@@ -132,6 +128,9 @@ console.log('Texto libre simplificado');
     '{"targets":[{"id":"' + rec + '","key":"\\u00e9\\"},{\\"id\\":\\"shop","kind":"record"}]}');
   const keyShown = async (key) => dataOf(await shown('propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: rec, key }] } }));
   assert.notEqual(await keyShown('ñ'), await keyShown('\\u00f1')); // una barra literal seguida de u00f1 no es la eñe
+  // Un salto de línea o medio par suelto ya van como código en lo firmado: se enseñan así, y también se avisa.
+  for (const key of ['a\nb', '\ud800', '\\\ud800u00f1']) assert.ok(isEscaped((await shown('propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: rec, key }] } }))[3][0]), JSON.stringify(key));
+  assert.equal((await shown('propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: rec, key: 'a"b\\c' }] } }))[3][0], 'Data');
   ok('el nombre del token y las claves de registro de una propuesta se enseñan exactos, con \\uXXXX, tras una pantalla que lo dice');
 
   // Ronda 17, hallazgo 2: `propose` vota por quien la firma y, si tiene él solo el umbral, se aplica en esa misma
@@ -175,6 +174,9 @@ console.log('Texto libre simplificado');
   refused('propose', { kind: 'hide', data: { reason: ['é'] } });
   refused('propose', { kind: 'hide', data: ['é'] });
   refused('statement', { text: '' });
+  refused('handout_claim', { amount: 1 }); // pedir no lleva argumentos: las reglas tampoco admiten ninguno
+  refused('handout_fund', {});
+  refused('handout_fund', { amount: 5000000, to: 'w' + '2'.repeat(64) });
   refused('domain_rent', { domain: 'miweb.test', days: 30, target: null }); // null conserva el destino anterior: «None» mentiría
   ok('nombres, dominios, direcciones, servicios y datos que parecen otros (homógrafos) se rechazan: nunca se simplifican');
 }
@@ -193,6 +195,7 @@ console.log('Lo que construye la web encaja en la tabla');
     ['claim', { node }], ['withdraw', {}],
     ['deploy', { codeHash: 'ab'.repeat(32), size: 2048 }], ['deploy', { codeHash: 'ab'.repeat(32), size: 2048, service: svc }],
     ['store_create', { services: [svc] }],
+    ['handout_claim', {}], ['handout_fund', { amount: 5000000 }],
     ['name_rent', { name: 'visitas', days: 30, auto: true }], ['name_rent', { name: 'visitas', days: 30 }],
     ['name_point', { name: 'visitas', target: svc }], ['name_point', { name: 'visitas', target: null }], ['name_auto', { name: 'visitas', auto: false }],
     ['domain_rent', { domain: 'miweb.test', days: 30, auto: false }], ['domain_rent', { domain: 'miweb.test', days: 30, auto: true, target: svc }], ['domain_rent', { domain: 'miweb.test', days: 30 }],
@@ -222,6 +225,17 @@ console.log('Lo que construye la web encaja en la tabla');
   }
   assert.deepEqual([...new Set(calls.map(([m]) => m))].sort(), Object.keys(OPS).sort(), 'falta alguna operación de la tabla entre las llamadas de la web');
   ok(`${calls.length} llamadas de la web, de las ${Object.keys(OPS).length} operaciones: todas con vista legible, ninguna a ciegas`);
+}
+
+console.log('Versión de la app');
+{
+  // La web no opera con una app anterior a la publicada: la comparación es numérica y por partes.
+  for (const [x, y, want] of [['0.1.5', '0.1.5', 0], ['0.1.4', '0.1.5', -1], ['0.1.10', '0.1.9', 1], ['0.1.9', '0.1.10', -1], ['0.2.0', '0.1.99', 1], ['1.0.0', '0.99.99', 1], ['0.1', '0.1.0', 0], ['0.1', '0.1.1', -1], ['99.0.0', '0.1.5', 1]]) {
+    assert.equal(compareVersions(x, y), want, `${x} frente a ${y}`);
+    assert.equal(compareVersions(y, x), -want || 0, `${y} frente a ${x}`);
+  }
+  for (const bad of ['', 'abc', '0.1.x', '0..1', null, undefined, '1.2.3-beta', ' 0.1.5']) assert.ok(Number.isNaN(compareVersions(bad, '0.1.5')) && Number.isNaN(compareVersions('0.1.5', bad)), String(bad));
+  ok('las versiones se comparan número a número (0.1.10 es posterior a 0.1.9); lo que no es una versión no se da por buena ni por mala');
 }
 
 console.log(`\ntabla del Ledger: ${n} comprobaciones, TODO CORRECTO`);

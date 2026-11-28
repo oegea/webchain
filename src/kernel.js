@@ -2,7 +2,7 @@
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
 import { runApp } from './vmhost.js';
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
-import { sha256, canonical, verify, verifyTx, txHash, tooDeep, jsonSize, extraFields } from './crypto.js';
+import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, extraFields } from './crypto.js';
 import { parseBlob } from './blobs.js';
 import { runLogic } from './vm.js';
 
@@ -246,7 +246,9 @@ export class Kernel {
   }
 
   /** ¿Firman este bloque validadores con más de 2/3 del stake? */
-  verifyCommit(hash, height, commit, validators) {
+  // `lenient`: sin exigir la forma exacta de cada firma. Quien solo adelanta trabajo (el nodo al sincronizar) no puede
+  // ser más estricto que la regla; la regla la pone `validate`, que la exige desde la versión 4 del protocolo.
+  verifyCommit(hash, height, commit, validators, lenient = true) {
     if (!commit || !Number.isInteger(commit.round) || !Array.isArray(commit.sigs)) return false;
     const seen = new Set();
     let power = 0;
@@ -254,7 +256,7 @@ export class Kernel {
     for (const s of validators.values()) total += s;
     for (const { from, sig } of commit.sigs) {
       if (seen.has(from) || !validators.has(from)) return false;
-      if (!verify(voteBody(this.chain, { t: 'precommit', height, round: commit.round, block: hash }), sig, from)) return false;
+      if (!verify(voteBody(this.chain, { t: 'precommit', height, round: commit.round, block: hash }), sig, from, lenient)) return false;
       seen.add(from);
       power += validators.get(from);
     }
@@ -263,8 +265,8 @@ export class Kernel {
 
   // ── Ejecución ─────────────────────────────────────────────────────────────
 
-  #freeReport(tx, read = (k) => this.kv.get(k)) {
-    if (tx.service !== ROOT || tx.method !== 'report' || !this.#checkEvidence(tx.args)) return false;
+  #freeReport(tx, read = (k) => this.kv.get(k), lenient = false) {
+    if (tx.service !== ROOT || tx.method !== 'report' || !this.#checkEvidence(tx.args, lenient)) return false;
     const a = tx.args.a;
     // Solo si de verdad penaliza a alguien: el denunciado es (o acaba de ser) validador y tiene stake. Una «prueba»
     // firmada por una wallet cualquiera es válida como firma, pero no es gratis: si no, cualquiera fabricaba
@@ -356,13 +358,13 @@ export class Kernel {
 
   // Prueba de doble firma: dos votos del mismo validador, para la misma altura, ronda y fase, por bloques
   // distintos, ambos con firma válida. La lógica del root no puede verificar firmas; lo hace el núcleo.
-  #checkEvidence(args) {
+  #checkEvidence(args, lenient = false) {
     const { a, b } = args ?? {};
     const ok = (v) => v && typeof v === 'object' && ['prevote', 'precommit'].includes(v.t) && Number.isSafeInteger(v.height) && v.height >= 1 && v.height <= this.height + 1
       && Number.isSafeInteger(v.round) && v.round >= 0 && RE.wallet.test(v.from) && typeof v.sig === 'string' && (v.block === null || RE.hash.test(v.block));
     if (!ok(a) || !ok(b)) return false;
     if (a.from !== b.from || a.t !== b.t || a.height !== b.height || a.round !== b.round || a.block === b.block) return false;
-    return verify(voteBody(this.chain, a), a.sig, a.from) && verify(voteBody(this.chain, b), b.sig, b.from);
+    return verify(voteBody(this.chain, a), a.sig, a.from, lenient) && verify(voteBody(this.chain, b), b.sig, b.from, lenient);
   }
 
   #checkBlob(tx, spec, p, staged, exact = true) {
@@ -502,13 +504,15 @@ export class Kernel {
         const hash = txHash(tx);
         if (jsonSize({ ...tx, blob: undefined }) > K.MAX_TX_BYTES) throw invalid('tx_too_big');
         if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === ROOT)) throw invalid('bad_tx');
-        if (!this.sigOk.has(hash) && !verifyTx(this.chain, tx)) throw invalid('bad_signature');
+        // Desde la versión 4 la firma se exige en su forma exacta (crypto.js, `isSig`); antes no, y un bloque antiguo
+        // tiene que seguir dando lo mismo. Lo que ya comprobó la entrada del nodo (`sigOk`) se comprobó en forma exacta.
+        if (protocol >= 4 ? !isSig(tx.sig) || (!this.sigOk.has(hash) && !verifyTx(this.chain, tx)) : !this.sigOk.has(hash) && !verifyTx(this.chain, tx, true)) throw invalid('bad_signature');
         const nonce = getJ(`k/nonce:${tx.from}`) ?? 0;
         if (tx.nonce !== nonce + 1) throw invalid('bad_nonce', { expected: nonce + 1 });
         // Desde la versión 3, denunciar una doble firma con una prueba válida y aún no presentada no paga comisión:
         // si no, bastaba que ningún nodo honrado tuviera saldo libre para que la trampa quedase impune. No se puede
         // abusar: la prueba son dos firmas reales de un validador, y cada una se denuncia una sola vez.
-        const freeReport = protocol >= 3 && this.#freeReport(tx, read);
+        const freeReport = protocol >= 3 && this.#freeReport(tx, read, protocol < 4);
         // Desde la versión 4, pedir tokens: la operación solo es válida si en este punto del bloque prospera (ver
         // #claim), y entonces no paga comisión ni necesita saldo. Se ejecuta AQUÍ, antes de anotar nada (ni el nonce):
         // si no prospera, se rechaza sin haber dejado rastro; si prospera, su resultado es el que se aplica abajo, sin
@@ -542,7 +546,7 @@ export class Kernel {
         // Pago adjunto: pasa de quien firma al saldo del servicio ANTES de ejecutar su lógica, que lo ve en
         // ctx.value. Si la lógica rechaza la operación, el pago no llega a hacerse.
         const isReport = tx.service === ROOT && tx.method === 'report';
-        const evidence = isReport && this.#checkEvidence(tx.args);
+        const evidence = isReport && this.#checkEvidence(tx.args, protocol < 4);
         if (isReport && !evidence) pre = 'bad_evidence';
         // Parada de emergencia (la decide el stake, ver root/logic/governance.js): mientras dura, la red solo admite
         // proponer, votar y cerrar propuestas, y denunciar una doble firma (parar la red no debe dar impunidad a un
@@ -691,7 +695,8 @@ export class Kernel {
     if (checkTime && block.time < Date.now() - K.MAX_BLOCK_AGE) throw new Error('bloque con hora atrasada');
     if (!this.validators.has(block.proposer)) throw new Error('el proponente no es validador');
     if (!Array.isArray(block.txs) || block.txs.length > K.MAX_BLOCK_TXS) throw new Error('lista de operaciones inválida');
-    if (block.height === 1 ? block.lastCommit !== null : !this.verifyCommit(this.lastHash, this.height, block.lastCommit, this.prevValidators)) {
+    const oldForm = this.protocolAt(block.height, undefined, block.time) < 4; // antes de la versión 4 no se exigía la forma exacta de las firmas
+    if (block.height === 1 ? block.lastCommit !== null : !this.verifyCommit(this.lastHash, this.height, block.lastCommit, this.prevValidators, oldForm)) {
       throw new Error('firmas del bloque anterior inválidas');
     }
     if (blockHash(block) !== block.hash) throw new Error('hash de bloque inválido');

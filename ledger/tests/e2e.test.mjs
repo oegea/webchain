@@ -128,7 +128,7 @@ test('the emulator is on the home screen', async () => {
 });
 
 test('GET_VERSION', async () => {
-  assert.equal(await ledger.getVersion(t), '0.1.4');
+  assert.equal(await ledger.getVersion(t), '0.1.5');
 });
 
 test('GET_ADDRESS gives the same addresses as the web wallet (root/hd.js) for accounts 0, 1 and 5', async () => {
@@ -440,6 +440,20 @@ test('attack round 17 (finding 2): two proposals that differ in one non-ASCII ch
   }
 });
 
+test('handouts: asking for tokens and funding the handout pool have a readable view; anything else in them is refused', async () => {
+  const sign = async (method, args) => (await signAndVerify({ service: 'root', method, args, nonce: 10 })).fields;
+  assert.deepEqual(await sign('handout_claim', {}), [['Network', CHAIN], ['Operation', 'Request tokens'], ['Nonce', '10']]);
+  assert.deepEqual(await sign('handout_fund', { amount: 12500000 }), [['Network', CHAIN], ['Operation', 'Fund handouts'], ['Amount', '12.5'], ['Nonce', '10']]);
+  const from = await webAddress(0);
+  const op = (method, args, extra = {}) => canonical({ chain: CHAIN, service: 'root', method, args, from, nonce: 10, ...extra });
+  await expectNoSignature(0, op('handout_claim', { amount: 1 }), 0x6a80);
+  await expectNoSignature(0, op('handout_claim', { to: OTHER }), 0x6a80);
+  await expectNoSignature(0, op('handout_claim', {}, { value: 5 }), 0x6a80);
+  await expectNoSignature(0, op('handout_fund', {}), 0x6a80);
+  await expectNoSignature(0, op('handout_fund', { amount: 0 }), 0x6a80);
+  await expectNoSignature(0, op('handout_fund', { amount: 1, to: OTHER }), 0x6a80);
+});
+
 test('names, domains and data stores: point, auto-renew, check and create have a readable view', async () => {
   const sign = async (method, args) => (await signAndVerify({ service: 'root', method, args, nonce: 10 })).fields.slice(1, -1);
   const me = await webAddress(0);
@@ -544,7 +558,7 @@ test('protocol errors: class, instruction, parameters, lengths, sequence', async
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7b])), '0xb007', 'continuation without a first chunk');
   // Any other command in the middle of a message abandons it.
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
-  assert.equal(await ledger.getVersion(t), '0.1.4');
+  assert.equal(await ledger.getVersion(t), '0.1.5');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0x80, 0, 1, 0x7d])), '0xb007', 'continuation after another command');
   assert.equal(hexSw(await raw([0xe0, 0x03, 0, 0x80, 5, ...acct, 0x7b])), '0x9000');
   assert.equal(hexSw(await raw([0xe0, 0x09, 0, 0, 0])), '0x6d00');

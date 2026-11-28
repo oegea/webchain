@@ -529,6 +529,16 @@ mod tests {
                 .replace('中', r"\u4e2d");
             assert_eq!(shown(&s), expected, "{kind}");
         }
+        // A key whose only unusual characters already are escapes in the signed JSON (a line break,
+        // a lone surrogate) is displayed as signed, and announced all the same: codes are on screen.
+        for key in [r"a\nb", r"\ud800", r"\\\ud800u00f1", r"a\u0000"] {
+            let s = screens(&propose("erase", &format!(r#"{{"targets":[{{"id":"{rec}","key":"{key}","kind":"record"}}]}}"#)));
+            assert_eq!(s[3].0, ESCAPED_TITLE, "{key}");
+            assert_eq!(s[4].1, format!(r#"{{"targets":[{{"id":"{rec}","key":"{key}","kind":"record"}}]}}"#));
+        }
+        // Quotes and backslashes are not unusual: no notice.
+        let s = screens(&propose("erase", &format!(r#"{{"targets":[{{"id":"{rec}","key":"a\"b\\c","kind":"record"}}]}}"#)));
+        assert_eq!(s[3].0, "Data");
         // Only the keys: only their notice. Only the reason: only its own.
         let s = screens(&propose("hide", &format!(r#"{{"reason":"ok","targets":[{{"id":"{rec}","key":"ñ","kind":"record"}}]}}"#)));
         assert_eq!(s[3].0, ESCAPED_TITLE);
@@ -621,6 +631,43 @@ mod tests {
         // Outside proposals nothing changes: a name or a domain acts at once, and must be exact.
         refused(&body("root", "name_rent", r#"{"days":30,"name":"céntimo"}"#, None));
         refused(&body("root", "domain_rent", r#"{"days":30,"domain":"año.example"}"#, None));
+    }
+
+    #[test]
+    fn handouts_ask_and_fund() {
+        assert_eq!(
+            screens(&body("root", "handout_claim", "{}", None)),
+            pairs(&[
+                ("Network", "webchain-test"),
+                ("Operation", "Request tokens"),
+                ("Nonce", "7"),
+            ])
+        );
+        assert_eq!(
+            screens(&body("root", "handout_fund", r#"{"amount":12500000}"#, None)),
+            pairs(&[
+                ("Network", "webchain-test"),
+                ("Operation", "Fund handouts"),
+                ("Amount", "12.5"),
+                ("Nonce", "7"),
+            ])
+        );
+        // Asking takes no argument at all; funding takes its amount and nothing else.
+        for args in [r#"{"amount":1}"#, r#"{"to":"x"}"#, r#"{"a":null}"#, "[]", "null"] {
+            refused(&body("root", "handout_claim", args, None));
+        }
+        refused(&body("root", "handout_claim", "{}", Some(5)));
+        for args in [
+            "{}",
+            r#"{"amount":0}"#,
+            r#"{"amount":"5"}"#,
+            r#"{"amount":-1}"#,
+            r#"{"amount":1,"to":"x"}"#,
+            r#"{"amount":1,"memo":""}"#,
+        ] {
+            refused(&body("root", "handout_fund", args, None));
+        }
+        refused(&body("root", "handout_fund", r#"{"amount":1}"#, Some(5)));
     }
 
     #[test]
@@ -901,6 +948,8 @@ mod tests {
                 r#"{"services":["s0123456789abcdef01234567"]}"#.into(),
                 "Create data store",
             ),
+            ("handout_claim", "{}".into(), "Request tokens"),
+            ("handout_fund", r#"{"amount":1}"#.into(), "Fund handouts"),
             (
                 "name_rent",
                 r#"{"auto":true,"days":30,"name":"shop"}"#.into(),

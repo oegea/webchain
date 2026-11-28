@@ -21,6 +21,8 @@
 //     token y las claves de registro de una propuesta): la web anuncia
 //     el texto simplificado que enseña el aparato, tras la pantalla «Simplified» que lo avisa, con una línea que lo explica, y la
 //     firma vale sobre el texto original;
+//   · la versión de la app: con la publicada se firma sin avisos; con una posterior, con un aviso; con una anterior
+//     la web no envía nada a firmar y ofrece actualizarla;
 //   · una operación del root que no está en la tabla, no encaja en su vista o lleva un nombre que no es ASCII exacto
 //     (rondas 15A y 16): la web lo dice sin enviar nada al aparato, y el aparato, si se le envía de todos modos, la
 //     rechaza sin enseñar nada.
@@ -115,6 +117,7 @@ async function main() {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => { ws.onopen = r; });
   let id = 0; const pending = new Map(); const errors = []; let apdus = 0, signApdus = 0;
+  let fakeVersion = null; // para probar el control de versión de la web: lo que el puente contesta a GET_VERSION en lugar del aparato
   const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -124,7 +127,7 @@ async function main() {
     if (d.method === 'Runtime.bindingCalled' && d.params.name === 'ledgerBridgeSend') {
       const { id: n, apdu } = JSON.parse(d.params.payload);
       apdus += 1; if (apdu.startsWith('e003')) signApdus += 1;
-      dev('POST', '/apdu', { data: apdu }).then((r) => send('Runtime.evaluate', { expression: `window.__ledgerBridgeReply(${n}, ${JSON.stringify(r.data)})` }), (e) => errors.push('puente: ' + e.message));
+      dev('POST', '/apdu', { data: apdu }).then((r) => send('Runtime.evaluate', { expression: `window.__ledgerBridgeReply(${n}, ${JSON.stringify(fakeVersion && apdu === 'e001000000' ? fakeVersion + '9000' : r.data)})` }), (e) => errors.push('puente: ' + e.message));
     }
   };
   await send('Runtime.enable'); await send('Page.enable');
@@ -235,6 +238,8 @@ async function main() {
     ['root', 'domain_check', { domain: 'miweb.test', wallet: other }],
     ['root', 'store_create', { services: [service] }],
     ['root', 'withdraw', {}],
+    ['root', 'handout_claim', {}],                                                     // pedir tokens: sin argumentos
+    ['root', 'handout_fund', { amount: 5000000 }],                                     // dotar el fondo de entregas
     ['root', 'name_point', { name: 'visitas', target: null }],
     [service, 'buy', { item: 'ticket', list: [1, 2, 3], note: 'a "quoted" word' }, 3250000],
     [service, 'save', { text: 'lorem ipsum dolor sit amet '.repeat(22) }],             // más de 240 caracteres: por partes
@@ -337,6 +342,43 @@ async function main() {
     if (answer !== '6a80' || !HOME.test(await stable())) throw new Error(`${method} (${what}): el aparato no rechaza sin pantallas (respuesta ${answer}, pantalla ${JSON.stringify(await screenNow())})`);
   }
   log(`${refusedCases.length} operaciones del root que no están en la tabla, no encajan en su vista legible o llevan un nombre que no es ASCII exacto: la web avisa sin enviar nada («${saidUnexpected}») y el aparato las rechaza (6a80) sin enseñar nada`);
+
+  // 7 · La web no opera con una app anterior a la publicada. La app del emulador ES la publicada (todo lo anterior
+  // se ha firmado sin avisos de versión); aquí el puente contesta otra versión a GET_VERSION, y lo demás es real.
+  const published = JSON.parse(fs.readFileSync(path.join(REPO, 'root', 'ledger-app', 'app.json'), 'utf8')).version;
+  const signWith = (args) => ev(`import('/ledger-ui.js').then((U) => U.ledgerSign(JSON.parse(localStorage['wc.wallets']).find((w) => w.origin === 'ledger'), ${JSON.stringify({ service: 'root', method: 'transfer', args })}).then((tx) => tx, (e) => ({ error: e.message })))`);
+  const reset = () => ev(`(() => { const d = document.querySelector('#dialog'); if (d.open) d.close(); d.innerHTML = ''; })()`);
+  // Posterior a la publicada: firma, con una línea que lo dice.
+  await reset(); fakeVersion = '630000';
+  let pendingTx = signWith({ to: founder, amount: 1000000 });
+  await until(`document.querySelector('#hw-fields') && document.querySelector('#hw-newer')`, 'firma con aviso de app posterior');
+  const newerSaid = (await text('#hw-newer')).trim();
+  announced = await webFields(); onDevice = await walk();
+  let signedTx = await pendingTx;
+  if (flat(announced) !== flat(onDevice) || signedTx.error || !verifyTx(chain, signedTx) || !newerSaid.includes('99.0.0') || !newerSaid.includes(published)) throw new Error('con una app posterior a la publicada no se firma con su aviso: ' + JSON.stringify({ newerSaid, signedTx }));
+  // Anterior a la publicada: nada se envía a firmar; se explica y se ofrece actualizar con el instalador.
+  await reset(); fakeVersion = '000001';
+  const signsSoFar = signApdus;
+  pendingTx = signWith({ to: founder, amount: 1000000 });
+  await until(`document.querySelector('#hw-old') && document.querySelector('#hw-update')`, 'aviso de app anterior a la publicada');
+  const oldSaid = (await text('#hw-old')).trim();
+  await sleep(1500);
+  if (signApdus !== signsSoFar || !HOME.test(await stable()) || await ev(`!!document.querySelector('#hw-fields')`)) throw new Error('con una app anterior a la publicada la web ha enviado algo a firmar');
+  if (!oldSaid.includes('0.0.1') || !oldSaid.includes(published)) throw new Error('el aviso de app anterior no dice las versiones: ' + oldSaid);
+  await click('#hw-update');
+  await until(`document.querySelector('#hw-quit') && document.querySelector('#hw-web-go')`, 'guía para salir de la app e instalador');
+  // (Instalar no se puede probar aquí: el emulador no trae el panel del aparato. Lo prueba test/ledger-web.js con
+  // el panel simulado.) Con la versión al día, la misma firma se pide de nuevo y sale bien.
+  fakeVersion = null;
+  await click('#dialog [data-cancel]');
+  if ((await pendingTx).error !== 'cancel') throw new Error('la firma con una app anterior no termina cancelada');
+  await reset();
+  pendingTx = signWith({ to: founder, amount: 1000000 });
+  await until(`document.querySelector('#hw-fields')`, 'firma con la app publicada');
+  if (await ev(`!!document.querySelector('#hw-old, #hw-newer, #hw-nopub')`)) throw new Error('con la app publicada, el diálogo de firma avisa de la versión');
+  await walk(); signedTx = await pendingTx;
+  if (signedTx.error || !verifyTx(chain, signedTx)) throw new Error('firma no válida con la app publicada');
+  log(`versión de la app (${published}, la del emulador): firma sin avisos · posterior (99.0.0): firma con «${newerSaid}» · anterior (0.0.1): «${oldSaid.slice(0, 120)}…», nada se envía a firmar y se ofrece «Actualizar la app»`);
 
   if (errors.length) throw new Error('errores en la página o en el puente:\n' + [...new Set(errors)].join('\n'));
   log(`${apdus} órdenes cruzaron el puente (WebHID de la web → emulador)`);

@@ -101,9 +101,6 @@ cola del nodo), los dos ajustes votables, API, web (botón, bienvenida, registro
 - **Ronda de ataque propia: pendiente.** Añade una operación que puede firmar una wallet sin saldo y toca núcleo,
   nodo y reglas. No se da por bueno hasta que la pase. Es la segunda operación gratuita; la primera (`report`) tuvo
   un fallo grave en su primera versión (ronda 10).
-- **La app del Ledger no firma `handout_claim` ni `handout_fund`** (pendiente de la app 0.1.5). Están en la lista de
-  no firmables de `test/ledger-tabla.js` con ese motivo; la web lo dice a quien lo intenta con una cuenta de Ledger.
-  Al añadirlas a la app pasan a la tabla `OPS` y se quita el aviso (`handout.ledger`) de `root/flows.js`.
 - **Un programa puede llevarse todas las entregas**, y quien propone un bloque va primero. Es un límite del diseño
   (no se pregunta quién pide); cuesta X cada H horas. Si molesta, la respuesta es de gobierno: bajar X o no dotar.
 - **«No hay un libro antiguo guardado contra el que comparar».** Que un libro en protocolo 1, 2 o 3 da exactamente

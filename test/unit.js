@@ -282,6 +282,24 @@ console.log('\n▸ Reparar un nodo que se quedó solo en una rama');
   ok('solo el último bloque, con 2/3 de firmas y continuación firmada; nunca por debajo de una reparación anterior');
 }
 
+console.log('\n▸ Una firma tiene una sola forma');
+{
+  const { verify, verifyTx, isSig } = await import('../src/crypto.js');
+  const w = newWallet(), obj = { a: 1, b: 'x' };
+  const sig = sign(obj, w);
+  assert.ok(isSig(sig) && verify(obj, sig, w.address));
+  const others = [sig + 'Zcualquier cosa', sig + 'ab', sig.toUpperCase(), ' ' + sig, sig + ' ', sig.slice(0, 127), '0x' + sig, [sig], null, 12];
+  for (const bad of others) assert.equal(verify(obj, bad, w.address), false, 'se ha aceptado una firma en otra forma: ' + String(bad).slice(0, 20));
+  ok('64 bytes en hexadecimal y en minúsculas: con algo detrás, en mayúsculas, con espacios, corta o de otro tipo no verifica');
+  // Los bloques anteriores a la versión 4 no pueden cambiar de validez: ahí se lee como se leía.
+  assert.equal(verify(obj, sig + 'Zrelleno', w.address, true), true);
+  assert.equal(verify(obj, sig.toUpperCase(), w.address, true), true);
+  assert.equal(verify(obj, [sig], w.address, true), false);
+  const tx = signTx('red', { service: 'root', method: 'transfer', args: { to: w.address, amount: 1 }, nonce: 0 }, w);
+  assert.ok(verifyTx('red', tx) && !verifyTx('red', { ...tx, sig: tx.sig + 'Z' }) && verifyTx('red', { ...tx, sig: tx.sig + 'Z' }, true));
+  ok('solo al reejecutar bloques anteriores a la versión 4 se admite la lectura antigua');
+}
+
 console.log('\n▸ Claves cifradas en disco');
 {
   const { seal, unseal, isSealed } = await import('../src/keystore.js');
