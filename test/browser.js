@@ -695,7 +695,8 @@ try {
   if (protoDlg.fields !== 'version,urgent' || !protoDlg.lead.includes('24 horas después') || !protoDlg.urgent.includes('1 h') || !protoDlg.warn.includes('se detendrá cuando entre en vigor')) throw new Error('el diálogo de proponer protocolo no es el de la versión 6: ' + JSON.stringify(protoDlg));
   log('proponer versión · campos: ' + protoDlg.fields + ' (sin bloque) · versión propuesta: ' + protoDlg.version + ' · casilla: ' + protoDlg.urgent + ' · aviso: ' + protoDlg.warn.slice(0, 110));
   await p.dlg({}); await p.noteHas('aprobada');
-  const protoNext = await eventually(async () => { const st = await api('status'); const n = st.protocol.next; return n?.version === proto.version + 1 && n.height === st.height + 1 && n.notBefore - st.time === 24 * 3_600_000 && n; }, 'versión de protocolo aprobada, con un día de plazo');
+  await eventually(async () => { const st = await api('status'); const n = st.protocol.next; return n?.version === proto.version + 1 && n.height === st.height + 1 && n.notBefore - st.time === 24 * 3_600_000; }, 'versión de protocolo aprobada, con un día de plazo');
+  const protoNext = (await api('status')).protocol.next;
   await p.until(`!!document.querySelector('[data-act=proposeProtocolCancel]:not([disabled])') && !document.querySelector('[data-act=proposeProtocol]')`, 'con una versión pendiente, la opción es anularla');
   // El aviso dice qué falta exactamente: solo la hora (y cuál es), no bloques.
   await p.until(`document.querySelector('#protocol-pending')?.dataset.state === 'time'`, 'aviso de versión aprobada y pendiente');

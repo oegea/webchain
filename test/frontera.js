@@ -759,7 +759,9 @@ async function hostile() {
   const A = make('ha', 10), B = make('hb', 11), O = make('ho', 12, oldBin ?? BIN), E = make('he', 13, path.join(evilDir, 'bin', 'webchain.js'));
   const run = (n, ...args) => execFileSync('node', [n.bin, '--dir', n.dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const join = async (n, via) => { run(n, 'join', via.url, '--port', String(n.port)); conf(n.dir, (c) => ({ ...c, autoUpdate: false })); await start(n); };
-  run(A, 'init', '--port', String(A.port), '--supply', '1000000000', '--stake', '1000000');
+  // La red la crea el programa de la versión anterior, si lo hay: nace en SU versión de protocolo y con sus reglas. Una
+  // red nacida en una versión posterior (la 6, ADR 0053) no admite un validador con el programa anterior: se detiene.
+  execFileSync('node', [oldBin ?? A.bin, '--dir', A.dir, 'init', '--port', String(A.port), '--supply', '1000000000', '--stake', '1000000'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   conf(A.dir, (c) => ({ ...c, autoUpdate: false }));
   await start(A);
   for (const n of [B, O, E]) await join(n, A);
