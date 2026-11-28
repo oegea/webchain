@@ -15,9 +15,9 @@ Se non as cap de token, aué i a ua soleta manèra d’obtier es prumèrs: **que
 Quinsevolh te pòt enviar tokens ara tua adreça. I a dues manères:
 
 - **Un enviament normau.** Arribe ath tòn sòlde e lo pòs utilizar de seguit. Non as de hèr arren.
-- **Un enviament damb restriccion** («non se pòt transferir» o «obligat a stake», enquia ua data). Ei ua **aufèrta**: non ei tua enquia que l’accèptes. La veiràs ena web, en **Aufèrtes pendentes**, damb es botons **Acceptar** e **Refusar**. Ac explique [Eth token](02-el-token.md).
+- **Un enviament damb restriccion** («non se pòt transferir» o «obligat a stake», enquia ua data). Demore pendent d’acceptar (era web lo nomente **aufèrta**): non ei tòn enquia que l’accèptes. Lo veiràs ena web, en **Aufèrtes pendentes**, damb es botons **Acceptar** e **Refusar**. Ac explique [Eth token](02-el-token.md).
 
-Er hilat comence damb pòc usatge, dubèrt a coneishudi. Qui lo volgue provar pòt escríuer ar autor, que decidís cas per cas se li da ua quantitat petita, sense demanar arren a cambi. A qui e com demanar-les ei en [Eth token](02-el-token.md), apartat «Tokens entà qui espròve er hilat».
+Es tokens òc que se pòden artenher. Qui volgue provar er hilat les ac pòt demanar ar autor: sonque cau díder-li ua adreça de wallet. Recep ua quantitat petita, mès o mens era madeisha entà toti, a gratis e sense condicions: non se demane ne se sauve arren mès, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Er autor pòt non atier ua peticion. Com demanar-les ei en [Eth token](02-el-token.md), apartat «Tokens entà qui espròve er hilat».
 
 ### 1.2 Méter eth tòn stake en un nòde
 
@@ -35,7 +35,7 @@ Pòs méter es tòns tokens coma stake en nòde d’ua auta persona.
 **Ua comparason, e a on dèishe de valer.** Se retire a deishar ua fiança entà avalar a qui pòrte es compdes dera comunitat. Mentre ac hè ben, era tua fiança ei intacta e era comunitat t’arreconeish quauquarren per auer-la metuda. Se hè trampa, pèrdes era part que fixe era penalizacion: per aquerò te conven escuélher a qui avales. Dèishe de valer en dus punts:
 
 - **Non ei un depòsit en un banc.** Arrés garantís arren, non i a un hons que te capère e non i a a qui reclamar.
-- **Non i a sòs.** Er autor non ven eth token, e aué non a prètz. Auer mès tokens ei auer mès vòt e mès marge entà utilizar er hilat.
+- **Non i a sòs.** Eth token non se ven ne a prètz. Auer mès tokens ei auer mès vòt e mès marge entà utilizar er hilat.
 
 **Çò de minim.** Segons es règles actuaus, cada aportacion ei d’1 token coma minim e un nòde admet stake d’enquia 100 wallets diferentes; s’ei plen, era tua operacion falhe (e pague era sua comission). Er hilat admet stake en un nombre limitat de nòdes (ara madeish, {{param:maxValidators}}). S’eth nòde a on metes non amasse eth minim entà validar, eth tòn stake vòte mès non rendís.
 
@@ -80,7 +80,7 @@ Entà qu’ath delà **valide**, eth nòde a d’amassar un minim de stake ath s
 
 **Qué recep qui mantie eth nòde.** Es blòcs les escriu, per torns, un des validadors (lo «prepause»), e a cadun li tòque en proporcion ath sòn stake. Qui prepause un blòc recep, ena wallet deth nòde, çò que non se destruís des comissions d’aqueth blòc. Qui mantie un nòde **non** cobre, per mantier-lo, eth rendiment der stake que d’auti li an metut: aguest rendiment ei de qui metec. Se metec stake pròpri, cobre eth rendiment d’aguesta part, coma quinsevolh.
 
-Damb es ajustaments d’aué son quantitats petites. Arrés mantie un nòde per çò que recep: se hè per sostier er hilat e per pesar-i. Eth detalh ei en [Èster validador](13-ser-validador.md).
+Damb es ajustaments d’aué son quantitats petites. Arrés mantie un nòde per çò que recep: se hè per sostier er hilat e per pesar-i. Non se cèrquen validadors: es nòdes que validen son der autor e de persones qu’eth coneish. Eth detalh ei en [Èster validador](13-ser-validador.md).
 
 ## 2. Com se genèren
 
@@ -117,8 +117,8 @@ Aguest exemple utilize **chifres inventades**, escuelhudes entà qu’eth compde
 **Eth rendiment.** Metes 1.000 tokens en un nòde que valide e signe toti es blòcs pendent un an sancer.
 
 ```
-1.000 tokens × 4 % = 40 tokens al año
-40 tokens ÷ 365 días ≈ 0,11 tokens al día
+1.000 tokens × 4 % = 40 tokens per an
+40 tokens ÷ 365 dies ≈ 0,11 tokens per dia
 ```
 
 Ath cap der an auries acumulat uns 40 tokens, que passen ath tòn sòlde quan les cobres. S’eth nòde siguesse un mes sancer sense signar, aqueth mes non rendirie: uns 36,7 en lòc de 40.
@@ -126,8 +126,8 @@ Ath cap der an auries acumulat uns 40 tokens, que passen ath tòn sòlde quan le
 **Era comission.** Envies tokens a quauqu’un e, *supausa*, era operacion consumís 0,001 tokens.
 
 ```
-0,001 tokens × 40 % = 0,0004 se destruyen
-0,001 − 0,0004      = 0,0006 van al validador que propuso el bloque
+0,001 tokens × 40 % = 0,0004 se destruïssen
+0,001 − 0,0004      = 0,0006 van entath validador que prepausèc eth blòc
 ```
 
 Entà hèr-se ua idia dera escala: damb aguesta comission, es 40 tokens der an dan entà ues 40.000 operacions. Damb aguestes chifres da damb largor entà utilizar er hilat e entà dar a d’auti.
@@ -135,7 +135,7 @@ Entà hèr-se ua idia dera escala: damb aguesta comission, es 40 tokens der an d
 **Era penalizacion.** Eth nòde a on as es tòns 1.000 tokens signe dues versions deth madeish blòc en madeish assag, e quauqu’un presente era pròva.
 
 ```
-1.000 tokens × 10 % = 100 tokens que pierdes
+1.000 tokens × 10 % = 100 tokens que pèrdes
 ```
 
 Te’n demoren 900 en stake. Çò que ja auies acumulat de rendiment contunhe d’èster tòn.

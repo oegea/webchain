@@ -35,11 +35,11 @@ O que protege os outros são, portanto, duas coisas: ser necessária essa maiori
 
 Uma rede nasce com todos os seus tokens na carteira de quem a cria. O programa, se não lhe for indicada outra coisa, põe em stake apenas o mínimo para que o primeiro nó valide e deixa o resto livre. Enquanto o stake for tão pouco, bastaria que outra pessoa colocasse um pouco mais do dobro para ser ela a decidir: por isso, quem cria uma rede tem de colocar o seu antes de repartir.
 
-Daí em diante não há um plano fechado. A rede começa com pouco uso, quase de uso pessoal, aberta a conhecidos. Pode ficar assim, ou crescer se alguém quiser juntar-se voluntariamente como validador. Ou o que se for vendo.
+Daí em diante não há um plano fechado. É um projeto pessoal. Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre. Repartir a governação da rede continua a ser um objetivo, e faz-se por essa via: cedendo stake a pessoas que o autor conhece.
 
 ## O orçamento e o que implicaria para o controlo
 
-O orçamento está em [O token](02-el-token.md), com a sua tabela e com o cálculo completo. É a orientação de partida do autor: não é uma regra, nem um compromisso, nem um plano com datas. As percentagens são do total de tokens: 60 % para o autor em stake, 20 % para validadores iniciais em stake, 10 % de reserva, 5 % para validadores posteriores, 3 % para quem experimentar a rede e 2 % livre para o autor.
+O orçamento está em [O token](02-el-token.md), com a sua tabela e com o cálculo completo. É a orientação de partida do autor: não é uma regra, nem um compromisso, nem um plano com datas. As percentagens são do total de tokens: 60 % para o autor em stake, 20 % de stake para pessoas que o autor conhece e que mantêm um nó, 10 % de reserva, 5 % de stake para outras pessoas que conheça mais tarde, 3 % para quem pedir tokens para experimentar a rede e 2 % livre para o autor.
 
 Em resumo, se a repartição fosse exatamente essa: o autor teria 60 dos 80 milhões em stake, 75 %, e **continuaria a decidir sozinho**. Deixaria de o fazer ao passar a outras pessoas, para serem elas a colocá-los, um pouco mais de 6,66 milhões (6.666.667 tokens) dos seus próprios 60.
 
@@ -49,7 +49,7 @@ Três coisas que pesam nesse cálculo:
 - **O rendimento.** O stake num nó que valida produz tokens novos para quem o coloca, na percentagem fixada por uma definição (neste momento, {{pct:rewardBps}} % ao ano), e esse rendimento é livre. Quem tem mais stake recebe mais. Se voltar a colocá-lo, a sua parte não diminui com o tempo.
 - **As comissões.** Os blocos são propostos em proporção ao stake de cada validador, pelo que aquilo que não é destruído das comissões vai, sobretudo, para os nós com mais stake.
 
-**O que um validador receberia.** Não há um valor fixado: no máximo, da ordem de 5 % ou 10 % do total, e conforme se for vendo; provavelmente com restrição e por tranches, consoante o caso. Não é uma oferta: fala-se caso a caso.
+**O stake que se cede a outras pessoas.** Cede-se a pessoas que o autor conhece pessoalmente e que fazem parte do projeto, falando com elas. Não há convocatória, nem condições nem quantidades publicadas. Quem o recebe não dá nada em troca e decide o que fazer com ele. O token cedido pode levar uma restrição técnica («não pode ser transferido», ou «obrigado a stake» durante um prazo): é uma propriedade desses tokens.
 
 ## Como passaria a governação para outras mãos
 
@@ -62,9 +62,9 @@ Não há um ato de transmissão. O mecanismo é o de sempre:
 Duas propriedades das regras atuais dão peso a isto:
 
 - **Não existe nenhuma operação que desfaça uma cedência aceite.** Enquanto alguém reunir mais de dois terços pode alterar essas regras; quanto mais repartido estiver o stake, mais acordo será preciso para o fazer.
-- **O autor pode impor a si próprio a mesma restrição** sobre os seus tokens livres, que entram assim em stake até uma data. (O que já tem em stake teria de o recuperar antes e esperar o prazo.) Não perde voto, mas deixa de poder tirá-los do stake. Tem um custo: o que tem restrição também não pode ser cedido até vencer. Por isso o orçamento fala de vencimentos anuais: em cada ano fica livre uma tranche que pode ser cedida.
+- **O autor pode impor a si próprio a mesma restrição** sobre os seus tokens livres, que entram assim em stake até uma data. (O que já tem em stake teria de o recuperar antes e esperar o prazo.) Não perde voto, mas deixa de poder tirá-los do stake. Tem um custo: o que tem restrição também não pode ser cedido até vencer. Por isso o orçamento fala de vencimentos anuais: em cada ano fica livre uma parcela que pode ser cedida.
 
-As restrições não são uma forma de reter o controlo para sempre: as tranches vão deixando os tokens livres, e ceder stake é precisamente a forma como a governação passa para outros. Para que mais servem está em [O token](02-el-token.md).
+As restrições não são uma forma de reter o controlo para sempre: as parcelas vão deixando os tokens livres, e ceder stake é precisamente a forma como a governação passa para outros. Para que mais servem está em [O token](02-el-token.md).
 
 ## O que aconteceria se o autor deixasse de ter mais de dois terços
 
@@ -83,14 +83,14 @@ Há, portanto, um intervalo intermédio, entre dois terços e um terço, em que 
 - **A carteira publicadora.** Quem a controla publica o programa que os nós com atualização automática instalam (ver [Como funciona](11-como-funciona.md)). É o autor que a indica. Quem a autoriza, e pode retirá-la quando quiser, é quem tiver o stake: enquanto o autor decidir sozinho, ele; depois, quem reunir mais de dois terços. Cada pessoa que mantém um nó pode desligar a atualização automática no seu.
 - **O repositório.** O código é aberto e qualquer pessoa pode copiá-lo, mas o repositório de referência é mantido pelo autor.
 
-**Na posição do autor.** A página **Legal** do site diz que, quando o autor deixar de ter mais de dois terços, não responderá pelo que a rede decidir, porque já não poderá impor nem impedir nada. A segunda parte não é exata: com um terço ou mais ainda pode impedir, e enquanto controlar a carteira publicadora conserva esse outro poder. Que obrigações legais teria cada um está em [O token e a lei](15-el-token-y-la-ley.md).
+**Na posição do autor.** A página **Legal** do site diz que, quando o autor deixar de ter mais de dois terços, não responderá pelo que a rede decidir, porque já não poderá impor nem impedir nada. A segunda parte não é exata: com um terço ou mais ainda pode impedir, e enquanto controlar a carteira publicadora conserva esse outro poder. A posição do autor sobre o token e a norma europeia está em [O token e a lei](15-el-token-y-la-ley.md).
 
-**E a rede poderia tomar outro rumo.** É uma hipótese, não um plano: com a governação repartida, outros poderiam decidir coisas que o autor não decidiria, incluindo o que se faz com o token. Está explicado em [O token](02-el-token.md), em «Preço, venda, e se isto é um negócio».
+**E a rede poderia tomar outro rumo.** É uma hipótese, não um plano: com a governação repartida, outros poderiam decidir coisas que o autor não decidiria, incluindo o que se faz com o token. Está explicado em [O token](02-el-token.md).
 
 ## O que esta página não pode garantir
 
 - Que a repartição venha a ser a do orçamento. É uma orientação de partida.
-- Quando se cruzaria cada limiar, ou se chegará a cruzar-se. Não há calendário: depende de haver pessoas que queiram manter nós.
+- Quando se cruzaria cada limiar, ou se chegará a cruzar-se. Não há calendário: não se procuram validadores, e depende do que se for vendo.
 - Que a governação chegue a repartir-se. A rede pode ficar pequena.
 
 Como está a repartição em cada momento, isso sim, pode ver-se: em **Rede** e em **Livro**.

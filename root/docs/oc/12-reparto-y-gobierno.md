@@ -35,11 +35,11 @@ Cambiar quinsevolha règla. Ues règles naues son còdi nau e pòden cambiar qui
 
 Un hilat neish damb toti es sòns tokens ena wallet de qui lo cree. Eth programa, se non se li indique ua auta causa, met en stake sonque eth minim entà qu’eth prumèr nòde valide e dèishe era rèsta liura. Mentre er stake sigue tan pòc, n’i aurie pro que ua auta persona metesse quauquarren mès deth doble entà decidir era: per aquerò qui cree un hilat a de méter çò de sòn abans de repartir.
 
-D’aquiu endauant non i a un plan barrat. Er hilat comence damb pòc usatge, lèu d’usatge personau, dubèrt a coneishudi. Pòt demorar atau, o créisher se quauqu’un se i vò junher volontàriament coma validador. O çò que se vage vedent.
+D’aquiu endauant non i a un plan barrat. Ei un projècte personau. Non se cèrquen validadors: non i a convocatòria ne condicions publicades. Es nòdes que validen son der autor e de persones qu’eth coneish personaument e que hèn part deth projècte, que damb eres n’a parlat. Eth protocòl ei dubèrt: quinsevolh pòt montar un nòde damb eth programa, qu’ei liure. Repartir eth govèrn der hilat contunhe d’èster un objectiu, e se hè per aguesta via: en tot cedir stake a persones qu’er autor coneish.
 
 ## Eth pressupòst e çò que supausarie entath contròtle
 
-Eth pressupòst ei en [Eth token](02-el-token.md), damb eth sòn tablèu e damb eth calcul complet. Ei era orientacion de partida der autor: non ei ua règla, ne un compromís, ne un plan damb dates. Es percentatges son deth totau de tokens: 60 % entar autor en stake, 20 % entà validadors iniciaus en stake, 10 % de resèrva, 5 % entà validadors posteriors, 3 % entà qui espròve er hilat e 2 % liure entar autor.
+Eth pressupòst ei en [Eth token](02-el-token.md), damb eth sòn tablèu e damb eth calcul complet. Ei era orientacion de partida der autor: non ei ua règla, ne un compromís, ne un plan damb dates. Es percentatges son deth totau de tokens: 60 % entar autor en stake, 20 % de stake entà persones qu’er autor coneish e que mantien un nòde, 10 % de resèrva, 5 % de stake entà d’autes persones que coneishe mès endauant, 3 % entà qui demane tokens entà provar er hilat e 2 % liure entar autor.
 
 En resumit, s’eth repartiment siguesse exactament aguest: er autor aurie 60 des 80 milions en stake, eth 75 %, e **seguirie decidint solet**. Deisharie de hèr-ac en passar a d’autes persones, entà que les meten eres, quauquarren mès de 6,66 milions (6.666.667 tokens) des sòns pròpris 60.
 
@@ -49,7 +49,7 @@ Tres causes que pesen en aguest calcul:
 - **Eth rendiment.** Er stake en un nòde que valide produsís tokens naui entà qui lo met, en percentatge que fixe un ajustament (ara madeish, eth {{pct:rewardBps}} % ar an), e aguest rendiment ei liure. Qui a mès stake recep mès. Se lo torne a méter, era sua part non baishe damb eth temps.
 - **Es comissions.** Es blòcs se prepausen en proporcion ar stake de cada validador, atau que çò que non se destruís des comissions va, sustot, entàs nòdes damb mès stake.
 
-**Çò que receberie un validador.** Non i a ua chifra fixada: coma molt, der orde d’un 5 % o un 10 % deth totau, e segons se vage vedent; solide damb restriccion e per tròci, segons eth cas. Non ei ua aufèrta: se’n parle cas per cas.
+**Er stake que se cedís a d’autes persones.** Se cedís a persones qu’er autor coneish personaument e que hèn part deth projècte, en tot parlar-ne damb eres. Non i a convocatòria, ne condicions ne quantitats publicades. Qui lo recep non da arren a cambi e decidís qué hèr-ne. Eth token cedit pòt portar ua restriccion tecnica («non se pòt transferir», o «obligat a stake» pendent un tèrme): ei ua proprietat d’aqueri tokens.
 
 ## Com passarie eth govèrn a d’autes mans
 
@@ -83,14 +83,14 @@ I a donc un tròç intermediari, entre dus tèrci e un tèrç, qu’en eth arré
 - **Era wallet publicadora.** Qui la contròtle publique eth programa qu’installen es nòdes damb actualizacion automatica (veir [Com foncione](11-como-funciona.md)). La met er autor. L’autorize, e la pòt trèir quan volgue, qui age er stake: mentre er autor decidisque solet, eth; dempús, qui amasse mès de dus tèrci. Cada persona que mantie un nòde pòt desactivar era actualizacion automatica en sòn.
 - **Eth repositòri.** Eth còdi ei dubèrt e quinsevolh lo pòt copiar, mès eth repositòri de referéncia lo mantie er autor.
 
-**Ena posicion der autor.** Era pagina **Legau** dera web ditz que, quan er autor dèishe d’auer mès de dus tèrci, non responerà de çò que decidisque er hilat, pr’amor que ja non poirà impausar ne empedir arren. Çò de dusau non ei exacte: damb un tèrç o mès encara pòt empedir, e mentre contròtle era wallet publicadora consèrve aqueth aute poder. Quines obligacions legaus aurie cadun ei en [Eth token e era lei](15-el-token-y-la-ley.md).
+**Ena posicion der autor.** Era pagina **Legau** dera web ditz que, quan er autor dèishe d’auer mès de dus tèrci, non responerà de çò que decidisque er hilat, pr’amor que ja non poirà impausar ne empedir arren. Çò de dusau non ei exacte: damb un tèrç o mès encara pòt empedir, e mentre contròtle era wallet publicadora consèrve aqueth aute poder. Era posicion der autor sus eth token e era nòrma europèa ei en [Eth token e era lei](15-el-token-y-la-ley.md).
 
-**E er hilat poirie préner un aute camin.** Ei ua ipotèsi, non un plan: damb eth govèrn repartit, d’auti poirien decidir causes qu’er autor non decidirie, includit çò que se hè damb eth token. Ei explicat en [Eth token](02-el-token.md), en «Prètz, venda, e s’açò ei un negòci».
+**E er hilat poirie préner un aute camin.** Ei ua ipotèsi, non un plan: damb eth govèrn repartit, d’auti poirien decidir causes qu’er autor non decidirie, includit çò que se hè damb eth token. Ei explicat en [Eth token](02-el-token.md).
 
 ## Çò qu’aguesta pagina non pòt assegurar
 
 - Qu’eth repartiment vage a èster eth deth pressupòst. Ei ua orientacion de partida.
-- Quan se crotzarie cada lumedan, o se se crotzarà. Non i a calendari: depen de que i age persones que volguen mantier nòdes.
+- Quan se crotzarie cada lumedan, o se se crotzarà. Non i a calendari: non se cèrquen validadors, e depen de çò que se vage vedent.
 - Qu’eth govèrn arribe a repartir-se. Er hilat pòt demorar petit.
 
 Com ei eth repartiment en cada moment òc que se pòt veir: en **Hilat** e en **Libre**.

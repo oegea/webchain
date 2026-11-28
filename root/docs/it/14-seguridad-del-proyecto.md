@@ -55,7 +55,7 @@ Il dettaglio di ogni ciclo si trova in `docs/seguridad-lecciones.md`, il metodo 
 - **Ci sono pezzi meno collaudati di altri.** L’aggiornamento automatico è il più delicato; l’app del Ledger è stata provata su un unico dispositivo fisico; e il visualizzatore che mostra questa documentazione (il convertitore che la trasforma in pagina web) e le ultime modifiche del sito sono in attesa del loro ciclo.
 - **Ci sono limiti noti non risolti**, riassunti in [Come funziona](11-como-funciona.md).
 
-La conclusione del progetto stesso è questa: software sperimentale, ragionevole per una rete piccola i cui token oggi non hanno valore monetario, e non per denaro vero.
+La conclusione del progetto stesso è questa: software sperimentale, ragionevole per una rete piccola i cui token non hanno valore monetario, e non per denaro vero.
 
 ## Come segnalare un difetto di sicurezza
 

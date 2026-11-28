@@ -32,13 +32,12 @@ Sortu berri den zorro bat hutsik dago. Webak esaten dizu (**Zure zorroa hutsik d
 
 1. **Hasiera** atalean, **Zure zorroa** laukian, sakatu **Jaso**.
 2. Kopiatu agertzen den helbidea. Publikoa da: ez du ezertarako sarbiderik ematen.
-3. Bidali tokenak dituen eta batzuk laga nahi dizkizun norbaiti. Sarea hastean, praktikan, egilea da.
+3. Eman tokenak bidaliko dizkizunari.
 
-Egileak ez du tokenik saltzen. Sarea erabilera gutxirekin hasten da, ezagunei irekia; probatu nahi duenak hari idatz diezaioke, eta hark kasuz kasu erabakitzen du kopuru txiki eta libre bat ematen dion, trukean ezer eskatu gabe. Eskatzeko, idatzi `imoriol@duck.com` helbidera edo `https://github.com/oegea/webchain` gunean, zure helbidearekin. Ez da besterik behar. Kontuan hartu hiru gauza:
+Tokena ez da saltzen: doan ematen da. Tokenak lor daitezke, bai. Sarea probatu nahi duenak egileari eska diezazkioke: zorro-helbide bat esatea besterik ez da behar. Kopuru txiki bat jasotzen du, gutxi gorabehera berdina denentzat, doan eta baldintzarik gabe: ez da beste ezer eskatzen ez gordetzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Gerta daiteke egileak eskaera bati ez erantzutea. Hari idazteko: `imoriol@duck.com`, edo `https://github.com/oegea/webchain` (azken hori publikoa da).
 
-- **Pertsona bat da, ez zerbitzu bat.** Ez dago erantzuteko eperik, ezta kopuru finkorik ere. Token oso gutxirekin eragiketa asko egiten dira; komeni da esatea zertarako nahi dituzun (probatzeko, aplikazio bat argitaratzeko).
-- **Eskatzean, zure nortasuna zure helbideari lotzen diozu.** Zure mezua jasotzen duenak jakingo du helbide hori zurea dela; GitHuben idazten baduzu, edonork jakingo du. Eta helbide horrek egiten duen guztia publikoa da. Axola bazaizu, idatzi identifikatzen ez zaituen kontaktu batetik, edo eskatu zorro batekin eta erabili gero beste bat.
-- **Itxaroten duzun bitartean**, tokenik behar ez duen guztia egin dezakezu: aplikazioak ireki eta **Liburua** eta **Sarea** kontsultatu.
+- **Tokenak bidaltzen dizkizunak badaki helbide hori zurea dela**, eta helbide horrek egiten duen guztia publikoa da. Axola bazaizu, jaso zorro batekin eta erabili gero beste bat.
+- **Tokenik gabe**, haien beharrik ez duen guztia egin dezakezu: aplikazioak ireki eta **Liburua** eta **Sarea** kontsultatu.
 
 Iristen direnean, saldoa **Zure zorroa** laukian ikusiko duzu, eta mugimendua **Zure jarduera** atalean.
 

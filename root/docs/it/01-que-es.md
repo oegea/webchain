@@ -40,7 +40,7 @@ Immagina una rete aperta in cui pubblicare non costasse niente. Si riempirebbe s
 
 Un sistema con un proprietario lo risolverebbe con dei permessi: «a te lascio pubblicare tanto». Il programma di questa rete non ha un proprietario che dia permessi. Il limite è qualcosa che ogni persona può **avere, spendere e passare a un’altra senza chiedere il permesso a nessuno**. Questo è il token: un’unità che misura quanto puoi usare la rete. Funziona come un carnet di biglietti: ogni cosa che scrivi ne consuma un po’.
 
-All’inizio quasi tutti i token li ha una persona, l’autore, e per questo oggi bisogna chiederli a lui. Man mano che li cederà, ci saranno più persone che potranno darne.
+All’inizio quasi tutti i token li ha una persona, l’autore. Li dà gratis: chi vuole provare la rete può chiederglieli.
 
 Il token di questa rete **non è denaro**. L’autore non lo vende: per ottenerlo da lui non metti euro. Ciò che «vale» è ciò che permette di fare: usare la rete e pesare nelle sue decisioni.
 
@@ -112,7 +112,7 @@ Firmare due versioni diverse dello stesso blocco nello stesso tentativo è **l�
 
 Questo modo di decidere chi valida si chiama «prova di partecipazione» (in inglese, *proof of stake*).
 
-**E che cosa si perde, se il token non ha prezzo?** Ciò che il token dà qui: margine per usare la rete e peso nelle sue decisioni. Non si rischia denaro. Conviene dire che cosa significa. In una rete il cui token si compra e si vende, perdere stake è perdere denaro, e quella paura è ciò che frena chi valida. Qui quel freno è debole. La penalizzazione serve ad altro: a far sì che l’imbroglio resti provato nel registro e costi a chi lo commette proprio ciò con cui potrebbe ripeterlo, il suo peso. All’inizio valida un solo nodo, quello dell’autore, e la rete si regge sul fatto che chi la usa si fida di lui. Se si aggiungeranno altri validatori, all’inizio saranno poche persone che si conoscono. Lo stake serve oggi a sapere quanto pesa ciascuno.
+**E che cosa si perde, se il token non ha prezzo?** Ciò che il token dà qui: margine per usare la rete e peso nelle sue decisioni. Non si rischia denaro. La penalizzazione serve a far sì che l’imbroglio resti provato nel registro e costi a chi lo commette proprio ciò con cui potrebbe ripeterlo, il suo peso. All’inizio valida un solo nodo, quello dell’autore, e la rete si regge sul fatto che chi la usa si fida di lui. Gli altri nodi che ci sono li gestiscono persone che lui conosce. Lo stake serve a sapere quanto pesa ciascuno.
 
 **Se conosci altre reti di questo tipo:** questa è una catena di blocchi con prova di partecipazione. Non c’è mining: i blocchi li scrivono a turno i nodi che hanno stake. «Mettere in stake» è ciò che in altre reti si chiama *staking* o delegare, e il «rendimento», ciò che là chiamano ricompensa. La differenza non sta nel meccanismo, ma in ciò che il token è.
 
@@ -142,20 +142,20 @@ C’è un quarto tipo di frase in questa documentazione, che non appartiene a ne
 
 Come stanno le cose in ogni momento non occorre crederlo sulla parola: nel sito, la sezione **Rete** mostra ogni nodo, chi vi ha messo stake e quanto.
 
-Non c’è un piano definito su come proseguirà. Quello che si può dire è come comincia: con poco uso, quasi a uso personale, aperta a conoscenti. Può restare così, o crescere se altre persone vogliono aggiungersi come validatori. [Il token](02-el-token.md) spiega che cosa dovrebbe succedere perché l’autore smettesse di decidere da solo, e fa il calcolo.
+Non c’è un piano definito su come proseguirà. È un progetto personale. Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via: cedendo stake a persone che l’autore conosce. [Il token](02-el-token.md) spiega che cosa dovrebbe succedere perché l’autore smettesse di decidere da solo, e fa il calcolo.
 
 ## Che cosa è stato fatto diversamente da altre reti di questo tipo
 
 - **Si entra con un normale browser.** Non c’è niente da installare.
 - **Il wallet si crea nel sito stesso**, in un minuto.
 - **Leggere è libero.** Puoi aprire qualsiasi applicazione senza wallet e senza token. Ti servono solo per ciò che va annotato: inviare, scrivere in un’applicazione, pubblicare, votare una proposta.
-- **Non c’è niente da comprare.** I primi token si chiedono: lo spiega [Come si ottengono](03-como-se-obtienen.md).
+- **Non c’è niente da comprare.** Il token non si vende: viene dato gratis a chi lo chiede. Lo spiega [Come si ottengono](03-como-se-obtienen.md).
 - **La rete ospita il sito intero**, non solo i saldi: anche le pagine delle applicazioni stanno nel registro.
 - **Si può smettere di mostrare un contenuto**, per decisione di chi sostiene la rete. Il perché si trova in [Perché esiste e che cosa difende](10-valores.md).
 
 ## Che cosa non è
 
-**Non è un investimento né un affare.** Per l’autore è un progetto personale, non professionale. I token che ha li dà senza chiedere niente in cambio; lui non li vende. Ciò che non controlla è quello che ciascuno fa con i propri: il token è di chi lo ha. Che «non abbia prezzo» descrive il presente e non è una promessa, perché non dipende da lui. [Il token](02-el-token.md) lo spiega per intero.
+**Non è un investimento né un affare.** Per l’autore è un progetto personale, non professionale. Il token non si vende e non ha prezzo: viene dato gratis. [Il token](02-el-token.md) lo spiega per intero.
 
 **Non è un’azienda né un servizio con garanzie.** È un esperimento tecnico il cui programma può essere letto e copiato da chiunque, ideato e sviluppato da una persona, Oriol Egea. Può guastarsi, cambiare o ripartire da zero, e ciò che vi è conservato, token compresi, può andare perso.
 

@@ -29,7 +29,7 @@ Cette demande est la mesure qui protège. Comme on le voit plus bas, ce que l’
 | Noms, domaines et textes des opérations du réseau lui-même (le motif d’une demande, une proposition, la déclaration de la personne qui maintient un nœud) | Oui. Ils peuvent être retirés, mais pas effacés | N’importe qui, tant qu’ils ne sont pas retirés |
 | Les applications et ce qui y est écrit | Oui, tant que le réseau ne l’efface pas | N’importe qui, tant que ce n’est pas retiré |
 
-Une adresse de portefeuille ne dit pas qui tu es. Mais tout ce que tu fais avec elle lui reste attaché et visible : qui parviendrait à la relier à toi pourra voir toute son activité. Si tu demandes des jetons par un canal où l’on te connaît, c’est toi qui fais ce lien auprès de celui qui te les envoie.
+Une adresse de portefeuille ne dit pas qui tu es. Mais tout ce que tu fais avec elle lui reste attaché et visible : qui parviendrait à la relier à toi pourra voir toute son activité. Qui t’envoie des jetons, par exemple, sait que cette adresse est la tienne.
 
 Les applications hébergées fonctionnent isolées de ton portefeuille, mais cet isolement n’empêche pas une application de t’emmener vers un autre site ou de t’ouvrir un formulaire externe : [Sécurité pratique](04-seguridad-practica.md) l’explique.
 

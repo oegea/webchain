@@ -40,7 +40,7 @@ Imagina una xarxa oberta on publicar no costés res. S’ompliria de seguida: ro
 
 Un sistema amb un amo ho resoldria amb permisos: «a tu et deixo publicar tant». El programa d’aquesta xarxa no té un amo que doni permisos. El límit és una cosa que cada persona pot **tenir, gastar i passar a una altra sense demanar permís a ningú**. Això és el token: una unitat que mesura quant pots fer servir la xarxa. Funciona com un abonament de viatges: cada cosa que escrius en gasta una mica.
 
-En començar, gairebé tots els tokens els té una persona, l’autor, i per això avui cal demanar-los-hi a ell. A mesura que els cedeixi, hi haurà més persones que en puguin donar.
+En començar, gairebé tots els tokens els té una persona, l’autor. Els dona gratis: qui vulgui provar la xarxa els hi pot demanar.
 
 El token d’aquesta xarxa **no és diners**. L’autor no el ven: per aconseguir-lo d’ell no hi poses euros. El que «val» és el que permet fer: fer servir la xarxa i pesar en les seves decisions.
 
@@ -112,7 +112,7 @@ Signar dues versions diferents del mateix bloc en el mateix intent és **la tram
 
 D’aquesta manera de decidir qui valida se’n diu «prova de participació» (en anglès, *proof of stake*).
 
-**I què es perd, si el token no té preu?** El que el token dona aquí: marge per fer servir la xarxa i pes en les seves decisions. No s’hi arrisquen diners. Convé dir què vol dir això. En una xarxa el token de la qual es compra i es ven, perdre stake és perdre diners, i aquesta por és el que frena qui valida. Aquí aquest fre és feble. La penalització serveix per a una altra cosa: perquè la trampa quedi provada al llibre i li costi a qui la fa justament allò amb què la podria repetir, el seu pes. En començar valida un sol node, el de l’autor, i la xarxa se sosté en el fet que qui la fa servir es refia d’ell. Si s’hi afegeixen altres validadors, seran al principi poques persones que es coneixen. L’stake serveix avui per saber quant pesa cadascú.
+**I què es perd, si el token no té preu?** El que el token dona aquí: marge per fer servir la xarxa i pes en les seves decisions. No s’hi arrisquen diners. La penalització serveix perquè la trampa quedi provada al llibre i li costi a qui la fa justament allò amb què la podria repetir, el seu pes. En començar valida un sol node, el de l’autor, i la xarxa se sosté en el fet que qui la fa servir es refia d’ell. Els altres nodes que hi hagi els mantenen persones que ell coneix. L’stake serveix per saber quant pesa cadascú.
 
 **Si coneixes altres xarxes d’aquesta mena:** això és una cadena de blocs amb prova de participació. No hi ha mineria: els blocs els escriuen per torns els nodes que tenen stake. «Aportar stake» és el que en altres xarxes s’anomena *staking* o delegar, i el «rendiment», el que allà en diuen recompensa. La diferència no és en el mecanisme, sinó en el que el token és.
 
@@ -142,20 +142,20 @@ Hi ha una quarta classe de frase en aquesta documentació, que no és de cap cap
 
 Com està en cada moment no cal creure-s’ho: a la web, la secció **Xarxa** ensenya cada node, qui li ha aportat stake i quant.
 
-No hi ha un pla tancat sobre com continuarà. El que es pot dir és com comença: amb poc ús, gairebé d’ús personal, oberta a coneguts. Pot quedar-se així, o créixer si altres persones s’hi volen afegir com a validadors. [El token](02-el-token.md) explica què hauria de passar perquè l’autor deixés de decidir sol, i en fa el càlcul.
+No hi ha un pla tancat sobre com continuarà. És un projecte personal. No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Repartir el govern de la xarxa continua sent un objectiu, i es fa per aquesta via: cedint stake a persones que l’autor coneix. [El token](02-el-token.md) explica què hauria de passar perquè l’autor deixés de decidir sol, i en fa el càlcul.
 
 ## Què s’ha fet diferent d’altres xarxes d’aquesta mena
 
 - **S’hi entra amb un navegador normal.** No cal instal·lar res.
 - **La wallet es crea a la mateixa web**, en un minut.
 - **Llegir és lliure.** Pots obrir qualsevol aplicació sense wallet i sense tokens. Només et calen per al que s’hagi d’anotar: enviar, escriure en una aplicació, publicar, votar una proposta.
-- **No hi ha res a comprar.** Els primers tokens es demanen: ho explica [Com s’obtenen](03-como-se-obtienen.md).
+- **No hi ha res a comprar.** El token no es ven: es dona gratis a qui el demana. Ho explica [Com s’obtenen](03-como-se-obtienen.md).
 - **La xarxa allotja la web sencera**, no només els saldos: les pàgines de les aplicacions també són al llibre.
 - **Es pot deixar de mostrar un contingut**, per decisió dels qui sostenen la xarxa. El perquè és a [Per què existeix i què defensa](10-valores.md).
 
 ## Què no és
 
-**No és una inversió ni un negoci.** Per a l’autor és un projecte personal, no professional. Els tokens que té els dona sense demanar res a canvi; ell no els ven. El que no controla és el que faci cadascú amb els seus: el token és de qui el té. Que «no tingui preu» descriu el present i no és una promesa, perquè no depèn d’ell. [El token](02-el-token.md) ho explica sencer.
+**No és una inversió ni un negoci.** Per a l’autor és un projecte personal, no professional. El token no es ven ni té preu: es dona gratis. [El token](02-el-token.md) ho explica sencer.
 
 **No és una empresa ni un servei amb garanties.** És un experiment tècnic el programa del qual pot llegir i copiar qualsevol, ideat i desenvolupat per una persona, Oriol Egea. Pot fallar, canviar o començar de zero, i el que s’hi ha desat, també els tokens, es pot perdre.
 

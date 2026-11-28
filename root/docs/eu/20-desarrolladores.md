@@ -55,9 +55,9 @@ Horrek egiten ditu datuak fidagarri: edonork alda dezake zure orria bere nabigat
 
 ```
 my-app/
-  index.html      ← la página
-  logic.js        ← las reglas (opcional)
-  app.json        ← título, descripción, icono y color (opcional)
+  index.html      ← orria
+  logic.js        ← arauak (aukerakoa)
+  app.json        ← izenburua, deskribapena, ikonoa eta kolorea (aukerakoa)
   app.js, style.css, logo.svg ...
 ```
 
@@ -170,7 +170,7 @@ Web arruntak egitetik datorrenaren lehen galdera da, eta erantzunak diseinua bal
 - **Irakurtzea librea da.** Zure aplikazioa bisitatzen duenak oso-osorik ikusten du, zorrorik eta tokenik gabe.
 - **Idaztea sinatzen duenak ordaintzen du.** Komisioa beti eragiketa sinatzen duen zorrotik ateratzen da. Zure aplikazioak ezin du bere erabiltzaileen ordez ordaindu.
 - **Zorrorik ez duenak**, sinadura eskatzen duen botoi bat sakatzen badu, sarearen leihoa ikusten du, oraindik zorrorik ez duela esanez, hura sortzeko esteka batekin.
-- **Nondik ateratzen dituzten tokenak:** bidaltzen dizkien norbaitengandik. Zuk zeuk bidal diezazkiekezu, eta zure logikak zorro bati ordain diezaioke `pay` bidez aplikazioaren saldotik. Egileak ez ditu saltzen: kopuru txikitan ematen dizkio sarea probatu nahi duenari.
+- **Nondik ateratzen dituzten tokenak:** bidaltzen dizkien norbaitengandik. Zuk zeuk bidal diezazkiekezu, eta zure logikak zorro bati ordain diezaioke `pay` bidez aplikazioaren saldotik. Tokena ez da saltzen: doan ematen zaio sarea probatzeko eskatzen duenari ([Lehen urratsak](05-primeros-pasos.md)).
 
 Diseinatu pentsatuz zure bisitari gehienek irakurri besterik ez dutela egingo.
 

@@ -15,9 +15,9 @@ Si tu n’as aucun jeton, il n’y a aujourd’hui qu’une seule façon d’obt
 N’importe qui peut t’envoyer des jetons à ton adresse. Il y a deux formes :
 
 - **Un envoi normal.** Il arrive sur ton solde et tu peux l’utiliser sur-le-champ. Tu n’as rien à faire.
-- **Un envoi avec restriction** (« non transférable » ou « stake obligatoire », jusqu’à une date). C’est une **offre** : elle n’est pas à toi tant que tu ne l’acceptes pas. Tu la verras sur le site, dans **Offres en attente**, avec les boutons **Accepter** et **Refuser**. [Le jeton](02-el-token.md) l’explique.
+- **Un envoi avec restriction** (« non transférable » ou « stake obligatoire », jusqu’à une date). Il reste en attente d’acceptation (le site l’appelle **offre**) : il n’est pas à toi tant que tu ne l’acceptes pas. Tu la verras sur le site, dans **Offres en attente**, avec les boutons **Accepter** et **Refuser**. [Le jeton](02-el-token.md) l’explique.
 
-Le réseau commence avec peu d’usage, ouvert à des connaissances. Qui veut l’essayer peut écrire à l’auteur, qui décide au cas par cas s’il lui donne une petite quantité, sans rien demander en échange. À qui et comment les demander, c’est dans [Le jeton](02-el-token.md), section « Des jetons pour qui essaie le réseau ».
+Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau peut les demander à l’auteur : il suffit de lui indiquer une adresse de portefeuille. Il reçoit une petite quantité, à peu près la même pour tous, gratuitement et sans conditions : rien d’autre n’est demandé ni conservé, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. L’auteur peut ne pas donner suite à une demande. Comment les demander, c’est dans [Le jeton](02-el-token.md), section « Des jetons pour qui essaie le réseau ».
 
 ### 1.2 Apporter ton stake à un nœud
 
@@ -35,7 +35,7 @@ Tu peux apporter tes jetons en stake au nœud d’une autre personne.
 **Une comparaison, et là où elle cesse de valoir.** Cela ressemble à déposer une caution pour se porter garant de celui qui tient les comptes de la copropriété. Tant qu’il le fait bien, ta caution est intacte et la copropriété te reconnaît quelque chose pour l’avoir déposée. S’il triche, tu perds la part fixée par la pénalité : c’est pourquoi tu as intérêt à choisir de qui tu te portes garant. Elle cesse de valoir sur deux points :
 
 - **Ce n’est pas un dépôt dans une banque.** Personne ne garantit rien, aucun fonds ne te couvre et il n’y a personne auprès de qui réclamer.
-- **Il n’y a pas d’argent.** L’auteur ne vend pas le jeton, et il n’a aujourd’hui pas de prix. Avoir plus de jetons, c’est avoir plus de vote et plus de marge pour utiliser le réseau.
+- **Il n’y a pas d’argent.** Le jeton n’est pas vendu et n’a pas de prix. Avoir plus de jetons, c’est avoir plus de vote et plus de marge pour utiliser le réseau.
 
 **Le minimum.** Selon les règles actuelles, chaque apport est d’au moins 1 jeton et un nœud admet du stake provenant de 100 portefeuilles différents au plus ; s’il est plein, ton opération échoue (et paie ses frais). Le réseau admet du stake sur un nombre limité de nœuds (en ce moment, {{param:maxValidators}}). Si le nœud auquel tu apportes ne réunit pas le minimum pour valider, ton stake vote mais ne rapporte pas.
 
@@ -80,7 +80,7 @@ Pour qu’en plus il **valide**, le nœud doit réunir un minimum de stake à so
 
 **Ce que reçoit la personne qui maintient le nœud.** Les blocs sont écrits, à tour de rôle, par l’un des validateurs (il le « propose »), et le tour de chacun revient en proportion de son stake. Qui propose un bloc reçoit, sur le portefeuille du nœud, ce qui n’est pas détruit des frais de ce bloc. Qui maintient un nœud **ne perçoit pas**, pour le maintenir, le rendement du stake que d’autres lui ont apporté : ce rendement appartient à qui a apporté. S’il a apporté du stake à lui, il perçoit le rendement de cette part, comme tout le monde.
 
-Avec les réglages d’aujourd’hui, ce sont de petites quantités. Personne ne maintient un nœud pour ce qu’il reçoit : on le fait pour faire tenir le réseau et pour y peser. Le détail se trouve dans [Être validateur](13-ser-validador.md).
+Avec les réglages d’aujourd’hui, ce sont de petites quantités. Personne ne maintient un nœud pour ce qu’il reçoit : on le fait pour faire tenir le réseau et pour y peser. On ne cherche pas de validateurs : les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît. Le détail se trouve dans [Être validateur](13-ser-validador.md).
 
 ## 2. Comment ils sont générés
 

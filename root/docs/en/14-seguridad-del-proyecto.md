@@ -55,7 +55,7 @@ The detail of each round is in `docs/seguridad-lecciones.md`, the method in `COM
 - **Some pieces are less tested than others.** Automatic updating is the most delicate; the Ledger app has been tested on a single physical device; and the viewer that displays this documentation (the converter that turns it into a web page) and the latest changes to the web are awaiting their round.
 - **There are known limits left unresolved**, summarised in [How it works](11-como-funciona.md).
 
-The project’s own conclusion is this: experimental software, reasonable for a small network whose tokens today have no monetary value, and not for real money.
+The project’s own conclusion is this: experimental software, reasonable for a small network whose tokens have no monetary value, and not for real money.
 
 ## How to report a security flaw
 

@@ -1,106 +1,71 @@
-# Der Token und das Recht: warum der Autor davon ausgeht, dass ihn in dieser Phase die Pflichten aus MiCA nicht treffen
+# Der Token und das Recht
 
-**Für wen das ist:** für alle, die wissen wollen, in welcher rechtlichen Lage der Token dieses Netzes ist, und für alle, die erwägen, ihn zu erhalten, abzugeben oder ihn eines Tages anzubieten.
+**Für wen das ist:** für alle, die wissen wollen, wie der Token dieses Netzes zur europäischen Vorschrift über Kryptowerte steht.
 
-**Was du vorher gelesen haben solltest:** [Der Token](02-el-token.md) und [Verteilung und Governance](12-reparto-y-gobierno.md). Die Seite **Rechtliches** der Website (in der Fußzeile aller Seiten) legt dieselbe Position dar, mit weniger Einzelheiten.
+**Was du vorher gelesen haben solltest:** [Der Token](02-el-token.md).
 
-Diese Seite beschreibt Tatsachen und die Lesart der Vorschrift, zu der der Autor von ihnen ausgehend kommt. Keine Behörde hat sich zu diesem Netz geäußert. Die Lesart gilt, solange die Tatsachen bestehen bleiben; weiter unten steht, was sie ändern würde.
+webchain ist ein persönliches und experimentelles Projekt: ein verteiltes Netz, das Webanwendungen beherbergt, geschrieben von einer Person, dessen Programm als freie Software veröffentlicht ist. Diese Seite erklärt, wie sein Token zur Verordnung (EU) 2023/1114 (MiCA) steht, mit offengelegten Fundstellen. Sie beschreibt Tatsachen; sie gilt, solange diese Tatsachen bestehen bleiben, und am Ende steht, was sie ändern würde.
 
-Ein Wort vorab: Hier ist „Angebot“ das „öffentliche Angebot“ der Vorschrift. Gemeint sind nicht die „Angebote“ der Website (**Offene Angebote**), die Sendungen mit Einschränkung sind, deren Annahme noch aussteht. Und was diese Dokumentation „Ertrag“ nennt, ist das, was die Vorschrift „Gegenleistung“ nennt.
+Ein Wort vorab: Was die Website „Angebote“ nennt (**Offene Angebote**), sind Sendungen mit Einschränkung, deren Annahme noch aussteht; mit dem „öffentlichen Angebot“ der Vorschrift haben sie nichts zu tun. Und was diese Dokumentation „Ertrag“ nennt, ist das, was die Vorschrift „Gegenleistung“ nennt.
 
-## Um welche Vorschrift es geht
+## Was der Token für die Vorschrift ist
 
-Die europäische Vorschrift über Kryptowerte ist die Verordnung (EU) 2023/1114, bekannt als **MiCA**. Ihre Definition von „Kryptowert“ ist sehr weit, und der Token dieses Netzes **fällt darunter**. Diese Seite behauptet nicht das Gegenteil.
+MiCA definiert „Kryptowert“ sehr weit, und der Token dieses Netzes fällt unter diese Definition (Artikel 3 Absatz 1 Nummer 5). Er ist weder ein „vermögenswertereferenzierter Token“ noch ein „E-Geld-Token“: Er soll keinen stabilen Wert halten. Er ist auch kein Finanzinstrument: Er verkörpert weder eine Beteiligung an irgendetwas noch eine Forderung gegen irgendjemanden, und die Stimme, die er gibt, betrifft die technischen Regeln des Netzes.
 
-Für einen Kryptowert wie diesen entstehen die Pflichten aus drei Tätigkeiten, und sie treffen den, der sie ausübt:
+Für einen solchen Kryptowert erlegt die Vorschrift keine Pflichten allein deshalb auf, weil er existiert. Sie erlegt sie dem auf, der eine von drei Tätigkeiten ausübt: ihn öffentlich anzubieten, seine Zulassung zum Handel zu beantragen oder gewerblich Dienstleistungen dazu zu erbringen.
 
-1. **seine Zulassung zum Handel** auf einer Plattform **zu beantragen**;
-2. **Kryptowerte-Dienstleistungen** berufsmäßig **zu erbringen** (sie verwahren, tauschen, einen Markt betreiben, beraten …);
-3. **sie öffentlich anzubieten**.
+## Der Token wird nicht verkauft
 
-## Die zwei Tätigkeiten, die nicht vorliegen
+Niemand bietet ihn gegen Geld oder irgendeine andere Gegenleistung an. Er hat keinen Preis. Es gibt weder einen Vorverkauf noch Vermittler.
 
-**Zulassung zum Handel.** Der Autor hat sie auf keiner Plattform beantragt und nicht die Absicht mitgeteilt, es zu tun, und ihm ist nicht bekannt, dass jemand es getan hätte.
+## Wie man ihn bekommt: Es gibt ihn gratis
 
-**Kryptowerte-Dienstleistungen.** Der Autor verwahrt niemandes Token (jede Person bewahrt ihre Schlüssel selbst auf), tauscht sie nicht gegen Geld oder andere Kryptowerte, betreibt keine Handelsplattform und berät nicht dazu. Ihm ist nicht bekannt, dass jemand es täte.
+Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe. Das ist gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen.
 
-## Die dritte: das öffentliche Angebot
+MiCA regelt die öffentlichen Angebote von Kryptowerten in ihrem Titel II, der unter anderem verlangt, dass der Anbieter eine juristische Person ist und ein „Kryptowerte-Whitepaper“ veröffentlicht. Dieser Titel findet keine Anwendung, wenn gilt: „der Kryptowert wird kostenlos angeboten“ (Artikel 4 Absatz 3 Buchstabe a). Die Vorschrift bestimmt genauer, wann eine Abgabe nicht kostenlos ist: wenn der Empfänger im Tausch personenbezogene Daten zur Verfügung stellen muss oder wenn der Abgebende von ihm im Tausch gegen den Kryptowert Gebühren, Provisionen oder andere Vorteile erhält. Hier trifft keines von beidem zu.
 
-Das ist der Teil, den man sich in Ruhe ansehen muss.
+Das Netz zu nutzen verbraucht eine Gebühr in Token. Von ihr wird der Teil vernichtet, den eine Einstellung festlegt, und der Rest geht an den Knoten, der den Block vorschlägt, wem auch immer er gehört. Das ist, was jeder Vorgang verbraucht, für alle gleich, und keine Bedingung dafür, Token zu erhalten.
 
-Der Autor verkauft den Token nicht: Er gibt ihn weder gegen Geld noch gegen eine andere Gegenleistung ab. Das Netz beginnt mit wenig Nutzung, fast persönlich, offen für Bekannte; wer es ausprobieren will, kann ihm schreiben, und er entscheidet von Fall zu Fall, ob er ihm Token gibt.
+## Den Ertrag erzeugen die Regeln
 
-Der Autor geht davon aus, dass es nicht das Angebot ist, das die Vorschrift regeln will, Token gratis an den abzugeben, der darum bittet. **Das ist der angreifbarste Teil der Überlegung**: Die Definition des „öffentlichen Angebots“ in der Vorschrift (eine Mitteilung, die ausreichende Informationen über die Angebotsbedingungen und die anzubietenden Kryptowerte enthält, sodass sie die Entscheidung über deren Erwerb ermöglicht) verlangt nicht, dass es einen Preis gibt. Und diese Dokumentation sagt öffentlich, wem man schreiben und was man schicken soll.
+Neue Token entstehen auf eine einzige Weise: Die Regeln des Netzes erzeugen sie automatisch für alle, die Stake bei einem validierenden Knoten einsetzen. Niemand verteilt sie nach eigenem Ermessen. Die Vorschrift nimmt von ihrem Titel II auch den Kryptowert aus, der „als Gegenleistung für die Pflege des Distributed Ledgers oder die Validierung von Transaktionen automatisch geschürft“ wird (Artikel 4 Absatz 3 Buchstabe b).
 
-Deshalb ist die Grundlage nicht, dass „kein Angebot vorliegt“. Die Grundlage ist, dass die Verordnung selbst es, auch wenn eines vorläge, von ihren Anforderungen ausnimmt, wenn der Kryptowert **kostenlos angeboten wird**.
+## Es werden keine Dienstleistungen erbracht
 
-## Die Grundlage: die Ausnahme der Kostenlosigkeit (Artikel 4 Absatz 3 Buchstabe a)
+Der Autor verwahrt weder Token noch Schlüssel einer anderen Person: Jeder bewahrt die seinen selbst auf, und der eingesetzte Stake gehört weiter dem, der ihn einsetzt. Er tauscht Token nicht gegen Geld oder andere Kryptowerte, betreibt keine Handelsplattform und berät nicht dazu. Vorgänge zu validieren ist keine der Dienstleistungen, die die Vorschrift regelt (Erwägungsgrund 93).
 
-Wird ein Kryptowert kostenlos angeboten, gilt für ihn nichts aus dem Teil der Verordnung, der diese Angebote regelt (ihrem Titel II): weder das „Kryptowerte-Whitepaper“, also das Informationsdokument, dessen Veröffentlichung die Vorschrift verlangt, noch das Übrige.
+## Validatoren
 
-Die Ausnahme hat drei Schwachstellen. Sie folgen eine nach der anderen.
+Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Der Autor kann ihnen Stake abgeben, normalerweise mit einer technischen Einschränkung (nicht überweisbar oder für eine Frist im Stake), die eine Eigenschaft des abgegebenen Tokens ist. Wer ihn erhält, gibt nichts dafür und entscheidet, was er damit tut.
 
-**Erstens: Es liegt keine Kostenlosigkeit vor, wenn der Empfänger im Gegenzug personenbezogene Daten zur Verfügung stellen muss.** Um Token zu erhalten, wird nur eines verlangt: eine Wallet-Adresse, die jeder erstellt, ohne sich auszuweisen. Es wird weder Name noch Ausweis verlangt, und die Abgabe wird nicht davon abhängig gemacht, wer du bist. Aber heute sind die beiden Kanäle, um darum zu bitten, E-Mail und GitHub, und beide geben einen Kontakt preis: eine E-Mail-Adresse oder einen Benutzernamen. Der Autor geht davon aus, dass das nicht heißt, im Tausch gegen den Token personenbezogene Daten zu verlangen; dennoch ist es eine Schwachstelle der Ausnahme. Wer sich nicht zu erkennen geben will, kann von einem Kontakt aus schreiben, der ihn nicht identifiziert. Was auf GitHub geschrieben wird, ist außerdem öffentlich.
+Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen, und ein Knoten validiert, wenn er den Mindest-Stake zusammenbringt, den die Einstellungen festlegen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg.
 
-**Zweitens: Es liegt keine Kostenlosigkeit vor, wenn der Abgebende vom Empfänger im Tausch gegen den Kryptowert Gebühren, Provisionen oder andere Vorteile erhält, monetäre oder nicht monetäre.** Hier muss gesagt werden, was geschieht:
+## Zulassung zum Handel
 
-- Die Gebühren der Vorgänge gehen, soweit sie nicht vernichtet werden, an den Knoten, der den jeweiligen Block vorschlägt, und am Anfang ist dieser Knoten der des Autors. Sie werden nicht im Tausch dafür gezahlt, Token zu erhalten: Sie werden, in Token, für die Nutzung des Netzes verbraucht. Aber wer vom Autor Token erhält und sie verwendet, sorgt dafür, dass ein Teil zu einem Knoten von ihm zurückkehrt.
-- Wer Token zum Validieren erhält, betreibt einen Knoten. Der Autor geht davon aus, dass das kein Vorteil für ihn ist, weil der Knoten das Netz trägt und nicht ihm eine Dienstleistung erbringt. Das ist der am wenigsten klare Teil.
+Der Autor hat die Zulassung des Tokens zum Handel auf keiner Plattform beantragt und keinerlei Absicht mitgeteilt, dies zu tun.
 
-Deshalb **sind** die Token, die zum Ausprobieren des Netzes gegeben werden (kleine Mengen, frei, ohne Gegenleistung), und die, die an jemanden abgegeben werden, der validieren wird (große Mengen, mit Einschränkung, an jemanden, der einen Knoten betreibt), **nicht derselbe Fall**. Die Ausnahme passt besser zu den ersten als zu den zweiten.
+## Was das ändern würde
 
-**Drittens: Die Ausnahme entfällt, wenn der Anbieter oder jemand in seinem Namen die Absicht bekundet, die Zulassung zum Handel zu beantragen** (Artikel 4 Absatz 4). Der Autor hat diese Absicht nicht und hat sie nicht mitgeteilt.
+- Dass der Token gegen Geld oder irgendeine andere Gegenleistung angeboten würde.
+- Dass seine Zulassung zum Handel beantragt oder die Absicht dazu mitgeteilt würde: In diesem Moment gelten die genannten Ausnahmen nicht mehr (Artikel 4 Absatz 4).
+- Dass jemand gewerblich Dienstleistungen zu dem Token erbrächte.
 
-## Der Ertrag (Artikel 4 Absatz 3 Buchstabe b)
+Wer einen Kryptowert außerhalb dieser Ausnahmen öffentlich anbietet, ist der „Anbieter“ und muss unter anderem eine juristische Person sein, ein Kryptowerte-Whitepaper erstellen und es der zuständigen Behörde übermitteln, die in Spanien die Comisión Nacional del Mercado de Valores ist. Diese Pflichten treffen den, der das Angebot macht. Böte ein Dritter den Token auf eigene Rechnung an, täte er es ohne Verbindung zu diesem Projekt.
 
-Die Verordnung nimmt auch den Kryptowert aus, der **als Gegenleistung für die Pflege des Distributed Ledger oder die Validierung von Transaktionen automatisch geschürft wird**.
+## Verpflichtung
 
-Der Autor geht davon aus, dass das auf den Ertrag des Stakes zutrifft: Ihn erzeugen die Regeln, automatisch, ohne dass jemand ihn nach eigenem Ermessen verteilt. Es gibt einen Unterschied, der gesagt werden sollte: Ihn erhält nicht, wer den Knoten betreibt, sondern wer mit Stake hinter ihm steht. Und diese Ausnahme deckt nur die so erzeugten Token ab, nicht die anfänglichen Token.
-
-## Eine zweifelhafte Stütze: der „Utility-Token“ (Artikel 4 Absatz 3 Buchstabe c)
-
-Die Vorschrift nimmt das Angebot eines **Utility-Token** aus, der Zugang zu einer Ware oder Dienstleistung bietet, die bereits besteht oder bereits erbracht wird. Ein Utility-Token ist nach seiner Definition ein Kryptowert, der **ausschließlich** dazu bestimmt ist, Zugang zu einer Ware oder Dienstleistung zu verschaffen, die von seinem Emittenten bereitgestellt wird.
-
-Der Token dient dazu, ein Netz zu nutzen, das bereits funktioniert. In den Stake gelegt, gibt er aber außerdem Gewicht beim Entscheiden, er dient also nicht „ausschließlich“ dazu. Die Einordnung ist zweifelhaft, und der Autor stützt sich nicht auf diese Ausnahme.
-
-## Eine Ausnahme, die es gibt und auf die sich der Autor nicht stützt
-
-Artikel 4 Absatz 2 sieht weitere Ausnahmen vor: darunter das Angebot an weniger als 150 Personen je Mitgliedstaat und das Angebot, dessen Gesamtgegenwert in der Union über zwölf Monate 1.000.000 € nicht übersteigt.
-
-Sie taugen hier nicht als Grundlage. Sie befreien nur vom Kryptowerte-Whitepaper und von der Veröffentlichung der Marketingmitteilungen (den Buchstaben b, c, d und f des Absatzes 1). Die übrigen Anforderungen bleiben bestehen, darunter die des Buchstabens a: **dass der Anbieter eine juristische Person ist**. Der Autor ist eine natürliche Person.
-
-## Was diese Schlussfolgerung ändern würde
-
-Alles Vorige hängt von Tatsachen ab. Das sind die Änderungen, auf die es ankommt:
-
-- dass jemand **den Token gegen Geld** oder eine andere Gegenleistung **öffentlich anbietet**;
-- dass jemand **seine Zulassung zum Handel beantragt** oder mitteilt, dass er das vorhat;
-- dass jemand beginnt, berufsmäßig **Dienstleistungen** zu dem Token **zu erbringen**;
-- dass die Abgaben nicht mehr kostenlos im Sinne der Vorschrift sind.
-
-Es ist zu unterscheiden, wer es täte.
-
-**Wenn es der Autor täte.** Der Autor erklärt, dass er in der Anfangsphase des Netzes nichts davon tut. Und er übernimmt diese Verpflichtung für sein eigenes Verhalten: Sollte das, was er tut, nicht mehr gedeckt sein, wird er es vorher auf dieser Website ankündigen und die entsprechenden Pflichten erfüllen, bevor er fortfährt. Für den, der öffentlich anbietet, gehören zu diesen Pflichten unter anderem, eine juristische Person zu sein, das Kryptowerte-Whitepaper zu erstellen und es der zuständigen Behörde zu übermitteln.
-
-**Wenn es eine andere Person täte.** Nach den aktuellen Regeln kann nur der einen Token bewegen, der ihn hat, und weder der Autor noch das Netz können verhindern, was zwei Personen außerhalb des Netzes vereinbaren. Wer beschließt, den Token öffentlich anzubieten, seine Zulassung zum Handel zu beantragen oder Dienstleistungen dazu zu erbringen, wäre selbst der Anbieter oder der Dienstleister im Sinne der Verordnung. Der Autor geht davon aus, dass die Pflichten diese Person träfen und nicht ihn. Solange der Autor allein entscheidet, könnte ein Verkauf durch einen Dritten außerdem mit ihm und mit der Kostenlosigkeit in Verbindung gebracht werden, auf die er sich stützt: Das ist einer der Gründe, warum große Mengen mit Einschränkung abgegeben werden, solange das Netz klein ist ([Der Token](02-el-token.md)).
-
-**Wenn das Netz es entschiede.** Würden die, die das Netz regieren, wenn der Autor nicht mehr allein entscheidet, die Regeln ändern, um den Token zu vermarkten, geht der Autor davon aus, dass sie es wären, die diese Tätigkeit ausüben.
-
-## Zwei Dinge, die diese Seite nicht behauptet
-
-- **Sie beruft sich nicht auf die Idee der „ausschließlich dezentralisierten“ Dienstleistungen.** Erwägungsgrund 22 der Verordnung sagt, dass Kryptowerte-Dienstleistungen, die ohne Intermediär in ausschließlich dezentralisierter Weise erbracht werden, nicht in ihren Anwendungsbereich fallen sollten. Solange eine einzige Person die Mehrheit des Stakes bündelt, ist die Governance dieses Netzes nicht dezentralisiert, auch wenn sein Aufbau es ist.
-- **Sie ist kein Gutachten.** Sie ist die Lesart des Autors, mit offengelegten Fundstellen. Es ist genau die Art von Frage, die man mit einer juristischen Fachperson abgleichen sollte, bevor man Token in großem Umfang abgibt, Validatoren außerhalb des engen Kreises annimmt oder irgendeine Entscheidung trifft, die davon abhängt.
+Ändert sich die Position des Autors – zum Beispiel, wenn er für das Projekt eine juristische Person gründet (einen Verein, eine Gesellschaft oder eine Genossenschaft) oder beschließt, den Token auf andere Weise anzubieten –, wird er es auf dieser Website ankündigen und vorher die entsprechenden Pflichten erfüllen.
 
 ## Fundstellen
 
-Verordnung (EU) 2023/1114 des Europäischen Parlaments und des Rates vom 31. Mai 2023 über Märkte für Kryptowerte (amtliche deutsche Fassung):
+Verordnung (EU) 2023/1114 des Europäischen Parlaments und des Rates vom 31. Mai 2023 über Märkte für Kryptowerte:
 
-- Erwägungsgrund 22 (in ausschließlich dezentralisierter Weise erbrachte Dienstleistungen);
-- Artikel 3 Absatz 1 Nummer 5 (Kryptowert), Nummer 9 (Utility-Token) und Nummer 12 (öffentliches Angebot);
-- Artikel 4 Absatz 1 (Anforderungen an das öffentliche Angebot; Buchstabe a: eine juristische Person sein);
-- Artikel 4 Absatz 2 (Ausnahmen, die nur die Buchstaben b, c, d und f des Absatzes 1 erfassen);
-- Artikel 4 Absatz 3 Buchstaben a, b und c und sein Unterabsatz dazu, wann ein Angebot nicht als kostenlos gilt;
-- Artikel 4 Absatz 4 (Verlust der Ausnahmen bei Bekundung der Absicht, die Zulassung zum Handel zu beantragen);
-- Titel V (Kryptowerte-Dienstleistungen).
+- Artikel 3 Absatz 1: Nummer 5 („Kryptowert“), Nummer 12 („öffentliches Angebot“), Nummer 13 („Anbieter“), Nummern 15 und 16 (Anbieter von Kryptowerte-Dienstleistungen und Kryptowerte-Dienstleistungen);
+- Artikel 4 Absatz 1 (Anforderungen an das öffentliche Angebot);
+- Artikel 4 Absatz 3 Buchstaben a und b und sein Unterabsatz 2 (wann ein Angebot nicht kostenlos ist);
+- Artikel 4 Absatz 4 (Verlust der Ausnahmen);
+- Erwägungsgrund 26 (kostenlose Angebote und Gegenleistungen für die Validierung) und Erwägungsgrund 93 (Validierer und Knoten).
+
+Amtlicher Text: [eur-lex.europa.eu](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32023R1114)
 
 **Weiter:** [Personenbezogene Daten](16-datos-personales.md)

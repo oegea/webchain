@@ -170,7 +170,7 @@ It is the first question of anyone who comes from making ordinary websites, and 
 - **Reading is free.** Whoever visits your application sees all of it without a wallet and without tokens.
 - **Writing is paid for by whoever signs.** The fee always comes out of the wallet that signs the operation. Your application cannot pay it for its users.
 - **Whoever has no wallet** and presses a button that asks for a signature sees the network’s window telling them they do not have a wallet yet, with a link to create one.
-- **Where they get the tokens from:** from someone who sends them. You yourself can send them, and your logic can pay a wallet with `pay` from the application’s balance. The author does not sell them: he gives them in small amounts to those who want to try out the network.
+- **Where they get the tokens from:** from someone who sends them. You yourself can send them, and your logic can pay a wallet with `pay` from the application’s balance. The token is not sold: it is given for free to whoever asks for it in order to try out the network ([First steps](05-primeros-pasos.md)).
 
 Design on the assumption that most of your visitors will only read.
 

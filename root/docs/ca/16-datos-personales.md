@@ -29,7 +29,7 @@ Aquesta petició és la mesura que protegeix. Com es veu més avall, el que es p
 | Noms, dominis i els textos de les operacions de la mateixa xarxa (el motiu d’una petició, una proposta, la declaració de qui manté un node) | Sí. Es poden retirar, però no esborrar | Qualsevol, mentre no es retirin |
 | Les aplicacions i el que s’hi escriu | Sí, mentre la xarxa no ho esborri | Qualsevol, mentre no es retiri |
 
-Una adreça de wallet no diu qui ets. Però tot el que fas amb ella queda unit a aquesta adreça i a la vista: qui arribi a relacionar-la amb tu en podrà veure tota l’activitat. Si demanes tokens per un canal en què se’t coneix, estàs fent tu aquesta relació davant de qui te’ls envia.
+Una adreça de wallet no diu qui ets. Però tot el que fas amb ella queda unit a aquesta adreça i a la vista: qui arribi a relacionar-la amb tu en podrà veure tota l’activitat. Qui t’envia tokens, per exemple, sap que aquesta adreça és teva.
 
 Les aplicacions allotjades funcionen aïllades de la teva wallet, però aquest aïllament no impedeix que una aplicació et porti a una altra web o t’obri un formulari extern: ho explica [Seguretat pràctica](04-seguridad-practica.md).
 

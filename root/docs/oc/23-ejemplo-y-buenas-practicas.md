@@ -189,7 +189,7 @@ Es errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) les ve era 
 
 **«È cobrat e non è autrejat».** Non se pòt passar laguens d’ua operacion: cobrament e liurament son era madeisha operacion, e s’era logica refuse, eth pagament non se hè. Çò qu’òc que se pòt passar ei qu’era tua logica accèpte eth pagament e **se desbrembe d’enviar-lo** damb `pay`: alavetz se demore en sòlde dera aplicacion. Escriu ua operacion entà qu’eth titular lo pogue trèir.
 
-**Era persona clique «Non signar».** `wc.request` refuse damb eth còdi `not_signed`. Se barre era hièstra, damb `cancelled`. Enes dus casi non s’a passat arren en hilat; çò de normau ei non mostrar cap d’error.
+**Era persona clique «Non signar» o barre era hièstra.** `wc.request` refuse damb `not_signed` o damb `cancelled`. Lèu tostemp vò díder que non s’a passat arren en hilat, e çò de normau ei non mostrar cap d’error. I a ua excepcion: s’era persona signèc e eth nòde non confirmèc en 20 segons, era hièstra mòstre er error e contunhe dubèrta; en barrar-la era tua pagina recep `cancelled`, mès era operacion ja s’envièc e se pòt confirmar dempús. Dempús d’un `cancelled`, torna a liéger es donades abans de dar arren per non hèt.
 
 **`cannot_pay_fee` damb «pro» sòlde.** Cau sòlde entath cas pejor dera comission, mès eth pagament adjunt, encara que dempús se’n crube mens.
 

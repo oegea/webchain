@@ -1,10 +1,10 @@
 # Being a validator
 
-**Who this is for:** those considering running a node that validates, or who want to know what it involves before volunteering.
+**Who this is for:** those who want to understand what validating is and what running a node involves.
 
 **What to read first:** [How tokens are obtained](03-como-se-obtienen.md), [How the network works](11-como-funciona.md) and [Distribution and governance](12-reparto-y-gobierno.md).
 
-**What stage this is at:** a small network, under test, almost for personal use. One joins as a validator by agreement with the author, who hands the stake over to people he trusts. The contact details are at the end of the page.
+**How things stand today:** Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Setting up a node of your own, or a network of your own, is not receiving tokens or stake from this one.
 
 ## What validating is
 
@@ -25,7 +25,7 @@ Running a node and governing the network are different things. The vote belongs 
 
 **A stable connection and a web address the others can reach.** A node listens by default on port 8080. For a public node a domain and a secure connection (HTTPS) are advisable: the software requests and renews the certificates by itself (`webchain https tu-dominio.example`), once the domain points to the machine. That command moves the node to ports 80 and 443, which on most systems require special permissions: bear this in mind when running it under a dedicated user.
 
-**Stake.** The node validates when it gathers the minimum: right now, {{tokens:minStake}}. It can be added by whoever runs it, by other people or a mixture. Today that amount is only obtained because someone hands it over to you.
+**Stake.** The node validates when it gathers the minimum: right now, {{tokens:minStake}}. It can be added by whoever runs it, by other people or a mixture. On this network, that stake is added or handed over by the author.
 
 **Free balance in the node’s wallet.** The node signs on its own account the checking of domains, which uses up a fee (reporting double-signing is free). With today’s settings very little is enough: each check needs {{maxfee:transfer}} free.
 
@@ -39,9 +39,9 @@ Running a node and governing the network are different things. The vote belongs 
 
 What is received here is weight on the network and room to use it, not money. With today’s settings, what a validator’s stake yields is ample for using the network.
 
-## What you risk and what you commit to
+## What you risk
 
-**The commitment.** The stake you need is handed over to you by someone. There is no fixed figure (at most, in the order of 5% or 10% of the total number of tokens, and as things become apparent); probably as “must stay in stake” and in tranches, depending on the case. On accepting it, those tokens are yours and you cannot take them out of stake until that date. If you stop running the node before then you do not lose them: you can move that stake to another node (what is moved stays “in transit” for a period before it can be moved again). But while it remains on a switched-off node, it counts towards the two thirds and does not sign, and it does not yield.
+**Stake handed over.** If the author hands stake over to someone, he does so with nothing in exchange, and whoever receives it decides what to do with it. The token handed over may carry a technical restriction (“must stay in stake” until a date): it is a property of those tokens. With it they cannot be taken out of stake until the date, but they can be moved to another node (what is moved stays “in transit” for a period before it can be moved again). While they are on a switched-off node, they count towards the two thirds, do not sign and do not yield.
 
 **Double-signing.** If your node signs, in the same attempt, two different versions of the same block, anyone can submit the two signatures as proof, and part of the node’s stake is destroyed (right now, {{param:slashPct}}%): of yours **and of those who added it to you**. Bad faith is not required. The usual causes are oversights:
 
@@ -90,8 +90,8 @@ For a stable node, let the system start it (the `README.md` has an example). Bea
 
 ## The current stage
 
-The network starts small, and the aim is to put it to the test on a small scale. It starts with one node, the author’s. At this stage the author decides case by case whom he gives tokens to in order to try it out, and adds, above all, nodes of people he closely trusts. There is no fixed plan for what will come afterwards.
+It is a personal project. The network started with one node, the author’s. Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Distributing the governance of the network remains an aim, and it is done by that route: by handing stake over to people the author knows.
 
-The author is open to any message. If you want to collaborate or be a validator, write to him: by email at `imoriol@duck.com`, or at `https://github.com/oegea/webchain` (the latter is public). It helps if you say who you are, where the machine would be and how long you can maintain it.
+To write to the author: by email at `imoriol@duck.com`, or at `https://github.com/oegea/webchain` (the latter is public).
 
 **Next:** [Security of the project](14-seguridad-del-proyecto.md)

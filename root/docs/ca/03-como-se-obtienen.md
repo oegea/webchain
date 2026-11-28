@@ -15,9 +15,9 @@ Si no tens cap token, avui hi ha una sola manera d’aconseguir els primers: **q
 Qualsevol et pot enviar tokens a la teva adreça. Hi ha dues formes:
 
 - **Un enviament normal.** Arriba al teu saldo i el pots fer servir a l’instant. No has de fer res.
-- **Un enviament amb restricció** («no es pot transferir» o «obligat a stake», fins a una data). És una **oferta**: no és teva fins que l’acceptes. La veuràs a la web, a **Ofertes pendents**, amb els botons **Accepta** i **Rebutja**. Ho explica [El token](02-el-token.md).
+- **Un enviament amb restricció** («no es pot transferir» o «obligat a stake», fins a una data). Queda pendent d’acceptar (la web en diu **oferta**): no és teu fins que l’acceptes. El veuràs a la web, a **Ofertes pendents**, amb els botons **Accepta** i **Rebutja**. Ho explica [El token](02-el-token.md).
 
-La xarxa comença amb poc ús, oberta a coneguts. Qui la vulgui provar pot escriure a l’autor, que decideix cas per cas si li dona una quantitat petita, sense demanar res a canvi. A qui i com demanar-les és a [El token](02-el-token.md), apartat «Tokens per a qui prova la xarxa».
+Els tokens sí que es poden aconseguir. Qui vulgui provar la xarxa els pot demanar a l’autor: només cal dir-li una adreça de wallet. Rep una quantitat petita, més o menys la mateixa per a tothom, gratis i sense condicions: no es demana ni es desa res més, no es pregunta per a què es volen i no s’espera res a canvi. L’autor pot no atendre una petició. Com demanar-los és a [El token](02-el-token.md), apartat «Tokens per a qui prova la xarxa».
 
 ### 1.2 Aportar el teu stake a un node
 
@@ -35,7 +35,7 @@ Pots aportar els teus tokens com a stake al node d’una altra persona.
 **Una comparació, i on deixa de valer.** S’assembla a deixar una fiança per avalar qui porta els comptes de la comunitat. Mentre ho fa bé, la teva fiança està intacta i la comunitat et reconeix alguna cosa per haver-la posat. Si fa trampa, perds la part que fixi la penalització: per això et convé triar a qui avales. Deixa de valer en dos punts:
 
 - **No és un dipòsit en un banc.** Ningú no garanteix res, no hi ha cap fons que et cobreixi i no hi ha a qui reclamar.
-- **No hi ha diners.** L’autor no ven el token, i avui no té preu. Tenir més tokens és tenir més vot i més marge per fer servir la xarxa.
+- **No hi ha diners.** El token no es ven ni té preu. Tenir més tokens és tenir més vot i més marge per fer servir la xarxa.
 
 **El mínim.** Segons les regles actuals, cada aportació és d’1 token com a mínim i un node admet stake de fins a 100 wallets diferents; si és ple, la teva operació falla (i paga la seva comissió). La xarxa admet stake en un nombre limitat de nodes (ara mateix, {{param:maxValidators}}). Si el node al qual aportes no reuneix el mínim per validar, el teu stake vota però no rendeix.
 
@@ -80,7 +80,7 @@ Perquè a més **validi**, el node ha de reunir un mínim d’stake al seu nom: 
 
 **Què rep qui manté el node.** Els blocs els escriu, per torns, un dels validadors (el «proposa»), i a cadascun li toca en proporció al seu stake. Qui proposa un bloc rep, a la wallet del node, el que no es destrueix de les comissions d’aquest bloc. Qui manté un node **no** cobra, per mantenir-lo, el rendiment de l’stake que altres li han aportat: aquest rendiment és de qui va aportar. Si va aportar stake propi, cobra el rendiment d’aquesta part, com qualsevol.
 
-Amb els ajustos d’avui són quantitats petites. Ningú no manté un node pel que rep: es fa per sostenir la xarxa i per pesar-hi. El detall és a [Ser validador](13-ser-validador.md).
+Amb els ajustos d’avui són quantitats petites. Ningú no manté un node pel que rep: es fa per sostenir la xarxa i per pesar-hi. No es busquen validadors: els nodes que validen són de l’autor i de persones que ell coneix. El detall és a [Ser validador](13-ser-validador.md).
 
 ## 2. Com es generen
 

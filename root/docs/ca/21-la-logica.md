@@ -35,7 +35,9 @@ Les regles de forma, que fixa el programa:
 - Amb una carpeta `logic/`, els fitxers s’uneixen l’un darrere l’altre per ordre alfabètic i ho comparteixen tot.
 - El codi que estigui fora de les funcions s’executa sencer a cada operació: no hi desis res que hagi de durar. Entre una operació i la següent només persisteix el magatzem.
 
-**Advertiment: un `export` mal posat trenca tota l’aplicació, i publicar no avisa.** L’únic `export` admès és `export function nombre(…)` al principi d’una línia. Qualsevol altre (`export const`, `export async function`, `export default`), un `export function` amb sagnat, o un `import`, fan que **totes** les operacions de l’aplicació fallin (amb errors com `unsupported keyword: export`), també les que estan ben escrites. El zip es publica sense error i es cobra. **Prova sempre una operació després de publicar.**
+**Advertiment: un `export` mal posat trenca tota l’aplicació, i publicar no avisa.** L’únic `export` admès és `export function nombre(…)` al principi d’una línia. Amb `export const`, `export async function`, `export default` o un `export function` amb sagnat, **totes** les operacions fallen amb `unsupported keyword: export`; amb un `import`, amb `could not load module`. Amb `export { a }` o `export function* a()` l’operació dona `no_method`. I una línia `export function x` dins d’un comentari de bloc o d’un text es registra com una operació que no existeix (en demanar-la falla amb `'x' is not defined`). El zip es publica sense error i es cobra. **Prova sempre una operació després de publicar.**
+
+**No declaris al nivell superior res que es digui `ctx`, `db`, `fail`, `pay`, `balanceOf` o `emit`.** Segons el cas, substitueix en silenci el que dona la xarxa o trenca totes les operacions (`redeclaration of 'ctx'`).
 
 ## El que tens a mà
 
@@ -75,17 +77,21 @@ db.del(key)          // esborra la clau
 - **No hi ha manera de llistar claus des de la lògica.** El que necessitis recórrer, desa-ho amb un comptador (`post:00000001`, `post:00000002`…) i porta’n el compte en una altra clau.
 - Totes tres admeten un últim argument opcional amb l’identificador d’un altre magatzem: `db.get(key, store)`. Només pots llegir els teus magatzems i `'root'`; el d’una altra aplicació dona `foreign_store`.
 
+- `db.set(clave, undefined)` esborra la clau; `db.set(clave, null)` desa `null`. Si l’argument del magatzem arriba com a `undefined`, s’escriu al magatzem principal sense error.
+
 ### Com depurar
 
 - **No hi ha `console.log`** ni cap sortida pròpia: l’intèrpret no ofereix res més que el que hi ha en aquesta pàgina.
 - **Un error que no sigui un `fail`** (una variable que no existeix, una fallada de sintaxi) també rebutja l’operació, i el seu text arriba a `receipt.error`. És la primera pista.
 - **Per veure un valor intermedi**, retorna’l al resultat o deixa’l en un avís amb `emit('debug', { … })`: tots dos arriben al rebut **si l’operació acaba bé**. Si falla, el rebut només porta l’error: per treure un valor d’una operació que falla, passa’l a la mateixa fallada, `fail('debug', { valor })`, i arriba a `receipt.detail`.
-- **Per cridar una operació sense pàgina**: `webchain call <identificador> <operación> '<datos en JSON>'` imprimeix el resultat (no els avisos: aquests es veuen al Llibre o a la ruta `tx/<huella>` de l’API). Cal publicar abans; no hi ha manera d’executar la lògica sense publicar-la.
+- **Per cridar una operació sense pàgina**: `webchain call <identificador> <operación> '<datos en JSON>'` imprimeix el resultat, o només el codi de l’error si l’operació es rebutja (no el `detail`, ni els avisos: aquests es veuen al Llibre o a la ruta `tx/<huella>` de l’API). Cal publicar abans; no hi ha manera d’executar la lògica sense publicar-la. `webchain call` no pot adjuntar un pagament: `ctx.value` només es prova des de la pàgina o des d’un guió.
 - **Cada operació queda al Llibre** de la web, amb el seu rebut.
 
 ### `fail(mensaje)`
 
 Rebutja l’operació. La funció s’atura, **res del que hagués escrit no es desa**, i el text arriba a la pàgina a `receipt.error`.
+
+`fail` és una excepció corrent de JavaScript. Si l’embolcalles en un `try { … } catch {}`, l’operació continua i pot acabar bé. El mateix passa amb els errors `foreign_store` i `bad_key`. No capturis el que no pensis tractar.
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +103,15 @@ Pots passar una frase, com més amunt, o un codi estable amb dades: `fail('too_l
 
 Envia tokens **del saldo de l’aplicació** a una wallet o a una altra aplicació. `amount` va en unitats i ha de ser un enter positiu. Falla si l’aplicació no en té prou.
 
+`pay` només comprova la forma de la destinació, no que aquesta aplicació existeixi: un pagament a un identificador mal copiat es perd. Accepta l’import com a text (`"5"`). I una aplicació només rep tokens per un pagament adjunt o pel `pay` d’una altra aplicació: un enviament normal a una aplicació es rebutja amb `bad_recipient`.
+
 ### `balanceOf(account)`
 
 El saldo, en unitats, d’una wallet o d’una aplicació. Sense argument, el de la teva aplicació.
 
 ### `emit(type, data)`
 
-Deixa un avís públic al rebut de l’operació. No modifica el magatzem. Serveix perquè qui consulti el llibre vegi què ha passat. Una operació pot emetre fins a 64 avisos de fins a 1.024 caràcters cadascun. El tipus `move` està reservat a la xarxa.
+Deixa un avís públic al rebut de l’operació. No modifica el magatzem. Serveix perquè qui consulti el llibre vegi què ha passat. Una operació pot emetre fins a 64 avisos de fins a 1.024 caràcters cadascun. Superar qualsevol dels dos límits dona el mateix error, `too_many_events`. Si `data` porta un camp `type`, trepitja el primer argument. El tipus `move` està reservat a la xarxa.
 
 ## Magatzems de dades
 
@@ -191,6 +199,8 @@ Tots els validadors han d’obtenir exactament el mateix resultat per separat. P
 
 - **No hi ha xarxa.** No existeix `fetch`. Si necessites una dada de fora (un preu, un resultat), algú l’ha d’escriure al magatzem amb una operació signada.
 - **No hi ha fitxers, temporitzadors ni mòduls.**
+
+- **Falten coses que un navegador sí que té:** no hi ha `Intl`, `TextEncoder`, `crypto`, `URL` ni `atob`. `toLocaleString()` existeix, però sense dades d’idioma: retorna el número sense format.
 - **No hi ha rellotge propi.** `Date.now()` i `new Date()` retornen l’hora del bloc, la mateixa que `ctx.time`. Avança de bloc en bloc, no de manera contínua. El fus horari és sempre UTC.
 - **No hi ha atzar real.** `Math.random()` funciona, però la seva llavor surt del bloc: tots els validadors obtenen la mateixa seqüència. Pitjor: la llavor es calcula a partir del bloc anterior i de la mateixa operació, de manera que **qui envia l’operació en pot calcular el resultat per endavant** i triar quan i com enviar-la; qui proposa el bloc pot a més endarrerir-la. Val per a un joc sense res en joc; no val quan algú té interès en el resultat.
 - **Una operació s’aplica sencera o no s’aplica.** Si la funció crida `fail`, llança un error o esgota el seu còmput, cap dels seus canvis no es desa i no es produeix cap pagament.

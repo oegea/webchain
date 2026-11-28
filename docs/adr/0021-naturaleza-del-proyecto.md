@@ -100,3 +100,7 @@ son:
   más cuidado.
 - Mientras la wallet fundadora tenga casi todo el stake, «descentralizada» describe la arquitectura, no todavía
   el gobierno. La web no lo oculta.
+
+## Revisión (posición actual sobre el reparto)
+
+Este documento describe el reparto y la incorporación de validadores como se planteaban entonces. La posición actual es otra: el token no se vende y se da gratis a quien lo pide para probar la red; no se buscan validadores ni hay convocatoria, y el stake solo se cede a personas que el autor conoce personalmente, hablándolo con ellas, sin condiciones ni cantidades publicadas. El protocolo es abierto y cualquiera puede montar un nodo. Está explicada en `root/docs/es/02-el-token.md`, `root/docs/es/13-ser-validador.md` y `root/docs/es/15-el-token-y-la-ley.md`.

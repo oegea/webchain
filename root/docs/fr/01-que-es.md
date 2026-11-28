@@ -40,7 +40,7 @@ Imagine un réseau ouvert où publier ne coûterait rien. Il se remplirait aussi
 
 Un système avec un propriétaire résoudrait cela par des permissions : « toi, je te laisse publier tant ». Le programme de ce réseau n’a pas de propriétaire qui accorde des permissions. La limite est quelque chose que chaque personne peut **avoir, dépenser et passer à une autre sans demander la permission à personne**. C’est cela, le jeton : une unité qui mesure combien tu peux utiliser le réseau. Il fonctionne comme un carnet de tickets : chaque chose que tu écris en dépense un peu.
 
-Au début, presque tous les jetons sont détenus par une personne, l’auteur, et c’est pourquoi il faut aujourd’hui les lui demander. À mesure qu’il en cédera, d’autres personnes pourront en donner.
+Au début, presque tous les jetons sont détenus par une personne, l’auteur. Il les donne gratuitement : qui veut essayer le réseau peut les lui demander.
 
 Le jeton de ce réseau **n’est pas de l’argent**. L’auteur ne le vend pas : pour en obtenir de lui, tu ne verses pas d’euros. Ce qu’il « vaut », c’est ce qu’il permet de faire : utiliser le réseau et peser dans ses décisions.
 
@@ -112,7 +112,7 @@ Signer deux versions différentes du même bloc lors de la même tentative est *
 
 Cette façon de décider qui valide s’appelle la « preuve d’enjeu » (en anglais, *proof of stake*).
 
-**Et que perd-on, si le jeton n’a pas de prix ?** Ce que le jeton donne ici : de la marge pour utiliser le réseau et du poids dans ses décisions. On ne risque pas d’argent. Il convient de dire ce que cela signifie. Sur un réseau dont le jeton s’achète et se vend, perdre du stake, c’est perdre de l’argent, et cette crainte est ce qui retient celui qui valide. Ici, ce frein est faible. La pénalité sert à autre chose : à ce que la triche soit prouvée dans le registre et coûte à celui qui la commet exactement ce avec quoi il pourrait la répéter, son poids. Au début, un seul nœud valide, celui de l’auteur, et le réseau tient au fait que ceux qui l’utilisent lui font confiance. Si d’autres validateurs s’y ajoutent, ce seront au début quelques personnes qui se connaissent. Le stake sert aujourd’hui à savoir combien pèse chacun.
+**Et que perd-on, si le jeton n’a pas de prix ?** Ce que le jeton donne ici : de la marge pour utiliser le réseau et du poids dans ses décisions. On ne risque pas d’argent. La pénalité sert à ce que la triche soit prouvée dans le registre et coûte à celui qui la commet exactement ce avec quoi il pourrait la répéter, son poids. Au début, un seul nœud valide, celui de l’auteur, et le réseau tient au fait que ceux qui l’utilisent lui font confiance. Les autres nœuds, s’il y en a, sont maintenus par des personnes qu’il connaît. Le stake sert à savoir combien pèse chacun.
 
 **Si tu connais d’autres réseaux de ce type :** ceci est une chaîne de blocs à preuve d’enjeu. Il n’y a pas de minage : les blocs sont écrits à tour de rôle par les nœuds qui ont du stake. « Apporter du stake » est ce que d’autres réseaux appellent *staking* ou déléguer, et le « rendement », ce qu’ils appellent récompense. La différence ne tient pas au mécanisme, mais à ce qu’est le jeton.
 
@@ -142,20 +142,20 @@ Il y a dans cette documentation une quatrième sorte de phrase, qui ne relève d
 
 L’état des choses à chaque instant, inutile de le croire sur parole : sur le site, la section **Réseau** montre chaque nœud, qui lui a apporté du stake et combien.
 
-Il n’y a pas de plan arrêté sur la suite. Ce que l’on peut dire, c’est comment cela commence : avec peu d’usage, presque à usage personnel, ouvert à des connaissances. Cela peut rester ainsi, ou grandir si d’autres personnes veulent se joindre comme validateurs. [Le jeton](02-el-token.md) explique ce qui devrait se passer pour que l’auteur cesse de décider seul, et fait le calcul.
+Il n’y a pas de plan arrêté sur la suite. C’est un projet personnel. On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Répartir la gouvernance du réseau reste un objectif, et cela se fait par cette voie : en cédant du stake à des personnes que l’auteur connaît. [Le jeton](02-el-token.md) explique ce qui devrait se passer pour que l’auteur cesse de décider seul, et fait le calcul.
 
 ## Ce qui a été fait autrement que sur d’autres réseaux de ce type
 
 - **On entre avec un navigateur ordinaire.** Il n’y a rien à installer.
 - **Le portefeuille se crée sur le site même**, en une minute.
 - **Lire est libre.** Tu peux ouvrir n’importe quelle application sans portefeuille et sans jetons. Tu n’en as besoin que pour ce qui doit être inscrit : envoyer, écrire dans une application, publier, voter une proposition.
-- **Il n’y a rien à acheter.** Les premiers jetons se demandent : [Comment on les obtient](03-como-se-obtienen.md) l’explique.
+- **Il n’y a rien à acheter.** Le jeton n’est pas vendu : il est donné gratuitement à qui le demande. [Comment on les obtient](03-como-se-obtienen.md) l’explique.
 - **Le réseau héberge le site entier**, pas seulement les soldes : les pages des applications sont elles aussi dans le registre.
 - **On peut cesser de montrer un contenu**, par décision de ceux qui font tenir le réseau. Le pourquoi se trouve dans [Pourquoi il existe et ce qu’il défend](10-valores.md).
 
 ## Ce que ce n’est pas
 
-**Ce n’est ni un investissement ni un commerce.** Pour l’auteur, c’est un projet personnel, non professionnel. Les jetons qu’il détient, il les donne sans rien demander en échange ; lui ne les vend pas. Ce qu’il ne contrôle pas, c’est ce que chacun fait des siens : le jeton appartient à qui le détient. Qu’il « n’ait pas de prix » décrit le présent et n’est pas une promesse, parce que cela ne dépend pas de lui. [Le jeton](02-el-token.md) l’explique en entier.
+**Ce n’est ni un investissement ni un commerce.** Pour l’auteur, c’est un projet personnel, non professionnel. Le jeton n’est pas vendu et n’a pas de prix : il est donné gratuitement. [Le jeton](02-el-token.md) l’explique en entier.
 
 **Ce n’est ni une entreprise ni un service avec garanties.** C’est une expérience technique dont n’importe qui peut lire et copier le programme, conçue et développée par une personne, Oriol Egea. Elle peut échouer, changer ou repartir de zéro, et ce qui y est conservé, jetons compris, peut être perdu.
 

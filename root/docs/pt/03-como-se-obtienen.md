@@ -15,9 +15,9 @@ Se não tens nenhum token, hoje há uma só maneira de conseguir os primeiros: *
 Qualquer pessoa pode enviar-te tokens para o teu endereço. Há duas formas:
 
 - **Um envio normal.** Chega ao teu saldo e podes usá-lo de imediato. Não tens de fazer nada.
-- **Um envio com restrição** («não pode ser transferido» ou «obrigado a stake», até uma data). É uma **oferta**: não é tua enquanto não a aceitares. Vais vê-la no site, em **Ofertas pendentes**, com os botões **Aceitar** e **Recusar**. Explica-o [O token](02-el-token.md).
+- **Um envio com restrição** («não pode ser transferido» ou «obrigado a stake», até uma data). Fica pendente de aceitação (o site chama-lhe **oferta**): não é teu enquanto não o aceitares. Vais vê-la no site, em **Ofertas pendentes**, com os botões **Aceitar** e **Recusar**. Explica-o [O token](02-el-token.md).
 
-A rede começa com pouco uso, aberta a conhecidos. Quem quiser experimentá-la pode escrever ao autor, que decide caso a caso se lhe dá uma quantidade pequena, sem pedir nada em troca. A quem e como pedi-las está em [O token](02-el-token.md), secção «Tokens para quem experimenta a rede».
+Os tokens podem, sim, obter-se. Quem quiser experimentar a rede pode pedi-los ao autor: basta indicar-lhe um endereço de carteira. Recebe uma quantidade pequena, mais ou menos a mesma para todos, gratuitamente e sem condições: não se pede nem se guarda mais nada, não se pergunta para que se querem e não se espera nada em troca. O autor pode não atender um pedido. Como pedi-los está em [O token](02-el-token.md), secção «Tokens para quem experimenta a rede».
 
 ### 1.2 Colocar o teu stake num nó
 
@@ -35,7 +35,7 @@ Podes colocar os teus tokens como stake no nó de outra pessoa.
 **Uma comparação, e onde deixa de valer.** Parece-se com deixar uma caução para afiançar quem trata das contas do condomínio. Enquanto o fizer bem, a tua caução está intacta e o condomínio reconhece-te alguma coisa por a teres posto. Se fizer batota, perdes a parte que a penalização fixar: por isso te convém escolher quem afianças. Deixa de valer em dois pontos:
 
 - **Não é um depósito num banco.** Ninguém garante nada, não há um fundo que te cubra e não há a quem reclamar.
-- **Não há dinheiro.** O autor não vende o token, e hoje ele não tem preço. Ter mais tokens é ter mais voto e mais margem para usar a rede.
+- **Não há dinheiro.** O token não se vende nem tem preço. Ter mais tokens é ter mais voto e mais margem para usar a rede.
 
 **O mínimo.** Segundo as regras atuais, cada colocação é de 1 token no mínimo e um nó admite stake de até 100 carteiras diferentes; se estiver cheio, a tua operação falha (e paga a sua comissão). A rede admite stake num número limitado de nós (neste momento, {{param:maxValidators}}). Se o nó em que colocas não reunir o mínimo para validar, o teu stake vota mas não rende.
 
@@ -80,7 +80,7 @@ Para que, além disso, **valide**, o nó tem de reunir um mínimo de stake em se
 
 **O que recebe quem mantém o nó.** Os blocos são escritos, à vez, por um dos validadores (que o «propõe»), e a cada um cabe a vez na proporção do seu stake. Quem propõe um bloco recebe, na carteira do nó, o que não é destruído das comissões desse bloco. Quem mantém um nó **não** cobra, por o manter, o rendimento do stake que outros lhe colocaram: esse rendimento é de quem colocou. Se colocou stake próprio, cobra o rendimento dessa parte, como qualquer pessoa.
 
-Com as definições de hoje são quantidades pequenas. Ninguém mantém um nó pelo que recebe: faz-se para sustentar a rede e para pesar nela. O pormenor está em [Ser validador](13-ser-validador.md).
+Com as definições de hoje são quantidades pequenas. Ninguém mantém um nó pelo que recebe: faz-se para sustentar a rede e para pesar nela. Não se procuram validadores: os nós que validam são do autor e de pessoas que ele conhece. O pormenor está em [Ser validador](13-ser-validador.md).
 
 ## 2. Como se geram
 

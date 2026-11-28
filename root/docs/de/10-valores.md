@@ -10,7 +10,7 @@ Eine Zeit lang konnte jeder eine eigene Website auf die Beine stellen. Heute hä
 
 Dieses Projekt geht von einer Überzeugung seines Autors aus: Zu veröffentlichen, ohne um Erlaubnis zu fragen – einen Text, ein Werkzeug, die Arbeit einer Gruppe –, ist wertvoll, und es sollte einen Weg dafür geben, der nicht vom Willen einer Firma abhängt.
 
-Am Anfang ist das ein Ziel und keine Tatsache. Zum Veröffentlichen braucht man Token, und um die ersten muss man den bitten, der sie hat: in der Praxis den Autor. Solange das so ist, hängt Veröffentlichen hier davon ab, dass eine Person sie dir geben will. Es hängt in dem Maß nicht mehr von ihr ab, in dem die Token in mehr Händen liegen.
+Am Anfang ist das ein Ziel und keine Tatsache. Zum Veröffentlichen braucht man Token, und fast alle hat der Autor, der sie gratis an alle gibt, die ihn darum bitten. Solange das so ist, hängt Veröffentlichen hier von einer Person ab. Es hinge in dem Maß nicht mehr von ihr ab, in dem die Token in mehr Händen lägen.
 
 Gedacht ist es für alle, die auf eigene Faust lernen, für alle, die unterrichten, für eine Forschungsgruppe, einen Verein oder ein kleines Medium.
 
@@ -22,7 +22,7 @@ Deshalb ist das Netz so gebaut, dass keine Firma es kontrolliert, seine Regeln s
 
 **Nicht versucht wird**, ein Geschäft zu machen. Für den Autor, Oriol Egea, der es erdacht und programmiert hat, ist es ein persönliches und kein berufliches Projekt: Die Token, die er hat, gibt er gratis und verkauft sie nicht. Das Programm ist quelloffen: Jeder kann es lesen, benutzen, verändern oder sein eigenes Netz aufsetzen.
 
-Es gibt keinen festen Plan. Das Netz beginnt mit wenig Nutzung, fast für den persönlichen Gebrauch, offen für Bekannte. Es kann so bleiben oder wachsen, wenn andere Personen als Validatoren dazukommen wollen; in diesem Fall ginge die Governance nach und nach auf sie über, in dem Maß, in dem sie Stake erhalten. Was das bedeuten würde, auch für den Token, steht in [Der Token](02-el-token.md).
+Es gibt keinen festen Plan. Es ist ein persönliches Projekt. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt. Was es bedeuten würde, wenn der Stake verteilt würde, steht in [Der Token](02-el-token.md).
 
 ## Warum in diesem Netz Material gesperrt werden kann
 

@@ -170,7 +170,7 @@ Non puoi aprire `index.html` direttamente dal disco per provare: la pagina impor
 - **Leggere è libero.** Chi visita la tua applicazione la vede per intero senza wallet e senza token.
 - **Scrivere lo paga chi firma.** La commissione esce sempre dal wallet che firma l’operazione. La tua applicazione non può pagarla per i suoi utenti.
 - **Chi non ha un wallet** e preme un pulsante che chiede una firma vede la finestra della rete che gli dice che non ha ancora un wallet, con un link per crearlo.
-- **Da dove prendono i token:** da qualcuno che glieli invii. Puoi inviarglieli tu stesso, e la tua logica può pagare un wallet con `pay` dal saldo dell’applicazione. L’autore non li vende: li dà in piccole quantità a chi vuole provare la rete.
+- **Da dove prendono i token:** da qualcuno che glieli invii. Puoi inviarglieli tu stesso, e la tua logica può pagare un wallet con `pay` dal saldo dell’applicazione. Il token non si vende: viene dato gratis a chi lo chiede per provare la rete ([Primi passi](05-primeros-pasos.md)).
 
 Progetta pensando che la maggior parte dei tuoi visitatori leggerà soltanto.
 

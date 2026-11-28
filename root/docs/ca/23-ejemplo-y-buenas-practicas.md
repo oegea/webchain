@@ -189,7 +189,7 @@ Els errors d’enviament (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) els veu la
 
 **«He cobrat i no he lliurat».** No pot passar dins d’una operació: cobrament i lliurament són la mateixa operació, i si la lògica rebutja, el pagament no es fa. El que sí que pot passar és que la teva lògica accepti el pagament i **s’oblidi d’enviar-lo** amb `pay`: aleshores es queda al saldo de l’aplicació. Escriu una operació perquè el titular el pugui treure.
 
-**La persona prem «No signis».** `wc.request` rebutja amb el codi `not_signed`. Si tanca la finestra, amb `cancelled`. En tots dos casos no ha passat res a la xarxa; el més normal és no mostrar cap error.
+**La persona prem «No signis» o tanca la finestra.** `wc.request` rebutja amb `not_signed` o amb `cancelled`. Gairebé sempre vol dir que no ha passat res a la xarxa, i el més normal és no mostrar cap error. Hi ha una excepció: si la persona ha signat i el node no ha confirmat en 20 segons, la finestra ensenya l’error i continua oberta; en tancar-la la teva pàgina rep `cancelled`, però l’operació ja s’ha enviat i es pot confirmar després. Després d’un `cancelled`, torna a llegir les dades abans de donar res per no fet.
 
 **`cannot_pay_fee` amb saldo «suficient».** Cal saldo per al cas pitjor de la comissió, més el pagament adjunt, encara que després es cobri menys.
 

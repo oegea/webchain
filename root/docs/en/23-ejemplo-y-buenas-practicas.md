@@ -189,7 +189,7 @@ Sending errors (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) are seen by the pers
 
 **“I have charged and not delivered”.** It cannot happen within one operation: charging and delivering are the same operation, and if the logic rejects, the payment is not made. What can happen is that your logic accepts the payment and **forgets to send it on** with `pay`: then it stays in the application’s balance. Write an operation so that the holder can take it out.
 
-**The person presses “Do not sign”.** `wc.request` rejects with the code `not_signed`. If they close the window, with `cancelled`. In both cases nothing has happened on the network; the normal thing is to show no error.
+**The person presses “Do not sign” or closes the window.** `wc.request` rejects with `not_signed` or with `cancelled`. It almost always means that nothing has happened on the network, and the normal thing is to show no error. There is one exception: if the person signed and the node did not confirm within 20 seconds, the window shows the error and stays open; on closing it your page receives `cancelled`, but the operation has already been sent and may be confirmed later. After a `cancelled`, read the data again before taking anything as not done.
 
 **`cannot_pay_fee` with a “sufficient” balance.** A balance is needed for the worst case of the fee, plus the attached payment, even though less is charged afterwards.
 

@@ -10,7 +10,7 @@
 
 - **它在一个路径下提供**（`nodo/tu-app/`），而不是在根路径。用相对路径链接你的文件（`./style.css`）。以 `/` 开头的路径指向的是节点，而不是你的应用。
 - **浏览器隔离地执行它**，就好像它来自另一个源。所以它**没有 `localStorage`，也没有 cookie**：正是这一点使一个应用无法读取钱包或其他应用的数据。需要在多次访问之间记住的东西，要放进网络的存储。
-- **它只能向提供它的那个节点发请求。**它不能从其他服务器加载脚本、字体或图片，也不能向它们发请求。把你用到的一切都放进文件夹。隔离**不**阻止的事：链接到或打开别的网站，或者向它提交表单（并借此把数据传给它）。因此，这并不保证应用无法把数据带到外面去。
+- **它只能向提供它的那个节点发请求。**它不能从其他服务器加载脚本、字体或图片，也不能向它们发请求。把你用到的一切都放进文件夹。对你自己的一个不存在的文件做 `fetch`，得到的不是 404：它会以 `TypeError` 拒绝。隔离**不**阻止的事：链接到或打开别的网站，或者向它提交表单（并借此把数据传给它）。因此，这并不保证应用无法把数据带到外面去。
 - **它不能被嵌入**其他页面的框架里。
 - 不带扩展名、又不作为文件存在的路径会返回 `index.html`，所以带有自己路由的单页应用可以正常工作。
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 读取不经过验证者：页面向提供它的节点查询，节点用自己手头的数据回答。它是即时的，不消耗代币，也不需要钱包。
+
+无论是键不存在还是数据已被下架，`wc.get` 都返回 `null`。读取已被下架的应用的存储会抛出带有 `code: 'hidden'` 的错误。
 
 **你读到的东西是陌生人写的：绝不要把它放进 `innerHTML`。**要用 `textContent`。
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 “Nothing was charged”说的是付款：如果逻辑拒绝，付款就不会发生。操作的手续费则照样收取。
+
+`value` 必须是正整数，以单位表示。调用之前要检查：遇到 `NaN`，库会把它丢弃，请求就**不带付款**发出去；遇到小数，钱包窗口会忽略这项请求。请使用 `wc.tokens(…)`。
 
 ### 知道访问者是谁
 
@@ -217,7 +221,7 @@ webchain domain check shop.example.com
 | --- | --- |
 | `status` | 网络的状态：标识符（`chain`）、代币、高度、验证者、协议版本、供应量、**当前有效的设置（`params`）**、最高手续费（`maxFee`）、最近一次暂停（`halt`；如果 `halt.until` 晚于当前时间，说明暂停正在进行）、节点的软件。 |
 | `supply` | 现存多少、多少在质押中、创建了多少、销毁了多少。 |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`。`next` 是该钱包下一笔操作应带的编号。 |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`。`next` 是该钱包下一笔操作应带的编号。它不验证地址：对任何文本都以 200 和全零响应。 |
 | `stake?address=<dirección>` | 各节点的质押、由谁质押，以及对该地址而言待领取的收益。 |
 | `apps` | 已发布的应用及其详情。 |
 | `resolve/<nombre o identificador>` | `{ service, store }`：一个名称指向哪个应用。 |
@@ -226,7 +230,7 @@ webchain domain check shop.example.com
 | `tx/<huella>` | 一笔操作及其回执和它转移的代币。 |
 | `block/<altura>` | 一个区块：谁提议的、它的操作和变动。 |
 | `blocks?limit=…&before=…` | 区块列表，从最新到最旧。 |
-| `activity`, `activity?address=…`, `activity?service=…` | 最近的操作：整个网络的、某个钱包的或某个应用的。 |
+| `activity`, `activity?address=…`, `activity?service=…` | 最近的操作：整个网络的、某个钱包的或某个应用的。最多 50 条，不分页。 |
 | `ledger?account=…&limit=…&before=…` | 代币的变动，整个网络的或某个账户的。 |
 | `domain/<dominio>` | 谁租用了某个域名，以及它是否已验证。 |
 | `nodes` | 本节点所知道的节点。 |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### 写入（POST）
 
-写入的路径只有一个：`POST /_/api/tx`，请求体为 `{ "tx": { … } }`。它在区块最终确定后响应，带有该操作及其回执。如果过了 20 秒仍未确认，它会以 `{ hash, pending: true }` 响应，之后你可以查询 `tx/<huella>`。
+写入的路径只有一个：`POST /_/api/tx`，请求体为 `{ "tx": { … } }`。它在区块最终确定后响应，带有该操作及其回执。如果过了 20 秒仍未确认，它会以 `{ hash, pending: true }` 响应，之后你可以查询 `tx/<huella>`。重新发送同一笔已签名的操作不会使它重复。
 
 一笔操作的形式如下：
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 （这段代码就是网页指南里的那段。它本身不属于自动化测试；项目的测试套件使用的是这些相同的函数。）
 
+在 Node 里，务必把存储传给 `node.get` 和 `node.list`：不传的话，它们读取的是 `root` 存储，而不是你的应用的存储。
+
 在终端里，`webchain call <identificador> <operación> '<json>'` 做的是同样的事。
 
 ### 发送时的错误
@@ -294,9 +300,9 @@ console.log(out.receipt.ok, out.receipt.result);
 | `bad_nonce` | 它到达的顺序不对。重新读取 `next` 并重试。 |
 | `cannot_pay_fee` | 没有足够的自由余额应付手续费的最坏情况。`detail.need` 给出最坏情况加上附带的付款（不含你其他等待中的操作，也不含 zip 的托管费）。 |
 | `tx_too_big` | 数据超过了上限。 |
-| `too_many_pending` | 该钱包等待中的操作太多。 |
-| `too_slow` | 该应用此前的一笔操作在这个节点上耗时太长；随后的操作要等几分钟。（那笔慢的操作不会收到这个错误：它停留在 `pending`。） |
-| `queue_full` | 节点的队列已满。 |
+| `too_many_pending` | 该钱包等待中的操作太多（HTTP 429）。 |
+| `too_slow` | 该应用此前的一笔操作在这个节点上耗时太长；随后的操作要等几分钟（HTTP 429）。（那笔慢的操作不会收到这个错误：它停留在 `pending`。） |
+| `queue_full` | 节点的队列已满（HTTP 503）。 |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | 请求太大、构造有误，或者请求了不存在的东西。 |
 | `slow_down` | 来自你的连接的请求过于频繁（HTTP 429）。等几秒钟。 |
 

@@ -35,11 +35,11 @@ A proteggere gli altri sono, quindi, due cose: che serva quella maggioranza e ch
 
 Una rete nasce con tutti i suoi token nel wallet di chi la crea. Il programma, se non gli si indica altro, mette in stake solo il minimo perché il primo nodo validi e lascia libero il resto. Finché lo stake è così poco, basterebbe che un’altra persona ne mettesse poco più del doppio per decidere lei: per questo chi crea una rete deve mettere in stake la propria parte prima di distribuire.
 
-Da lì in poi non c’è un piano definito. La rete comincia con poco uso, quasi a uso personale, aperta a conoscenti. Può restare così, o crescere se qualcuno vuole unirsi volontariamente come validatore. O quello che si vedrà strada facendo.
+Da lì in poi non c’è un piano definito. È un progetto personale. Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via: cedendo stake a persone che l’autore conosce.
 
 ## Il budget e che cosa comporterebbe per il controllo
 
-Il budget si trova in [Il token](02-el-token.md), con la sua tabella e con il calcolo completo. È l’orientamento di partenza dell’autore: non è una regola, né un impegno, né un piano con date. Le percentuali sono del totale dei token: 60 % per l’autore in stake, 20 % per i validatori iniziali in stake, 10 % di riserva, 5 % per i validatori successivi, 3 % per chi prova la rete e 2 % libero per l’autore.
+Il budget si trova in [Il token](02-el-token.md), con la sua tabella e con il calcolo completo. È l’orientamento di partenza dell’autore: non è una regola, né un impegno, né un piano con date. Le percentuali sono del totale dei token: 60 % per l’autore in stake, 20 % di stake per persone che l’autore conosce e che gestiscono un nodo, 10 % di riserva, 5 % di stake per altre persone che conoscerà più avanti, 3 % per chi chiede token per provare la rete e 2 % libero per l’autore.
 
 In sintesi, se la distribuzione fosse esattamente quella: l’autore avrebbe 60 degli 80 milioni in stake, il 75 %, e **continuerebbe a decidere da solo**. Smetterebbe di farlo passando ad altre persone, perché li mettano in stake loro, poco più di 6,66 milioni (6.666.667 token) dei suoi 60.
 
@@ -49,7 +49,7 @@ Tre cose che pesano in quel calcolo:
 - **Il rendimento.** Lo stake su un nodo che valida produce token nuovi per chi lo ha messo, nella percentuale fissata da un’impostazione (in questo momento, il {{pct:rewardBps}} % all’anno), e quel rendimento è libero. Chi ha più stake riceve di più. Se lo rimette in stake, la sua quota non scende con il tempo.
 - **Le commissioni.** I blocchi vengono proposti in proporzione allo stake di ciascun validatore, quindi ciò che non viene distrutto delle commissioni va, soprattutto, ai nodi con più stake.
 
-**Ciò che riceverebbe un validatore.** Non c’è una cifra fissata: al massimo, nell’ordine di un 5 % o un 10 % del totale, e secondo quello che si vedrà strada facendo; probabilmente con restrizione e a scaglioni, secondo il caso. Non è un’offerta: se ne parla caso per caso.
+**Lo stake che viene ceduto ad altre persone.** Viene ceduto a persone che l’autore conosce personalmente e che fanno parte del progetto, parlandone con loro. Non c’è un bando, né ci sono condizioni o quantità pubblicate. Chi lo riceve non dà niente in cambio e decide che cosa farne. Il token ceduto può portare una restrizione tecnica («non trasferibile», od «obbligato allo stake» per un certo periodo): è una proprietà di quei token.
 
 ## Come la governance passerebbe in altre mani
 
@@ -83,14 +83,14 @@ C’è quindi un tratto intermedio, tra due terzi e un terzo, in cui nessuno dec
 - **Il wallet che pubblica.** Chi lo controlla pubblica il programma che installano i nodi con aggiornamento automatico (vedi [Come funziona](11-como-funciona.md)). Lo mette l’autore. Lo autorizza, e può toglierlo quando vuole, chi ha lo stake: finché l’autore decide da solo, lui; poi, chi raccoglie più di due terzi. Ogni persona che gestisce un nodo può disattivare l’aggiornamento automatico sul proprio.
 - **Il repository.** Il codice è aperto e chiunque può copiarlo, ma il repository di riferimento lo mantiene l’autore.
 
-**Nella posizione dell’autore.** La pagina **Note legali** del sito dice che, quando l’autore smetterà di avere più di due terzi, non risponderà di ciò che decide la rete, perché non potrà più imporre né impedire niente. La seconda cosa non è esatta: con un terzo o più può ancora impedire, e finché controlla il wallet che pubblica conserva quell’altro potere. Quali obblighi legali avrebbe ciascuno è spiegato in [Il token e la legge](15-el-token-y-la-ley.md).
+**Nella posizione dell’autore.** La pagina **Note legali** del sito dice che, quando l’autore smetterà di avere più di due terzi, non risponderà di ciò che decide la rete, perché non potrà più imporre né impedire niente. La seconda cosa non è esatta: con un terzo o più può ancora impedire, e finché controlla il wallet che pubblica conserva quell’altro potere. La posizione dell’autore sul token e sulla norma europea è spiegata in [Il token e la legge](15-el-token-y-la-ley.md).
 
-**E la rete potrebbe prendere un’altra direzione.** È un’ipotesi, non un piano: con la governance distribuita, altri potrebbero decidere cose che l’autore non deciderebbe, compreso ciò che si fa con il token. È spiegato in [Il token](02-el-token.md), in «Prezzo, vendita, e se questo sia un affare».
+**E la rete potrebbe prendere un’altra direzione.** È un’ipotesi, non un piano: con la governance distribuita, altri potrebbero decidere cose che l’autore non deciderebbe, compreso ciò che si fa con il token. È spiegato in [Il token](02-el-token.md).
 
 ## Ciò che questa pagina non può assicurare
 
 - Che la distribuzione sarà quella del budget. È un orientamento di partenza.
-- Quando verrebbe superata ciascuna soglia, o se verrà superata. Non c’è un calendario: dipende dal fatto che ci siano persone disposte a gestire nodi.
+- Quando verrebbe superata ciascuna soglia, o se verrà superata. Non c’è un calendario: non si cercano validatori, e dipende da quello che si vedrà strada facendo.
 - Che la governance arrivi a essere distribuita. La rete può restare piccola.
 
 Com’è la distribuzione in ogni momento, invece, si può vedere: in **Rete** e in **Registro**.

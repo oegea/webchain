@@ -35,11 +35,11 @@ What protects everyone else is therefore two things: that this majority is neede
 
 A network is born with all its tokens in the wallet of whoever creates it. The software, unless told otherwise, stakes only the minimum for the first node to validate and leaves the rest free. While the stake is so small, it would be enough for another person to stake a little more than double that to decide instead: that is why whoever creates a network has to stake their own before distributing.
 
-From there on there is no fixed plan. The network starts with little use, almost for personal use, open to acquaintances. It may stay that way, or grow if someone wants to join voluntarily as a validator. Or whatever becomes apparent along the way.
+From there on there is no fixed plan. It is a personal project. Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Distributing the governance of the network remains an aim, and it is done by that route: by handing stake over to people the author knows.
 
 ## The budget and what it would mean for control
 
-The budget is in [The token](02-el-token.md), with its table and the full sum. It is the author’s starting guideline: it is not a rule, or a commitment, or a plan with dates. The percentages are of the total number of tokens: 60% for the author in stake, 20% for initial validators in stake, 10% reserve, 5% for later validators, 3% for those who try out the network and 2% free for the author.
+The budget is in [The token](02-el-token.md), with its table and the full sum. It is the author’s starting guideline: it is not a rule, or a commitment, or a plan with dates. The percentages are of the total number of tokens: 60% for the author in stake, 20% of stake for people the author knows and who run a node, 10% reserve, 5% of stake for other people he may come to know later on, 3% for those who ask for tokens to try out the network and 2% free for the author.
 
 In short, if the distribution were exactly that: the author would hold 60 of the 80 million staked, 75%, and **would go on deciding alone**. He would stop doing so on passing to other people, for them to stake, a little over 6.66 million (6,666,667 tokens) of his own 60.
 
@@ -49,7 +49,7 @@ Three things that weigh on that sum:
 - **The yield.** Stake on a node that validates produces new tokens for whoever adds it, at the percentage set by a setting (right now, {{pct:rewardBps}}% a year), and that yield is free. Whoever has more stake receives more. If they stake it again, their share does not fall over time.
 - **The fees.** Blocks are proposed in proportion to each validator’s stake, so what is not destroyed of the fees goes, above all, to the nodes with the most stake.
 
-**What a validator would receive.** There is no fixed figure: at most, in the order of 5% or 10% of the total, and as things become apparent; probably restricted and in tranches, depending on the case. It is not an offer: it is discussed case by case.
+**The stake handed over to other people.** It is handed over to people the author knows personally and who are part of the project, after discussing it with them. There is no call, and there are no published conditions or amounts. Whoever receives it gives nothing in exchange and decides what to do with it. The token handed over may carry a technical restriction (“cannot be transferred”, or “must stay in stake” for a period): it is a property of those tokens.
 
 ## How governance would pass into other hands
 
@@ -83,14 +83,14 @@ There is therefore an intermediate stretch, between two thirds and one third, in
 - **The publishing wallet.** Whoever controls it publishes the software installed by nodes with automatic updating (see [How it works](11-como-funciona.md)). The author sets it. It is authorised, and can be removed at any time, by whoever holds the stake: as long as the author decides alone, he does; afterwards, whoever gathers more than two thirds. Each person who runs a node can turn off automatic updating on theirs.
 - **The repository.** The code is open and anyone can copy it, but the reference repository is maintained by the author.
 
-**In the author’s position.** The web’s **Legal** page says that, when the author ceases to hold more than two thirds, he will not answer for what the network decides, because he will no longer be able to impose or prevent anything. The second part is not exact: with a third or more he can still prevent, and as long as he controls the publishing wallet he keeps that other power. Which legal obligations each party would have is in [The token and the law](15-el-token-y-la-ley.md).
+**In the author’s position.** The web’s **Legal** page says that, when the author ceases to hold more than two thirds, he will not answer for what the network decides, because he will no longer be able to impose or prevent anything. The second part is not exact: with a third or more he can still prevent, and as long as he controls the publishing wallet he keeps that other power. The author’s position on the token and the European regulation is in [The token and the law](15-el-token-y-la-ley.md).
 
-**And the network could take another course.** It is a hypothesis, not a plan: with governance distributed, others could decide things the author would not decide, including what is done with the token. It is explained in [The token](02-el-token.md), under “Price, sale, and whether this is a business”.
+**And the network could take another course.** It is a hypothesis, not a plan: with governance distributed, others could decide things the author would not decide, including what is done with the token. It is explained in [The token](02-el-token.md).
 
 ## What this page cannot assure
 
 - That the distribution will be that of the budget. It is a starting guideline.
-- When each threshold would be crossed, or whether it will be. There is no timetable: it depends on there being people who want to run nodes.
+- When each threshold would be crossed, or whether it will be. There is no timetable: validators are not being sought, and it depends on how things turn out.
 - That governance will come to be distributed. The network may stay small.
 
 How the distribution stands at any moment can indeed be seen: under **Network** and **Ledger**.

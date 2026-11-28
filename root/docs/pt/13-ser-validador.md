@@ -1,10 +1,10 @@
 # Ser validador
 
-**Para quem é:** para quem pondera manter um nó que valide, ou quer saber o que isso implica antes de se oferecer.
+**Para quem é:** para quem quer perceber o que é validar e o que implica manter um nó.
 
 **O que convém ter lido antes:** [Como se obtêm os tokens](03-como-se-obtienen.md), [Como funciona a rede](11-como-funciona.md) e [Repartição e governação](12-reparto-y-gobierno.md).
 
-**Em que fase está isto:** uma rede pequena, em testes, quase de uso pessoal. Entra-se como validador por acordo com o autor, que cede o stake a pessoas da sua confiança. O contacto está no fim da página.
+**Como está hoje:** Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre. Montar um nó próprio, ou uma rede própria, não é receber tokens nem stake desta.
 
 ## O que é validar
 
@@ -25,7 +25,7 @@ Manter um nó e governar a rede são coisas diferentes. O voto é de quem **colo
 
 **Ligação estável e um endereço web a que os outros consigam chegar.** Um nó escuta, por omissão, na porta 8080. Para um nó público convém um domínio e ligação segura (HTTPS): o programa pede e renova os certificados sozinho (`webchain https tu-dominio.example`), assim que o domínio apontar para a máquina. Esse comando passa o nó para as portas 80 e 443, que na maioria dos sistemas exigem permissões especiais: tem isso em conta ao executá-lo com um utilizador dedicado.
 
-**Stake.** O nó valida quando reúne o mínimo: neste momento, {{tokens:minStake}}. Pode colocá-lo quem o mantém, outras pessoas ou uma mistura. Hoje, essa quantia só se consegue porque alguém ta cede.
+**Stake.** O nó valida quando reúne o mínimo: neste momento, {{tokens:minStake}}. Pode colocá-lo quem o mantém, outras pessoas ou uma mistura. Nesta rede, esse stake é colocado ou cedido pelo autor.
 
 **Saldo livre na carteira do nó.** O nó assina por conta própria a verificação de domínios, que consome comissão (denunciar uma dupla assinatura é gratuito). Com as definições de hoje basta muito pouco: cada verificação precisa de ter livres {{maxfee:transfer}}.
 
@@ -39,9 +39,9 @@ Manter um nó e governar a rede são coisas diferentes. O voto é de quem **colo
 
 O que aqui se recebe é peso na rede e margem para a usar, não dinheiro. Com as definições de hoje, o que rende o stake de um validador dá para usar a rede com folga.
 
-## O que arriscas e a que te comprometes
+## O que arriscas
 
-**O compromisso.** O stake de que precisas é-te cedido por alguém. Não há um valor fixado (no máximo, da ordem de 5 % ou 10 % do total de tokens, e conforme se for vendo); provavelmente como «obrigado a stake» e por tranches, consoante o caso. Ao aceitá-lo, esses tokens são teus e não podes tirá-los do stake até essa data. Se antes disso deixares de manter o nó, não os perdes: podes mover esse stake para outro nó (o que foi movido fica durante um prazo «em trânsito» antes de poder ser movido outra vez). Mas enquanto continuar num nó desligado, conta para os dois terços e não assina, e não rende.
+**O stake cedido.** Se o autor ceder stake a alguém, fá-lo sem nada em troca, e quem o recebe decide o que fazer com ele. O token cedido pode levar uma restrição técnica («obrigado a stake» até uma data): é uma propriedade desses tokens. Com ela, não podem ser tirados do stake até essa data, mas podem ser movidos para outro nó (o que foi movido fica durante um prazo «em trânsito» antes de poder ser movido outra vez). Enquanto estiverem num nó desligado, contam para os dois terços, não assinam e não rendem.
 
 **A dupla assinatura.** Se o teu nó assinar, na mesma tentativa, duas versões diferentes do mesmo bloco, qualquer pessoa pode apresentar as duas assinaturas como prova, e é destruída uma parte do stake do nó (neste momento, {{param:slashPct}} %): do teu **e do de quem o colocou no teu nó**. Não é preciso má-fé. As causas habituais são descuidos:
 
@@ -90,8 +90,8 @@ Para um nó estável, deixa que seja o sistema a arrancá-lo (o `README.md` traz
 
 ## A fase atual
 
-A rede começa pequena, e o que se procura é pô-la à prova em pequena escala. Começa com um nó, o do autor. Nesta fase, o autor decide caso a caso a quem dá tokens para a experimentar, e junta, sobretudo, nós de pessoas de confiança próxima. Não há um plano fechado sobre o que virá depois.
+É um projeto pessoal. A rede começou com um nó, o do autor. Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre. Repartir a governação da rede continua a ser um objetivo, e faz-se por essa via: cedendo stake a pessoas que o autor conhece.
 
-O autor está aberto a qualquer mensagem. Se quiseres colaborar ou ser validador, escreve-lhe: por correio eletrónico para `imoriol@duck.com`, ou em `https://github.com/oegea/webchain` (este último é público). Ajuda se contares quem és, onde estaria a máquina e durante quanto tempo a podes manter.
+Para escrever ao autor: por e-mail para `imoriol@duck.com`, ou em `https://github.com/oegea/webchain` (este último é público).
 
 **Seguinte:** [Segurança do projeto](14-seguridad-del-proyecto.md)

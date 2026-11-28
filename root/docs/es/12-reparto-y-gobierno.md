@@ -35,11 +35,11 @@ Lo que protege a los demás son, por tanto, dos cosas: que haga falta esa mayor�
 
 Una red nace con todos sus tokens en la wallet de quien la crea. El programa, si no se le indica otra cosa, pone en stake solo el mínimo para que el primer nodo valide y deja el resto libre. Mientras el stake sea tan poco, bastaría que otra persona aportase algo más del doble para decidir ella: por eso quien crea una red tiene que aportar lo suyo antes de repartir.
 
-De ahí en adelante no hay un plan cerrado. La red empieza con poco uso, casi de uso personal, abierta a conocidos. Puede quedarse así, o crecer si alguien quiere unirse voluntariamente como validador. O lo que se vaya viendo.
+De ahí en adelante no hay un plan cerrado. Es un proyecto personal. No se buscan validadores: no hay convocatoria ni condiciones publicadas. Los nodos que validan son del autor y de personas que él conoce personalmente y que forman parte del proyecto, con quienes lo ha hablado. El protocolo es abierto: cualquiera puede montar un nodo con el programa, que es libre. Repartir el gobierno de la red sigue siendo un objetivo, y se hace por esa vía: cediendo stake a personas que el autor conoce.
 
 ## El presupuesto y lo que supondría para el control
 
-El presupuesto está en [El token](02-el-token.md), con su tabla y con el cálculo completo. Es la orientación de partida del autor: no es una regla, ni un compromiso, ni un plan con fechas. Los porcentajes son del total de tokens: 60 % para el autor en stake, 20 % para validadores iniciales en stake, 10 % de reserva, 5 % para validadores posteriores, 3 % para quien pruebe la red y 2 % libre para el autor.
+El presupuesto está en [El token](02-el-token.md), con su tabla y con el cálculo completo. Es la orientación de partida del autor: no es una regla, ni un compromiso, ni un plan con fechas. Los porcentajes son del total de tokens: 60 % para el autor en stake, 20 % de stake para personas que el autor conoce y que mantienen un nodo, 10 % de reserva, 5 % de stake para otras personas que conozca más adelante, 3 % para quien pida tokens para probar la red y 2 % libre para el autor.
 
 En resumen, si el reparto fuese exactamente ese: el autor tendría 60 de los 80 millones en stake, el 75 %, y **seguiría decidiendo solo**. Dejaría de hacerlo al pasar a otras personas, para que los aporten ellas, algo más de 6,66 millones (6.666.667 tokens) de sus propios 60.
 
@@ -49,7 +49,7 @@ Tres cosas que pesan en ese cálculo:
 - **El rendimiento.** El stake en un nodo que valida produce tokens nuevos para quien lo aporta, en el porcentaje que fija un ajuste (ahora mismo, el {{pct:rewardBps}} % al año), y ese rendimiento es libre. Quien tiene más stake recibe más. Si lo vuelve a aportar, su parte no baja con el tiempo.
 - **Las comisiones.** Los bloques se proponen en proporción al stake de cada validador, así que lo que no se destruye de las comisiones va, sobre todo, a los nodos con más stake.
 
-**Lo que recibiría un validador.** No hay una cifra fijada: como mucho, del orden de un 5 % o un 10 % del total, y según se vaya viendo; seguramente con restricción y por tramos, según el caso. No es una oferta: se habla caso a caso.
+**El stake que se cede a otras personas.** Se cede a personas que el autor conoce personalmente y que forman parte del proyecto, hablándolo con ellas. No hay convocatoria, ni condiciones ni cantidades publicadas. Quien lo recibe no da nada a cambio y decide qué hacer con él. El token cedido puede llevar una restricción técnica («no se puede transferir», u «obligado a stake» durante un plazo): es una propiedad de esos tokens.
 
 ## Cómo pasaría el gobierno a otras manos
 
@@ -83,14 +83,14 @@ Hay por tanto un tramo intermedio, entre dos tercios y un tercio, en el que nadi
 - **La wallet publicadora.** Quien la controla publica el programa que instalan los nodos con actualización automática (ver [Cómo funciona](11-como-funciona.md)). La pone el autor. La autoriza, y puede quitarla cuando quiera, quien tenga el stake: mientras el autor decida solo, él; después, quien reúna más de dos tercios. Cada persona que mantiene un nodo puede desactivar la actualización automática en el suyo.
 - **El repositorio.** El código es abierto y cualquiera puede copiarlo, pero el repositorio de referencia lo mantiene el autor.
 
-**En la posición del autor.** La página **Legal** de la web dice que, cuando el autor deje de tener más de dos tercios, no responderá de lo que decida la red, porque ya no podrá imponer ni impedir nada. Lo segundo no es exacto: con un tercio o más todavía puede impedir, y mientras controle la wallet publicadora conserva ese otro poder. Qué obligaciones legales tendría cada cual está en [El token y la ley](15-el-token-y-la-ley.md).
+**En la posición del autor.** La página **Legal** de la web dice que, cuando el autor deje de tener más de dos tercios, no responderá de lo que decida la red, porque ya no podrá imponer ni impedir nada. Lo segundo no es exacto: con un tercio o más todavía puede impedir, y mientras controle la wallet publicadora conserva ese otro poder. La posición del autor sobre el token y la norma europea está en [El token y la ley](15-el-token-y-la-ley.md).
 
-**Y la red podría tomar otro rumbo.** Es una hipótesis, no un plan: con el gobierno repartido, otros podrían decidir cosas que el autor no decidiría, incluido lo que se hace con el token. Está explicado en [El token](02-el-token.md), en «Precio, venta, y si esto es un negocio».
+**Y la red podría tomar otro rumbo.** Es una hipótesis, no un plan: con el gobierno repartido, otros podrían decidir cosas que el autor no decidiría, incluido lo que se hace con el token. Está explicado en [El token](02-el-token.md).
 
 ## Lo que esta página no puede asegurar
 
 - Que el reparto vaya a ser el del presupuesto. Es una orientación de partida.
-- Cuándo se cruzaría cada umbral, o si se cruzará. No hay calendario: depende de que haya personas que quieran mantener nodos.
+- Cuándo se cruzaría cada umbral, o si se cruzará. No hay calendario: no se buscan validadores, y depende de lo que se vaya viendo.
 - Que el gobierno llegue a repartirse. La red puede quedarse pequeña.
 
 Cómo está el reparto en cada momento sí se puede ver: en **Red** y en **Libro**.

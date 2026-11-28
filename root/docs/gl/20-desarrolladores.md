@@ -170,7 +170,7 @@ Non podes abrir `index.html` directamente desde o disco para probar: a páxina i
 - **Ler é libre.** Quen visita a túa aplicación vea enteira sen wallet e sen tokens.
 - **Escribir págao quen asina.** A comisión sae sempre da wallet que asina a operación. A túa aplicación non pode pagala polos seus usuarios.
 - **Quen non ten wallet** e preme un botón que pide sinatura ve a xanela da rede dicíndolle que aínda non ten wallet, cunha ligazón para creala.
-- **De onde sacan os tokens:** de alguén que llos envíe. Ti mesmo podes enviárllelos, e a túa lóxica pode pagarlle a unha wallet con `pay` desde o saldo da aplicación. O autor non os vende: dáos en cantidades pequenas a quen quere probar a rede.
+- **De onde sacan os tokens:** de alguén que llos envíe. Ti mesmo podes enviárllelos, e a túa lóxica pode pagarlle a unha wallet con `pay` desde o saldo da aplicación. O token non se vende: dáse gratis a quen o pide para probar a rede ([Primeiros pasos](05-primeros-pasos.md)).
 
 Deseña pensando que a maioría dos teus visitantes só lerá.
 

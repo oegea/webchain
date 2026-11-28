@@ -1,10 +1,10 @@
 # Ser validador
 
-**Para quién es:** para quien se plantea mantener un nodo que valide, o quiere saber qué supone antes de ofrecerse.
+**Para quién es:** para quien quiere entender qué es validar y qué implica mantener un nodo.
 
 **Qué conviene haber leído antes:** [Cómo se obtienen los tokens](03-como-se-obtienen.md), [Cómo funciona la red](11-como-funciona.md) y [Reparto y gobierno](12-reparto-y-gobierno.md).
 
-**En qué fase está esto:** una red pequeña, en pruebas, casi de uso personal. Se entra como validador por acuerdo con el autor, que cede el stake a personas de su confianza. El contacto está al final de la página.
+**Cómo está hoy:** No se buscan validadores: no hay convocatoria ni condiciones publicadas. Los nodos que validan son del autor y de personas que él conoce personalmente y que forman parte del proyecto, con quienes lo ha hablado. El protocolo es abierto: cualquiera puede montar un nodo con el programa, que es libre. Montar un nodo propio, o una red propia, no es recibir tokens ni stake de esta.
 
 ## Qué es validar
 
@@ -25,7 +25,7 @@ Mantener un nodo y gobernar la red son cosas distintas. El voto lo tiene quien *
 
 **Conexión estable y una dirección web a la que los demás puedan llegar.** Un nodo escucha por defecto en el puerto 8080. Para un nodo público conviene un dominio y conexión segura (HTTPS): el programa pide y renueva los certificados solo (`webchain https tu-dominio.example`), una vez que el dominio apunta a la máquina. Esa orden pasa el nodo a los puertos 80 y 443, que en la mayoría de sistemas exigen permisos especiales: tenlo en cuenta al ejecutarlo con un usuario dedicado.
 
-**Stake.** El nodo valida cuando reúne el mínimo: ahora mismo, {{tokens:minStake}}. Puede aportarlo quien lo mantiene, otras personas o una mezcla. Hoy esa cantidad solo se consigue porque alguien te la cede.
+**Stake.** El nodo valida cuando reúne el mínimo: ahora mismo, {{tokens:minStake}}. Puede aportarlo quien lo mantiene, otras personas o una mezcla. En esta red, ese stake lo aporta o lo cede el autor.
 
 **Saldo libre en la wallet del nodo.** El nodo firma por su cuenta la comprobación de dominios, que consume comisión (denunciar una doble firma es gratis). Con los ajustes de hoy basta muy poco: cada comprobación necesita libres {{maxfee:transfer}}.
 
@@ -39,9 +39,9 @@ Mantener un nodo y gobernar la red son cosas distintas. El voto lo tiene quien *
 
 Lo que se recibe aquí es peso en la red y margen para usarla, no dinero. Con los ajustes de hoy, lo que rinde el stake de un validador da para usar la red con holgura.
 
-## Qué arriesgas y a qué te comprometes
+## Qué arriesgas
 
-**El compromiso.** El stake que necesitas te lo cede alguien. No hay una cifra fijada (como mucho, del orden de un 5 % o un 10 % del total de tokens, y según se vaya viendo); seguramente como «obligado a stake» y por tramos, según el caso. Al aceptarlo, esos tokens son tuyos y no puedes sacarlos del stake hasta esa fecha. Si antes dejas de mantener el nodo no los pierdes: puedes mover ese stake a otro nodo (lo movido queda un plazo «en tránsito» antes de poder moverse otra vez). Pero mientras siga en un nodo apagado, cuenta para los dos tercios y no firma, y no rinde.
+**El stake cedido.** Si el autor cede stake a alguien, lo hace sin nada a cambio, y quien lo recibe decide qué hacer con él. El token cedido puede llevar una restricción técnica («obligado a stake» hasta una fecha): es una propiedad de esos tokens. Con ella no pueden sacarse del stake hasta la fecha, pero sí moverse a otro nodo (lo movido queda un plazo «en tránsito» antes de poder moverse otra vez). Mientras estén en un nodo apagado, cuentan para los dos tercios, no firman y no rinden.
 
 **La doble firma.** Si tu nodo firma, en el mismo intento, dos versiones distintas del mismo bloque, cualquiera puede presentar las dos firmas como prueba, y se destruye una parte del stake del nodo (ahora mismo, el {{param:slashPct}} %): del tuyo **y del de quienes te lo aportaron**. No hace falta mala fe. Las causas habituales son descuidos:
 
@@ -90,8 +90,8 @@ Para un nodo estable, deja que lo arranque el sistema (el `README.md` trae un ej
 
 ## La fase actual
 
-La red empieza pequeña, y lo que se busca es ponerla a prueba a pequeña escala. Empieza con un nodo, el del autor. En esta fase el autor decide caso a caso a quién da tokens para probarla, y suma, sobre todo, nodos de personas de confianza cercana. No hay un plan cerrado sobre lo que vendrá después.
+Es un proyecto personal. La red empezó con un nodo, el del autor. No se buscan validadores: no hay convocatoria ni condiciones publicadas. Los nodos que validan son del autor y de personas que él conoce personalmente y que forman parte del proyecto, con quienes lo ha hablado. El protocolo es abierto: cualquiera puede montar un nodo con el programa, que es libre. Repartir el gobierno de la red sigue siendo un objetivo, y se hace por esa vía: cediendo stake a personas que el autor conoce.
 
-El autor está abierto a cualquier mensaje. Si quieres colaborar o ser validador, escríbele: por correo a `imoriol@duck.com`, o en `https://github.com/oegea/webchain` (esto último es público). Ayuda que cuentes quién eres, dónde estaría la máquina y cuánto tiempo puedes mantenerla.
+Para escribir al autor: por correo a `imoriol@duck.com`, o en `https://github.com/oegea/webchain` (esto último es público).
 
 **Siguiente:** [Seguridad del proyecto](14-seguridad-del-proyecto.md)

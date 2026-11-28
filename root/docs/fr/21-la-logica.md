@@ -35,7 +35,9 @@ Les règles de forme, fixées par le programme :
 - Avec un dossier `logic/`, les fichiers sont réunis l’un après l’autre par ordre alphabétique et partagent tout.
 - Le code qui se trouve hors des fonctions est exécuté en entier à chaque opération : n’y garde rien qui doive durer. Entre une opération et la suivante, seul l’espace de données persiste.
 
-**Avertissement : un `export` mal placé casse toute l’application, et la publication ne prévient pas.** Le seul `export` admis est `export function nombre(…)` en début de ligne. Tout autre (`export const`, `export async function`, `export default`), un `export function` indenté, ou un `import`, font que **toutes** les opérations de l’application échouent (avec des erreurs comme `unsupported keyword: export`), y compris celles qui sont bien écrites. Le zip est publié sans erreur et il est facturé. **Teste toujours une opération après avoir publié.**
+**Avertissement : un `export` mal placé casse toute l’application, et la publication ne prévient pas.** Le seul `export` admis est `export function nombre(…)` en début de ligne. Avec `export const`, `export async function`, `export default` ou un `export function` indenté, **toutes** les opérations échouent avec `unsupported keyword: export` ; avec un `import`, avec `could not load module`. Avec `export { a }` ou `export function* a()`, l’opération donne `no_method`. Et une ligne `export function x` à l’intérieur d’un commentaire de bloc ou d’un texte est enregistrée comme une opération qui n’existe pas (quand on la demande, elle échoue avec `'x' is not defined`). Le zip est publié sans erreur et il est facturé. **Teste toujours une opération après avoir publié.**
+
+**Ne déclare au niveau supérieur rien qui s’appelle `ctx`, `db`, `fail`, `pay`, `balanceOf` ou `emit`.** Selon le cas, cela remplace en silence ce que fournit le réseau ou casse toutes les opérations (`redeclaration of 'ctx'`).
 
 ## Ce que tu as sous la main
 
@@ -75,12 +77,14 @@ db.del(key)          // supprime la clé
 - **Il n’y a aucun moyen de lister les clés depuis la logique.** Ce que tu as besoin de parcourir, conserve-le avec un compteur (`post:00000001`, `post:00000002`…) et tiens le compte dans une autre clé.
 - Les trois admettent un dernier argument facultatif avec l’identifiant d’un autre espace de données : `db.get(key, store)`. Tu ne peux lire que tes espaces de données et `'root'` ; celui d’une autre application donne `foreign_store`.
 
+- `db.set(clave, undefined)` efface la clé ; `db.set(clave, null)` enregistre `null`. Si l’argument de l’espace de données arrive comme `undefined`, l’écriture se fait dans l’espace de données principal, sans erreur.
+
 ### Comment déboguer
 
 - **Il n’y a pas de `console.log`** ni aucune sortie propre : l’interpréteur n’offre rien d’autre que ce qui figure sur cette page.
 - **Une erreur qui n’est pas un `fail`** (une variable qui n’existe pas, une faute de syntaxe) rejette aussi l’opération, et son texte arrive dans `receipt.error`. C’est le premier indice.
 - **Pour voir une valeur intermédiaire**, renvoie-la dans le résultat ou laisse-la dans une notification avec `emit('debug', { … })` : les deux arrivent dans le reçu **si l’opération se termine bien**. Si elle échoue, le reçu ne contient que l’erreur : pour sortir une valeur d’une opération qui échoue, passe-la dans l’échec lui-même, `fail('debug', { valor })`, et elle arrive dans `receipt.detail`.
-- **Pour appeler une opération sans page** : `webchain call <identificador> <operación> '<datos en JSON>'` affiche le résultat (pas les notifications : celles-ci se voient dans le Registre ou sur la route `tx/<huella>` de l’API). Il faut publier avant ; il n’y a aucun moyen d’exécuter la logique sans la publier.
+- **Pour appeler une opération sans page** : `webchain call <identificador> <operación> '<datos en JSON>'` affiche le résultat, ou seulement le code de l’erreur si l’opération est rejetée (pas le `detail`, ni les notifications : celles-ci se voient dans le Registre ou sur la route `tx/<huella>` de l’API). Il faut publier avant ; il n’y a aucun moyen d’exécuter la logique sans la publier. `webchain call` ne peut pas joindre de paiement : `ctx.value` ne se teste que depuis la page ou depuis un script.
 - **Chaque opération reste dans le Registre** du site, avec son reçu.
 
 ### `fail(mensaje)`
@@ -93,9 +97,13 @@ if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
 
 Tu peux passer une phrase, comme ci-dessus, ou un code stable avec des données : `fail('too_long', { max: 500 })`. Si le premier argument est un identifiant en minuscules (lettres, chiffres et `_`), il arrive comme `receipt.error` et les données, qui doivent être un objet, comme `receipt.detail` ; ta page peut ainsi le traduire. Un message de plus de 300 caractères est tronqué.
 
+`fail` est une exception JavaScript ordinaire. Si tu l’entoures d’un `try { … } catch {}`, l’opération continue et peut se terminer correctement. Il en va de même pour les erreurs `foreign_store` et `bad_key`. Ne capture pas ce que tu ne comptes pas traiter.
+
 ### `pay(to, amount)`
 
 Envoie des jetons **du solde de l’application** à un portefeuille ou à une autre application. `amount` est en unités et doit être un entier positif. Échoue si l’application n’en a pas assez.
+
+`pay` ne vérifie que la forme du destinataire, pas que cette application existe : un paiement vers un identifiant mal copié est perdu. Il accepte le montant sous forme de texte (`"5"`). Et une application ne reçoit des jetons que par un paiement joint ou par le `pay` d’une autre application : un envoi normal vers une application est rejeté avec `bad_recipient`.
 
 ### `balanceOf(account)`
 
@@ -103,7 +111,7 @@ Le solde, en unités, d’un portefeuille ou d’une application. Sans argument,
 
 ### `emit(type, data)`
 
-Laisse une notification publique dans le reçu de l’opération. Ne modifie pas l’espace de données. Sert à ce que quiconque consulte le registre voie ce qui s’est passé. Une opération peut émettre jusqu’à 64 notifications de 1 024 caractères au plus chacune. Le type `move` est réservé au réseau.
+Laisse une notification publique dans le reçu de l’opération. Ne modifie pas l’espace de données. Sert à ce que quiconque consulte le registre voie ce qui s’est passé. Une opération peut émettre jusqu’à 64 notifications de 1 024 caractères au plus chacune. Dépasser l’une ou l’autre des deux limites donne la même erreur, `too_many_events`. Si `data` contient un champ `type`, il écrase le premier argument. Le type `move` est réservé au réseau.
 
 ## Espaces de données
 
@@ -191,6 +199,8 @@ Tous les validateurs doivent obtenir exactement le même résultat chacun de son
 
 - **Il n’y a pas de réseau.** `fetch` n’existe pas. Si tu as besoin d’une donnée extérieure (un prix, un résultat), quelqu’un doit l’écrire dans l’espace de données par une opération signée.
 - **Il n’y a ni fichiers, ni minuteries, ni modules.**
+
+- **Il manque des choses qu’un navigateur possède :** il n’y a ni `Intl`, ni `TextEncoder`, ni `crypto`, ni `URL`, ni `atob`. `toLocaleString()` existe, mais sans données de langue : elle renvoie le nombre sans mise en forme.
 - **Il n’y a pas d’horloge propre.** `Date.now()` et `new Date()` renvoient l’heure du bloc, la même que `ctx.time`. Elle avance de bloc en bloc, non de façon continue. Le fuseau horaire est toujours UTC.
 - **Il n’y a pas de véritable hasard.** `Math.random()` fonctionne, mais sa graine vient du bloc : tous les validateurs obtiennent la même séquence. Pire : la graine est calculée à partir du bloc précédent et de l’opération elle-même, de sorte que **celui qui envoie l’opération peut calculer le résultat à l’avance** et choisir quand et comment l’envoyer ; celui qui propose le bloc peut en outre la retarder. Cela convient pour un jeu sans enjeu ; cela ne convient pas quand quelqu’un a intérêt au résultat.
 - **Une opération s’applique en entier ou ne s’applique pas.** Si la fonction appelle `fail`, lève une erreur ou épuise son calcul, aucun de ses changements n’est conservé et aucun paiement n’a lieu.

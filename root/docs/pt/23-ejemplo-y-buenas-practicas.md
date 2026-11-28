@@ -189,7 +189,7 @@ Os erros de envio (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) são vistos pela 
 
 **«Cobrei e não entreguei».** Não pode acontecer dentro de uma operação: cobrança e entrega são a mesma operação e, se a lógica rejeitar, o pagamento não é feito. O que pode acontecer é a tua lógica aceitar o pagamento e **esquecer-se de o enviar** com `pay`: nesse caso fica no saldo da aplicação. Escreve uma operação para que o titular o possa levantar.
 
-**A pessoa carrega em «Não assinar».** `wc.request` rejeita com o código `not_signed`. Se fechar a janela, com `cancelled`. Em ambos os casos não aconteceu nada na rede; o normal é não mostrar nenhum erro.
+**A pessoa carrega em «Não assinar» ou fecha a janela.** `wc.request` rejeita com `not_signed` ou com `cancelled`. Quase sempre significa que não aconteceu nada na rede, e o normal é não mostrar nenhum erro. Há uma exceção: se a pessoa assinou e o nó não confirmou em 20 segundos, a janela mostra o erro e continua aberta; ao fechá-la, a tua página recebe `cancelled`, mas a operação já foi enviada e pode ser confirmada depois. Depois de um `cancelled`, volta a ler os dados antes de dares alguma coisa por não feita.
 
 **`cannot_pay_fee` com saldo «suficiente».** É preciso saldo para o pior caso da comissão, mais o pagamento em anexo, embora depois se cobre menos.
 

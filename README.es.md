@@ -6,14 +6,15 @@ Una red colaborativa y descentralizada para servir sitios web y aplicaciones de 
 por HTTP y sirve lo mismo: la web del servicio root (wallet, apps, libro y gobierno de la red), las apps
 publicadas y una API. Todo se gestiona desde la web.
 
-**Es un experimento técnico, no un producto financiero.** Sus tokens no se venden ni se entregan a cambio de
-nada: miden el uso para que nadie sature la red, y deciden quién valida y quién vota. Se consiguen colaborando
-como validador o recibiéndolos de la comunidad para empezar.
+**Es un experimento técnico y personal, no un producto financiero.** Sus tokens no se venden: se dan gratis.
+Miden el uso para que nadie sature la red, y deciden quién valida y quién vota. Quien quiera probar la red puede
+pedir al autor una cantidad pequeña indicando una dirección de wallet; no se pide nada más ni se espera nada a
+cambio.
 
-Ideada y desarrollada por [Oriol Egea](https://github.com/oegea). El objetivo es que el gobierno y la titularidad
-de la red pasen gradualmente a otras personas, siguiendo las propias normas del sistema; si la red no crece, el
-autor podrá mantenerlo con fines didácticos. **Se buscan personas interesadas en ser validadores**: abre un
-[issue](https://github.com/oegea/webchain/issues). Más en [docs/adr/0021](docs/adr/0021-naturaleza-del-proyecto.md).
+Ideada y desarrollada por [Oriol Egea](https://github.com/oegea). Repartir el gobierno de la red sigue siendo un
+objetivo, y se hace cediendo stake a personas que el autor conoce; si la red no crece, el autor podrá mantenerlo
+con fines didácticos. No se buscan validadores ni hay convocatoria: los nodos que validan son del autor y de
+personas que conoce. El protocolo es abierto y cualquiera puede montar un nodo. Más en [docs/adr/0021](docs/adr/0021-naturaleza-del-proyecto.md).
 
 ## Cómo funciona
 

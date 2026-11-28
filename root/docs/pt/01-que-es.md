@@ -40,7 +40,7 @@ Imagina uma rede aberta onde publicar não custasse nada. Encher-se-ia num insta
 
 Um sistema com dono resolveria isso com permissões: «a ti deixo-te publicar tanto». O programa desta rede não tem um dono que dê permissões. O limite é algo que cada pessoa pode **ter, gastar e passar a outra sem pedir autorização a ninguém**. Isso é o token: uma unidade que mede quanto podes usar a rede. Funciona como um passe de viagens pré-compradas: cada coisa que escreves gasta um pouco.
 
-No início, quase todos os tokens estão com uma pessoa, o autor, e por isso hoje é preciso pedi-los a ele. À medida que os for cedendo, haverá mais pessoas que possam dar.
+No início, quase todos os tokens estão com uma pessoa, o autor. Dá-os gratuitamente: quem quiser experimentar a rede pode pedi-los.
 
 O token desta rede **não é dinheiro**. O autor não o vende: para o obteres dele não pões euros. O que «vale» é o que permite fazer: usar a rede e pesar nas suas decisões.
 
@@ -112,7 +112,7 @@ Assinar duas versões diferentes do mesmo bloco na mesma tentativa é **a batota
 
 A esta forma de decidir quem valida chama-se «prova de participação» (em inglês, *proof of stake*).
 
-**E o que se perde, se o token não tem preço?** O que o token dá aqui: margem para usar a rede e peso nas suas decisões. Não se arrisca dinheiro. Convém dizer o que isso significa. Numa rede cujo token se compra e se vende, perder stake é perder dinheiro, e esse medo é o que trava quem valida. Aqui esse travão é fraco. A penalização serve para outra coisa: para que a batota fique provada no livro e custe a quem a faz precisamente aquilo com que a poderia repetir, o seu peso. No início valida um só nó, o do autor, e a rede sustenta-se no facto de quem a usa confiar nele. Se outros validadores se juntarem, serão ao princípio poucas pessoas que se conhecem. O stake serve hoje para saber quanto pesa cada um.
+**E o que se perde, se o token não tem preço?** O que o token dá aqui: margem para usar a rede e peso nas suas decisões. Não se arrisca dinheiro. A penalização serve para que a batota fique provada no livro e custe a quem a faz precisamente aquilo com que a poderia repetir, o seu peso. No início valida um só nó, o do autor, e a rede sustenta-se no facto de quem a usa confiar nele. Os outros nós que houver são mantidos por pessoas que ele conhece. O stake serve para saber quanto pesa cada um.
 
 **Se conheces outras redes deste tipo:** isto é uma cadeia de blocos com prova de participação. Não há mineração: os blocos são escritos à vez pelos nós que têm stake. «Colocar stake» é o que noutras redes se chama *staking* ou delegar, e o «rendimento», o que lá chamam recompensa. A diferença não está no mecanismo, mas naquilo que o token é.
 
@@ -142,20 +142,20 @@ Há uma quarta classe de frase nesta documentação, que não é de nenhuma cama
 
 Como está em cada momento não é preciso acreditar: no site, a secção **Rede** mostra cada nó, quem lhe colocou stake e quanto.
 
-Não há um plano fechado sobre como vai continuar. O que se pode dizer é como começa: com pouco uso, quase de uso pessoal, aberta a conhecidos. Pode ficar assim, ou crescer se outras pessoas quiserem juntar-se como validadores. [O token](02-el-token.md) explica o que teria de acontecer para que o autor deixasse de decidir sozinho, e faz o cálculo.
+Não há um plano fechado sobre como vai continuar. É um projeto pessoal. Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre. Repartir a governação da rede continua a ser um objetivo, e faz-se por essa via: cedendo stake a pessoas que o autor conhece. [O token](02-el-token.md) explica o que teria de acontecer para que o autor deixasse de decidir sozinho, e faz o cálculo.
 
 ## O que se fez de diferente de outras redes deste tipo
 
 - **Entra-se com um navegador normal.** Não é preciso instalar nada.
 - **A carteira cria-se no próprio site**, num minuto.
 - **Ler é livre.** Podes abrir qualquer aplicação sem carteira e sem tokens. Só precisas deles para o que tenha de ser anotado: enviar, escrever numa aplicação, publicar, votar uma proposta.
-- **Não há nada para comprar.** Os primeiros tokens pedem-se: explica-o [Como se obtêm](03-como-se-obtienen.md).
+- **Não há nada para comprar.** O token não se vende: dá-se gratuitamente a quem o pede. Explica-o [Como se obtêm](03-como-se-obtienen.md).
 - **A rede aloja o site inteiro**, não só os saldos: as páginas das aplicações também estão no livro.
 - **Pode deixar-se de mostrar um conteúdo**, por decisão de quem sustenta a rede. O porquê está em [Porque existe e o que defende](10-valores.md).
 
 ## O que não é
 
-**Não é um investimento nem um negócio.** Para o autor é um projeto pessoal, não profissional. Os tokens que tem dá-os sem pedir nada em troca; ele não os vende. O que não controla é o que cada um faça com os seus: o token é de quem o tem. Que «não tenha preço» descreve o presente e não é uma promessa, porque não depende dele. [O token](02-el-token.md) explica-o por inteiro.
+**Não é um investimento nem um negócio.** Para o autor é um projeto pessoal, não profissional. O token não se vende nem tem preço: dá-se gratuitamente. [O token](02-el-token.md) explica-o por inteiro.
 
 **Não é uma empresa nem um serviço com garantias.** É uma experiência técnica cujo programa qualquer pessoa pode ler e copiar, idealizada e desenvolvida por uma pessoa, Oriol Egea. Pode falhar, mudar ou recomeçar do zero, e o que nela está guardado, também os tokens, pode perder-se.
 

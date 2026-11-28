@@ -1,10 +1,10 @@
 # Ser validador
 
-**Per a qui és:** per a qui es planteja mantenir un node que validi, o vol saber què suposa abans d’oferir-s’hi.
+**Per a qui és:** per a qui vol entendre què és validar i què implica mantenir un node.
 
 **Què convé haver llegit abans:** [Com s’obtenen els tokens](03-como-se-obtienen.md), [Com funciona la xarxa](11-como-funciona.md) i [Repartiment i govern](12-reparto-y-gobierno.md).
 
-**En quina fase està això:** una xarxa petita, en proves, gairebé d’ús personal. S’hi entra com a validador per acord amb l’autor, que cedeix l’stake a persones de la seva confiança. El contacte és al final de la pàgina.
+**Com està avui:** No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Muntar un node propi, o una xarxa pròpia, no és rebre tokens ni stake d’aquesta.
 
 ## Què és validar
 
@@ -25,7 +25,7 @@ Mantenir un node i governar la xarxa són coses diferents. El vot el té qui **a
 
 **Connexió estable i una adreça web a la qual els altres puguin arribar.** Un node escolta per defecte al port 8080. Per a un node públic convé un domini i connexió segura (HTTPS): el programa demana i renova els certificats sol (`webchain https tu-dominio.example`), un cop el domini apunta a la màquina. Aquesta ordre passa el node als ports 80 i 443, que a la majoria de sistemes exigeixen permisos especials: tingues-ho en compte en executar-lo amb un usuari dedicat.
 
-**Stake.** El node valida quan reuneix el mínim: ara mateix, {{tokens:minStake}}. El pot aportar qui el manté, altres persones o una barreja. Avui aquesta quantitat només s’aconsegueix perquè algú te la cedeix.
+**Stake.** El node valida quan reuneix el mínim: ara mateix, {{tokens:minStake}}. El pot aportar qui el manté, altres persones o una barreja. En aquesta xarxa, aquest stake l’aporta o el cedeix l’autor.
 
 **Saldo lliure a la wallet del node.** El node signa pel seu compte la comprovació de dominis, que consumeix comissió (denunciar una doble signatura és gratis). Amb els ajustos d’avui n’hi ha prou amb molt poc: cada comprovació necessita lliures {{maxfee:transfer}}.
 
@@ -39,9 +39,9 @@ Mantenir un node i governar la xarxa són coses diferents. El vot el té qui **a
 
 El que es rep aquí és pes a la xarxa i marge per fer-la servir, no diners. Amb els ajustos d’avui, el que rendeix l’stake d’un validador dona per fer servir la xarxa amb escreix.
 
-## Què arrisques i a què et compromets
+## Què arrisques
 
-**El compromís.** L’stake que necessites te’l cedeix algú. No hi ha una xifra fixada (com a molt, de l’ordre d’un 5 % o un 10 % del total de tokens, i segons es vagi veient); segurament com a «obligat a stake» i per trams, segons el cas. En acceptar-lo, aquests tokens són teus i no els pots treure de l’stake fins a aquella data. Si abans deixes de mantenir el node no els perds: pots moure aquest stake a un altre node (el que s’ha mogut queda un termini «en trànsit» abans de poder-se moure una altra vegada). Però mentre continuï en un node apagat, compta per als dos terços i no signa, i no rendeix.
+**L’stake cedit.** Si l’autor cedeix stake a algú, ho fa sense res a canvi, i qui el rep decideix què fer-ne. El token cedit pot portar una restricció tècnica («obligat a stake» fins a una data): és una propietat d’aquests tokens. Amb ella no es poden treure de l’stake fins a la data, però sí moure’s a un altre node (el que s’ha mogut queda un termini «en trànsit» abans de poder-se moure una altra vegada). Mentre siguin en un node apagat, compten per als dos terços, no signen i no rendeixen.
 
 **La doble signatura.** Si el teu node signa, en el mateix intent, dues versions diferents del mateix bloc, qualsevol pot presentar les dues signatures com a prova, i es destrueix una part de l’stake del node (ara mateix, el {{param:slashPct}} %): del teu **i del dels qui te’l van aportar**. No cal mala fe. Les causes habituals són descuits:
 
@@ -90,8 +90,8 @@ Per a un node estable, deixa que l’arrenqui el sistema (el `README.md` en port
 
 ## La fase actual
 
-La xarxa comença petita, i el que es busca és posar-la a prova a petita escala. Comença amb un node, el de l’autor. En aquesta fase l’autor decideix cas per cas a qui dona tokens per provar-la, i hi afegeix, sobretot, nodes de persones de confiança propera. No hi ha un pla tancat sobre el que vindrà després.
+És un projecte personal. La xarxa va començar amb un node, el de l’autor. No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Repartir el govern de la xarxa continua sent un objectiu, i es fa per aquesta via: cedint stake a persones que l’autor coneix.
 
-L’autor està obert a qualsevol missatge. Si vols col·laborar o ser validador, escriu-li: per correu a `imoriol@duck.com`, o a `https://github.com/oegea/webchain` (això últim és públic). Ajuda que expliquis qui ets, on seria la màquina i quant de temps la pots mantenir.
+Per escriure a l’autor: per correu a `imoriol@duck.com`, o a `https://github.com/oegea/webchain` (això últim és públic).
 
 **Següent:** [Seguretat del projecte](14-seguridad-del-proyecto.md)

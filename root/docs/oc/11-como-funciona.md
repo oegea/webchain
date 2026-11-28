@@ -66,7 +66,7 @@ Per qué dues rondes e non ua? Pr’amor qu’era dusau ei era qu’empedís que
 Tota operacion consumís ua comission damb dues parts (era soleta excepcion, segons eth programa actuau, ei era denóncia valida d’ua dobla signatura, qu’ei gratuïta):
 
 ```
-comisión = comisión base + cómputo usado × precio del cómputo
+comission = comission basa + calcul utilizat × prètz deth calcul
 ```
 
 - **Era comission de basa** se pague tostemp. Ara madeish ei de {{tokens:baseFee}}.
@@ -99,7 +99,7 @@ S’er ajustament generau siguesse màger qu’eth limit dera hilèra, vau er aj
 **Quin sòlde liure cau.** Entà poder signar ua operacion as d’auer liure eth maxim que poirie arribar a consumir (eth «cas pejor» dera sua comission):
 
 ```
-caso peor = comisión base + tope de cómputo de esa operación × precio del cómputo
+cas pejor = comission basa + limit de calcul d’aquera operacion × prètz deth calcul
 ```
 
 Se te separe aguesta quantitat, s’execute era operacion e se te torne çò que non s’utilizèc. Sonque se consumís çò utilizat, que sòl èster fòrça mens. Mès sense eth cas pejor liure, era operacion ne tansevolhe entre.
@@ -127,7 +127,7 @@ Publicar ua aplicacion ei sauvar eth sòn fichèr comprimit (un zip) en libre de
 
 ### Nòms e domenis
 
-Se lòguen per dies (coma molt 365 d’un còp, segons es règles actuaus). Prètzi d’aué, per dia:
+Se lòguen per dies (coma maxim 365 d’un còp, segons es règles actuaus). Prètzi d’aué, per dia:
 
 | Qué | Prètz per dia |
 | --- | --- |

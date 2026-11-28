@@ -10,7 +10,7 @@ La page s’écrit comme n’importe quelle autre, à la main ou avec le framewo
 
 - **Elle est servie à l’intérieur d’un chemin** (`nodo/tu-app/`), pas à la racine. Lie tes fichiers par des chemins relatifs (`./style.css`). Un chemin qui commence par `/` pointe vers le nœud, pas vers ton application.
 - **Le navigateur l’exécute isolée**, comme si elle venait d’une origine différente. C’est pourquoi **elle n’a ni `localStorage` ni cookies** : c’est ce qui empêche une application de lire les portefeuilles ou les données d’une autre. Ce qui doit être retenu d’une visite à l’autre va dans l’espace de données du réseau.
-- **Elle ne peut faire de requêtes qu’au nœud qui la sert.** Elle ne peut charger ni scripts, ni polices, ni images d’autres serveurs, ni leur faire de requêtes. Mets dans le dossier tout ce que tu utilises. Ce que l’isolement **n’empêche pas** : faire un lien vers un autre site ou l’ouvrir, ou lui envoyer un formulaire (et lui passer ainsi des données). Ce n’est donc pas une garantie qu’une application ne puisse pas faire sortir des données.
+- **Elle ne peut faire de requêtes qu’au nœud qui la sert.** Elle ne peut charger ni scripts, ni polices, ni images d’autres serveurs, ni leur faire de requêtes. Mets dans le dossier tout ce que tu utilises. Un `fetch` vers un de tes fichiers qui n’existe pas ne donne pas un 404 : il rejette avec `TypeError`. Ce que l’isolement **n’empêche pas** : faire un lien vers un autre site ou l’ouvrir, ou lui envoyer un formulaire (et lui passer ainsi des données). Ce n’est donc pas une garantie qu’une application ne puisse pas faire sortir des données.
 - **Elle ne peut pas être intégrée dans un cadre** d’une autre page.
 - Un chemin sans extension qui n’existe pas comme fichier renvoie `index.html`, de sorte que les applications à page unique avec leurs propres routes fonctionnent.
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Lire ne passe pas par les validateurs : la page interroge le nœud qui la sert et celui-ci répond avec ce qu’il a. C’est immédiat, cela ne consomme pas de jetons et il ne faut pas de portefeuille.
+
+`wc.get` renvoie `null` aussi bien si la clé n’existe pas que si la donnée est retirée. Lire l’espace de données d’une application retirée lève une erreur avec `code: 'hidden'`.
 
 **Ce que tu lis a été écrit par des inconnus : ne le mets jamais dans `innerHTML`.** Utilise `textContent`.
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 « Nothing was charged » se rapporte au paiement : si la logique rejette, le paiement n’a pas lieu. Les frais de l’opération, eux, sont prélevés.
+
+`value` doit être un entier positif, en unités. Vérifie-le avant d’appeler : avec `NaN`, la bibliothèque l’écarte et la requête part **sans paiement** ; avec un décimal, la fenêtre du portefeuille ignore la requête. Utilise `wc.tokens(…)`.
 
 ### Savoir qui est le visiteur
 
@@ -217,7 +221,7 @@ Tout ce que montre le site vient d’ici, en JSON et sans authentification. La b
 | --- | --- |
 | `status` | L’état du réseau : identifiant (`chain`), jeton, hauteur, validateurs, version de protocole, masse en circulation, **réglages en vigueur (`params`)**, frais maximaux (`maxFee`), le dernier arrêt (`halt` ; il est en cours si `halt.until` est postérieur à l’heure actuelle), logiciel du nœud. |
 | `supply` | Combien il en existe, combien sont en stake, combien ont été créés et combien ont été détruits. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` est le numéro que doit porter la prochaine opération de ce portefeuille. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` est le numéro que doit porter la prochaine opération de ce portefeuille. Elle ne valide pas l’adresse : avec n’importe quel texte, elle répond 200 avec des zéros. |
 | `stake?address=<dirección>` | Le stake par nœud, qui l’a apporté et, pour cette adresse, le rendement en attente de perception. |
 | `apps` | Les applications publiées, avec leur fiche. |
 | `resolve/<nombre o identificador>` | `{ service, store }` : vers quelle application mène un nom. |
@@ -226,7 +230,7 @@ Tout ce que montre le site vient d’ici, en JSON et sans authentification. La b
 | `tx/<huella>` | Une opération avec son reçu et les jetons qu’elle a déplacés. |
 | `block/<altura>` | Un bloc : qui l’a proposé, ses opérations et ses mouvements. |
 | `blocks?limit=…&before=…` | Liste de blocs, du plus récent au plus ancien. |
-| `activity`, `activity?address=…`, `activity?service=…` | Les dernières opérations : de tout le réseau, d’un portefeuille ou d’une application. |
+| `activity`, `activity?address=…`, `activity?service=…` | Les dernières opérations : de tout le réseau, d’un portefeuille ou d’une application. Au plus 50, sans pagination. |
 | `ledger?account=…&limit=…&before=…` | Mouvements de jetons, de tout le réseau ou d’un compte. |
 | `domain/<dominio>` | Qui a loué un domaine et s’il est vérifié. |
 | `nodes` | Les nœuds que celui-ci connaît. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Écriture (POST)
 
-Il n’y a qu’une seule route d’écriture : `POST /_/api/tx` avec le corps `{ "tx": { … } }`. Elle répond quand le bloc est définitif, avec l’opération et son reçu. Si 20 secondes s’écoulent sans confirmation, elle répond `{ hash, pending: true }`, et tu peux consulter ensuite `tx/<huella>`.
+Il n’y a qu’une seule route d’écriture : `POST /_/api/tx` avec le corps `{ "tx": { … } }`. Elle répond quand le bloc est définitif, avec l’opération et son reçu. Si 20 secondes s’écoulent sans confirmation, elle répond `{ hash, pending: true }`, et tu peux consulter ensuite `tx/<huella>`. Renvoyer la même opération signée ne la duplique pas.
 
 Une opération a cette forme :
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Ce fragment est celui du guide du site. Il ne fait pas partie des tests automatiques tel quel ; la batterie du projet utilise ces mêmes fonctions.)
 
+Depuis Node, passe toujours l’espace de données à `node.get` et `node.list` : sans lui, ils lisent l’espace de données `root`, pas celui de ton application.
+
 Depuis le terminal, `webchain call <identificador> <operación> '<json>'` fait la même chose.
 
 ### Erreurs à l’envoi
@@ -294,9 +300,9 @@ Celles-ci sont renvoyées par le nœud sans que l’opération n’entre dans un
 | `bad_nonce` | Elle est arrivée hors d’ordre. Relis `next` et réessaie. |
 | `cannot_pay_fee` | Il n’y a pas de solde libre pour le pire cas des frais. `detail.need` donne le pire cas plus le paiement joint (sans compter tes autres opérations en attente ni l’hébergement d’un zip). |
 | `tx_too_big` | Les données dépassent le maximum. |
-| `too_many_pending` | Ce portefeuille a trop d’opérations en attente. |
-| `too_slow` | Une opération précédente de cette application a pris trop de temps sur ce nœud ; les suivantes attendent quelques minutes. (L’opération lente ne reçoit pas cette erreur : elle reste en `pending`.) |
-| `queue_full` | La file du nœud est pleine. |
+| `too_many_pending` | Ce portefeuille a trop d’opérations en attente (HTTP 429). |
+| `too_slow` | Une opération précédente de cette application a pris trop de temps sur ce nœud ; les suivantes attendent quelques minutes (HTTP 429). (L’opération lente ne reçoit pas cette erreur : elle reste en `pending`.) |
+| `queue_full` | La file du nœud est pleine (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | La requête est trop grande, est mal construite ou demande quelque chose qui n’existe pas. |
 | `slow_down` | Trop de requêtes de suite depuis ta connexion (HTTP 429). Attends quelques secondes. |
 

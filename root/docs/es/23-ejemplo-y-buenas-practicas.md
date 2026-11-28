@@ -189,7 +189,7 @@ Los errores de envío (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) los ve la per
 
 **«He cobrado y no he entregado».** No puede ocurrir dentro de una operación: cobro y entrega son la misma operación, y si la lógica rechaza, el pago no se hace. Lo que sí puede ocurrir es que tu lógica acepte el pago y **se olvide de enviarlo** con `pay`: entonces se queda en el saldo de la aplicación. Escribe una operación para que el titular pueda sacarlo.
 
-**La persona pulsa «No firmar».** `wc.request` rechaza con el código `not_signed`. Si cierra la ventana, con `cancelled`. En los dos casos no ha ocurrido nada en la red; lo normal es no mostrar ningún error.
+**La persona pulsa «No firmar» o cierra la ventana.** `wc.request` rechaza con `not_signed` o con `cancelled`. Casi siempre significa que no ha ocurrido nada en la red, y lo normal es no mostrar ningún error. Hay una excepción: si la persona firmó y el nodo no confirmó en 20 segundos, la ventana enseña el error y sigue abierta; al cerrarla tu página recibe `cancelled`, pero la operación ya se envió y puede confirmarse después. Tras un `cancelled`, vuelve a leer los datos antes de dar nada por no hecho.
 
 **`cannot_pay_fee` con saldo «suficiente».** Hace falta saldo para el caso peor de la comisión, más el pago adjunto, aunque luego se cobre menos.
 

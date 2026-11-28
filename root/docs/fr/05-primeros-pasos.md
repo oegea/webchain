@@ -32,13 +32,12 @@ Un portefeuille qui vient d’être créé est vide. Le site te le dit (**Ton po
 
 1. Dans **Accueil**, dans l’encadré **Ton portefeuille**, appuie sur **Recevoir**.
 2. Copie l’adresse qui apparaît. Elle est publique : elle ne donne accès à rien.
-3. Envoie-la à quelqu’un qui a des jetons et veut bien t’en céder. Au début du réseau, en pratique, c’est l’auteur.
+3. Donne-la à la personne qui va t’envoyer des jetons.
 
-L’auteur ne vend pas de jetons. Le réseau commence avec peu d’usage, ouvert à des connaissances ; qui veut l’essayer peut lui écrire, et il décide au cas par cas s’il lui donne une petite quantité libre, sans rien demander en échange. Pour la lui demander, écris à `imoriol@duck.com` ou sur `https://github.com/oegea/webchain` avec ton adresse. Il n’en faut pas plus. Garde trois choses à l’esprit :
+Le jeton n’est pas vendu : il est donné gratuitement. Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau peut les demander à l’auteur : il suffit de lui indiquer une adresse de portefeuille. Il reçoit une petite quantité, à peu près la même pour tous, gratuitement et sans conditions : rien d’autre n’est demandé ni conservé, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. L’auteur peut ne pas donner suite à une demande. Pour lui écrire : `imoriol@duck.com`, ou `https://github.com/oegea/webchain` (ce dernier est public).
 
-- **C’est une personne, pas un service.** Il n’y a ni délai de réponse ni quantité fixe. Avec très peu de jetons, on fait beaucoup d’opérations ; il est utile de dire pour quoi tu les veux (essayer, publier une application).
-- **En les demandant, tu relies ton identité à ton adresse.** Qui reçoit ton e-mail saura que cette adresse est la tienne ; si tu écris sur GitHub, tout le monde le saura. Et tout ce que fait cette adresse est public. Si cela t’importe, écris depuis un contact qui ne t’identifie pas, ou demande avec un portefeuille et utilises-en ensuite un autre.
-- **En attendant**, tu peux faire tout ce qui ne nécessite pas de jetons : ouvrir des applications et consulter le **Registre** et le **Réseau**.
+- **Qui t’envoie des jetons sait que cette adresse est la tienne**, et tout ce que fait cette adresse est public. Si cela t’importe, reçois avec un portefeuille et utilises-en ensuite un autre.
+- **Sans jetons**, tu peux faire tout ce qui n’en nécessite pas : ouvrir des applications et consulter le **Registre** et le **Réseau**.
 
 Quand ils arriveront, tu verras le solde dans **Ton portefeuille** et le mouvement dans **Ton activité**.
 

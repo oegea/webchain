@@ -29,7 +29,7 @@ Diese Bitte ist die Maßnahme, die schützt. Wie weiter unten zu sehen ist, läs
 | Namen, Domains und die Texte der Vorgänge des Netzes selbst (die Begründung eines Antrags, ein Vorschlag, die Erklärung des Betreibers eines Knotens) | Ja. Sie lassen sich sperren, aber nicht löschen | Jeder, solange sie nicht gesperrt sind |
 | Die Anwendungen und was in sie geschrieben wird | Ja, solange das Netz es nicht löscht | Jeder, solange es nicht gesperrt ist |
 
-Eine Wallet-Adresse sagt nicht, wer du bist. Aber alles, was du mit ihr tust, bleibt mit dieser Adresse verbunden und sichtbar: Wer sie mit dir in Verbindung bringt, kann ihre gesamte Aktivität sehen. Bittest du über einen Kanal um Token, auf dem man dich kennt, stellst du diese Verbindung gegenüber dem, der sie dir sendet, selbst her.
+Eine Wallet-Adresse sagt nicht, wer du bist. Aber alles, was du mit ihr tust, bleibt mit dieser Adresse verbunden und sichtbar: Wer sie mit dir in Verbindung bringt, kann ihre gesamte Aktivität sehen. Wer dir Token sendet, weiß zum Beispiel, dass diese Adresse dir gehört.
 
 Die gehosteten Anwendungen laufen getrennt von deiner Wallet, aber diese Trennung verhindert nicht, dass eine Anwendung dich zu einer anderen Website führt oder dir ein externes Formular öffnet: Das erklärt [Sicherheit in der Praxis](04-seguridad-practica.md).
 

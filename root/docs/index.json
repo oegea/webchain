@@ -53,7 +53,7 @@
             "ja": "トークンの入手、生成、バーンのしくみ",
             "oc": "Com s’obtien, se genèren e se destruïssen es tokens",
             "pt": "Como se obtêm, se geram e se destroem os tokens",
-            "ru": "Как токены получают, создают и уничтожают",
+            "ru": "Как токены получают, создают и сжигают",
             "zh": "代币如何获得、产生和销毁"
           }
         },
@@ -191,19 +191,19 @@
         {
           "file": "15-el-token-y-la-ley",
           "title": {
-            "es": "El token y la ley: por qué el autor entiende que, en esta fase, no le alcanzan las obligaciones de MiCA",
-            "ca": "El token i la llei: per què l’autor entén que, en aquesta fase, no l’afecten les obligacions de MiCA",
-            "de": "Der Token und das Recht: warum der Autor davon ausgeht, dass ihn in dieser Phase die Pflichten aus MiCA nicht treffen",
-            "en": "The token and the law: why the author understands that, at this stage, the MiCA obligations do not reach him",
-            "eu": "Tokena eta legea: zergatik uste duen egileak, fase honetan, MiCAren betebeharrak ez zaizkiola iristen",
-            "fr": "Le jeton et la loi : pourquoi l’auteur estime que, à ce stade, les obligations de MiCA ne l’atteignent pas",
-            "gl": "O token e a lei: por que o autor entende que, nesta fase, non lle alcanzan as obrigas de MiCA",
-            "it": "Il token e la legge: perché l’autore ritiene che, in questa fase, gli obblighi di MiCA non lo riguardino",
-            "ja": "トークンと法律: この段階では MiCA の義務が自分に及ばないと作者が考える理由",
-            "oc": "Eth token e era lei: per qué er autor compren que, en aguesta fasa, non l’artenhen es obligacions de MiCA",
-            "pt": "O token e a lei: porque entende o autor que, nesta fase, as obrigações do MiCA não o abrangem",
-            "ru": "Токен и закон: почему автор считает, что на этом этапе обязанности по MiCA на него не распространяются",
-            "zh": "代币与法律：作者为何认为现阶段 MiCA 的义务不适用于他"
+            "es": "El token y la ley",
+            "ca": "El token i la llei",
+            "de": "Der Token und das Recht",
+            "en": "The token and the law",
+            "eu": "Tokena eta legea",
+            "fr": "Le jeton et la loi",
+            "gl": "O token e a lei",
+            "it": "Il token e la legge",
+            "ja": "トークンと法律",
+            "oc": "Eth token e era lei",
+            "pt": "O token e a lei",
+            "ru": "Токен и закон",
+            "zh": "代币与法律"
           }
         },
         {

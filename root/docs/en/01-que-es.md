@@ -40,7 +40,7 @@ Imagine an open network where publishing cost nothing. It would fill up at once:
 
 A system with an owner would solve it with permissions: “I’ll let you publish this much”. The software of this network has no owner to hand out permissions. The limit is something each person can **hold, spend and pass on to someone else without asking anyone’s permission**. That is the token: a unit that measures how much you can use the network. It works like a multi-journey travel pass: everything you write uses up a little.
 
-At the start, almost all the tokens are held by one person, the author, which is why today you have to ask him for them. As he hands them over, there will be more people able to give.
+At the start, almost all the tokens are held by one person, the author. He gives them away for free: anyone who wants to try out the network can ask him for some.
 
 This network’s token **is not money**. The author does not sell it: to get it from him you do not put in any euros. What it is “worth” is what it lets you do: use the network and carry weight in its decisions.
 
@@ -112,7 +112,7 @@ Signing two different versions of the same block in the same attempt is **the ch
 
 This way of deciding who validates is called “proof of stake”.
 
-**And what is lost, if the token has no price?** What the token gives here: room to use the network and weight in its decisions. No money is at risk. It is worth saying what that means. On a network whose token is bought and sold, losing stake is losing money, and that fear is what restrains those who validate. Here that restraint is weak. The penalty serves another purpose: so that the cheating is proven in the ledger and costs whoever does it exactly what they could repeat it with, their weight. At the start a single node validates, the author’s, and the network rests on those who use it trusting him. If other validators join, at first they will be a few people who know one another. Today stake serves to know how much each one weighs.
+**And what is lost, if the token has no price?** What the token gives here: room to use the network and weight in its decisions. No money is at risk. The penalty serves so that the cheating is proven in the ledger and costs whoever does it exactly what they could repeat it with, their weight. At the start a single node validates, the author’s, and the network rests on those who use it trusting him. Any other nodes there may be are run by people he knows. Stake serves to know how much each one weighs.
 
 **If you know other networks of this kind:** this is a proof-of-stake blockchain. There is no mining: blocks are written in turns by the nodes that have stake. “Staking” here is what other networks also call *staking* or delegating, and the “yield” is what they call the reward. The difference is not in the mechanism, but in what the token is.
 
@@ -142,20 +142,20 @@ There is a fourth kind of sentence in this documentation, which belongs to no la
 
 How things stand at any moment does not have to be taken on trust: on the web, the **Network** section shows each node, who has added stake to it and how much.
 
-There is no fixed plan for how it will continue. What can be said is how it starts: with little use, almost for personal use, open to acquaintances. It may stay that way, or grow if other people want to join as validators. [The token](02-el-token.md) explains what would have to happen for the author to stop deciding alone, and does the sum.
+There is no fixed plan for how it will continue. It is a personal project. Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Distributing the governance of the network remains an aim, and it is done by that route: by handing stake over to people the author knows. [The token](02-el-token.md) explains what would have to happen for the author to stop deciding alone, and does the sum.
 
 ## What has been done differently from other networks of this kind
 
 - **You come in with an ordinary browser.** There is nothing to install.
 - **The wallet is created on the web itself**, in a minute.
 - **Reading is free.** You can open any application without a wallet and without tokens. You need them only for what has to be recorded: sending, writing in an application, publishing, voting on a proposal.
-- **There is nothing to buy.** The first tokens are asked for: [How they are obtained](03-como-se-obtienen.md) explains it.
+- **There is nothing to buy.** The token is not sold: it is given for free to whoever asks for it. [How they are obtained](03-como-se-obtienen.md) explains it.
 - **The network hosts the whole web**, not just the balances: the applications’ pages are in the ledger too.
 - **A piece of content can stop being shown**, by decision of those who sustain the network. The reason is in [Why it exists and what it stands for](10-valores.md).
 
 ## What it is not
 
-**It is not an investment or a business.** For the author it is a personal project, not a professional one. The tokens he holds he gives away asking for nothing in return; he does not sell them. What he does not control is what each person does with theirs: the token belongs to whoever holds it. That it “has no price” describes the present and is not a promise, because it does not depend on him. [The token](02-el-token.md) explains it in full.
+**It is not an investment or a business.** For the author it is a personal project, not a professional one. The token is not sold and has no price: it is given for free. [The token](02-el-token.md) explains it in full.
 
 **It is not a company or a service with guarantees.** It is a technical experiment whose software anyone can read and copy, conceived and developed by one person, Oriol Egea. It may fail, change or start from scratch, and what is stored on it, tokens included, may be lost.
 

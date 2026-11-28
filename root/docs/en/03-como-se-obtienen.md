@@ -15,9 +15,9 @@ If you have no tokens at all, today there is only one way to get the first ones:
 Anyone can send tokens to your address. There are two forms:
 
 - **An ordinary transfer.** It reaches your balance and you can use it at once. You do not have to do anything.
-- **A restricted transfer** (“cannot be transferred” or “must stay in stake”, until a date). It is an **offer**: it is not yours until you accept it. You will see it on the web, under **Pending offers**, with the **Accept** and **Decline** buttons. [The token](02-el-token.md) explains it.
+- **A restricted transfer** (“cannot be transferred” or “must stay in stake”, until a date). It remains pending acceptance (the web calls it an **offer**): it is not yours until you accept it. You will see it on the web, under **Pending offers**, with the **Accept** and **Decline** buttons. [The token](02-el-token.md) explains it.
 
-The network starts with little use, open to acquaintances. Anyone who wants to try it can write to the author, who decides case by case whether to give them a small amount, asking for nothing in return. Whom to ask and how is in [The token](02-el-token.md), section “Tokens for those who try out the network”.
+Tokens can indeed be obtained. Anyone who wants to try out the network can ask the author for them: all that is needed is to tell him a wallet address. They receive a small amount, more or less the same for everyone, for free and with no conditions: nothing else is asked for or kept, nobody asks what they are wanted for and nothing is expected in return. The author may leave a request unattended. How to ask for them is in [The token](02-el-token.md), section “Tokens for those who try out the network”.
 
 ### 1.2 Staking on a node
 
@@ -35,7 +35,7 @@ You can add your tokens as stake to another person’s node.
 **A comparison, and where it stops holding.** It resembles leaving a surety to vouch for whoever keeps the building’s accounts. As long as they do it well, your surety is intact and the association gives you some recognition for having put it up. If they cheat, you lose the part set by the penalty: that is why it pays to choose whom you vouch for. It stops holding at two points:
 
 - **It is not a bank deposit.** Nobody guarantees anything, there is no fund to cover you and there is nobody to claim from.
-- **There is no money.** The author does not sell the token, and today it has no price. Having more tokens is having more vote and more room to use the network.
+- **There is no money.** The token is not sold and has no price. Having more tokens is having more vote and more room to use the network.
 
 **The minimum.** Under the current rules, each addition of stake is at least 1 token and a node admits stake from up to 100 different wallets; if it is full, your operation fails (and pays its fee). The network admits stake on a limited number of nodes (right now, {{param:maxValidators}}). If the node you stake on does not gather the minimum to validate, your stake votes but does not yield.
 
@@ -80,7 +80,7 @@ For it to **validate** as well, the node has to gather a minimum of stake in its
 
 **What whoever runs the node receives.** Blocks are written, in turns, by one of the validators (it “proposes” the block), and each one’s turn comes in proportion to its stake. Whoever proposes a block receives, in the node’s wallet, what is not destroyed of that block’s fees. Whoever runs a node does **not** collect, for running it, the yield on the stake others have added to it: that yield belongs to whoever added it. If they added stake of their own, they collect the yield on that part, like anyone else.
 
-With today’s settings these are small amounts. Nobody runs a node for what they receive: it is done to sustain the network and to carry weight in it. The detail is in [Being a validator](13-ser-validador.md).
+With today’s settings these are small amounts. Nobody runs a node for what they receive: it is done to sustain the network and to carry weight in it. Validators are not being sought: the nodes that validate belong to the author and to people he knows. The detail is in [Being a validator](13-ser-validador.md).
 
 ## 2. How they are created
 

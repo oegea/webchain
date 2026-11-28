@@ -10,7 +10,7 @@ Durante un tiempo cualquiera pudo poner en pie un sitio web propio. Hoy publicar
 
 Este proyecto parte de una convicción de su autor: publicar sin pedir permiso —un texto, una herramienta, el trabajo de un grupo— es valioso, y conviene que exista una forma de hacerlo que no dependa de la voluntad de una empresa.
 
-Al empezar, eso es un objetivo y no un hecho. Para publicar hacen falta tokens, y los primeros hay que pedírselos a quien los tiene: en la práctica, al autor. Mientras sea así, publicar aquí depende de que una persona quiera dártelos. Deja de depender de ella en la medida en que los tokens estén en más manos.
+Al empezar, eso es un objetivo y no un hecho. Para publicar hacen falta tokens, y casi todos los tiene el autor, que los da gratis a quien se los pide. Mientras sea así, publicar aquí depende de una persona. Dejaría de depender de ella en la medida en que los tokens estuvieran en más manos.
 
 Está pensado para quien aprende por su cuenta, para quien enseña, para un grupo de investigación, una asociación o un medio pequeño.
 
@@ -22,7 +22,7 @@ Por eso la red está construida para no tener una empresa que la controle, sus r
 
 **No se intenta** hacer negocio. Para el autor, Oriol Egea, que lo ideó y lo programó, es un proyecto personal y no profesional: los tokens que tiene los da gratis y no los vende. El programa es de código abierto: cualquiera puede leerlo, usarlo, modificarlo o montar su propia red.
 
-No hay un plan cerrado. La red empieza con poco uso, casi de uso personal, abierta a conocidos. Puede quedarse así, o crecer si otras personas quieren sumarse como validadores; en ese caso el gobierno iría pasando a ellas a medida que reciban stake. Qué supondría eso, también para el token, está en [El token](02-el-token.md).
+No hay un plan cerrado. Es un proyecto personal. No se buscan validadores: no hay convocatoria ni condiciones publicadas. Los nodos que validan son del autor y de personas que él conoce personalmente y que forman parte del proyecto, con quienes lo ha hablado. El protocolo es abierto: cualquiera puede montar un nodo con el programa, que es libre. Repartir el gobierno de la red sigue siendo un objetivo, y se hace por esa vía: cediendo stake a personas que el autor conoce. Qué supondría que el stake se repartiera está en [El token](02-el-token.md).
 
 ## Por qué en esta red se puede retirar material
 

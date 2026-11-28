@@ -10,7 +10,7 @@ La pàgina s’escriu com qualsevol altra, a mà o amb el framework que preferei
 
 - **Se serveix dins d’una ruta** (`nodo/tu-app/`), no a l’arrel. Enllaça els teus fitxers amb rutes relatives (`./style.css`). Una ruta que comenci per `/` apunta al node, no a la teva aplicació.
 - **El navegador l’executa aïllada**, com si vingués d’un origen diferent. Per això **no té `localStorage` ni galetes**: és el que impedeix que una aplicació llegeixi les wallets o les dades d’una altra. El que s’hagi de recordar entre visites va al magatzem de la xarxa.
-- **Només pot fer peticions al node que la serveix.** No pot carregar scripts, fonts ni imatges d’altres servidors, ni fer-los peticions. Posa a la carpeta tot el que facis servir. El que l’aïllament **no** impedeix: enllaçar o obrir una altra web, o enviar-li un formulari (i passar-li dades amb això). No és, per tant, una garantia que una aplicació no pugui treure dades a fora.
+- **Només pot fer peticions al node que la serveix.** No pot carregar scripts, fonts ni imatges d’altres servidors, ni fer-los peticions. Posa a la carpeta tot el que facis servir. Un `fetch` a un fitxer teu que no existeix no dona un 404: rebutja amb `TypeError`. El que l’aïllament **no** impedeix: enllaçar o obrir una altra web, o enviar-li un formulari (i passar-li dades amb això). No és, per tant, una garantia que una aplicació no pugui treure dades a fora.
 - **No es pot incrustar en un marc** d’una altra pàgina.
 - Una ruta sense extensió que no existeixi com a fitxer retorna `index.html`, de manera que les aplicacions d’una sola pàgina amb rutes pròpies funcionen.
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Llegir no passa pels validadors: la pàgina pregunta al node que la serveix i aquest respon amb el que té. És immediat, no consumeix tokens i no cal wallet.
+
+`wc.get` retorna `null` tant si la clau no existeix com si la dada està retirada. Llegir el magatzem d’una aplicació retirada llança un error amb `code: 'hidden'`.
 
 **El que llegeixes ho han escrit desconeguts: no ho posis mai a `innerHTML`.** Fes servir `textContent`.
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 «Nothing was charged» es refereix al pagament: si la lògica rebutja, el pagament no es fa. La comissió de l’operació sí que es cobra.
+
+`value` ha de ser un enter positiu, en unitats. Comprova-ho abans de cridar: amb `NaN` la llibreria el descarta i la petició surt **sense pagament**; amb un decimal, la finestra de la wallet ignora la petició. Fes servir `wc.tokens(…)`.
 
 ### Saber qui és el visitant
 
@@ -217,7 +221,7 @@ Tot el que mostra la web surt d’aquí, en JSON i sense autenticació. La base 
 | --- | --- |
 | `status` | L’estat de la xarxa: identificador (`chain`), token, altura, validadors, versió de protocol, subministrament, **ajustos vigents (`params`)**, comissió màxima (`maxFee`), l’última aturada (`halt`; està en curs si `halt.until` és posterior a l’hora actual), programari del node. |
 | `supply` | Quant n’existeix, quant és en stake, quant se’n va crear i quant se’n va destruir. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` és el número que ha de portar l’operació següent d’aquesta wallet. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` és el número que ha de portar l’operació següent d’aquesta wallet. No valida l’adreça: amb qualsevol text respon 200 amb zeros. |
 | `stake?address=<dirección>` | L’stake per node, qui el va aportar i, per a aquesta adreça, el rendiment pendent de cobrar. |
 | `apps` | Les aplicacions publicades, amb la seva fitxa. |
 | `resolve/<nombre o identificador>` | `{ service, store }`: a quina aplicació porta un nom. |
@@ -226,7 +230,7 @@ Tot el que mostra la web surt d’aquí, en JSON i sense autenticació. La base 
 | `tx/<huella>` | Una operació amb el seu rebut i els tokens que va moure. |
 | `block/<altura>` | Un bloc: qui el va proposar, les seves operacions i moviments. |
 | `blocks?limit=…&before=…` | Llista de blocs, del més recent al més antic. |
-| `activity`, `activity?address=…`, `activity?service=…` | Les últimes operacions: de tota la xarxa, d’una wallet o d’una aplicació. |
+| `activity`, `activity?address=…`, `activity?service=…` | Les últimes operacions: de tota la xarxa, d’una wallet o d’una aplicació. Com a molt 50, sense paginació. |
 | `ledger?account=…&limit=…&before=…` | Moviments de tokens, de tota la xarxa o d’un compte. |
 | `domain/<dominio>` | Qui ha llogat un domini i si està comprovat. |
 | `nodes` | Els nodes que aquest coneix. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Escriptura (POST)
 
-Només hi ha una ruta d’escriptura: `POST /_/api/tx` amb el cos `{ "tx": { … } }`. Respon quan el bloc és definitiu, amb l’operació i el seu rebut. Si passen 20 segons sense confirmar-se respon `{ hash, pending: true }`, i després pots consultar `tx/<huella>`.
+Només hi ha una ruta d’escriptura: `POST /_/api/tx` amb el cos `{ "tx": { … } }`. Respon quan el bloc és definitiu, amb l’operació i el seu rebut. Si passen 20 segons sense confirmar-se respon `{ hash, pending: true }`, i després pots consultar `tx/<huella>`. Reenviar la mateixa operació signada no la duplica.
 
 Una operació té aquesta forma:
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Aquest fragment és el de la guia de la web. No forma part de les proves automàtiques tal qual; la bateria del projecte fa servir aquestes mateixes funcions.)
 
+Des de Node, passa sempre el magatzem a `node.get` i `node.list`: sense ell llegeixen el magatzem `root`, no el de la teva aplicació.
+
 Des del terminal, `webchain call <identificador> <operación> '<json>'` fa el mateix.
 
 ### Errors en enviar
@@ -294,9 +300,9 @@ Aquests els retorna el node sense que l’operació arribi a entrar en un bloc (
 | `bad_nonce` | Ha arribat fora d’ordre. Torna a llegir `next` i reintenta-ho. |
 | `cannot_pay_fee` | No hi ha saldo lliure per al cas pitjor de la comissió. `detail.need` dona el cas pitjor més el pagament adjunt (sense comptar altres operacions teves en espera ni l’allotjament d’un zip). |
 | `tx_too_big` | Les dades superen el màxim. |
-| `too_many_pending` | Aquesta wallet té massa operacions en espera. |
-| `too_slow` | Una operació anterior d’aquesta aplicació va trigar massa en aquest node; les següents esperen uns minuts. (L’operació lenta no rep aquest error: es queda en `pending`.) |
-| `queue_full` | La cua del node és plena. |
+| `too_many_pending` | Aquesta wallet té massa operacions en espera (HTTP 429). |
+| `too_slow` | Una operació anterior d’aquesta aplicació va trigar massa en aquest node; les següents esperen uns minuts (HTTP 429). (L’operació lenta no rep aquest error: es queda en `pending`.) |
+| `queue_full` | La cua del node és plena (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | La petició és massa gran, està mal construïda o demana una cosa que no existeix. |
 | `slow_down` | Massa peticions seguides des de la teva connexió (HTTP 429). Espera uns segons. |
 

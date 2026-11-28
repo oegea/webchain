@@ -10,7 +10,7 @@ Il token di questa rete oggi si chiama **{{token:name}}** ({{token:symbol}}). No
 
 **1. Qualcosa deve limitare quanto scrive ciascuno.** In una rete aperta in cui pubblicare non costasse niente, basterebbe un robot per riempirla in un pomeriggio e saturare i computer che la sostengono.
 
-**2. Il programma non ha un proprietario che dia permessi.** Un servizio comune lo risolve con permessi e quote: «a te lascio pubblicare tanto». Qui il limite è qualcosa che ogni persona può avere, spendere e passare a un’altra senza chiedere il permesso. Questo è il token. All’inizio quasi tutti li ha una persona, l’autore, e per questo oggi bisogna chiederli a lui; man mano che li cederà, ci saranno più persone che potranno darne.
+**2. Il programma non ha un proprietario che dia permessi.** Un servizio comune lo risolve con permessi e quote: «a te lascio pubblicare tanto». Qui il limite è qualcosa che ogni persona può avere, spendere e passare a un’altra senza chiedere il permesso. Questo è il token. All’inizio quasi tutti li ha una persona, l’autore, che li dà gratis a chi glieli chiede per provare la rete.
 
 **3. Per questo usare la rete consuma token.** Ogni operazione annotata nel registro consuma la commissione fissata dalle impostazioni, e di essa viene distrutta la parte fissata da un’altra impostazione. Anche pubblicare un’applicazione, o affittare un nome perché sia facile da trovare, consuma token. Chi volesse inondare la rete resta senza.
 
@@ -36,15 +36,15 @@ Vale ciò che permette: **usare la rete** e **pesare nelle sue decisioni**. Tutt
 - Ciò che **riceve** chi mette in stake, lo stesso: più voto e, con le impostazioni di oggi, un ampio margine per usare la rete.
 - Ciò che **riceve** chi prova la rete è quello che gli serve per poterla usare.
 
-## Prezzo, vendita, e se questo sia un affare
+## Il token non si vende: viene dato gratis
 
-È la domanda che si pone chiunque legga con attenzione, quindi eccola per intero.
+**Non si vende.** Nessuno lo offre in cambio di denaro né di alcun altro corrispettivo, e non ha prezzo. Per l’autore è un progetto personale, non professionale: i token che ha li dà gratis, con i meccanismi descritti in questa pagina (piccole quantità per provare; restrizioni tecniche nelle cessioni di stake).
 
-**Ciò che l’autore afferma di sé stesso.** I token che ha li dà senza chiedere niente in cambio. Nello stato iniziale della rete, lui non vende token. Per lui è un progetto personale, non professionale, e non riceve niente in cambio. A chi ha inviato token, quanti e con quale restrizione sta scritto nel registro. Che non abbia ricevuto niente in cambio è ciò che lui afferma: un pagamento fatto fuori dalla rete non vi lascia traccia.
+**Ciò che è sotto gli occhi di tutti.** A chi l’autore ha inviato token, quanti e con quale restrizione sta scritto nel registro.
 
-**Ciò che l’autore non controlla.** Con le regole attuali, solo chi ha un token può muoverlo, e ciò che concorda con un’altra persona fuori dalla rete non lo vede e non può disfarlo nessuno. Se qualcuno decide di vendere i propri, è una sua decisione, e può avere conseguenze legali per quella persona: chi offre il token al pubblico deve rispettare la legge che gli si applica ([Il token e la legge](15-el-token-y-la-ley.md)). Per questo «il token non ha prezzo» descrive il presente e non è una promessa: non dipende dall’autore. Se qualcuno ti propone di comprare o vendere token di questa rete, o ti promette un guadagno, non agisce a nome dell’autore.
+**Il token è di chi lo ha.** Con le regole attuali, solo chi ha un token può muoverlo. Se un terzo offrisse il token per conto proprio, lo farebbe senza alcun rapporto con questo progetto, e gli obblighi che la norma impone a chi lo offre sarebbero suoi. Come si colloca il token rispetto alla norma europea è spiegato in [Il token e la legge](15-el-token-y-la-ley.md).
 
-**Un’ipotesi.** Non è un piano né una dichiarazione d’intenti; è ciò che consegue dal distribuire la governance. Se la rete crescesse e lo stake venisse distribuito fino al punto in cui l’autore non decidesse più da solo, la rete potrebbe prendere un’altra direzione: che ci sia chi offre il token in cambio di denaro, che i nodi eseguano versioni del programma diverse da quelle dell’autore, che la manutenzione passi a un’altra persona. Sarebbe una decisione di chi allora governasse, non dell’autore, e chi offrisse il token dovrebbe rispettare la legge che gli si applica. Distribuire la governance perché la rete sia più robusta implica accettare che altri decidano diversamente. In quello scenario l’autore non deciderebbe più da solo; finché conservasse un terzo o più dello stake, non si deciderebbe nemmeno senza di lui ([Distribuzione e governance](12-reparto-y-gobierno.md)).
+**Se la governance venisse distribuita.** Se lo stake venisse distribuito fino al punto in cui l’autore non decidesse più da solo, le decisioni sulla rete sarebbero di chi allora governasse. Distribuire la governance perché la rete sia più robusta implica accettare che altri decidano diversamente. Finché l’autore conservasse un terzo o più dello stake, non si deciderebbe nemmeno senza di lui ([Distribuzione e governance](12-reparto-y-gobierno.md)).
 
 ## Quanti token sono nati e a chi sono andati
 
@@ -71,7 +71,7 @@ C’è inoltre un potere che non dipende dallo stake: **il wallet che pubblica**
 
 ## Non c’è un piano definito
 
-Nessuno sa come sarà tutto questo tra qualche anno, e questa pagina non lo prevede. Quello che si può dire è come comincia: con poco uso, quasi a uso personale, aperta a conoscenti. Può restare così. O crescere, se qualcuno vuole unirsi volontariamente come validatore. O quello che si vedrà strada facendo.
+Nessuno sa come sarà tutto questo tra qualche anno, e questa pagina non lo prevede. Quello che si può dire è com’è: un progetto personale. Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via: cedendo stake a persone che l’autore conosce.
 
 Ciò che segue (le restrizioni e il budget) sono gli strumenti e l’orientamento con cui si comincia.
 
@@ -84,11 +84,11 @@ La rete permette di inviare token **con una restrizione** che le regole stesse f
 
 **A che cosa serve.** Non c’è un solo motivo; è un insieme. Alcuni:
 
-- **Cedere a un validatore a scaglioni**: una parte scade ogni anno, invece di tutto in una volta.
+- **Cedere stake a scaglioni**: una parte scade ogni anno, invece di tutto in una volta.
 - **Mettere da parte un fondo per il futuro** (la riserva) che, con le regole attuali, nessuno può spendere prima del tempo, nemmeno l’autore.
 - **Impegnarsi in prima persona sotto gli occhi di tutti**: chiunque può verificare nel registro che quei token non possono muoversi fino a una data.
 - **Sicurezza**: se ti rubano la chiave, i token con restrizione non possono essere inviati a un altro wallet finché dura il periodo.
-- **Mantenere piccola la rete all’inizio**: che non cambi di mano più in fretta di quanto si riesca ad accompagnarla. Due casi che l’autore ha presenti. Uno: cede peso a persone di fiducia e queste lo passano subito a sconosciuti con un’altra idea della rete; sarebbero nel loro diritto, ma sarebbe prematuro finché il progetto è piccolo. L’altro: qualcuno con token liberi comincia a venderli, o pubblica un’applicazione per venderli, mentre l’autore decide ancora da solo. Questo toccherebbe lui: una vendita fatta da un altro potrebbe essergli attribuita, e metterebbe in dubbio la gratuità su cui poggia la sua posizione legale ([Il token e la legge](15-el-token-y-la-ley.md)).
+- **Mantenere piccola la rete all’inizio**: che il peso nelle decisioni non cambi di mano più in fretta di quanto si riesca ad accompagnarlo. Per esempio: l’autore cede stake a persone che conosce e queste lo passano subito a sconosciuti con un’altra idea della rete. Sarebbero nel loro diritto, ma sarebbe prematuro finché il progetto è piccolo.
 - **Far sì che il token continui a servire a ciò a cui serve**: se di colpo circolassero molti token liberi, smetterebbero di limitare l’uso.
 
 Le piccole quantità per usare e provare la rete non portano restrizione.
@@ -97,7 +97,7 @@ Una restrizione non è un modo per trattenere per sempre: ogni scaglione che sca
 
 **Come funziona**, secondo le regole attuali:
 
-- **Nessuno può importi una restrizione.** Un invio con restrizione è un’offerta: i token escono da chi cede e restano accantonati finché tu non la accetti (e allora comincia a decorrere il periodo), la rifiuti, o chi l’ha fatta la annulla. Accettare è un’operazione: ti serve saldo libero per la sua commissione.
+- **Nessuno può importi una restrizione.** Un invio con restrizione resta in attesa che tu lo accetti (il sito lo chiama «offerta»): i token escono da chi cede e restano accantonati finché tu non la accetti (e allora comincia a decorrere il periodo), la rifiuti, o chi l’ha fatta la annulla. Accettare è un’operazione: ti serve saldo libero per la sua commissione.
 - **Una volta accettata, non esiste alcuna operazione che la disfi.** Né chi ha ceduto né nessun altro può recuperare i token, né accorciare o allungare il periodo. Cambiare questo richiederebbe di approvare regole nuove, con più di due terzi dello stake e sotto gli occhi di tutti.
 - **Ciò che ha una restrizione non sta nel tuo saldo.** È conservato a parte, in modo che né una commissione né un pagamento possano toccarlo.
 - **Il rendimento è libero.** Ciò che quei token rendono stando in stake va al tuo saldo normale.
@@ -110,20 +110,18 @@ La garanzia che questo dà agli altri è tanto forte quanto è difficile cambiar
 
 Questo **non è una regola, né un impegno, né un piano con date**. È l’orientamento con cui l’autore comincia a distribuire i token iniziali, e può cambiare strada facendo. Ciò che farà di fatto resta nel registro.
 
-Le percentuali sono sempre **del totale dei token**: un 5 % sono 5 milioni.
+Le percentuali sono sempre **del totale dei token**: un 5 % sono 5 milioni. Le voci di stake per altre persone non sono quote riservate né qualcosa che venga offerto: sono per persone che l’autore conosce personalmente, e se ne parla con ciascuna.
 
 | Quota del totale | Token | Per che cosa | Come |
 | --- | --- | --- | --- |
 | 60 % | 60.000.000 | L’autore, in stake sul primo nodo | Con restrizione «obbligato allo stake», in più invii che scadono in anni diversi. |
-| 20 % | 20.000.000 | Validatori iniziali | In stake sui loro nodi; probabilmente con restrizione e a scaglioni, secondo il caso. |
+| 20 % | 20.000.000 | Stake per persone che l’autore conosce e che gestiscono un nodo | In stake; di norma con una restrizione tecnica e a scaglioni. |
 | 10 % | 10.000.000 | Riserva | In un wallet separato dell’autore, «non trasferibile» per anni. |
-| 5 % | 5.000.000 | Validatori che arriveranno più tardi | Allo stesso modo. |
-| 3 % | 3.000.000 | Chi prova la rete | Piccole quantità, libere, in cambio di niente. |
+| 5 % | 5.000.000 | Stake per altre persone che l’autore conoscerà, più avanti | Allo stesso modo. |
+| 3 % | 3.000.000 | Chi chiede token per provare la rete | Piccole quantità, libere, gratis. |
 | 2 % | 2.000.000 | L’autore, liberi | Commissioni e uso quotidiano. |
 
-**Ciò che riceverebbe un validatore.** Non c’è una cifra fissata: al massimo, nell’ordine di un 5 % o un 10 % del totale, e secondo quello che si vedrà strada facendo; probabilmente con restrizione e a scaglioni. Non è un’offerta: se ne parla caso per caso. Con le impostazioni di oggi, ciò che rende uno stake del genere basta per usare la rete con ampio margine.
-
-**L’equilibrio.** Ciò che si cede a chi valida è una quantità grande, con restrizione. Ciò che si dà a chi prova è poco, e libero.
+**Lo stake che viene ceduto ad altre persone.** Viene ceduto a persone che l’autore conosce personalmente e che fanno parte del progetto, parlandone con loro. Non c’è un bando, né ci sono condizioni o quantità pubblicate. Chi lo riceve non dà niente in cambio e decide che cosa farne. Il token ceduto può portare una restrizione tecnica («non trasferibile», od «obbligato allo stake» per un certo periodo): è una proprietà di quei token.
 
 **La riserva è dell’autore e la gestisce lui.** La restrizione «non trasferibile» gli impedisce di spenderla o inviarla prima del tempo. Non gli impedisce di metterla in stake, e allora vota con essa.
 
@@ -135,17 +133,17 @@ Le percentuali sono sempre **del totale dei token**: un 5 % sono 5 milioni.
 Token in totale:                       100.000.000
 
 In stake, dell’autore:                  60.000.000
-In stake, dei validatori iniziali:      20.000.000
+In stake, di altre persone:             20.000.000
 In stake, in totale:                    80.000.000   ← su questo si vota
 
-Non sono in stake e non votano:         20.000.000   (riserva, validatori successivi,
+Non sono in stake e non votano:         20.000.000   (riserva, la parte per più avanti,
                                                       utenti, e la parte libera dell’autore)
 
 Quota di voto dell’autore:  60 su 80 = 75 %   → più di due terzi: continua a decidere da solo
-Quota dei validatori:       20 su 80 = 25 %   → meno di un terzo: insieme non possono frenarlo
+Quota delle altre persone:  20 su 80 = 25 %   → meno di un terzo: insieme non possono frenarlo
 ```
 
-Quando metteranno in stake anche i validatori successivi: 60 su 85, il 70,6 %. Sono ancora più di due terzi. E se l’autore mette in stake la riserva: 70 su 90, il 77,8 %.
+Se inoltre venisse messo in stake l’altro 5 %: 60 su 85, il 70,6 %. Sono ancora più di due terzi. E se l’autore mette in stake la riserva: 70 su 90, il 77,8 %.
 
 **Che cosa dovrebbe succedere perché smettesse di decidere da solo?** Che la sua quota dello stake scenda a due terzi o meno. Con 80 milioni in stake, dovrebbe passare ad altre persone, perché li mettano in stake loro, poco più di 6,66 milioni (6.666.667 token) **dei suoi 60**. Non c’è una data per questo, né lo si promette.
 
@@ -153,12 +151,12 @@ Che cosa succede a ogni passo è spiegato in [Distribuzione e governance](12-rep
 
 ## Token per chi prova la rete
 
-Una parte del budget serve a dare piccole quantità libere a chi prova la rete: pubblicare un’applicazione, affittare un nome, fare qualche operazione. La rete comincia con poco uso, quasi personale, aperta a conoscenti; chi vuole provarla può scrivere all’autore, e lui decide caso per caso.
+I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti, gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta.
 
-Vengono dati **in cambio di niente**: senza chiedere denaro e senza promettere denaro. Non sono il pagamento di un lavoro. Per riceverli serve solo un indirizzo: la rete non chiede email, nome né alcun altro dato.
+Non sono il pagamento di un lavoro e non portano restrizione. Servono per provare: pubblicare un’applicazione, affittare un nome, fare qualche operazione.
 
-**A chi chiederli:** all’autore, per email a `imoriol@duck.com` o su `https://github.com/oegea/webchain`. Basta inviare il tuo indirizzo, quello che comincia per `w`. Come crearlo, e che cosa tenere presente nel chiederli, è spiegato in [Primi passi](05-primeros-pasos.md).
+**Come si chiedono:** scrivi all’autore (per email a `imoriol@duck.com`, o su `https://github.com/oegea/webchain`, che è pubblico) indicando un indirizzo di wallet, quello che comincia per `w`. Come crearlo è spiegato in [Primi passi](05-primeros-pasos.md).
 
-A chi piace il progetto e vuole gestire un nodo si può proporre di partecipare come validatore. Nemmeno questo l’autore lo imposta come un pagamento: è stake, che serve perché il nodo validi (il minimo oggi è di {{tokens:minStake}}) e, soprattutto, dà voto nella rete (vedi [Essere validatore](13-ser-validador.md)).
+Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. L’autore può cedere stake a quelle persone, di norma con una restrizione tecnica. Che cos’è validare e che cosa comporta è spiegato in [Essere validatore](13-ser-validador.md).
 
 **Successiva:** [Come si ottengono, si generano e si distruggono](03-como-se-obtienen.md)

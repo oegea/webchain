@@ -1,10 +1,10 @@
 # Balidatzaile izatea
 
-**Norentzat da:** balidatzen duen nodo bat mantentzea pentsatzen ari denarentzat, edo bere burua eskaini aurretik horrek zer dakarren jakin nahi duenarentzat.
+**Norentzat da:** balidatzea zer den eta nodo bat mantentzeak zer dakarren ulertu nahi duenarentzat.
 
 **Zer komeni den aurretik irakurrita izatea:** [Nola lortzen diren tokenak](03-como-se-obtienen.md), [Nola dabilen sarea](11-como-funciona.md) eta [Banaketa eta gobernua](12-reparto-y-gobierno.md).
 
-**Zer fasetan dago hau:** sare txiki bat, probetan, ia erabilera pertsonalekoa. Balidatzaile gisa egilearekin adostuta sartzen da, hark bere konfiantzazko pertsonei lagatzen baitie stake-a. Kontaktua orriaren amaieran dago.
+**Nola dago gaur:** Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Nodo propio bat muntatzea, edo sare propio bat, ez da sare honetako tokenak edo stake-a jasotzea.
 
 ## Zer da balidatzea
 
@@ -25,7 +25,7 @@ Nodo bat mantentzea eta sarea gobernatzea gauza desberdinak dira. Botoa stake-a 
 
 **Konexio egonkorra eta besteak irits daitezkeen web helbide bat.** Nodo batek 8080 atakan entzuten du berez. Nodo publiko baterako komeni da domeinu bat eta konexio segurua (HTTPS) izatea: programak bere kabuz eskatzen eta berritzen ditu ziurtagiriak (`webchain https tu-dominio.example`), domeinuak makinara apuntatzen duenean. Agindu horrek 80 eta 443 ataketara eramaten du nodoa, eta sistema gehienetan atakok baimen bereziak eskatzen dituzte: izan kontuan nodoa erabiltzaile dedikatu batekin exekutatzean.
 
-**Stake-a.** Nodoak gutxienekoa biltzen duenean balidatzen du: une honetan, {{tokens:minStake}}. Nodoa mantentzen duenak jar dezake, beste pertsona batzuek edo bien nahasketa batek. Gaur egun kopuru hori norbaitek lagatzen dizulako bakarrik lortzen da.
+**Stake-a.** Nodoak gutxienekoa biltzen duenean balidatzen du: une honetan, {{tokens:minStake}}. Nodoa mantentzen duenak jar dezake, beste pertsona batzuek edo bien nahasketa batek. Sare honetan, stake hori egileak jartzen edo lagatzen du.
 
 **Saldo librea nodoaren zorroan.** Nodoak bere kabuz sinatzen du domeinuen egiaztapena, eta horrek komisioa kontsumitzen du (sinadura bikoitz bat salatzea doakoa da). Gaurko ezarpenekin oso gutxi aski da: egiaztapen bakoitzak {{maxfee:transfer}} behar ditu libre.
 
@@ -39,9 +39,9 @@ Nodo bat mantentzea eta sarea gobernatzea gauza desberdinak dira. Botoa stake-a 
 
 Hemen jasotzen dena sarean pisua eta hura erabiltzeko tartea da, ez dirua. Gaurko ezarpenekin, balidatzaile baten stake-ak ematen duenarekin sarea lasai erabil daiteke.
 
-## Zer arriskatzen duzun eta zertara konprometitzen zaren
+## Zer arriskatzen duzun
 
-**Konpromisoa.** Behar duzun stake-a norbaitek lagatzen dizu. Ez dago zifra finkorik (gehienez ere, token guztien % 5 edo % 10 ingurukoa, eta ikusi ahala); seguruenik «nahitaezko stake-a» gisa eta tarteka, kasuaren arabera. Onartzean, token horiek zureak dira, eta ezin dituzu stake-tik atera data hori arte. Lehenago nodoa mantentzeari uzten badiozu, ez dituzu galtzen: stake hori beste nodo batera eraman dezakezu (eramandakoa epe batez «bidean» geratzen da berriro mugitu ahal izan aurretik). Baina itzalitako nodo batean jarraitzen duen bitartean, bi herenetarako zenbatzen da eta ez du sinatzen, eta ez du etekinik ematen.
+**Lagatako stake-a.** Egileak norbaiti stake-a lagatzen badio, trukean ezer gabe egiten du, eta jasotzen duenak erabakitzen du harekin zer egin. Lagatako tokenak murrizketa tekniko bat eraman dezake («stake-an nahitaez», data batera arte): token horien propietate bat da. Murrizketa horrekin ezin dira stake-tik atera data hori arte, baina bai beste nodo batera eraman (eramandakoa epe batez «bidean» geratzen da berriro mugitu ahal izan aurretik). Itzalitako nodo batean dauden bitartean, bi herenetarako zenbatzen dira, ez dute sinatzen eta ez dute etekinik ematen.
 
 **Sinadura bikoitza.** Zure nodoak, saiakera berean, bloke beraren bi bertsio desberdin sinatzen baditu, edonork aurkez ditzake bi sinadurak froga gisa, eta nodoaren stake-aren zati bat suntsitzen da (une honetan, % {{param:slashPct}}): zurea **eta stake-a jarri zizutenena**. Ez da asmo txarrik behar. Ohiko arrazoiak arduragabekeriak dira:
 
@@ -90,8 +90,8 @@ Nodo egonkor baterako, utzi sistemak abiaraz dezan (`README.md` fitxategiak adib
 
 ## Egungo fasea
 
-Sarea txiki hasten da, eta helburua eskala txikian proban jartzea da. Nodo batekin hasten da, egilearenarekin. Fase honetan egileak kasuz kasu erabakitzen du nori ematen dizkion tokenak sarea probatzeko, eta, batez ere, hurbileko konfiantzazko pertsonen nodoak gehitzen ditu. Ez dago plan itxirik ondoren etorriko denari buruz.
+Proiektu pertsonala da. Sarea nodo batekin hasi zen, egilearenarekin. Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Sarearen gobernua banatzea helburu bat da oraindik, eta bide horretatik egiten da: egileak ezagutzen dituen pertsonei stake-a lagata.
 
-Egilea edozein mezutarako irekita dago. Lagundu edo balidatzaile izan nahi baduzu, idatzi iezaiozu: posta elektronikoz `imoriol@duck.com` helbidera, edo `https://github.com/oegea/webchain` gunean (azken hori publikoa da). Lagungarria da kontatzea nor zaren, non egongo litzatekeen makina eta zenbat denboran manten dezakezun.
+Egileari idazteko: posta elektronikoz `imoriol@duck.com` helbidera, edo `https://github.com/oegea/webchain` gunean (azken hori publikoa da).
 
 **Hurrengoa:** [Proiektuaren segurtasuna](14-seguridad-del-proyecto.md)

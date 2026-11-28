@@ -29,7 +29,7 @@ Eskaera hau da babesten duen neurria. Beherago ikusten den bezala, dagoeneko ida
 | Izenak, domeinuak eta sarearen beraren eragiketetako testuak (eskaera baten arrazoia, proposamen bat, nodo bat mantentzen duenaren adierazpena) | Bai. Kendu egin daitezke, baina ez ezabatu | Edonork, kentzen ez diren bitartean |
 | Aplikazioak eta haietan idazten dena | Bai, sareak ezabatzen ez duen bitartean | Edonork, kentzen ez den bitartean |
 
-Zorro-helbide batek ez du esaten nor zaren. Baina harekin egiten duzun guztia helbide horri lotuta eta bistan geratzen da: hura zurekin lotzera iristen denak haren jarduera osoa ikusi ahal izango du. Ezagutzen zaituzten bide batetik eskatzen badituzu tokenak, zeu ari zara lotura hori egiten bidaltzen dizkizunaren aurrean.
+Zorro-helbide batek ez du esaten nor zaren. Baina harekin egiten duzun guztia helbide horri lotuta eta bistan geratzen da: hura zurekin lotzera iristen denak haren jarduera osoa ikusi ahal izango du. Tokenak bidaltzen dizkizunak, adibidez, badaki helbide hori zurea dela.
 
 Ostatatutako aplikazioak zure zorrotik isolatuta dabiltza, baina isolamendu horrek ez du eragozten aplikazio batek beste web batera eramatea edo kanpoko formulario bat irekitzea: [Segurtasun praktikoa](04-seguridad-practica.md) orriak azaltzen du.
 

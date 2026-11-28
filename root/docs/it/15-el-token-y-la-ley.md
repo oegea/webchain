@@ -1,106 +1,71 @@
-# Il token e la legge: perché l’autore ritiene che, in questa fase, gli obblighi di MiCA non lo riguardino
+# Il token e la legge
 
-**A chi si rivolge:** a chi vuole sapere in quale situazione legale si trova il token di questa rete, e a chi sta pensando di riceverlo, cederlo o, un giorno, offrirlo.
+**A chi si rivolge:** a chi vuole sapere come si colloca il token di questa rete rispetto alla norma europea sulle cripto-attività.
 
-**Che cosa conviene aver letto prima:** [Il token](02-el-token.md) e [Distribuzione e governance](12-reparto-y-gobierno.md). La pagina **Note legali** del sito (nel piè di tutte le pagine) espone la stessa posizione, con meno dettaglio.
+**Che cosa conviene aver letto prima:** [Il token](02-el-token.md).
 
-Questa pagina descrive dei fatti e la lettura che l’autore dà della norma a partire da essi. Nessuna autorità si è pronunciata su questa rete. La lettura vale finché i fatti restano gli stessi; più sotto si dice che cosa la cambierebbe.
+webchain è un progetto personale e sperimentale: una rete distribuita che ospita applicazioni web, scritta da una persona, con il programma pubblicato come software libero. Questa pagina spiega come si colloca il suo token rispetto al Regolamento (UE) 2023/1114 (MiCA), con le citazioni in vista. Descrive dei fatti; vale finché quei fatti restano tali, e alla fine dice che cosa li cambierebbe.
 
-Una parola prima di cominciare: qui «offerta» è l’«offerta al pubblico» della norma. Non sono le «offerte» del sito (**Offerte in sospeso**), che sono invii con restrizione in attesa di essere accettati. E ciò che questa documentazione chiama «rendimento» è ciò che la norma chiama «ricompensa».
+Una parola prima di cominciare: ciò che il sito chiama «offerte» (**Offerte in sospeso**) sono invii con restrizione in attesa di essere accettati; non hanno a che vedere con l’«offerta al pubblico» della norma. E ciò che questa documentazione chiama «rendimento» è ciò che la norma chiama «ricompensa».
 
-## Di quale norma si tratta
+## Che cos’è il token per la norma
 
-La norma europea sulle cripto-attività è il Regolamento (UE) 2023/1114, noto come **MiCA**. La sua definizione di «cripto-attività» è molto ampia, e il token di questa rete **vi rientra**. Questa pagina non sostiene il contrario.
+MiCA definisce la «cripto-attività» in modo molto ampio, e il token di questa rete rientra in quella definizione (articolo 3, paragrafo 1, punto 5). Non è un «token collegato ad attività» né un «token di moneta elettronica»: non mira a mantenere un valore stabile. Non è nemmeno uno strumento finanziario: non rappresenta una partecipazione in niente, né un credito nei confronti di nessuno, e il voto che dà riguarda le regole tecniche della rete.
 
-Per una cripto-attività come questa, gli obblighi nascono da tre attività, e ricadono su chi le svolge:
+Per una cripto-attività di questo tipo, la norma non impone obblighi per il fatto di esistere. Li impone a chi svolge una di queste tre attività: offrirla al pubblico, chiederne l’ammissione alla negoziazione o prestare servizi su di essa a titolo professionale.
 
-1. **chiederne l’ammissione alla negoziazione** su una piattaforma;
-2. **prestare servizi per le cripto-attività** in modo professionale (custodirle, scambiarle, gestire un mercato, fornire consulenza…);
-3. **offrirle al pubblico**.
+## Il token non si vende
 
-## Le due attività che non si verificano
+Nessuno lo offre in cambio di denaro né di alcun altro corrispettivo. Non ha prezzo. Non ci sono prevendite né intermediari.
 
-**Ammissione alla negoziazione.** L’autore non l’ha chiesta su nessuna piattaforma né ha comunicato l’intenzione di farlo, e non gli risulta che qualcuno l’abbia fatto.
+## Come si ottiene: viene dato gratis
 
-**Servizi per le cripto-attività.** L’autore non custodisce token di nessuno (ogni persona conserva le proprie chiavi), non li scambia con denaro né con altre cripto-attività, non gestisce una piattaforma di negoziazione e non fornisce consulenza su di essi. Non gli risulta che qualcuno lo faccia.
+I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti. È gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta.
 
-## La terza: l’offerta al pubblico
+MiCA disciplina le offerte al pubblico di cripto-attività nel suo titolo II, che richiede, tra l’altro, che chi offre sia una persona giuridica e pubblichi un «White Paper sulle cripto-attività». Quel titolo non si applica quando «la cripto-attività è offerta gratuitamente» (articolo 4, paragrafo 3, lettera a). La norma precisa quando una consegna non è gratuita: quando chi riceve è tenuto a fornire dati personali in cambio, o quando chi consegna riceve da lui onorari, commissioni o altri benefici in cambio della cripto-attività. Qui non si verifica nessuna delle due cose.
 
-È la parte che va guardata con calma.
+Usare la rete consuma una commissione in token. Di essa viene distrutta la parte fissata da un’impostazione, e il resto va al nodo che propone il blocco, di chiunque sia. È ciò che consuma ogni operazione, uguale per tutti, e non una condizione per ricevere token.
 
-L’autore non vende il token: non lo consegna in cambio di denaro né di altro corrispettivo. La rete comincia con poco uso, quasi personale, aperta a conoscenti; chi vuole provarla può scrivergli, e lui decide caso per caso se dargli dei token.
+## Il rendimento lo generano le regole
 
-L’autore ritiene che consegnare token gratis a chi li chiede non sia l’offerta che la norma vuole regolare. **È la parte più discutibile del ragionamento**: la definizione di «offerta al pubblico» della norma (una comunicazione che presenta sufficienti informazioni sulle condizioni dell’offerta e sulle cripto-attività offerte, così da consentire di decidere se acquistarle) non richiede che ci sia un prezzo. E questa documentazione dice pubblicamente a chi scrivere e che cosa inviare.
+I token nuovi nascono in un solo modo: le regole della rete li creano automaticamente per chi mette stake su un nodo che valida. Nessuno li distribuisce a propria discrezione. La norma lascia fuori dal suo titolo II anche la cripto-attività che «è creata automaticamente a titolo di ricompensa per il mantenimento del registro distribuito o la convalida delle operazioni» (articolo 4, paragrafo 3, lettera b).
 
-Per questo la base non è che «non ci sia offerta». La base è che, anche se ci fosse, il Regolamento stesso la lascia fuori dai suoi requisiti quando la cripto-attività **è offerta gratuitamente**.
+## Non si prestano servizi
 
-## La base: l’esenzione per gratuità (articolo 4, paragrafo 3, lettera a)
+L’autore non custodisce token né chiavi di altre persone: ognuno conserva le proprie, e lo stake messo resta di chi lo ha messo. Non scambia token con denaro né con altre cripto-attività, non gestisce una piattaforma di negoziazione e non fornisce consulenza su di essi. Validare operazioni non è uno dei servizi che la norma disciplina (considerando 93).
 
-Quando una cripto-attività è offerta gratuitamente, non le si applica niente della parte del Regolamento che disciplina queste offerte (il suo titolo II): né il «White Paper sulle cripto-attività», che è il documento informativo che la norma obbliga a pubblicare, né il resto.
+## Validatori
 
-L’esenzione ha tre punti deboli. Eccoli uno per uno.
+Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. L’autore può cedere loro stake, di norma con una restrizione tecnica (non trasferibile, o in stake per un certo periodo), che è una proprietà del token ceduto. Chi lo riceve non dà niente in cambio e decide che cosa farne.
 
-**Primo: non c’è gratuità se chi riceve deve fornire dati personali in cambio.** Per ricevere token si chiede una sola cosa: un indirizzo di wallet, che chiunque crea senza identificarsi. Non si chiede nome, né documento, né la consegna è condizionata a chi tu sia. Ma oggi i due canali per chiederli sono l’email e GitHub, ed entrambi rivelano un contatto: un indirizzo email, o un nome utente. L’autore ritiene che questo non sia esigere dati personali in cambio del token; resta comunque un punto debole dell’esenzione. Chi non vuole farsi conoscere può scrivere da un contatto che non lo identifichi. Ciò che si scrive su GitHub, inoltre, è pubblico.
+Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero, e un nodo valida quando raccoglie lo stake minimo fissato dalle impostazioni. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via.
 
-**Secondo: non c’è gratuità se chi consegna riceve da chi riceve onorari, commissioni o altri benefici, monetari o non monetari, in cambio della cripto-attività.** Qui bisogna dire che cosa succede:
+## Ammissione alla negoziazione
 
-- Le commissioni delle operazioni vanno, per la parte che non viene distrutta, al nodo che propone ciascun blocco, e all’inizio quel nodo è quello dell’autore. Non vengono pagate in cambio del ricevere token: vengono consumate, in token, per usare la rete. Ma chi riceve token dall’autore e li usa fa sì che una parte torni a un suo nodo.
-- Chi riceve token per validare gestisce un nodo. L’autore ritiene che questo non sia un beneficio per lui, perché il nodo sostiene la rete e non presta un servizio a lui. È la parte meno chiara.
+L’autore non ha chiesto l’ammissione alla negoziazione del token su alcuna piattaforma, né ha comunicato alcuna intenzione di farlo.
 
-Per questo **non sono lo stesso caso** i token dati per provare la rete (piccole quantità, libere, senza niente in cambio) e quelli ceduti a chi validerà (grandi quantità, con restrizione, a qualcuno che gestisce un nodo). L’esenzione si adatta meglio ai primi che ai secondi.
+## Che cosa cambierebbe tutto questo
 
-**Terzo: l’esenzione cade se chi offre, o qualcuno a suo nome, rende nota la propria intenzione di chiedere l’ammissione alla negoziazione** (articolo 4, paragrafo 4). L’autore non ce l’ha né l’ha comunicata.
+- Che il token venisse offerto in cambio di denaro o di qualsiasi altro corrispettivo.
+- Che ne venisse chiesta l’ammissione alla negoziazione, o venisse resa nota l’intenzione di farlo: in quel momento le esenzioni citate smettono di applicarsi (articolo 4, paragrafo 4).
+- Che qualcuno prestasse servizi sul token a titolo professionale.
 
-## Il rendimento (articolo 4, paragrafo 3, lettera b)
+Chi offre al pubblico una cripto-attività al di fuori di quelle esenzioni è l’«offerente», e deve, tra l’altro, essere una persona giuridica, redigere un White Paper sulle cripto-attività e notificarlo all’autorità competente, che in Spagna è la Comisión Nacional del Mercado de Valores. Quegli obblighi sono di chi presenta l’offerta. Se un terzo offrisse il token per conto proprio, lo farebbe senza alcun rapporto con questo progetto.
 
-Il Regolamento lascia fuori anche la cripto-attività che **è creata automaticamente a titolo di ricompensa per il mantenimento del registro distribuito o la convalida delle operazioni**.
+## Impegno
 
-L’autore ritiene che sia il caso del rendimento dello stake: lo creano le regole, in modo automatico, senza che nessuno lo distribuisca a propria discrezione. C’è una differenza che conviene dire: non lo riceve chi gestisce il nodo, ma chi lo sostiene con il proprio stake. E questa esenzione copre solo i token creati così, non i token iniziali.
-
-## Un appoggio dubbio: l’«utility token» (articolo 4, paragrafo 3, lettera c)
-
-La norma lascia fuori l’offerta di un **utility token** che fornisce accesso a un bene o servizio che esiste già o è in funzione. Un utility token è, secondo la sua definizione, una cripto-attività destinata **unicamente** a fornire l’accesso a un bene o a un servizio prestato dal suo emittente.
-
-Il token serve a usare una rete che già funziona. Ma messo in stake dà inoltre peso quando si decide, quindi non serve «unicamente» a questo. La corrispondenza è dubbia, e l’autore non si appoggia a questa esenzione.
-
-## Un’esenzione che esiste e a cui l’autore non si appoggia
-
-L’articolo 4, paragrafo 2, prevede altre esenzioni: tra queste, l’offerta a meno di 150 persone per Stato membro e l’offerta il cui corrispettivo totale nell’Unione non supera 1.000.000 € in dodici mesi.
-
-Qui non servono da base. Esentano soltanto dal White Paper e dalla pubblicazione delle comunicazioni di marketing (le lettere b, c, d e f del paragrafo 1). Continuano a essere richiesti gli altri requisiti, tra cui quello della lettera a: **che chi offre sia una persona giuridica**. L’autore è una persona fisica.
-
-## Che cosa cambierebbe questa conclusione
-
-Tutto quanto precede dipende da fatti. Ecco i cambiamenti che contano:
-
-- che qualcuno **offra il token al pubblico in cambio di denaro** o di altro corrispettivo;
-- che qualcuno **ne chieda l’ammissione alla negoziazione**, o comunichi che intende farlo;
-- che qualcuno cominci a **prestare servizi** sul token in modo professionale;
-- che le consegne smettano di essere gratuite nel senso della norma.
-
-Bisogna distinguere chi lo farebbe.
-
-**Se lo facesse l’autore.** L’autore dichiara che, nella fase iniziale della rete, non fa nessuna di queste cose. E assume questo impegno sulla propria condotta: se ciò che fa smettesse di essere coperto, lo annuncerà prima su questo sito e adempirà gli obblighi del caso prima di proseguire. Per chi offre al pubblico tali obblighi comprendono, tra l’altro, essere una persona giuridica, redigere il White Paper e notificarlo all’autorità competente.
-
-**Se lo facesse un’altra persona.** Con le regole attuali, solo chi ha un token può muoverlo, e né l’autore né la rete possono impedire ciò che due persone concordano fuori dalla rete. Chi decidesse di offrire il token al pubblico, chiederne l’ammissione alla negoziazione o prestare servizi su di esso sarebbe, lui, l’offerente o il prestatore nel senso del Regolamento. L’autore ritiene che gli obblighi sarebbero di quella persona e non suoi. Finché l’autore decide da solo, una vendita fatta da un terzo potrebbe inoltre essere messa in relazione con lui e con la gratuità su cui si appoggia: è uno dei motivi per cui le grandi quantità vengono cedute con restrizione finché la rete è piccola ([Il token](02-el-token.md)).
-
-**Se lo decidesse la rete.** Se chi governerà la rete quando l’autore non deciderà più da solo cambiasse le regole per commercializzare il token, l’autore ritiene che sarebbero loro a svolgere quell’attività.
-
-## Due cose che questa pagina non afferma
-
-- **Non si richiama all’idea dei servizi «completamente decentralizzati».** Il considerando 22 del Regolamento dice che i servizi per le cripto-attività prestati in modo completamente decentralizzato, senza alcun intermediario, non dovrebbero rientrare nel suo ambito di applicazione. Finché una sola persona raccoglie la maggioranza dello stake, la governance di questa rete non è decentralizzata, anche se la sua costruzione lo è.
-- **Non è un parere legale.** È la lettura dell’autore, con le citazioni in vista. È proprio il tipo di questione che conviene verificare con un professionista del diritto prima di cedere token su larga scala, di accettare validatori fuori dalla cerchia ristretta, o di prendere qualsiasi decisione che dipenda da questo.
+Se la posizione dell’autore cambia —per esempio, se costituisce una persona giuridica per il progetto (un’associazione, una società o una cooperativa), o se decide di offrire il token in altro modo—, lo annuncerà su questo sito e adempirà prima gli obblighi del caso.
 
 ## Citazioni
 
-Regolamento (UE) 2023/1114 del Parlamento europeo e del Consiglio, del 31 maggio 2023, relativo ai mercati delle cripto-attività (versione ufficiale in italiano):
+Regolamento (UE) 2023/1114 del Parlamento europeo e del Consiglio, del 31 maggio 2023, relativo ai mercati delle cripto-attività:
 
-- considerando 22 (servizi prestati in modo completamente decentralizzato);
-- articolo 3, paragrafo 1, punto 5 (cripto-attività), punto 9 (utility token) e punto 12 (offerta al pubblico);
-- articolo 4, paragrafo 1 (requisiti per offrire al pubblico; lettera a: essere una persona giuridica);
-- articolo 4, paragrafo 2 (esenzioni che riguardano soltanto le lettere b, c, d e f del paragrafo 1);
-- articolo 4, paragrafo 3, lettere a), b) e c), e il suo comma su quando un’offerta non è considerata gratuita;
-- articolo 4, paragrafo 4 (perdita delle esenzioni quando si rende nota l’intenzione di chiedere l’ammissione alla negoziazione);
-- titolo V (servizi per le cripto-attività).
+- articolo 3, paragrafo 1: punto 5 («cripto-attività»), punto 12 («offerta al pubblico»), punto 13 («offerente»), punti 15 e 16 (prestatore di servizi per le cripto-attività e servizi per le cripto-attività);
+- articolo 4, paragrafo 1 (requisiti per offrire al pubblico);
+- articolo 4, paragrafo 3, lettere a) e b), e il suo secondo comma (quando un’offerta non è gratuita);
+- articolo 4, paragrafo 4 (perdita delle esenzioni);
+- considerando 26 (offerte gratuite e ricompense per la convalida) e considerando 93 (validatori e nodi).
+
+Testo ufficiale: [eur-lex.europa.eu](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32023R1114)
 
 **Successiva:** [Dati personali](16-datos-personales.md)

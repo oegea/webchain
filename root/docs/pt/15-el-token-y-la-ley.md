@@ -1,106 +1,71 @@
-# O token e a lei: porque entende o autor que, nesta fase, as obrigações do MiCA não o abrangem
+# O token e a lei
 
-**Para quem é:** para quem quer saber em que situação legal está o token desta rede, e para quem pondere recebê-lo, cedê-lo ou, um dia, oferecê-lo.
+**Para quem é:** para quem quer saber como se situa o token desta rede perante a norma europeia sobre criptoativos.
 
-**O que convém ter lido antes:** [O token](02-el-token.md) e [Repartição e governação](12-reparto-y-gobierno.md). A página **Legal** do site (no rodapé de todas as páginas) expõe a mesma posição, com menos pormenor.
+**O que convém ter lido antes:** [O token](02-el-token.md).
 
-Esta página descreve factos e a leitura que o autor faz da norma a partir deles. Nenhuma autoridade se pronunciou sobre esta rede. A leitura vale enquanto os factos se mantiverem; mais abaixo diz-se o que a mudaria.
+webchain é um projeto pessoal e experimental: uma rede distribuída que aloja aplicações web, escrita por uma pessoa, com o programa publicado como software livre. Esta página explica como se situa o seu token perante o Regulamento (UE) 2023/1114 (MiCA), com as citações à vista. Descreve factos; vale enquanto esses factos se mantiverem, e no fim diz o que os mudaria.
 
-Uma palavra antes de começar: aqui, «oferta» é a «oferta ao público» da norma. Não são as «ofertas» do site (**Ofertas pendentes**), que são envios com restrição à espera de serem aceites. E aquilo a que esta documentação chama «rendimento» é o que a norma chama «recompensa».
+Uma palavra antes de começar: aquilo a que o site chama «ofertas» (**Ofertas pendentes**) são envios com restrição à espera de serem aceites; não têm que ver com a «oferta ao público» da norma. E aquilo a que esta documentação chama «rendimento» é o que a norma chama «recompensa».
 
-## De que norma se trata
+## O que é o token para a norma
 
-A norma europeia sobre criptoativos é o Regulamento (UE) 2023/1114, conhecido como **MiCA**. A sua definição de «criptoativo» é muito ampla, e o token desta rede **enquadra-se nela**. Esta página não sustenta o contrário.
+O MiCA define «criptoativo» de forma muito ampla, e o token desta rede enquadra-se nessa definição (artigo 3.º, n.º 1, ponto 5). Não é uma «criptoficha referenciada a ativos» nem uma «criptoficha de moeda eletrónica»: não pretende manter um valor estável. Também não é um instrumento financeiro: não representa uma participação em nada, nem um crédito sobre ninguém, e o voto que dá incide sobre as regras técnicas da rede.
 
-Para um criptoativo como este, as obrigações nascem de três atividades, e recaem sobre quem as exerce:
+Para um criptoativo assim, a norma não impõe obrigações por existir. Impõe-nas a quem exerce alguma de três atividades: oferecê-lo ao público, solicitar a sua admissão à negociação ou prestar serviços sobre ele de forma profissional.
 
-1. **solicitar a sua admissão à negociação** numa plataforma;
-2. **prestar serviços de criptoativos** de forma profissional (custodiá-los, trocá-los, gerir um mercado, prestar aconselhamento…);
-3. **oferecê-los ao público**.
+## O token não se vende
 
-## As duas atividades que não se verificam
+Ninguém o oferece em troca de dinheiro nem de qualquer outra contrapartida. Não tem preço. Não há pré-venda nem intermediários.
 
-**Admissão à negociação.** O autor não a solicitou em nenhuma plataforma nem comunicou a intenção de o fazer, e não tem conhecimento de que alguém o tenha feito.
+## Como se obtém: dá-se gratuitamente
 
-**Serviços de criptoativos.** O autor não custodia tokens de ninguém (cada pessoa guarda as suas chaves), não os troca por dinheiro nem por outros criptoativos, não gere uma plataforma de negociação e não presta aconselhamento sobre eles. Não tem conhecimento de que alguém o faça.
+Os tokens podem, sim, obter-se. Quem quiser experimentar a rede pode pedi-los ao autor: basta indicar-lhe um endereço de carteira. Recebe uma quantidade pequena, mais ou menos a mesma para todos. É gratuito e sem condições: não se pede nem se guarda mais nada, não se pergunta para que se querem e não se espera nada em troca. O autor pode não atender um pedido.
 
-## A terceira: a oferta ao público
+O MiCA regula as ofertas ao público de criptoativos no seu título II, que exige, entre outras coisas, que quem oferece seja uma pessoa coletiva e publique um «livro branco de criptoativos». Esse título não se aplica quando «o criptoativo é oferecido gratuitamente» (artigo 4.º, n.º 3, alínea a)). A norma precisa quando uma entrega não é gratuita: quando quem recebe tem de fornecer dados pessoais em troca, ou quando quem entrega recebe dele honorários, comissões ou outros benefícios em troca do criptoativo. Aqui não acontece nem uma coisa nem outra.
 
-É a parte que é preciso olhar com calma.
+Usar a rede consome uma comissão em tokens. Dela é destruída a parte que uma definição fixa, e o resto vai para o nó que propõe o bloco, seja de quem for. É o que cada operação consome, igual para todos, e não uma condição para receber tokens.
 
-O autor não vende o token: não o entrega em troca de dinheiro nem de outra contrapartida. A rede começa com pouco uso, quase pessoal, aberta a conhecidos; quem quiser experimentá-la pode escrever-lhe, e ele decide caso a caso se lhe dá tokens.
+## O rendimento é gerado pelas regras
 
-O autor entende que entregar tokens gratuitamente a quem os pede não é a oferta que a norma quer regular. **É a parte mais discutível do raciocínio**: a definição de «oferta ao público» da norma (uma comunicação que apresente informações suficientes sobre os termos da oferta e os criptoativos a oferecer, de modo a permitir decidir da sua aquisição) não exige que haja preço. E esta documentação diz publicamente a quem escrever e o que enviar.
+Os tokens novos nascem de uma única maneira: as regras da rede criam-nos automaticamente para quem coloca stake num nó que valida. Ninguém os reparte segundo o seu critério. A norma deixa também fora do seu título II o criptoativo que «é automaticamente criado como recompensa pela manutenção do registo distribuído ou pela validação das transações» (artigo 4.º, n.º 3, alínea b)).
 
-Por isso, a base não é que «não haja oferta». A base é que, mesmo que a houvesse, o próprio Regulamento a deixa fora dos seus requisitos quando o criptoativo **é oferecido gratuitamente**.
+## Não se prestam serviços
 
-## A base: a isenção por gratuitidade (artigo 4.º, n.º 3, alínea a))
+O autor não custodia tokens nem chaves de outra pessoa: cada um guarda as suas, e o stake colocado continua a ser de quem o coloca. Não troca tokens por dinheiro nem por outros criptoativos, não gere uma plataforma de negociação e não presta aconselhamento sobre eles. Validar operações não é um dos serviços que a norma regula (considerando 93).
 
-Quando um criptoativo é oferecido gratuitamente, não se lhe aplica nada da parte do Regulamento que regula estas ofertas (o seu título II): nem o «livro branco de criptoativos», que é o prospeto informativo que a norma obriga a publicar, nem o resto.
+## Validadores
 
-A isenção tem três pontos fracos. Vão um a um.
+Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O autor pode ceder-lhes stake, normalmente com uma restrição técnica (não transferível, ou em stake durante um prazo), que é uma propriedade do token cedido. Quem o recebe não dá nada em troca e decide o que fazer com ele.
 
-**Primeiro: não há gratuitidade se quem recebe tiver de fornecer dados pessoais em troca.** O que se pede para receber tokens é uma única coisa: um endereço de carteira, que qualquer pessoa cria sem se identificar. Não se pede nome, nem documento, nem se condiciona a entrega a quem sejas. Mas hoje os dois canais para os pedir são o correio eletrónico e o GitHub, e os dois dão a conhecer um contacto: um endereço de correio eletrónico, ou um nome de utilizador. O autor entende que isso não é exigir dados pessoais em troca do token; ainda assim, é um ponto fraco da isenção. Quem não quiser dar-se a conhecer pode escrever a partir de um contacto que não o identifique. O que se escreve no GitHub, além disso, é público.
+O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre, e um nó valida quando reúne o stake mínimo que as definições fixam. Repartir a governação da rede continua a ser um objetivo, e faz-se por essa via.
 
-**Segundo: não há gratuitidade se quem entrega receber de quem recebe honorários, comissões ou outros benefícios, monetários ou não, em troca do criptoativo.** Aqui é preciso dizer o que acontece:
+## Admissão à negociação
 
-- As comissões das operações vão, na parte que não é destruída, para o nó que propõe cada bloco, e no início esse nó é o do autor. Não são pagas em troca de receber tokens: são consumidas, em tokens, por usar a rede. Mas quem recebe tokens do autor e os usa faz com que uma parte volte a um nó dele.
-- Quem recebe tokens para validar mantém um nó. O autor entende que isso não é um benefício para ele, porque o nó sustenta a rede e não lhe presta um serviço a ele. É a parte menos clara.
+O autor não solicitou a admissão do token à negociação em nenhuma plataforma, nem comunicou qualquer intenção de o fazer.
 
-Por isso, **não são o mesmo caso** os tokens que se dão para experimentar a rede (quantias pequenas, livres, sem nada em troca) e os que se cedem a quem vai validar (quantias grandes, com restrição, a alguém que mantém um nó). A isenção ajusta-se melhor aos primeiros do que aos segundos.
+## O que mudaria isto
 
-**Terceiro: a isenção cai se quem oferece, ou alguém em seu nome, der a conhecer a sua intenção de solicitar a admissão à negociação** (artigo 4.º, n.º 4). O autor não a tem nem a comunicou.
+- Que o token fosse oferecido em troca de dinheiro ou de qualquer outra contrapartida.
+- Que fosse solicitada a sua admissão à negociação, ou comunicada a intenção de o fazer: nesse momento deixam de se aplicar as isenções citadas (artigo 4.º, n.º 4).
+- Que alguém prestasse serviços sobre o token de forma profissional.
 
-## O rendimento (artigo 4.º, n.º 3, alínea b))
+Quem oferece ao público um criptoativo fora dessas isenções é o «oferente», e tem, entre outras coisas, de ser uma pessoa coletiva, elaborar um livro branco de criptoativos e notificá-lo à autoridade competente, que em Espanha é a Comisión Nacional del Mercado de Valores. Essas obrigações são de quem faz a oferta. Se um terceiro oferecesse o token por conta própria, fá-lo-ia sem relação com este projeto.
 
-O Regulamento também deixa de fora o criptoativo que **é automaticamente criado como recompensa pela manutenção do registo distribuído ou pela validação das transações**.
+## Compromisso
 
-O autor entende que é o caso do rendimento do stake: é criado pelas regras, de forma automática, sem que ninguém o reparta segundo o seu critério. Há uma diferença que convém dizer: não o recebe quem mantém o nó, mas quem o respalda com stake. E esta isenção cobre apenas os tokens criados assim, não os tokens iniciais.
-
-## Um apoio duvidoso: a «criptoficha de consumo» (artigo 4.º, n.º 3, alínea c))
-
-A norma deixa de fora a oferta de uma **criptoficha de consumo** que dá acesso a um bem ou serviço existente ou em funcionamento. Uma criptoficha de consumo é, segundo a sua definição, um criptoativo que se destina **exclusivamente** a dar acesso a um bem ou serviço fornecido pelo seu emitente.
-
-O token serve para usar uma rede que já funciona. Mas, colocado em stake, dá além disso peso nas decisões, pelo que não serve «exclusivamente» para isso. O enquadramento é duvidoso, e o autor não se apoia nesta isenção.
-
-## Uma isenção que existe e em que o autor não se apoia
-
-O artigo 4.º, n.º 2, prevê outras isenções: entre elas, a oferta a menos de 150 pessoas por Estado-Membro e a oferta cuja contrapartida total na União não ultrapasse 1.000.000 € em doze meses.
-
-Não servem de base aqui. Só isentam do livro branco de criptoativos e de publicar as comunicações comerciais (as alíneas b), c), d) e f) do n.º 1). Continuam a exigir-se os restantes requisitos, entre eles o da alínea a): **que quem oferece seja uma pessoa coletiva**. O autor é uma pessoa singular.
-
-## O que mudaria esta conclusão
-
-Tudo o que precede depende de factos. Estas são as alterações que importam:
-
-- que alguém **ofereça o token ao público em troca de dinheiro** ou de outra contrapartida;
-- que alguém **solicite a sua admissão à negociação**, ou comunique que tenciona fazê-lo;
-- que alguém comece a **prestar serviços** sobre o token de forma profissional;
-- que as entregas deixem de ser gratuitas na aceção da norma.
-
-É preciso distinguir quem o faria.
-
-**Se fosse o autor a fazê-lo.** O autor declara que, na fase inicial da rede, não faz nenhuma dessas coisas. E assume este compromisso sobre a sua própria conduta: se o que ele faz deixasse de estar coberto, anunciá-lo-á antes neste site e cumprirá as obrigações que couberem antes de continuar. Para quem oferece ao público, essas obrigações incluem, entre outras, ser uma pessoa coletiva, elaborar o livro branco de criptoativos e notificá-lo à autoridade competente.
-
-**Se fosse outra pessoa a fazê-lo.** Com as regras atuais, só quem tem um token pode movê-lo, e nem o autor nem a rede podem impedir o que duas pessoas acordem fora da rede. Quem decidir oferecer o token ao público, pedir a sua admissão à negociação ou prestar serviços sobre ele seria, ele próprio, o oferente ou o prestador na aceção do Regulamento. O autor entende que as obrigações seriam dessa pessoa e não suas. Enquanto o autor decide sozinho, uma venda feita por um terceiro poderia, além disso, ser relacionada com ele e com a gratuitidade em que se apoia: é um dos motivos pelos quais as quantias grandes são cedidas com restrição enquanto a rede é pequena ([O token](02-el-token.md)).
-
-**Se fosse a rede a decidi-lo.** Se quem governar a rede quando o autor já não decidir sozinho alterasse as regras para comercializar o token, o autor entende que seriam essas pessoas a exercer essa atividade.
-
-## Duas coisas que esta página não afirma
-
-- **Não se acolhe à ideia dos serviços «totalmente descentralizados».** O considerando 22 do Regulamento diz que os serviços de criptoativos prestados de forma totalmente descentralizada, sem qualquer intermediário, não deverão ser abrangidos pelo seu âmbito de aplicação. Enquanto uma só pessoa reunir a maioria do stake, a governação desta rede não está descentralizada, ainda que a sua construção o esteja.
-- **Não é um parecer.** É a leitura do autor, com as citações à vista. É precisamente o tipo de questão que convém confrontar com um profissional do direito antes de ceder tokens em grande escala, de aceitar validadores fora do círculo próximo, ou de tomar qualquer decisão que dependa disto.
+Se a posição do autor mudar — por exemplo, se constituir uma pessoa coletiva para o projeto (uma associação, uma sociedade ou uma cooperativa), ou se decidir oferecer o token de outro modo —, anunciá-lo-á neste site e cumprirá antes as obrigações que couberem.
 
 ## Citações
 
-Regulamento (UE) 2023/1114 do Parlamento Europeu e do Conselho, de 31 de maio de 2023, relativo aos mercados de criptoativos (versão oficial em português):
+Regulamento (UE) 2023/1114 do Parlamento Europeu e do Conselho, de 31 de maio de 2023, relativo aos mercados de criptoativos:
 
-- considerando 22 (serviços prestados de forma totalmente descentralizada);
-- artigo 3.º, n.º 1, ponto 5 (criptoativo), ponto 9 (criptoficha de consumo) e ponto 12 (oferta ao público);
-- artigo 4.º, n.º 1 (requisitos para oferecer ao público; alínea a): ser uma pessoa coletiva);
-- artigo 4.º, n.º 2 (isenções que só abrangem as alíneas b), c), d) e f) do n.º 1);
-- artigo 4.º, n.º 3, alíneas a), b) e c), e o seu parágrafo sobre quando uma oferta não é considerada gratuita;
-- artigo 4.º, n.º 4 (perda das isenções ao dar a conhecer a intenção de solicitar a admissão à negociação);
-- título V (serviços de criptoativos).
+- artigo 3.º, n.º 1: ponto 5 («criptoativo»), ponto 12 («oferta ao público»), ponto 13 («oferente»), pontos 15 e 16 (prestador e serviços de criptoativos);
+- artigo 4.º, n.º 1 (requisitos para oferecer ao público);
+- artigo 4.º, n.º 3, alíneas a) e b), e o seu segundo parágrafo (quando uma oferta não é gratuita);
+- artigo 4.º, n.º 4 (perda das isenções);
+- considerando 26 (ofertas gratuitas e recompensas por validação) e considerando 93 (validadores e nós).
+
+Texto oficial: [eur-lex.europa.eu](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32023R1114)
 
 **Seguinte:** [Dados pessoais](16-datos-personales.md)

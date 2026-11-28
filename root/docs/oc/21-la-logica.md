@@ -29,13 +29,15 @@ Es règles de forma, que fixe eth programa:
 - A d’èster ua **declaracion** `export function nombre(...)` ath començament d’ua linha, sense sangria.
 - Eth nòm comence per ua letra **minuscula** e sonque pòrte letres, numèros e `_` (enquia 64 caractèrs). Ua operacion qu’eth sòn nòm non complisque aquerò (o comence per `_`) non se pòt demanar des de dehòra: eth nòde refuse era peticion damb `bad_tx`.
 - Recep **un solet argument**: er objècte de donades qu’envièc qui signe. Tostemp ei un objècte, jamès ua lista.
-- Çò que torne viatge de tornada en recebut. S’a de poder escríuer coma JSON e ocupar coma fòrça 16 KB.
+- Çò que torne viatge de tornada en recebut. S’a de poder escríuer coma JSON e ocupar coma maxim 16 KB.
 - Ei **sincròna**. Se torne ua promesa, era operacion falhe damb `async_logic`. Non i a arren entà demorar: tot çò qu’era foncion pòt consultar ei ja disponible.
 - Es foncions sense `export` son auxiliares.
 - Damb ua carpeta `logic/`, es fichèrs se junhen un darrèr er aute per orde alfabetic e ac compartissen tot.
 - Eth còdi que sigue dehòra des foncions s’execute sancer en cada operacion: non i sauves arren qu’age de durar. Entre ua operacion e era seguenta sonque persistís eth magasèm.
 
-**Avertiment: un `export` mau metut trinque tota era aplicacion, e publicar non avise.** Eth solet `export` admetut ei `export function nombre(…)` ath començament d’ua linha. Quinsevolh aute (`export const`, `export async function`, `export default`), un `export function` damb sangria, o un `import`, hèn que **totes** es operacions dera aplicacion falhen (damb errors coma `unsupported keyword: export`), tanben es que son ben escrites. Eth zip se publique sense error e se crube. **Pròva tostemp ua operacion dempús de publicar.**
+**Avertiment: un `export` mau metut trinque tota era aplicacion, e publicar non avise.** Eth solet `export` admetut ei `export function nombre(…)` ath començament d’ua linha. Damb `export const`, `export async function`, `export default` o un `export function` damb sangria, **totes** es operacions falhen damb `unsupported keyword: export`; damb un `import`, damb `could not load module`. Damb `export { a }` o `export function* a()` era operacion da `no_method`. E ua linha `export function x` laguens d’un comentari de blòc o d’un tèxte se registre coma ua operacion que non existís (en demanar-la falhe damb `'x' is not defined`). Eth zip se publique sense error e se crube. **Pròva tostemp ua operacion dempús de publicar.**
+
+**Non declares en nivèu superior arren que se cride `ctx`, `db`, `fail`, `pay`, `balanceOf` o `emit`.** Segons eth cas, remplace en silenci çò que da er hilat o trinque totes es operacions (`redeclaration of 'ctx'`).
 
 ## Çò qu’as a man
 
@@ -71,21 +73,25 @@ db.del(key)          // esface era clau
 ```
 
 - Ua clau ei un tèxte d’1 a 256 caractèrs.
-- Ua valor ocupe coma fòrça 64 KB, ja escrita coma JSON (ena practica mane abans eth limit de calcul).
+- Ua valor ocupe coma maxim 64 KB, ja escrita coma JSON (ena practica mane abans eth limit de calcul).
 - **Non i a cap de manèra de listar claus des dera logica.** Çò qu’ages de besonh de recórrer, sauva-ac damb un compdador (`post:00000001`, `post:00000002`…) e pòrta eth compde en ua auta clau.
 - Es tres admeten un darrèr argument opcionau damb er identificador d’un aute magasèm: `db.get(key, store)`. Sonque pòs liéger es tòns magasèms e `'root'`; eth d’ua auta aplicacion da `foreign_store`.
+
+- `db.set(clave, undefined)` esface era clau; `db.set(clave, null)` sauve `null`. Se er argument deth magasèm arribe coma `undefined`, s’escriu en magasèm principau sense error.
 
 ### Com depurar
 
 - **Non i a `console.log`** ne cap de gessuda pròpria: er interprèt non aufrís arren mès que çò d’aguesta pagina.
 - **Un error que non sigue un `fail`** (ua variabla que non existís, ua errada de sintaxi) tanben refuse era operacion, e eth sòn tèxte arribe en `receipt.error`. Ei era prumèra pista.
 - **Entà veir ua valor intermediària**, torna-la en resultat o dèisha-la en un avís damb `emit('debug', { … })`: es dus arriben en recebut **s’era operacion acabe ben**. Se falhe, eth recebut sonque pòrte er error: entà trèir ua valor d’ua operacion que falhe, passa-la en pròpri fracàs, `fail('debug', { valor })`, e arribe en `receipt.detail`.
-- **Entà cridar ua operacion sense pagina**: `webchain call <identificador> <operación> '<datos en JSON>'` imprimís eth resultat (non es avisi: aqueri se ven en Libre o ena rota `tx/<huella>` dera API). Cau publicar abans; non i a cap de manèra d’executar era logica sense publicar-la.
+- **Entà cridar ua operacion sense pagina**: `webchain call <identificador> <operación> '<datos en JSON>'` imprimís eth resultat, o sonque eth còdi der error s’era operacion se refuse (non eth `detail`, ne es avisi: aqueri se ven en Libre o ena rota `tx/<huella>` dera API). Cau publicar abans; non i a cap de manèra d’executar era logica sense publicar-la. `webchain call` non pòt adjuntar un pagament: `ctx.value` sonque se pròve des dera pagina o des d’un guion.
 - **Cada operacion demore en Libre** dera web, damb eth sòn recebut.
 
 ### `fail(mensaje)`
 
 Refuse era operacion. Era foncion s’arture, **arren de çò qu’auesse escrit se sauve**, e eth tèxte arribe ara pagina en `receipt.error`.
+
+`fail` ei ua excepcion correnta de JavaScript. Se l’envolopes en un `try { … } catch {}`, era operacion contunhe e pòt acabar ben. Madeish se passe damb es errors `foreign_store` e `bad_key`. Non captures çò que non penses tractar.
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +103,15 @@ Pòs passar ua frasa, coma ensús, o un còdi estable damb donades: `fail('too_l
 
 Envie tokens **deth sòlde dera aplicacion** entà ua wallet o entà ua auta aplicacion. `amount` va en unitats e a d’èster un entièr positiu. Falhe s’era aplicacion non n’a pro.
 
+`pay` sonque compròve era forma deth destin, non qu’aquera aplicacion existisque: un pagament a un identificador mau copiat se pèrd. Accèpte er impòrt coma tèxte (`"5"`). E ua aplicacion sonque recep tokens per un pagament adjunt o peth `pay` d’ua auta aplicacion: un enviament normau a ua aplicacion se refuse damb `bad_recipient`.
+
 ### `balanceOf(account)`
 
 Eth sòlde, en unitats, d’ua wallet o d’ua aplicacion. Sense argument, eth dera tua aplicacion.
 
 ### `emit(type, data)`
 
-Dèishe un avís public en recebut dera operacion. Non modifique eth magasèm. Servís entà que qui consulte eth libre veigue qué se passèc. Ua operacion pòt eméter enquia 64 avisi d’enquia 1.024 caractèrs cadun. Eth tipe `move` ei reservat ar hilat.
+Dèishe un avís public en recebut dera operacion. Non modifique eth magasèm. Servís entà que qui consulte eth libre veigue qué se passèc. Ua operacion pòt eméter enquia 64 avisi d’enquia 1.024 caractèrs cadun. Passar quinsevolh des dus limits da eth madeish error, `too_many_events`. Se `data` pòrte un camp `type`, aguest remplace eth prumèr argument. Eth tipe `move` ei reservat ar hilat.
 
 ## Magasèms de donades
 
@@ -112,18 +120,18 @@ Cada aplicacion nèish damb un magasèm pròpri: ua lista de pars clau–valor q
 **Non ei ua basa de donades damb consultes.** Des dera pagina sonque se pòt demanar ua clau exacta, o totes es claus que comencen per un madeish prefix, en orde alfabetic. Per aquerò es preguntes qu’era tua pagina aurà besonh de hèr se decidissen en causir es nòms des claus:
 
 ```
-count                       un valor suelto
-post:00000042               números rellenos con ceros, para que la lista salga en orden
-comment:00000042:00000003   anidado: los comentarios de la entrada 42 empiezan por "comment:00000042:"
-member:w3f9a…               una entrada por wallet
-vote:7:w3f9a…               «¿esta wallet ya lo ha hecho?» en una sola lectura
+count                       ua valor soleta
+post:00000042               numèros aumplidi damb zèros, entà qu’era lista gesque en orde
+comment:00000042:00000003   anidat: es comentaris dera entrada 42 comencen per "comment:00000042:"
+member:w3f9a…               ua entrada per wallet
+vote:7:w3f9a…               «aguesta wallet ja ac a hèt?» en ua soleta lectura
 ```
 
 Dues règles practiques. Coma er orde ei alfabetic, aumplís es numèros damb zèros: se non, «10» demore abans que «9». E s’as de besonh d’arribar ara madeisha donada per dus camins, sauva dues claus ena madeisha operacion.
 
 **Magasèms addicionaus.** Pòs crear magasèms compartidi entre diuèrses aplicacions tues (segons es règles actuaus, enquia 8 aplicacions per magasèm e 8 magasèms per aplicacion) damb era operacion `store_create`; des dera terminau, `webchain store-create <app> [<app>…]`. Se pague a despart dera comission: ara madeish, {{tokens:storeCreate}}. Apareishen en `ctx.stores`.
 
-**Liéger er estat der hilat.** Era tua logica pòt **liéger** (non escríuer) eth magasèm deth pròpri hilat, en tot passar `'root'` coma magasèm. Atau ua aplicacion pòt, per exemple, deishar votar segons eth stake. Eth blòg de novetats deth repositòri (`examples/blog`) ac hè atau:
+**Liéger er estat der hilat.** Era tua logica pòt **liéger** (non escríuer) eth magasèm deth pròpri hilat, en tot passar `'root'` coma magasèm. Atau ua aplicacion pòt, per exemple, deishar votar segons er stake. Eth blòg de novetats deth repositòri (`examples/blog`) ac hè atau:
 
 ```js
 const root = (key) => db.get(key, 'root');
@@ -191,6 +199,8 @@ Toti es validadors an d’obtier exactament eth madeish resultat per separat. En
 
 - **Non i a hilat.** Non existís `fetch`. S’as de besonh d’ua donada de dehòra (un prètz, un resultat), quauqu’un l’a d’escríuer en magasèm damb ua operacion signada.
 - **Non i a fichèrs, temporizadors ne moduls.**
+
+- **Manquen causes qu’un navegador òc qu’a:** non i a `Intl`, `TextEncoder`, `crypto`, `URL` ne `atob`. `toLocaleString()` existís, mès sense donades d’idiòma: torne eth numèro sense format.
 - **Non i a relòtge pròpri.** `Date.now()` e `new Date()` tornen era ora deth blòc, era madeisha que `ctx.time`. Auance de blòc en blòc, non de manèra contunha. Era zòna orària ei tostemp UTC.
 - **Non i a azard reau.** `Math.random()` foncione, mès era sua grana ges deth blòc: toti es validadors obtien era madeisha sequéncia. Pejor: era grana se calcule a compdar deth blòc anterior e dera pròpria operacion, atau que **qui envie era operacion pòt calcular eth resultat d’auança** e causir quan e com enviar-la; qui prepause eth blòc la pòt ath delà retardar. Vau entà un jòc sense arren en jòc; non vau quan quauqu’un a interès en resultat.
 - **Ua operacion s’aplique sancera o non s’aplique.** S’era foncion cride `fail`, lance un error o agote eth sòn calcul, cap des sòns cambis se sauve e cap de pagament se produsís.
@@ -217,7 +227,7 @@ Era conseqüéncia de dessenh ei clara: **sauva pòc en cada operacion**. Ua ope
 ### Era comission que pague qui signe
 
 ```
-comisión = comisión base + cómputo usado × precio del cómputo
+comission = comission basa + calcul utilizat × prètz deth calcul
 ```
 
 Aué: era basa ei {{tokens:baseFee}} e cada unitat de calcul còste {{tokens:gasPrice}}. Se crube **tanben quan era tua logica refuse** era operacion, pr’amor qu’es validadors heren eth trabalh. Per aquerò conven comprovar ena pagina çò d’evident (camps uedi, tèxtes longs) abans de demanar era signatura.
@@ -245,7 +255,7 @@ I a ath delà ua defensa que non ei ua règla der hilat senon de cada nòde: se 
 ```
 my-app/
   logic/
-    00-helpers.js     ← se unen por orden alfabético
+    00-helpers.js     ← se junhen per orde alfabetic
     orders.js
     catalogue.js
 ```

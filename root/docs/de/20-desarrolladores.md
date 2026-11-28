@@ -170,7 +170,7 @@ Das ist die erste Frage aller, die bisher gewöhnliche Websites gebaut haben, un
 - **Lesen ist frei.** Wer deine Anwendung besucht, sieht sie vollständig, ohne Wallet und ohne Token.
 - **Schreiben zahlt, wer unterschreibt.** Die Gebühr kommt immer aus der Wallet, die den Vorgang unterschreibt. Deine Anwendung kann sie nicht für ihre Nutzer zahlen.
 - **Wer keine Wallet hat** und auf eine Schaltfläche klickt, die eine Unterschrift verlangt, sieht das Fenster des Netzes, das ihm sagt, dass er noch keine Wallet hat, mit einem Link, um sie zu erstellen.
-- **Woher sie die Token bekommen:** von jemandem, der sie ihnen sendet. Du selbst kannst sie ihnen senden, und deine Logik kann mit `pay` aus dem Guthaben der Anwendung an eine Wallet zahlen. Der Autor verkauft sie nicht: Er gibt sie in kleinen Mengen an alle, die das Netz ausprobieren wollen.
+- **Woher sie die Token bekommen:** von jemandem, der sie ihnen sendet. Du selbst kannst sie ihnen senden, und deine Logik kann mit `pay` aus dem Guthaben der Anwendung an eine Wallet zahlen. Der Token wird nicht verkauft: Es gibt ihn gratis für alle, die darum bitten, um das Netz auszuprobieren ([Erste Schritte](05-primeros-pasos.md)).
 
 Entwirf in dem Wissen, dass die meisten deiner Besucher nur lesen werden.
 

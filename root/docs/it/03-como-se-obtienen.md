@@ -15,9 +15,9 @@ Se non hai nessun token, oggi c’è un solo modo per ottenere i primi: **che qu
 Chiunque può inviarti token al tuo indirizzo. Ci sono due forme:
 
 - **Un invio normale.** Arriva sul tuo saldo e puoi usarlo subito. Non devi fare niente.
-- **Un invio con restrizione** («non trasferibile» o «obbligato allo stake», fino a una data). È un’**offerta**: non è tua finché non la accetti. La vedrai nel sito, in **Offerte in sospeso**, con i pulsanti **Accetta** e **Rifiuta**. Lo spiega [Il token](02-el-token.md).
+- **Un invio con restrizione** («non trasferibile» o «obbligato allo stake», fino a una data). Resta in attesa di essere accettato (il sito lo chiama **offerta**): non è tuo finché non lo accetti. La vedrai nel sito, in **Offerte in sospeso**, con i pulsanti **Accetta** e **Rifiuta**. Lo spiega [Il token](02-el-token.md).
 
-La rete comincia con poco uso, aperta a conoscenti. Chi vuole provarla può scrivere all’autore, che decide caso per caso se dargli una piccola quantità, senza chiedere niente in cambio. A chi e come chiederle è spiegato in [Il token](02-el-token.md), paragrafo «Token per chi prova la rete».
+I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti, gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta. Come chiederli è spiegato in [Il token](02-el-token.md), paragrafo «Token per chi prova la rete».
 
 ### 1.2 Mettere il tuo stake su un nodo
 
@@ -35,7 +35,7 @@ Puoi mettere i tuoi token in stake sul nodo di un’altra persona.
 **Un paragone, e dove smette di valere.** Somiglia a lasciare una cauzione per garantire per chi tiene i conti del condominio. Finché lavora bene, la tua cauzione è intatta e il condominio ti riconosce qualcosa per averla messa. Se bara, perdi la parte fissata dalla penalizzazione: per questo ti conviene scegliere per chi garantisci. Smette di valere in due punti:
 
 - **Non è un deposito in banca.** Nessuno garantisce niente, non c’è un fondo che ti copra e non c’è nessuno a cui reclamare.
-- **Non c’è denaro.** L’autore non vende il token, e oggi non ha prezzo. Avere più token significa avere più voto e più margine per usare la rete.
+- **Non c’è denaro.** Il token non si vende e non ha prezzo. Avere più token significa avere più voto e più margine per usare la rete.
 
 **Il minimo.** Secondo le regole attuali, ogni conferimento è di almeno 1 token e un nodo ammette stake da un massimo di 100 wallet diversi; se è pieno, la tua operazione fallisce (e paga la sua commissione). La rete ammette stake su un numero limitato di nodi (in questo momento, {{param:maxValidators}}). Se il nodo su cui metti stake non raccoglie il minimo per validare, il tuo stake vota ma non rende.
 
@@ -80,7 +80,7 @@ Perché inoltre **validi**, il nodo deve raccogliere un minimo di stake a suo no
 
 **Che cosa riceve chi gestisce il nodo.** I blocchi li scrive, a turno, uno dei validatori (lo «propone»), e a ciascuno tocca in proporzione al suo stake. Chi propone un blocco riceve, nel wallet del nodo, ciò che non viene distrutto delle commissioni di quel blocco. Chi gestisce un nodo **non** riscuote, per il fatto di gestirlo, il rendimento dello stake che altri vi hanno messo: quel rendimento è di chi lo ha messo. Se ha messo stake proprio, riscuote il rendimento di quella parte, come chiunque.
 
-Con le impostazioni di oggi sono quantità piccole. Nessuno gestisce un nodo per ciò che riceve: lo si fa per sostenere la rete e per pesare in essa. Il dettaglio si trova in [Essere validatore](13-ser-validador.md).
+Con le impostazioni di oggi sono quantità piccole. Nessuno gestisce un nodo per ciò che riceve: lo si fa per sostenere la rete e per pesare in essa. Non si cercano validatori: i nodi che validano sono dell’autore e di persone che lui conosce. Il dettaglio si trova in [Essere validatore](13-ser-validador.md).
 
 ## 2. Come si generano
 

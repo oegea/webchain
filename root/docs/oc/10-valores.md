@@ -10,7 +10,7 @@ Pendent un temps quinsevolh podec méter de pès un lòc web pròpri. Aué publi
 
 Aguest projècte partís d’ua conviccion deth sòn autor: publicar sense demanar permís —un tèxte, un utís, eth trabalh d’un grop— ei preciós, e conven qu’existisque ua manèra de hèr-ac que non depene dera volontat d’ua enterpresa.
 
-En començar, aquerò ei un objectiu e non un hèt. Entà publicar calen tokens, e es prumèrs cau demanar-les a qui les a: ena practica, ar autor. Mentre sigue atau, publicar aciu depen de qu’ua persona te les volgue dar. Dèishe de depéner d’era ena mesura qu’es tokens siguen en mès mans.
+En començar, aquerò ei un objectiu e non un hèt. Entà publicar calen tokens, e lèu toti les a er autor, que les da a gratis a qui les ac demane. Mentre sigue atau, publicar aciu depen d’ua persona. Deisharie de depéner d’era ena mesura qu’es tokens siguessen en mès mans.
 
 Ei pensat entà qui apren peth sòn compde, entà qui ensenhe, entà un grop de recèrca, ua associacion o un mejan petit.
 
@@ -22,7 +22,7 @@ Per aquerò er hilat ei bastit entà non auer ua enterpresa que lo contròtle, e
 
 **Non se sage** de hèr negòci. Entar autor, Oriol Egea, que l’idèc e lo programèc, ei un projècte personau e non professionau: es tokens qu’a les da de gratis e non les ven. Eth programa ei de còdi dubèrt: quinsevolh lo pòt liéger, utilizar, modificar o montar eth sòn pròpri hilat.
 
-Non i a un plan barrat. Er hilat comence damb pòc usatge, lèu d’usatge personau, dubèrt a coneishudi. Pòt demorar atau, o créisher se d’autes persones se i vòlen híger coma validadors; en aqueth cas eth govèrn anarie passant ada eres a mesura que receben stake. Qué supausarie aquerò, tanben entath token, ei en [Eth token](02-el-token.md).
+Non i a un plan barrat. Ei un projècte personau. Non se cèrquen validadors: non i a convocatòria ne condicions publicades. Es nòdes que validen son der autor e de persones qu’eth coneish personaument e que hèn part deth projècte, que damb eres n’a parlat. Eth protocòl ei dubèrt: quinsevolh pòt montar un nòde damb eth programa, qu’ei liure. Repartir eth govèrn der hilat contunhe d’èster un objectiu, e se hè per aguesta via: en tot cedir stake a persones qu’er autor coneish. Qué supausarie qu’er stake se repartisse ei en [Eth token](02-el-token.md).
 
 ## Per qué en aguest hilat se pòt retirar materiau
 

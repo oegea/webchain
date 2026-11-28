@@ -10,7 +10,7 @@ Per un certo tempo chiunque ha potuto mettere in piedi un proprio sito web. Oggi
 
 Questo progetto parte da una convinzione del suo autore: pubblicare senza chiedere il permesso —un testo, uno strumento, il lavoro di un gruppo— ha valore, ed è bene che esista un modo di farlo che non dipenda dalla volontà di un’azienda.
 
-All’inizio, questo è un obiettivo e non un fatto. Per pubblicare servono token, e i primi bisogna chiederli a chi li ha: in pratica, all’autore. Finché è così, pubblicare qui dipende dal fatto che una persona voglia darteli. Smette di dipendere da lei nella misura in cui i token sono in più mani.
+All’inizio, questo è un obiettivo e non un fatto. Per pubblicare servono token, e quasi tutti li ha l’autore, che li dà gratis a chi glieli chiede. Finché è così, pubblicare qui dipende da una persona. Smetterebbe di dipendere da lei nella misura in cui i token fossero in più mani.
 
 È pensato per chi impara da solo, per chi insegna, per un gruppo di ricerca, un’associazione o una piccola testata.
 
@@ -22,7 +22,7 @@ Per questo la rete è costruita per non avere un’azienda che la controlli, le 
 
 **Non si cerca** di fare affari. Per l’autore, Oriol Egea, che l’ha ideato e programmato, è un progetto personale e non professionale: i token che ha li dà gratis e non li vende. Il programma è open source: chiunque può leggerlo, usarlo, modificarlo o mettere su la propria rete.
 
-Non c’è un piano definito. La rete comincia con poco uso, quasi a uso personale, aperta a conoscenti. Può restare così, o crescere se altre persone vogliono aggiungersi come validatori; in quel caso la governance passerebbe a loro man mano che ricevono stake. Che cosa comporterebbe, anche per il token, è spiegato in [Il token](02-el-token.md).
+Non c’è un piano definito. È un progetto personale. Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via: cedendo stake a persone che l’autore conosce. Che cosa comporterebbe la distribuzione dello stake è spiegato in [Il token](02-el-token.md).
 
 ## Perché in questa rete si può rimuovere del materiale
 

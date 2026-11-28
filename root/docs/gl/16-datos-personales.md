@@ -29,7 +29,7 @@ Esta petición é a medida que protexe. Como se ve máis abaixo, o que se pode f
 | Nomes, dominios e os textos das operacións da propia rede (o motivo dunha petición, unha proposta, a declaración de quen mantén un nodo) | Si. Poden retirarse, pero non borrarse | Calquera, mentres non se retiren |
 | As aplicacións e o que se escribe nelas | Si, mentres a rede non o borre | Calquera, mentres non se retire |
 
-Un enderezo de wallet non di quen es. Pero todo o que fas con el queda unido a ese enderezo e á vista: quen chegue a relacionalo contigo poderá ver toda a súa actividade. Se pides tokens por unha canle na que se te coñece, estás a facer ti esa relación ante quen chos envía.
+Un enderezo de wallet non di quen es. Pero todo o que fas con el queda unido a ese enderezo e á vista: quen chegue a relacionalo contigo poderá ver toda a súa actividade. Quen che envía tokens, por exemplo, sabe que ese enderezo é teu.
 
 As aplicacións aloxadas funcionan illadas da túa wallet, pero ese illamento non impide que unha aplicación te leve a outra web ou che abra un formulario externo: explícao [Seguridade práctica](04-seguridad-practica.md).
 

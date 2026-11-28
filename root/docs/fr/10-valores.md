@@ -10,7 +10,7 @@ Pendant un temps, n’importe qui a pu mettre sur pied son propre site web. Aujo
 
 Ce projet part d’une conviction de son auteur : publier sans demander la permission — un texte, un outil, le travail d’un groupe — a de la valeur, et il est bon qu’existe une façon de le faire qui ne dépende pas de la volonté d’une entreprise.
 
-Au début, c’est un objectif et non un fait. Pour publier, il faut des jetons, et les premiers doivent être demandés à qui les détient : en pratique, à l’auteur. Tant qu’il en est ainsi, publier ici dépend de ce qu’une personne veuille bien te les donner. Cela cesse de dépendre d’elle dans la mesure où les jetons sont entre plus de mains.
+Au début, c’est un objectif et non un fait. Pour publier, il faut des jetons, et presque tous sont détenus par l’auteur, qui les donne gratuitement à qui les lui demande. Tant qu’il en est ainsi, publier ici dépend d’une personne. Cela cesserait de dépendre d’elle dans la mesure où les jetons seraient entre plus de mains.
 
 Il est pensé pour qui apprend par lui-même, pour qui enseigne, pour un groupe de recherche, une association ou un petit média.
 
@@ -22,7 +22,7 @@ C’est pourquoi le réseau est construit pour ne pas avoir d’entreprise qui l
 
 **On ne tente pas** d’en faire un commerce. Pour l’auteur, Oriol Egea, qui l’a conçu et programmé, c’est un projet personnel et non professionnel : les jetons qu’il détient, il les donne gratuitement et ne les vend pas. Le programme est à code ouvert : n’importe qui peut le lire, l’utiliser, le modifier ou monter son propre réseau.
 
-Il n’y a pas de plan arrêté. Le réseau commence avec peu d’usage, presque à usage personnel, ouvert à des connaissances. Il peut rester ainsi, ou grandir si d’autres personnes veulent se joindre comme validateurs ; dans ce cas, la gouvernance leur passerait à mesure qu’elles recevraient du stake. Ce que cela supposerait, y compris pour le jeton, se trouve dans [Le jeton](02-el-token.md).
+Il n’y a pas de plan arrêté. C’est un projet personnel. On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Répartir la gouvernance du réseau reste un objectif, et cela se fait par cette voie : en cédant du stake à des personnes que l’auteur connaît. Ce que supposerait une répartition du stake, c’est dans [Le jeton](02-el-token.md).
 
 ## Pourquoi, sur ce réseau, on peut retirer du contenu
 

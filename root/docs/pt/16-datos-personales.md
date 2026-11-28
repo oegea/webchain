@@ -29,7 +29,7 @@ Este pedido é a medida que protege. Como se vê mais abaixo, o que se pode faze
 | Nomes, domínios e os textos das operações da própria rede (o motivo de um pedido, uma proposta, a declaração de quem mantém um nó) | Sim. Podem ser retirados, mas não apagados | Qualquer pessoa, enquanto não forem retirados |
 | As aplicações e o que nelas se escreve | Sim, enquanto a rede não o apagar | Qualquer pessoa, enquanto não for retirado |
 
-Um endereço de carteira não diz quem és. Mas tudo o que fazes com ela fica ligado a esse endereço e à vista: quem chegar a relacioná-lo contigo poderá ver toda a sua atividade. Se pedires tokens por um canal em que és conhecido, és tu que estás a fazer essa relação perante quem tos envia.
+Um endereço de carteira não diz quem és. Mas tudo o que fazes com ela fica ligado a esse endereço e à vista: quem chegar a relacioná-lo contigo poderá ver toda a sua atividade. Quem te envia tokens, por exemplo, sabe que esse endereço é teu.
 
 As aplicações alojadas funcionam isoladas da tua carteira, mas esse isolamento não impede que uma aplicação te leve a outro site ou te abra um formulário externo: explica-o [Segurança prática](04-seguridad-practica.md).
 

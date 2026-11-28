@@ -29,13 +29,13 @@ Aguesta peticion ei era mesura que protegís. Coma se ve mès enjós, çò que s
 | Nòms, domenis e es tèxtes des operacions deth pròpri hilat (eth motiu d’ua peticion, ua prepausa, era declaracion de qui mantie un nòde) | Òc. Se pòden retirar, mès non esfaçar | Quinsevolh, mentre non se retiren |
 | Es aplicacions e çò que s’i escriu | Òc, mentre er hilat non ac esface | Quinsevolh, mentre non se retire |
 
-Ua adreça de wallet non ditz qui ès. Mès tot çò que hès damb era demore junhut ad aquera adreça e ara vista: qui arribe a relacionar-la damb tu poirà veir tota era sua activitat. Se demanes tokens per un canau que se t’i coneish, ès tu qui hè aquera relacion dauant de qui te les envie.
+Ua adreça de wallet non ditz qui ès. Mès tot çò que hès damb era demore junhut ad aquera adreça e ara vista: qui arribe a relacionar-la damb tu poirà veir tota era sua activitat. Qui t’envie tokens, per exemple, sap qu’aguesta adreça ei tua.
 
 Es aplicacions aubergades foncionen isolades dera tua wallet, mès aqueth isolament non empedís qu’ua aplicacion te hèsque a vier entà ua auta web o te daurisque un formulari extèrn: ac explique [Seguretat practica](04-seguridad-practica.md).
 
 ## Se en hilat i a ua donada tua que non i deurie èster
 
-Pòs demanar que se dèishe de mostrar. I a tres camins. Cap depen d’ua enterpresa. **En començar, es tres depenen ena practica d’ua persona, er autor**, que mantie eth prumèr nòde e a lèu tot eth stake ([Per qué existís e qué defen](10-valores.md)).
+Pòs demanar que se dèishe de mostrar. I a tres camins. Cap depen d’ua enterpresa. **En començar, es tres depenen ena practica d’ua persona, er autor**, que mantie eth prumèr nòde e a lèu tot er stake ([Per qué existís e qué defen](10-valores.md)).
 
 **1. Escríuer a qui mantie eth nòde per a on l’as vist.** Pòt hèr qu’eth sòn nòde dèishe de mostrar un contengut, sense demorar ad arrés (l’a de híger a ua lista e reiniciar eth nòde). S’a publicat era sua declaracion, ei ath començament dera pagina **Legau** d’aqueth nòde e ditz com contactar-lo. Se non, escriu ar autor. **Aguest ei eth camin se non as wallet ne tokens.**
 

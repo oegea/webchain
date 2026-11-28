@@ -10,7 +10,7 @@ Die Seite schreibt man wie jede andere, von Hand oder mit dem Framework deiner W
 
 - **Sie wird innerhalb eines Pfads ausgeliefert** (`nodo/tu-app/`), nicht im Wurzelverzeichnis. Verlinke deine Dateien mit relativen Pfaden (`./style.css`). Ein Pfad, der mit `/` beginnt, zeigt auf den Knoten, nicht auf deine Anwendung.
 - **Der Browser führt sie isoliert aus**, als käme sie von einem anderen Origin. Deshalb **hat sie weder `localStorage` noch Cookies**: Das verhindert, dass eine Anwendung die Wallets oder die Daten einer anderen liest. Was zwischen Besuchen erhalten bleiben soll, gehört in den Datenspeicher des Netzes.
-- **Sie kann nur Anfragen an den Knoten stellen, der sie ausliefert.** Sie kann weder Skripte noch Schriften noch Bilder von anderen Servern laden und keine Anfragen an sie stellen. Leg alles, was du verwendest, in den Ordner. Was die Isolierung **nicht** verhindert: eine andere Website zu verlinken oder zu öffnen oder ihr ein Formular zu schicken (und ihr damit Daten zu übergeben). Sie ist also keine Garantie dafür, dass eine Anwendung keine Daten nach außen tragen kann.
+- **Sie kann nur Anfragen an den Knoten stellen, der sie ausliefert.** Sie kann weder Skripte noch Schriften noch Bilder von anderen Servern laden und keine Anfragen an sie stellen. Leg alles, was du verwendest, in den Ordner. Ein `fetch` auf eine eigene Datei, die es nicht gibt, ergibt kein 404: Es lehnt mit `TypeError` ab. Was die Isolierung **nicht** verhindert: eine andere Website zu verlinken oder zu öffnen oder ihr ein Formular zu schicken (und ihr damit Daten zu übergeben). Sie ist also keine Garantie dafür, dass eine Anwendung keine Daten nach außen tragen kann.
 - **Sie lässt sich nicht in einen Frame** einer anderen Seite **einbetten**.
 - Ein Pfad ohne Dateiendung, den es nicht als Datei gibt, liefert `index.html`, sodass Single-Page-Anwendungen mit eigenen Routen funktionieren.
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Lesen läuft nicht über die Validatoren: Die Seite fragt den Knoten, der sie ausliefert, und dieser antwortet mit dem, was er hat. Es geht sofort, verbraucht keine Token und braucht keine Wallet.
+
+`wc.get` gibt `null` zurück, sowohl wenn es den Schlüssel nicht gibt als auch wenn der Eintrag gesperrt ist. Den Datenspeicher einer gesperrten Anwendung zu lesen wirft einen Fehler mit `code: 'hidden'`.
 
 **Was du liest, haben Unbekannte geschrieben: Setz es niemals in `innerHTML` ein.** Verwende `textContent`.
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 „Nothing was charged“ bezieht sich auf die Zahlung: Weist die Logik zurück, findet die Zahlung nicht statt. Die Gebühr des Vorgangs wird sehr wohl erhoben.
+
+`value` muss eine positive ganze Zahl sein, in Einheiten. Prüf das vor dem Aufruf: Bei `NaN` verwirft die Bibliothek es, und die Anfrage geht **ohne Zahlung** hinaus; bei einer Dezimalzahl ignoriert das Fenster der Wallet die Anfrage. Verwende `wc.tokens(…)`.
 
 ### Wissen, wer der Besucher ist
 
@@ -217,7 +221,7 @@ Alles, was die Website anzeigt, kommt von hier, als JSON und ohne Authentifizier
 | --- | --- |
 | `status` | Den Zustand des Netzes: Kennung (`chain`), Token, Höhe, Validatoren, Protokollversion, Bestand, **geltende Einstellungen (`params`)**, maximale Gebühr (`maxFee`), den letzten Stopp (`halt`; er läuft noch, wenn `halt.until` nach der aktuellen Zeit liegt), Software des Knotens. |
 | `supply` | Wie viel existiert, wie viel im Stake liegt, wie viel erzeugt und wie viel vernichtet wurde. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` ist die Nummer, die der nächste Vorgang dieser Wallet tragen muss. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` ist die Nummer, die der nächste Vorgang dieser Wallet tragen muss. Die Adresse wird nicht validiert: Bei beliebigem Text antwortet er mit 200 und Nullen. |
 | `stake?address=<dirección>` | Den Stake pro Knoten, wer ihn eingesetzt hat und, für diese Adresse, den noch nicht abgeholten Ertrag. |
 | `apps` | Die veröffentlichten Anwendungen, mit ihren Angaben. |
 | `resolve/<nombre o identificador>` | `{ service, store }`: zu welcher Anwendung ein Name führt. |
@@ -226,7 +230,7 @@ Alles, was die Website anzeigt, kommt von hier, als JSON und ohne Authentifizier
 | `tx/<huella>` | Einen Vorgang mit seinem Beleg und den Token, die er bewegt hat. |
 | `block/<altura>` | Einen Block: wer ihn vorgeschlagen hat, seine Vorgänge und Bewegungen. |
 | `blocks?limit=…&before=…` | Liste der Blöcke, vom neuesten zum ältesten. |
-| `activity`, `activity?address=…`, `activity?service=…` | Die letzten Vorgänge: des gesamten Netzes, einer Wallet oder einer Anwendung. |
+| `activity`, `activity?address=…`, `activity?service=…` | Die letzten Vorgänge: des gesamten Netzes, einer Wallet oder einer Anwendung. Höchstens 50, ohne Blättern. |
 | `ledger?account=…&limit=…&before=…` | Token-Bewegungen, des gesamten Netzes oder eines Kontos. |
 | `domain/<dominio>` | Wer eine Domain gemietet hat und ob sie überprüft ist. |
 | `nodes` | Die Knoten, die dieser kennt. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Schreiben (POST)
 
-Es gibt nur einen Schreibpfad: `POST /_/api/tx` mit dem Body `{ "tx": { … } }`. Er antwortet, wenn der Block endgültig ist, mit dem Vorgang und seinem Beleg. Vergehen 20 Sekunden ohne Bestätigung, antwortet er mit `{ hash, pending: true }`, und du kannst später `tx/<huella>` abfragen.
+Es gibt nur einen Schreibpfad: `POST /_/api/tx` mit dem Body `{ "tx": { … } }`. Er antwortet, wenn der Block endgültig ist, mit dem Vorgang und seinem Beleg. Vergehen 20 Sekunden ohne Bestätigung, antwortet er mit `{ hash, pending: true }`, und du kannst später `tx/<huella>` abfragen. Denselben unterschriebenen Vorgang erneut zu senden verdoppelt ihn nicht.
 
 Ein Vorgang hat diese Form:
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Dieser Ausschnitt ist der aus dem Leitfaden der Website. In dieser Form ist er nicht Teil der automatischen Tests; die Tests des Projekts verwenden dieselben Funktionen.)
 
+Übergib von Node aus immer den Datenspeicher an `node.get` und `node.list`: Ohne ihn lesen sie den Datenspeicher `root`, nicht den deiner Anwendung.
+
 Über die Kommandozeile tut `webchain call <identificador> <operación> '<json>'` dasselbe.
 
 ### Fehler beim Senden
@@ -294,9 +300,9 @@ Diese gibt der Knoten zurück, ohne dass der Vorgang in einen Block gelangt (es 
 | `bad_nonce` | Er kam außer der Reihe an. Lies `next` erneut und versuch es noch einmal. |
 | `cannot_pay_fee` | Es ist kein freies Guthaben für den schlimmsten Fall der Gebühr vorhanden. `detail.need` nennt den schlimmsten Fall plus die beigefügte Zahlung (ohne andere wartende Vorgänge von dir und ohne die Beherbergung eines Zips). |
 | `tx_too_big` | Die Daten überschreiten das Maximum. |
-| `too_many_pending` | Diese Wallet hat zu viele wartende Vorgänge. |
-| `too_slow` | Ein früherer Vorgang dieser Anwendung hat auf diesem Knoten zu lange gedauert; die folgenden warten einige Minuten. (Der langsame Vorgang erhält diesen Fehler nicht: Er bleibt in `pending`.) |
-| `queue_full` | Die Warteschlange des Knotens ist voll. |
+| `too_many_pending` | Diese Wallet hat zu viele wartende Vorgänge (HTTP 429). |
+| `too_slow` | Ein früherer Vorgang dieser Anwendung hat auf diesem Knoten zu lange gedauert; die folgenden warten einige Minuten (HTTP 429). (Der langsame Vorgang erhält diesen Fehler nicht: Er bleibt in `pending`.) |
+| `queue_full` | Die Warteschlange des Knotens ist voll (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | Die Anfrage ist zu groß, fehlerhaft aufgebaut oder verlangt etwas, das es nicht gibt. |
 | `slow_down` | Zu viele Anfragen hintereinander von deinem Anschluss (HTTP 429). Warte ein paar Sekunden. |
 

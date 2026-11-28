@@ -35,11 +35,11 @@ Ce qui protège les autres, ce sont donc deux choses : qu’il faille cette maj
 
 Un réseau naît avec tous ses jetons dans le portefeuille de celui qui le crée. Le programme, si on ne lui indique rien d’autre, ne met en stake que le minimum pour que le premier nœud valide et laisse le reste libre. Tant que le stake est si faible, il suffirait qu’une autre personne en apporte un peu plus du double pour décider à sa place : c’est pourquoi qui crée un réseau doit apporter sa part avant de répartir.
 
-À partir de là, il n’y a pas de plan arrêté. Le réseau commence avec peu d’usage, presque à usage personnel, ouvert à des connaissances. Il peut rester ainsi, ou grandir si quelqu’un veut se joindre volontairement comme validateur. Ou ce que l’on verra en chemin.
+À partir de là, il n’y a pas de plan arrêté. C’est un projet personnel. On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Répartir la gouvernance du réseau reste un objectif, et cela se fait par cette voie : en cédant du stake à des personnes que l’auteur connaît.
 
 ## Le budget et ce qu’il supposerait pour le contrôle
 
-Le budget se trouve dans [Le jeton](02-el-token.md), avec son tableau et le calcul complet. C’est l’orientation de départ de l’auteur : ce n’est ni une règle, ni un engagement, ni un plan daté. Les pourcentages portent sur le total des jetons : 60 % pour l’auteur en stake, 20 % pour les validateurs initiaux en stake, 10 % de réserve, 5 % pour les validateurs ultérieurs, 3 % pour qui essaie le réseau et 2 % libres pour l’auteur.
+Le budget se trouve dans [Le jeton](02-el-token.md), avec son tableau et le calcul complet. C’est l’orientation de départ de l’auteur : ce n’est ni une règle, ni un engagement, ni un plan daté. Les pourcentages portent sur le total des jetons : 60 % pour l’auteur en stake, 20 % de stake pour des personnes que l’auteur connaît et qui maintiennent un nœud, 10 % de réserve, 5 % de stake pour d’autres personnes qu’il connaîtrait plus tard, 3 % pour qui demande des jetons pour essayer le réseau et 2 % libres pour l’auteur.
 
 En résumé, si la répartition était exactement celle-là : l’auteur aurait 60 des 80 millions en stake, soit 75 %, et **continuerait de décider seul**. Il cesserait de le faire en passant à d’autres personnes, pour qu’elles les apportent elles-mêmes, un peu plus de 6,66 millions (6 666 667 jetons) de ses propres 60.
 
@@ -49,7 +49,7 @@ Trois choses qui pèsent dans ce calcul :
 - **Le rendement.** Le stake sur un nœud qui valide produit des jetons nouveaux pour qui l’apporte, au pourcentage fixé par un réglage (en ce moment, {{pct:rewardBps}} % par an), et ce rendement est libre. Qui a plus de stake reçoit plus. S’il le réapporte, sa part ne baisse pas avec le temps.
 - **Les frais.** Les blocs sont proposés en proportion du stake de chaque validateur, de sorte que ce qui n’est pas détruit des frais va surtout aux nœuds ayant le plus de stake.
 
-**Ce que recevrait un validateur.** Aucun chiffre n’est fixé : tout au plus, de l’ordre de 5 % ou 10 % du total, et selon ce que l’on verra ; sans doute avec restriction et par tranches, selon le cas. Ce n’est pas une offre : on en parle au cas par cas.
+**Le stake cédé à d’autres personnes.** Il est cédé à des personnes que l’auteur connaît personnellement et qui font partie du projet, en en parlant avec elles. Il n’y a ni appel à candidatures, ni conditions, ni quantités publiées. Qui le reçoit ne donne rien en échange et décide de ce qu’il en fait. Le jeton cédé peut porter une restriction technique (« non transférable », ou « stake obligatoire » pendant un délai) : c’est une propriété de ces jetons.
 
 ## Comment la gouvernance passerait en d’autres mains
 
@@ -83,14 +83,14 @@ Il y a donc une zone intermédiaire, entre deux tiers et un tiers, dans laquelle
 - **Le portefeuille de publication.** Qui le contrôle publie le programme qu’installent les nœuds à mise à jour automatique (voir [Comment fonctionne le réseau](11-como-funciona.md)). C’est l’auteur qui le désigne. L’autorise, et peut le retirer quand il veut, celui qui détient le stake : tant que l’auteur décide seul, lui ; ensuite, qui réunit plus des deux tiers. Chaque personne qui maintient un nœud peut désactiver la mise à jour automatique sur le sien.
 - **Le dépôt.** Le code est ouvert et n’importe qui peut le copier, mais le dépôt de référence est maintenu par l’auteur.
 
-**Dans la position de l’auteur.** La page **Mentions légales** du site dit que, lorsque l’auteur cessera de détenir plus des deux tiers, il ne répondra pas de ce que décidera le réseau, parce qu’il ne pourra plus rien imposer ni empêcher. Le second point n’est pas exact : avec un tiers ou plus, il peut encore empêcher, et tant qu’il contrôle le portefeuille de publication, il conserve cet autre pouvoir. Quelles obligations légales aurait chacun, c’est dans [Le jeton et la loi](15-el-token-y-la-ley.md).
+**Dans la position de l’auteur.** La page **Mentions légales** du site dit que, lorsque l’auteur cessera de détenir plus des deux tiers, il ne répondra pas de ce que décidera le réseau, parce qu’il ne pourra plus rien imposer ni empêcher. Le second point n’est pas exact : avec un tiers ou plus, il peut encore empêcher, et tant qu’il contrôle le portefeuille de publication, il conserve cet autre pouvoir. La position de l’auteur sur le jeton et le règlement européen se trouve dans [Le jeton et la loi](15-el-token-y-la-ley.md).
 
-**Et le réseau pourrait prendre une autre direction.** C’est une hypothèse, pas un plan : avec la gouvernance répartie, d’autres pourraient décider des choses que l’auteur ne déciderait pas, y compris ce que l’on fait du jeton. C’est expliqué dans [Le jeton](02-el-token.md), à la section « Prix, vente, et si c’est un commerce ».
+**Et le réseau pourrait prendre une autre direction.** C’est une hypothèse, pas un plan : avec la gouvernance répartie, d’autres pourraient décider des choses que l’auteur ne déciderait pas, y compris ce que l’on fait du jeton. C’est expliqué dans [Le jeton](02-el-token.md).
 
 ## Ce que cette page ne peut pas assurer
 
 - Que la répartition sera celle du budget. C’est une orientation de départ.
-- Quand chaque seuil serait franchi, ni s’il le sera. Il n’y a pas de calendrier : cela dépend de ce qu’il y ait des personnes qui veuillent maintenir des nœuds.
+- Quand chaque seuil serait franchi, ni s’il le sera. Il n’y a pas de calendrier : on ne cherche pas de validateurs, et cela dépend de ce que l’on verra en chemin.
 - Que la gouvernance en vienne à se répartir. Le réseau peut rester petit.
 
 L’état de la répartition à chaque instant, lui, peut se voir : dans **Réseau** et dans **Registre**.

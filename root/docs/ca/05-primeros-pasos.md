@@ -32,13 +32,12 @@ Una wallet acabada de crear és buida. La web t’ho diu (**La teva wallet és b
 
 1. A **Inici**, al requadre **La teva wallet**, prem **Rep**.
 2. Copia l’adreça que apareix. És pública: no dona accés a res.
-3. Envia-la a algú que tingui tokens i te’n vulgui cedir alguns. En començar la xarxa, a la pràctica, és l’autor.
+3. Dona-la a qui t’hagi d’enviar tokens.
 
-L’autor no ven tokens. La xarxa comença amb poc ús, oberta a coneguts; qui la vulgui provar li pot escriure, i ell decideix cas per cas si li dona una quantitat petita i lliure, sense demanar res a canvi. Per demanar-la, escriu a `imoriol@duck.com` o a `https://github.com/oegea/webchain` amb la teva adreça. No cal res més. Tingues en compte tres coses:
+El token no es ven: es dona gratis. Els tokens sí que es poden aconseguir. Qui vulgui provar la xarxa els pot demanar a l’autor: només cal dir-li una adreça de wallet. Rep una quantitat petita, més o menys la mateixa per a tothom, gratis i sense condicions: no es demana ni es desa res més, no es pregunta per a què es volen i no s’espera res a canvi. L’autor pot no atendre una petició. Per escriure-li: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (això últim és públic).
 
-- **És una persona, no un servei.** No hi ha un termini de resposta ni una quantitat fixa. Amb molt pocs tokens es fan moltes operacions; convé dir per a què els vols (provar, publicar una aplicació).
-- **En demanar-los uneixes la teva identitat a la teva adreça.** Qui rep el teu correu sabrà que aquesta adreça és teva; si escrius a GitHub, ho sabrà qualsevol. I tot el que faci aquesta adreça és públic. Si t’importa, escriu des d’un contacte que no t’identifiqui, o demana amb una wallet i fes-ne servir després una altra.
-- **Mentre esperes** pots fer tot el que no necessita tokens: obrir aplicacions i consultar el **Llibre** i la **Xarxa**.
+- **Qui t’envia tokens sap que aquesta adreça és teva**, i tot el que faci aquesta adreça és públic. Si t’importa, rep amb una wallet i fes-ne servir després una altra.
+- **Sense tokens** pots fer tot el que no en necessita: obrir aplicacions i consultar el **Llibre** i la **Xarxa**.
 
 Quan arribin, veuràs el saldo a **La teva wallet** i el moviment a **La teva activitat**.
 

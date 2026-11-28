@@ -189,7 +189,7 @@ Bidalketa-erroreak (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) pertsonak zorroa
 
 **«Kobratu dut eta ez dut entregatu».** Ezin da eragiketa baten barruan gertatu: kobratzea eta entregatzea eragiketa bera dira, eta logikak baztertzen badu, ordainketa ez da egiten. Gerta daitekeena da zure logikak ordainketa onartzea eta `pay` bidez **bidaltzea ahaztea**: orduan aplikazioaren saldoan geratzen da. Idatzi eragiketa bat titularrak atera ahal izan dezan.
 
-**Pertsonak «Ez sinatu» sakatzen du.** `wc.request` deiak `not_signed` kodearekin baztertzen du. Leihoa ixten badu, `cancelled` kodearekin. Bi kasuetan ez da ezer gertatu sarean; ohikoena errorerik ez erakustea da.
+**Pertsonak «Ez sinatu» sakatzen du edo leihoa ixten du.** `wc.request` deiak `not_signed` edo `cancelled` kodearekin baztertzen du. Ia beti esan nahi du ez dela ezer gertatu sarean, eta ohikoena errorerik ez erakustea da. Salbuespen bat dago: pertsonak sinatu bazuen eta nodoak 20 segundoan berretsi ez bazuen, leihoak errorea erakusten du eta irekita jarraitzen du; ixtean zure orriak `cancelled` jasotzen du, baina eragiketa bidalita dago jada, eta geroago berretsi daiteke. `cancelled` baten ondoren, irakurri berriro datuak ezer egin gabekotzat jo aurretik.
 
 **`cannot_pay_fee` saldo «nahikoarekin».** Saldoa behar da komisioaren kasurik txarrenerako, gehi erantsitako ordainketarako, gero gutxiago kobratzen bada ere.
 

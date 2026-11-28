@@ -29,7 +29,7 @@ This request is the measure that protects. As is seen further down, what can be 
 | Names, domains and the texts of the network’s own operations (the reason for a request, a proposal, the statement of whoever runs a node) | Yes. They can be withdrawn, but not erased | Anyone, as long as they are not withdrawn |
 | Applications and what is written in them | Yes, as long as the network does not erase it | Anyone, as long as it is not withdrawn |
 
-A wallet address does not say who you are. But everything you do with it stays tied to that address and in plain view: anyone who comes to connect it with you will be able to see all its activity. If you ask for tokens through a channel in which you are known, you are making that connection yourself before whoever sends them to you.
+A wallet address does not say who you are. But everything you do with it stays tied to that address and in plain view: anyone who comes to connect it with you will be able to see all its activity. Whoever sends you tokens, for example, knows that the address is yours.
 
 Hosted applications work isolated from your wallet, but that isolation does not prevent an application from taking you to another website or opening an external form: [Practical security](04-seguridad-practica.md) explains it.
 

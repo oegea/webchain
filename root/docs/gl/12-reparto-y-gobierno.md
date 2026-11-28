@@ -35,11 +35,11 @@ O que protexe os demais son, por tanto, dúas cousas: que faga falta esa maiorí
 
 Unha rede nace con todos os seus tokens na wallet de quen a crea. O programa, se non se lle indica outra cousa, pon en stake só o mínimo para que o primeiro nodo valide e deixa o resto libre. Mentres o stake sexa tan pouco, abondaría que outra persoa achegase algo máis do dobre para decidir ela: por iso quen crea unha rede ten que achegar o seu antes de repartir.
 
-De aí en diante non hai un plan pechado. A rede empeza con pouco uso, case de uso persoal, aberta a coñecidos. Pode quedar así, ou medrar se alguén quere unirse voluntariamente como validador. Ou o que se vaia vendo.
+De aí en diante non hai un plan pechado. É un proxecto persoal. Non se buscan validadores: non hai convocatoria nin condicións publicadas. Os nodos que validan son do autor e de persoas que el coñece persoalmente e que forman parte do proxecto, coas que o falou. O protocolo é aberto: calquera pode montar un nodo co programa, que é libre. Repartir o goberno da rede segue a ser un obxectivo, e faise por esa vía: cedendo stake a persoas que o autor coñece.
 
 ## O orzamento e o que suporía para o control
 
-O orzamento está en [O token](02-el-token.md), coa súa táboa e co cálculo completo. É a orientación de partida do autor: non é unha regra, nin un compromiso, nin un plan con datas. As porcentaxes son do total de tokens: 60 % para o autor en stake, 20 % para validadores iniciais en stake, 10 % de reserva, 5 % para validadores posteriores, 3 % para quen probe a rede e 2 % libre para o autor.
+O orzamento está en [O token](02-el-token.md), coa súa táboa e co cálculo completo. É a orientación de partida do autor: non é unha regra, nin un compromiso, nin un plan con datas. As porcentaxes son do total de tokens: 60 % para o autor en stake, 20 % de stake para persoas que o autor coñece e que manteñen un nodo, 10 % de reserva, 5 % de stake para outras persoas que coñeza máis adiante, 3 % para quen pida tokens para probar a rede e 2 % libre para o autor.
 
 En resumo, se o reparto fose exactamente ese: o autor tería 60 dos 80 millóns en stake, o 75 %, e **seguiría decidindo só**. Deixaría de facelo ao pasar a outras persoas, para que os acheguen elas, algo máis de 6,66 millóns (6.666.667 tokens) dos seus propios 60.
 
@@ -49,7 +49,7 @@ Tres cousas que pesan nese cálculo:
 - **O rendemento.** O stake nun nodo que valida produce tokens novos para quen o achega, na porcentaxe que fixa un axuste (agora mesmo, o {{pct:rewardBps}} % ao ano), e ese rendemento é libre. Quen ten máis stake recibe máis. Se o volve achegar, a súa parte non baixa co tempo.
 - **As comisións.** Os bloques propóñense en proporción ao stake de cada validador, así que o que non se destrúe das comisións vai, sobre todo, aos nodos con máis stake.
 
-**O que recibiría un validador.** Non hai unha cifra fixada: como moito, da orde dun 5 % ou un 10 % do total, e segundo se vaia vendo; seguramente con restrición e por tramos, segundo o caso. Non é unha oferta: fálase caso a caso.
+**O stake que se lles cede a outras persoas.** Cédeselles a persoas que o autor coñece persoalmente e que forman parte do proxecto, falándoo con elas. Non hai convocatoria, nin condicións nin cantidades publicadas. Quen o recibe non dá nada a cambio e decide que facer con el. O token cedido pode levar unha restrición técnica («non se pode transferir», ou «obrigado a stake» durante un prazo): é unha propiedade deses tokens.
 
 ## Como pasaría o goberno a outras mans
 
@@ -83,14 +83,14 @@ Hai por tanto un tramo intermedio, entre dous terzos e un terzo, no que ninguén
 - **A wallet publicadora.** Quen a controla publica o programa que instalan os nodos con actualización automática (ver [Como funciona](11-como-funciona.md)). Ponna o autor. Autorízaa, e pode quitala cando queira, quen teña o stake: mentres o autor decida só, el; despois, quen reúna máis de dous terzos. Cada persoa que mantén un nodo pode desactivar a actualización automática no seu.
 - **O repositorio.** O código é aberto e calquera pode copialo, pero o repositorio de referencia manténo o autor.
 
-**Na posición do autor.** A páxina **Legal** da web di que, cando o autor deixe de ter máis de dous terzos, non responderá do que decida a rede, porque xa non poderá impoñer nin impedir nada. O segundo non é exacto: cun terzo ou máis aínda pode impedir, e mentres controle a wallet publicadora conserva ese outro poder. Que obrigas legais tería cadaquén está en [O token e a lei](15-el-token-y-la-ley.md).
+**Na posición do autor.** A páxina **Legal** da web di que, cando o autor deixe de ter máis de dous terzos, non responderá do que decida a rede, porque xa non poderá impoñer nin impedir nada. O segundo non é exacto: cun terzo ou máis aínda pode impedir, e mentres controle a wallet publicadora conserva ese outro poder. A posición do autor sobre o token e a norma europea está en [O token e a lei](15-el-token-y-la-ley.md).
 
-**E a rede podería tomar outro rumbo.** É unha hipótese, non un plan: co goberno repartido, outros poderían decidir cousas que o autor non decidiría, incluído o que se fai co token. Está explicado en [O token](02-el-token.md), en «Prezo, venda, e se isto é un negocio».
+**E a rede podería tomar outro rumbo.** É unha hipótese, non un plan: co goberno repartido, outros poderían decidir cousas que o autor non decidiría, incluído o que se fai co token. Está explicado en [O token](02-el-token.md).
 
 ## O que esta páxina non pode asegurar
 
 - Que o reparto vaia ser o do orzamento. É unha orientación de partida.
-- Cando se cruzaría cada limiar, ou se se cruzará. Non hai calendario: depende de que haxa persoas que queiran manter nodos.
+- Cando se cruzaría cada limiar, ou se se cruzará. Non hai calendario: non se buscan validadores, e depende do que se vaia vendo.
 - Que o goberno chegue a repartirse. A rede pode quedar pequena.
 
 Como está o reparto en cada momento si se pode ver: en **Rede** e en **Libro**.

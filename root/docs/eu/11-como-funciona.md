@@ -66,7 +66,7 @@ Zergatik bi txanda eta ez bat? Bigarrenak eragozten duelako bi bloke desberdinek
 Eragiketa orok bi zati dituen komisio bat kontsumitzen du (salbuespen bakarra, egungo programaren arabera, sinadura bikoitz baten baliozko salaketa da, doakoa dena):
 
 ```
-comisión = comisión base + cómputo usado × precio del cómputo
+komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa
 ```
 
 - **Oinarrizko komisioa** beti ordaintzen da. Oraintxe bertan {{tokens:baseFee}} da.
@@ -99,7 +99,7 @@ Doikuntza orokorra errenkadako muga baino handiagoa balitz, doikuntzak balio du.
 **Zenbat saldo libre behar den.** Eragiketa bat sinatu ahal izateko, gehienez kontsumi lezakeena eduki behar duzu libre (haren komisioaren «kasurik txarrena»):
 
 ```
-caso peor = comisión base + tope de cómputo de esa operación × precio del cómputo
+kasurik txarrena = oinarrizko komisioa + eragiketa horren konputazio-muga × konputazioaren prezioa
 ```
 
 Kopuru hori bereizten zaizu, eragiketa exekutatzen da eta erabili ez dena itzultzen zaizu. Erabilitakoa bakarrik kontsumitzen da, askoz gutxiago izan ohi dena. Baina kasurik txarrena libre izan gabe, eragiketa ez da sartu ere egiten.

@@ -40,7 +40,7 @@ Imagina un hilat dubèrt a on publicar non costèsse arren. S’aumplirie de seg
 
 Un sistèma damb un patron ac resolverie damb permisi: «a tu te dèishi publicar tant». Eth programa d’aguest hilat non a un patron que dongue permisi. Eth limit ei quauquarren que cada persona pòt **auer, despéner e passar a ua auta sense demanar permís ad arrés**. Aquerò ei eth token: ua unitat que mesure guaire pòs utilizar er hilat. Foncione coma un abonament de viatges: cada causa qu’escriues ne despen un shinhau.
 
-En començar, lèu toti es tokens les a ua persona, er autor, e per aquerò aué les ac cau demanar ada eth. A mesura que les cedisque, i aurà mès persones que ne poiràn dar.
+En començar, lèu toti es tokens les a ua persona, er autor. Les da a gratis: qui volgue provar er hilat les ac pòt demanar.
 
 Eth token d’aguest hilat **non ei sòs**. Er autor non lo ven: entà obtier-lo d’eth non i mets èuros. Çò que «vau» ei çò que permet de hèr: utilizar er hilat e pesar enes sues decisions.
 
@@ -112,7 +112,7 @@ Signar dues versions diferentes deth madeish blòc en madeish assag ei **era tra
 
 D’aguesta manèra de decidir qui valide se’n ditz «pròva de participacion» (en anglés, *proof of stake*).
 
-**E qué se pèrd, s’eth token non a prètz?** Çò qu’eth token da aciu: marge entà utilizar er hilat e pes enes sues decisions. Non s’arrisquen sòs. Conven díder çò qu’aquerò vò díder. En un hilat qu’eth sòn token se crompe e se ven, pèrder stake ei pèrder sòs, e aguesta pòur ei çò que frene a qui valide. Aciu aguest fren ei fèble. Era penalizacion servís entà ua auta causa: entà qu’era trampa demore provada en libre e li còste a qui la hè justament aquerò que damb eth la poirie repetir, eth sòn pes. En començar valide un solet nòde, eth der autor, e er hilat se sosten en que qui l’utilize se’n fide. Se s’i hig d’auti validadors, seràn ath començament pòques persones que se coneishen. Er stake servís aué entà saber guaire pese cadun.
+**E qué se pèrd, s’eth token non a prètz?** Çò qu’eth token da aciu: marge entà utilizar er hilat e pes enes sues decisions. Non s’arrisquen sòs. Era penalizacion servís entà qu’era trampa demore provada en libre e li còste a qui la hè justament aquerò que damb eth la poirie repetir, eth sòn pes. En començar valide un solet nòde, eth der autor, e er hilat se sosten en que qui l’utilize se’n fide. Es auti nòdes que i age les mantien persones qu’eth coneish. Er stake servís entà saber guaire pese cadun.
 
 **Se coneishes d’auti hilats d’aguesta sòrta:** açò ei ua cadia de blòcs damb pròva de participacion. Non i a mineria: es blòcs les escriuen per torns es nòdes qu’an stake. «Méter stake» ei çò qu’en d’auti hilats se cride *staking* o delegar, e eth «rendiment», çò qu’aquiu criden recompensa. Era diferéncia non ei en mecanisme, senon en çò qu’eth token ei.
 
@@ -142,20 +142,20 @@ I a ua quatau sòrta de frasa en aguesta documentacion, que non ei de cap de cap
 
 Com ei en cada moment non cau creir-s’ac: ena web, era seccion **Hilat** mòstre cada nòde, qui li a metut stake e guaire.
 
-Non i a un plan barrat sus com seguirà. Çò que se pòt díder ei com comence: damb pòc usatge, lèu d’usatge personau, dubèrt a coneishudi. Pòt demorar atau, o créisher se d’autes persones se i vòlen híger coma validadors. [Eth token](02-el-token.md) explique qué aurie de passar entà qu’er autor deishèsse de decidir solet, e ne hè eth calcul.
+Non i a un plan barrat sus com seguirà. Ei un projècte personau. Non se cèrquen validadors: non i a convocatòria ne condicions publicades. Es nòdes que validen son der autor e de persones qu’eth coneish personaument e que hèn part deth projècte, que damb eres n’a parlat. Eth protocòl ei dubèrt: quinsevolh pòt montar un nòde damb eth programa, qu’ei liure. Repartir eth govèrn der hilat contunhe d’èster un objectiu, e se hè per aguesta via: en tot cedir stake a persones qu’er autor coneish. [Eth token](02-el-token.md) explique qué aurie de passar entà qu’er autor deishèsse de decidir solet, e ne hè eth calcul.
 
 ## Qué s’a hèt diferent de d’auti hilats d’aguesta sòrta
 
 - **S’i entre damb un navegador normau.** Non cau installar arren.
 - **Era wallet se cree ena pròpria web**, en ua menuta.
 - **Liéger ei liure.** Pòs daurir quinsevolha aplicacion sense wallet e sense tokens. Sonque te calen entà çò que calgue anotar: enviar, escríuer en ua aplicacion, publicar, votar ua prepausa.
-- **Non i a arren a crompar.** Es prumèrs tokens se demanen: ac explique [Com s’obtien](03-como-se-obtienen.md).
+- **Non i a arren a crompar.** Eth token non se ven: se da a gratis a qui lo demane. Ac explique [Com s’obtien](03-como-se-obtienen.md).
 - **Er hilat aubèrgue era web sancera**, non sonque es sòldes: es pagines des aplicacions tanben son en libre.
 - **Se pòt deishar de mostrar un contengut**, per decision des que sostien er hilat. Eth perqué ei en [Per qué existís e qué defen](10-valores.md).
 
 ## Qué non ei
 
-**Non ei ua inversion ne un negòci.** Entar autor ei un projècte personau, non professionau. Es tokens qu’a les da sense demanar arren a cambi; eth non les ven. Çò que non contròtle ei çò que hèsque cadun damb es sòns: eth token ei de qui l’a. Que «non age prètz» descriu eth present e non ei ua promesa, pr’amor que non depen d’eth. [Eth token](02-el-token.md) ac explique sancer.
+**Non ei ua inversion ne un negòci.** Entar autor ei un projècte personau, non professionau. Eth token non se ven ne a prètz: se da a gratis. [Eth token](02-el-token.md) ac explique sancer.
 
 **Non ei ua enterpresa ne un servici damb garanties.** Ei un experiment tecnic qu’eth sòn programa lo pòt liéger e copiar quinsevolh, ideat e desvolopat per ua persona, Oriol Egea. Pòt falhir, cambiar o començar de zèro, e çò que s’i a sauvat, tanben es tokens, se pòt pèrder.
 

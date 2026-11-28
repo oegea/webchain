@@ -10,7 +10,7 @@ For a time anyone could set up a website of their own. Today publishing depends,
 
 This project starts from a conviction of its author: publishing without asking permission (a text, a tool, the work of a group) is valuable, and there ought to be a way of doing it that does not depend on the will of a company.
 
-At the start, that is an aim and not a fact. To publish you need tokens, and the first ones have to be asked for from whoever holds them: in practice, the author. As long as that is so, publishing here depends on one person being willing to give them to you. It stops depending on that person to the extent that the tokens are in more hands.
+At the start, that is an aim and not a fact. To publish you need tokens, and almost all of them are held by the author, who gives them for free to whoever asks him for them. As long as that is so, publishing here depends on one person. It would stop depending on that person to the extent that the tokens were in more hands.
 
 It is meant for those who learn on their own, for those who teach, for a research group, an association or a small media outlet.
 
@@ -22,7 +22,7 @@ That is why the network is built to have no company controlling it, its rules ar
 
 **What is not being attempted** is to do business. For the author, Oriol Egea, who conceived and programmed it, it is a personal and not a professional project: the tokens he holds he gives away free and does not sell. The software is open source: anyone can read it, use it, modify it or set up their own network.
 
-There is no fixed plan. The network starts with little use, almost for personal use, open to acquaintances. It may stay that way, or grow if other people want to join as validators; in that case governance would gradually pass to them as they receive stake. What that would mean, for the token too, is in [The token](02-el-token.md).
+There is no fixed plan. It is a personal project. Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Distributing the governance of the network remains an aim, and it is done by that route: by handing stake over to people the author knows. What it would mean for the stake to be spread out is in [The token](02-el-token.md).
 
 ## Why material can be withdrawn on this network
 

@@ -55,7 +55,7 @@ Eth detalh de cada ronda ei en `docs/seguridad-lecciones.md`, eth metòde en `CO
 - **I a pèces mens provades que d’autes.** Era actualizacion automatica ei era mès delicada; era app deth Ledger s’a provat en un solet aparelh fisic; e eth visor que mòstre aguesta documentacion (eth convertidor que la passe a pagina web) e es darrèrs cambis dera web son pendents dera sua ronda.
 - **I a limits coneishudi sense resòlver**, resumidi en [Com foncione](11-como-funciona.md).
 
-Era conclusion deth pròpri projècte ei aguesta: logiciau experimentau, rasonable entà un hilat petit qu’es sòns tokens aué non an valor monetari, e non entà sòs de vertat.
+Era conclusion deth pròpri projècte ei aguesta: logiciau experimentau, rasonable entà un hilat petit qu’es sòns tokens non an valor monetari, e non entà sòs de vertat.
 
 ## Com avisar d’ua falha de seguretat
 

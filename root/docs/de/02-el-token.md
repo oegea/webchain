@@ -10,7 +10,7 @@ Der Token dieses Netzes heißt heute **{{token:name}}** ({{token:symbol}}). Er i
 
 **1. Irgendetwas muss begrenzen, wie viel jeder schreibt.** In einem offenen Netz, in dem Veröffentlichen nichts kostet, würde ein Roboter genügen, um es an einem Nachmittag zu füllen und die Computer zu überlasten, die es tragen.
 
-**2. Das Programm hat keinen Eigentümer, der Berechtigungen vergibt.** Ein gewöhnlicher Dienst löst das mit Berechtigungen und Kontingenten: „Dir erlaube ich, so viel zu veröffentlichen.“ Hier ist die Grenze etwas, das jede Person besitzen, ausgeben und an eine andere weitergeben kann, ohne um Erlaubnis zu fragen. Das ist der Token. Am Anfang hat fast alle eine Person, der Autor, und deshalb muss man heute ihn darum bitten; in dem Maß, in dem er sie abgibt, wird es mehr Personen geben, die welche geben können.
+**2. Das Programm hat keinen Eigentümer, der Berechtigungen vergibt.** Ein gewöhnlicher Dienst löst das mit Berechtigungen und Kontingenten: „Dir erlaube ich, so viel zu veröffentlichen.“ Hier ist die Grenze etwas, das jede Person besitzen, ausgeben und an eine andere weitergeben kann, ohne um Erlaubnis zu fragen. Das ist der Token. Am Anfang hat fast alle eine Person, der Autor, der sie gratis an alle gibt, die ihn darum bitten, um das Netz auszuprobieren.
 
 **3. Deshalb verbraucht die Nutzung des Netzes Token.** Jeder Vorgang, der ins Kontobuch eingetragen wird, verbraucht die Gebühr, die die Einstellungen festlegen, und von ihr wird der Teil vernichtet, den eine andere Einstellung festlegt. Eine Anwendung zu veröffentlichen oder einen Namen zu mieten, damit sie leicht zu finden ist, verbraucht ebenfalls Token. Wer das Netz überfluten will, steht bald ohne da.
 
@@ -36,15 +36,15 @@ Wert ist er das, was er ermöglicht: **das Netz zu nutzen** und **bei seinen Ent
 - Was jemand **erhält**, der Stake einsetzt, ebenso: mehr Stimme und, mit den heutigen Einstellungen, reichlich Spielraum, das Netz zu nutzen.
 - Was jemand **erhält**, der das Netz ausprobiert, ist das, was er braucht, um es nutzen zu können.
 
-## Preis, Verkauf und ob das ein Geschäft ist
+## Der Token wird nicht verkauft: Es gibt ihn gratis
 
-Das ist die Frage, die sich jeder stellt, der aufmerksam liest, also wird sie vollständig beantwortet.
+**Er wird nicht verkauft.** Niemand bietet ihn gegen Geld oder irgendeine andere Gegenleistung an, und er hat keinen Preis. Für den Autor ist es ein persönliches Projekt, kein berufliches: Die Token, die er hat, gibt er gratis, mit den Mechanismen, die diese Seite beschreibt (kleine Mengen zum Ausprobieren; technische Einschränkungen bei den Abgaben von Stake).
 
-**Was der Autor über sich selbst erklärt.** Die Token, die er hat, gibt er, ohne etwas dafür zu verlangen. Im Anfangszustand des Netzes verkauft er keine Token. Für ihn ist es ein persönliches Projekt, kein berufliches, und er erhält nichts dafür. Wem er Token gesendet hat, wie viele und mit welcher Einschränkung, steht im Kontobuch. Dass er nichts dafür erhalten hat, ist seine Erklärung: Eine Zahlung außerhalb des Netzes hinterlässt darin keine Spur.
+**Was sichtbar ist.** Wem der Autor Token gesendet hat, wie viele und mit welcher Einschränkung, steht im Kontobuch.
 
-**Was der Autor nicht kontrolliert.** Nach den aktuellen Regeln kann nur der einen Token bewegen, der ihn hat, und was er mit einer anderen Person außerhalb des Netzes vereinbart, sieht niemand und kann niemand rückgängig machen. Entscheidet jemand, die seinen zu verkaufen, ist das seine Entscheidung, und sie kann für diese Person rechtliche Folgen haben: Wer den Token öffentlich anbietet, muss das Recht einhalten, das für ihn gilt ([Der Token und das Recht](15-el-token-y-la-ley.md)). Deshalb beschreibt „der Token hat keinen Preis“ die Gegenwart und ist kein Versprechen: Es hängt nicht vom Autor ab. Schlägt dir jemand vor, Token dieses Netzes zu kaufen oder zu verkaufen, oder verspricht er dir eine Rendite, handelt er nicht im Namen des Autors.
+**Der Token gehört dem, der ihn hat.** Nach den aktuellen Regeln kann nur der einen Token bewegen, der ihn hat. Böte ein Dritter den Token auf eigene Rechnung an, täte er es ohne Verbindung zu diesem Projekt, und die Pflichten, die die Vorschrift dem Anbieter auferlegt, träfen ihn. Wie der Token zur europäischen Vorschrift steht, steht in [Der Token und das Recht](15-el-token-y-la-ley.md).
 
-**Eine Hypothese.** Sie ist kein Plan und keine Absichtserklärung; sie ist das, was daraus folgt, die Governance zu verteilen. Würde das Netz wachsen und der Stake sich so weit verteilen, dass der Autor nicht mehr allein entscheidet, könnte das Netz eine andere Richtung nehmen: dass jemand den Token gegen Geld anbietet, dass die Knoten Programmversionen ausführen, die nicht die des Autors sind, dass die Pflege auf eine andere Person übergeht. Das wäre eine Entscheidung derer, die dann regieren, nicht des Autors, und wer den Token anböte, müsste das Recht einhalten, das für ihn gilt. Die Governance zu verteilen, damit das Netz robuster wird, bedeutet zu akzeptieren, dass andere anders entscheiden. In diesem Szenario würde der Autor nicht mehr allein entscheiden; solange er ein Drittel oder mehr des Stakes behielte, würde aber auch nicht ohne ihn entschieden ([Verteilung und Governance](12-reparto-y-gobierno.md)).
+**Wenn die Governance verteilt würde.** Würde der Stake sich so weit verteilen, dass der Autor nicht mehr allein entscheidet, lägen die Entscheidungen über das Netz bei denen, die dann regieren. Die Governance zu verteilen, damit das Netz robuster wird, bedeutet zu akzeptieren, dass andere anders entscheiden. Solange der Autor ein Drittel oder mehr des Stakes behielte, würde aber auch nicht ohne ihn entschieden ([Verteilung und Governance](12-reparto-y-gobierno.md)).
 
 ## Wie viele Token entstanden und an wen sie gingen
 
@@ -71,7 +71,7 @@ Außerdem gibt es eine Macht, die nicht vom Stake abhängt: **die veröffentlich
 
 ## Es gibt keinen festen Plan
 
-Niemand weiß, wie das in einigen Jahren aussehen wird, und diese Seite sagt es nicht voraus. Sagen lässt sich, wie es beginnt: mit wenig Nutzung, fast für den persönlichen Gebrauch, offen für Bekannte. Es kann so bleiben. Oder wachsen, wenn jemand freiwillig als Validator dazukommen will. Oder was sich eben ergibt.
+Niemand weiß, wie das in einigen Jahren aussehen wird, und diese Seite sagt es nicht voraus. Sagen lässt sich, wie es ist: ein persönliches Projekt. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt.
 
 Was folgt (die Einschränkungen und das Budget), sind die Werkzeuge und die Orientierung, mit denen begonnen wird.
 
@@ -84,11 +84,11 @@ Das Netz erlaubt, Token **mit einer Einschränkung** zu senden, die die Regeln s
 
 **Wozu das dient.** Es gibt nicht nur einen Grund; es ist ein Bündel. Einige davon:
 
-- **An einen Validator in Tranchen abgeben**: Jedes Jahr läuft ein Teil ab, statt alles auf einmal.
+- **Stake in Tranchen abgeben**: Jedes Jahr läuft ein Teil ab, statt alles auf einmal.
 - **Einen Fonds für die Zukunft zurücklegen** (die Reserve), den nach den aktuellen Regeln niemand vorzeitig ausgeben kann, auch der Autor nicht.
 - **Sich selbst vor aller Augen binden**: Jeder kann im Kontobuch prüfen, dass diese Token bis zu einem Datum nicht bewegt werden können.
 - **Sicherheit**: Wird dir der Schlüssel gestohlen, können die Token mit Einschränkung während der Frist nicht an eine andere Wallet gesendet werden.
-- **Das Netz am Anfang klein halten**: damit es nicht schneller den Besitzer wechselt, als man es begleiten kann. Zwei Fälle, die der Autor im Blick hat. Der eine: Er gibt Gewicht an Vertrauenspersonen ab, und diese reichen es sofort an Unbekannte mit einer anderen Vorstellung vom Netz weiter; das wäre ihr gutes Recht, aber verfrüht, solange das Projekt klein ist. Der andere: Jemand mit freien Token beginnt, sie zu verkaufen, oder veröffentlicht eine Anwendung, um sie zu verkaufen, während der Autor noch allein entscheidet. Das würde ihn treffen: Ein Verkauf durch einen anderen könnte ihm zugerechnet werden und würde die Unentgeltlichkeit in Zweifel ziehen, auf die sich seine rechtliche Position stützt ([Der Token und das Recht](15-el-token-y-la-ley.md)).
+- **Das Netz am Anfang klein halten**: damit das Gewicht bei den Entscheidungen nicht schneller den Besitzer wechselt, als man es begleiten kann. Zum Beispiel: Der Autor gibt Stake an Personen ab, die er kennt, und diese reichen ihn sofort an Unbekannte mit einer anderen Vorstellung vom Netz weiter. Das wäre ihr gutes Recht, aber verfrüht, solange das Projekt klein ist.
 - **Dass der Token weiter zu dem taugt, wozu er dient**: Wären plötzlich viele freie Token im Umlauf, würden sie die Nutzung nicht mehr begrenzen.
 
 Kleine Mengen zum Nutzen und Ausprobieren des Netzes tragen keine Einschränkung.
@@ -97,7 +97,7 @@ Eine Einschränkung ist kein Mittel, etwas für immer zurückzuhalten: Jede Tran
 
 **So funktioniert es**, nach den aktuellen Regeln:
 
-- **Niemand kann dir eine Einschränkung aufzwingen.** Eine Sendung mit Einschränkung ist ein Angebot: Die Token verlassen den Abgebenden und bleiben zurückgelegt, bis du es annimmst (dann beginnt die Frist zu laufen), es ablehnst oder der Anbieter es zurückzieht. Annehmen ist ein Vorgang: Du brauchst freies Guthaben für seine Gebühr.
+- **Niemand kann dir eine Einschränkung aufzwingen.** Eine Sendung mit Einschränkung wartet darauf, dass du sie annimmst (die Website nennt sie „Angebot“): Die Token verlassen den Abgebenden und bleiben zurückgelegt, bis du es annimmst (dann beginnt die Frist zu laufen), es ablehnst oder der Anbieter es zurückzieht. Annehmen ist ein Vorgang: Du brauchst freies Guthaben für seine Gebühr.
 - **Ist es einmal angenommen, gibt es keinen Vorgang, der es rückgängig macht.** Weder der Abgebende noch sonst jemand kann die Token zurückholen oder die Frist verkürzen oder verlängern. Das zu ändern würde verlangen, neue Regeln zu beschließen, mit mehr als zwei Dritteln des Stakes und vor aller Augen.
 - **Was eine Einschränkung trägt, liegt nicht in deinem Guthaben.** Es wird getrennt verwahrt, sodass weder eine Gebühr noch eine Zahlung es anrühren kann.
 - **Der Ertrag ist frei.** Was diese Token im Stake an Ertrag bringen, geht in dein normales Guthaben.
@@ -110,20 +110,18 @@ Die Garantie, die das den anderen gibt, ist so stark, wie es schwer ist, die Reg
 
 Das ist **weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen**. Es ist die Orientierung, mit der der Autor beginnt, die anfänglichen Token zu verteilen, und sie kann sich ändern, je nachdem, was sich zeigt. Was er tatsächlich tut, steht im Kontobuch.
 
-Die Prozentsätze beziehen sich immer **auf die Gesamtmenge der Token**: 5 % sind 5 Millionen.
+Die Prozentsätze beziehen sich immer **auf die Gesamtmenge der Token**: 5 % sind 5 Millionen. Die Posten an Stake für andere Personen sind weder Kontingente noch etwas, das angeboten wird: Sie sind für Personen, die der Autor persönlich kennt, und es wird mit jeder einzeln besprochen.
 
 | Anteil an der Gesamtmenge | Token | Wofür | Wie |
 | --- | --- | --- | --- |
 | 60 % | 60.000.000 | Der Autor, im Stake beim ersten Knoten | Mit der Einschränkung „Pflicht-Stake“, in mehreren Sendungen, die in verschiedenen Jahren ablaufen. |
-| 20 % | 20.000.000 | Anfängliche Validatoren | Im Stake bei ihren eigenen Knoten; voraussichtlich mit Einschränkung und in Tranchen, je nach Fall. |
+| 20 % | 20.000.000 | Stake für Personen, die der Autor kennt und die einen Knoten betreiben | Im Stake; normalerweise mit einer technischen Einschränkung und in Tranchen. |
 | 10 % | 10.000.000 | Reserve | In einer gesonderten Wallet des Autors, jahrelang „nicht überweisbar“. |
-| 5 % | 5.000.000 | Validatoren, die später kommen | Auf dieselbe Weise. |
-| 3 % | 3.000.000 | Wer das Netz ausprobiert | Kleine Mengen, frei, ohne Gegenleistung. |
+| 5 % | 5.000.000 | Stake für weitere Personen, die der Autor später kennenlernt | Auf dieselbe Weise. |
+| 3 % | 3.000.000 | Wer um Token bittet, um das Netz auszuprobieren | Kleine Mengen, frei, gratis. |
 | 2 % | 2.000.000 | Der Autor, frei | Gebühren und der Alltag. |
 
-**Was ein Validator erhielte.** Es gibt keine festgelegte Zahl: höchstens in der Größenordnung von 5 % oder 10 % der Gesamtmenge, und je nachdem, was sich zeigt; voraussichtlich mit Einschränkung und in Tranchen. Das ist kein Angebot: Es wird von Fall zu Fall besprochen. Mit den heutigen Einstellungen reicht der Ertrag eines solchen Stakes, um das Netz bequem zu nutzen.
-
-**Das Gleichgewicht.** Was an Validierende abgegeben wird, ist eine große Menge, mit Einschränkung. Was jemand bekommt, der ausprobiert, ist wenig, und frei.
+**Der Stake, der an andere Personen abgegeben wird.** Er wird an Personen abgegeben, die der Autor persönlich kennt und die Teil des Projekts sind, im Gespräch mit ihnen. Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen oder Mengen. Wer ihn erhält, gibt nichts dafür und entscheidet, was er damit tut. Der abgegebene Token kann eine technische Einschränkung tragen („nicht überweisbar“ oder „Pflicht-Stake“ für eine Frist): Sie ist eine Eigenschaft dieser Token.
 
 **Die Reserve gehört dem Autor, und er verwaltet sie.** Die Einschränkung „nicht überweisbar“ hindert ihn daran, sie vorzeitig auszugeben oder zu senden. Sie hindert ihn nicht daran, sie als Stake einzusetzen, und dann stimmt er mit ihr ab.
 
@@ -135,17 +133,17 @@ Man sieht leicht „60 %“, erinnert sich, dass zum Entscheiden mehr als zwei D
 Token insgesamt:                       100.000.000
 
 Im Stake, vom Autor:                    60.000.000
-Im Stake, von den ersten Validatoren:   20.000.000
+Im Stake, von anderen Personen:         20.000.000
 Im Stake, insgesamt:                    80.000.000   ← darüber wird abgestimmt
 
-Nicht im Stake und ohne Stimme:         20.000.000   (Reserve, spätere Validatoren,
+Nicht im Stake und ohne Stimme:         20.000.000   (Reserve, das für später Vorgesehene,
                                                       Nutzer und das Freie des Autors)
 
 Stimmanteil des Autors:     60 von 80 = 75 %  → mehr als zwei Drittel: Er entscheidet weiter allein
-Anteil der Validatoren:     20 von 80 = 25 %  → weniger als ein Drittel: Gemeinsam können sie ihn nicht bremsen
+Anteil der anderen Personen: 20 von 80 = 25 % → weniger als ein Drittel: Gemeinsam können sie ihn nicht bremsen
 ```
 
-Wenn außerdem die späteren Validatoren Stake einsetzen: 60 von 85, also 70,6 %. Das sind weiterhin mehr als zwei Drittel. Und setzt der Autor die Reserve ein: 70 von 90, also 77,8 %.
+Würden außerdem die weiteren 5 % eingesetzt: 60 von 85, also 70,6 %. Das sind weiterhin mehr als zwei Drittel. Und setzt der Autor die Reserve ein: 70 von 90, also 77,8 %.
 
 **Was müsste geschehen, damit er nicht mehr allein entscheidet?** Dass sein Anteil am Stake auf zwei Drittel oder weniger sinkt. Bei 80 Millionen im Stake müsste er etwas mehr als 6,66 Millionen (6.666.667 Token) **von seinen eigenen 60** an andere Personen weitergeben, damit diese sie einsetzen. Dafür gibt es kein Datum, und es wird nicht versprochen.
 
@@ -153,12 +151,12 @@ Was bei jedem Schritt geschieht, steht in [Verteilung und Governance](12-reparto
 
 ## Token für alle, die das Netz ausprobieren
 
-Ein Teil des Budgets ist dafür da, kleine, freie Mengen an Personen zu geben, die das Netz ausprobieren: eine Anwendung veröffentlichen, einen Namen mieten, ein paar Vorgänge ausführen. Das Netz beginnt mit wenig Nutzung, fast persönlich, offen für Bekannte; wer es ausprobieren will, kann dem Autor schreiben, und er entscheidet von Fall zu Fall.
+Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe, gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen.
 
-Sie werden **ohne Gegenleistung** gegeben: ohne Geld zu verlangen und ohne Geld zu versprechen. Sie sind keine Bezahlung für eine Arbeit. Um sie zu erhalten, braucht es nur eine Adresse: Das Netz verlangt weder E-Mail noch Namen noch irgendeine andere Angabe.
+Sie sind keine Bezahlung für eine Arbeit und tragen keine Einschränkung. Sie dienen zum Ausprobieren: eine Anwendung veröffentlichen, einen Namen mieten, ein paar Vorgänge ausführen.
 
-**Wen man darum bittet:** den Autor, per E-Mail an `imoriol@duck.com` oder auf `https://github.com/oegea/webchain`. Es genügt, deine Adresse zu schicken, die mit `w` beginnt. Wie du sie erstellst und was beim Bitten zu beachten ist, steht in [Erste Schritte](05-primeros-pasos.md).
+**Wie man darum bittet:** Schreib dem Autor (per E-Mail an `imoriol@duck.com` oder auf `https://github.com/oegea/webchain`, das öffentlich ist) und nenn eine Wallet-Adresse, die mit `w` beginnt. Wie du sie erstellst, steht in [Erste Schritte](05-primeros-pasos.md).
 
-Wem das Projekt gefällt und wer einen Knoten betreiben möchte, dem kann angeboten werden, als Validator mitzumachen. Auch das versteht der Autor nicht als Bezahlung: Es ist Stake, der dazu dient, dass der Knoten validiert (das Minimum liegt heute bei {{tokens:minStake}}), und der vor allem Stimme im Netz gibt (siehe [Validator sein](13-ser-validador.md)).
+Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Der Autor kann diesen Personen Stake abgeben, normalerweise mit einer technischen Einschränkung. Was Validieren ist und was es bedeutet, steht in [Validator sein](13-ser-validador.md).
 
 **Weiter:** [Wie sie zu bekommen sind, entstehen und vernichtet werden](03-como-se-obtienen.md)

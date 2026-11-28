@@ -35,7 +35,9 @@ The rules of form, which the software fixes:
 - With a `logic/` folder, the files are joined one after another in alphabetical order and share everything.
 - Code outside the functions is executed in full on every operation: do not keep anything there that must last. Between one operation and the next only the store persists.
 
-**Warning: a misplaced `export` breaks the whole application, and publishing gives no warning.** The only `export` accepted is `export function nombre(…)` at the start of a line. Any other (`export const`, `export async function`, `export default`), an indented `export function`, or an `import`, make **all** the application’s operations fail (with errors such as `unsupported keyword: export`), including the ones that are correctly written. The zip is published without error and is charged for. **Always test an operation after publishing.**
+**Warning: a misplaced `export` breaks the whole application, and publishing gives no warning.** The only `export` accepted is `export function nombre(…)` at the start of a line. With `export const`, `export async function`, `export default` or an indented `export function`, **all** operations fail with `unsupported keyword: export`; with an `import`, with `could not load module`. With `export { a }` or `export function* a()` the operation gives `no_method`. And a line `export function x` inside a block comment or a string is registered as an operation that does not exist (requesting it fails with `'x' is not defined`). The zip is published without error and is charged for. **Always test an operation after publishing.**
+
+**Do not declare at the top level anything called `ctx`, `db`, `fail`, `pay`, `balanceOf` or `emit`.** Depending on the case, it silently replaces what the network provides or breaks every operation (`redeclaration of 'ctx'`).
 
 ## What you have to hand
 
@@ -75,17 +77,21 @@ db.del(key)          // deletes the key
 - **There is no way of listing keys from the logic.** Whatever you need to go through, store it with a counter (`post:00000001`, `post:00000002`…) and keep the count in another key.
 - All three accept an optional last argument with the identifier of another store: `db.get(key, store)`. You can only read your own stores and `'root'`; another application’s gives `foreign_store`.
 
+- `db.set(clave, undefined)` deletes the key; `db.set(clave, null)` stores `null`. If the store argument arrives as `undefined`, it is written to the main store without error.
+
 ### How to debug
 
 - **There is no `console.log`** or any output of its own: the interpreter offers nothing beyond what is on this page.
 - **An error that is not a `fail`** (a variable that does not exist, a syntax error) also rejects the operation, and its text arrives in `receipt.error`. It is the first clue.
 - **To see an intermediate value**, return it in the result or leave it in a notice with `emit('debug', { … })`: both arrive in the receipt **if the operation ends well**. If it fails, the receipt only carries the error: to get a value out of an operation that fails, pass it in the failure itself, `fail('debug', { valor })`, and it arrives in `receipt.detail`.
-- **To call an operation without a page**: `webchain call <identificador> <operación> '<datos en JSON>'` prints the result (not the notices: those can be seen in the Ledger or at the API’s `tx/<huella>` route). You have to publish first; there is no way of running the logic without publishing it.
+- **To call an operation without a page**: `webchain call <identificador> <operación> '<datos en JSON>'` prints the result, or only the error code if the operation is rejected (not the `detail`, nor the notices: those can be seen in the Ledger or at the API’s `tx/<huella>` route). You have to publish first; there is no way of running the logic without publishing it. `webchain call` cannot attach a payment: `ctx.value` can only be tested from the page or from a script.
 - **Each operation stays in the web’s Ledger**, with its receipt.
 
 ### `fail(mensaje)`
 
 Rejects the operation. The function stops, **nothing it had written is stored**, and the text reaches the page in `receipt.error`.
+
+`fail` is an ordinary JavaScript exception. If you wrap it in a `try { … } catch {}`, the operation carries on and may end well. The same happens with the `foreign_store` and `bad_key` errors. Do not catch what you do not intend to handle.
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +103,15 @@ You can pass a sentence, as above, or a stable code with data: `fail('too_long',
 
 Sends tokens **from the application’s balance** to a wallet or to another application. `amount` is in units and has to be a positive integer. It fails if the application does not have enough.
 
+`pay` only checks the form of the destination, not that the application exists: a payment to a mis-copied identifier is lost. It accepts the amount as text (`"5"`). And an application only receives tokens through an attached payment or through another application’s `pay`: an ordinary transfer to an application is rejected with `bad_recipient`.
+
 ### `balanceOf(account)`
 
 The balance, in units, of a wallet or of an application. With no argument, that of your application.
 
 ### `emit(type, data)`
 
-Leaves a public notice in the operation’s receipt. It does not modify the store. It serves so that whoever consults the ledger can see what happened. An operation can emit up to 64 notices of up to 1,024 characters each. The `move` type is reserved for the network.
+Leaves a public notice in the operation’s receipt. It does not modify the store. It serves so that whoever consults the ledger can see what happened. An operation can emit up to 64 notices of up to 1,024 characters each. Exceeding either of the two limits gives the same error, `too_many_events`. If `data` carries a `type` field, it overrides the first argument. The `move` type is reserved for the network.
 
 ## Data stores
 
@@ -191,6 +199,8 @@ All the validators have to obtain exactly the same result separately. To guarant
 
 - **There is no network.** `fetch` does not exist. If you need a piece of data from outside (a price, a result), someone has to write it to the store with a signed operation.
 - **There are no files, timers or modules.**
+
+- **Things a browser does have are missing:** there is no `Intl`, `TextEncoder`, `crypto`, `URL` or `atob`. `toLocaleString()` exists, but without locale data: it returns the number unformatted.
 - **There is no clock of its own.** `Date.now()` and `new Date()` return the block’s time, the same as `ctx.time`. It advances from block to block, not continuously. The time zone is always UTC.
 - **There is no real randomness.** `Math.random()` works, but its seed comes from the block: all the validators obtain the same sequence. Worse: the seed is calculated from the previous block and from the operation itself, so **whoever sends the operation can calculate the result in advance** and choose when and how to send it; whoever proposes the block can moreover delay it. It is fine for a game with nothing at stake; it is not when someone has an interest in the result.
 - **An operation is applied in full or not at all.** If the function calls `fail`, throws an error or exhausts its computation, none of its changes is stored and no payment takes place.

@@ -32,13 +32,12 @@ A newly created wallet is empty. The web tells you so (**Your wallet is empty.**
 
 1. On **Home**, in the **Your wallet** box, press **Receive**.
 2. Copy the address that appears. It is public: it gives access to nothing.
-3. Send it to someone who has tokens and is willing to hand some over to you. When the network starts, in practice, that is the author.
+3. Give it to whoever is going to send you tokens.
 
-The author does not sell tokens. The network starts with little use, open to acquaintances; anyone who wants to try it can write to him, and he decides case by case whether to give them a small, free amount, asking for nothing in return. To ask him, write to `imoriol@duck.com` or at `https://github.com/oegea/webchain` with your address. Nothing more is needed. Bear three things in mind:
+The token is not sold: it is given for free. Tokens can indeed be obtained. Anyone who wants to try out the network can ask the author for them: all that is needed is to tell him a wallet address. They receive a small amount, more or less the same for everyone, for free and with no conditions: nothing else is asked for or kept, nobody asks what they are wanted for and nothing is expected in return. The author may leave a request unattended. To write to him: `imoriol@duck.com`, or `https://github.com/oegea/webchain` (the latter is public).
 
-- **He is a person, not a service.** There is no response time and no fixed amount. With very few tokens you can carry out many operations; it helps to say what you want them for (trying it out, publishing an application).
-- **By asking you tie your identity to your address.** Whoever receives your email will know that the address is yours; if you write on GitHub, anyone will know. And everything that address does is public. If that matters to you, write from a contact that does not identify you, or ask with one wallet and use another afterwards.
-- **While you wait** you can do everything that does not need tokens: open applications and consult the **Ledger** and the **Network**.
+- **Whoever sends you tokens knows that the address is yours**, and everything that address does is public. If that matters to you, receive with one wallet and use another afterwards.
+- **Without tokens** you can do everything that does not need them: open applications and consult the **Ledger** and the **Network**.
 
 When they arrive, you will see the balance in **Your wallet** and the movement in **Your activity**.
 

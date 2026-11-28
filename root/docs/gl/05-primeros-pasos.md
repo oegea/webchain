@@ -32,13 +32,12 @@ Unha wallet acabada de crear está baleira. A web dicho (**A túa wallet está b
 
 1. En **Inicio**, no recadro **A túa wallet**, preme **Recibir**.
 2. Copia o enderezo que aparece. É público: non dá acceso a nada.
-3. Envíallo a alguén que teña tokens e queira cederche algúns. Ao empezar a rede, na práctica, é o autor.
+3. Dállo a quen che vaia enviar tokens.
 
-O autor non vende tokens. A rede empeza con pouco uso, aberta a coñecidos; quen queira probala pode escribirlle, e el decide caso a caso se lle dá unha cantidade pequena e libre, sen pedir nada a cambio. Para pedirlla, escribe a `imoriol@duck.com` ou en `https://github.com/oegea/webchain` co teu enderezo. Non fai falta máis. Ten en conta tres cousas:
+O token non se vende: dáse gratis. Os tokens si se poden conseguir. Quen queira probar a rede pode pedirllos ao autor: só fai falta dicirlle un enderezo de wallet. Recibe unha cantidade pequena, máis ou menos a mesma para todos, gratis e sen condicións: non se pide nin se garda nada máis, non se pregunta para que se queren e non se agarda nada a cambio. O autor pode non atender unha petición. Para escribirlle: `imoriol@duck.com`, ou `https://github.com/oegea/webchain` (isto último é público).
 
-- **É unha persoa, non un servizo.** Non hai un prazo de resposta nin unha cantidade fixa. Con moi poucos tokens fanse moitas operacións; convén dicir para que os queres (probar, publicar unha aplicación).
-- **Ao pedilos unes a túa identidade ao teu enderezo.** Quen recibe o teu correo saberá que ese enderezo é teu; se escribes en GitHub, saberao calquera. E todo o que faga ese enderezo é público. Se che importa, escribe desde un contacto que non te identifique, ou pide cunha wallet e usa despois outra.
-- **Mentres agardas** podes facer todo o que non precisa tokens: abrir aplicacións e consultar o **Libro** e a **Rede**.
+- **Quen che envía tokens sabe que ese enderezo é teu**, e todo o que faga ese enderezo é público. Se che importa, recibe cunha wallet e usa despois outra.
+- **Sen tokens** podes facer todo o que non os precisa: abrir aplicacións e consultar o **Libro** e a **Rede**.
 
 Cando cheguen, verás o saldo en **A túa wallet** e o movemento en **A túa actividade**.
 

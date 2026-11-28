@@ -10,7 +10,7 @@ Orria beste edozein bezala idazten da, eskuz edo nahiago duzun frameworkarekin, 
 
 - **Bide baten barruan zerbitzatzen da** (`nodo/tu-app/`), ez erroan. Estekatu zure fitxategiak bide erlatiboekin (`./style.css`). `/` karaktereaz hasten den bide batek nodora apuntatzen du, ez zure aplikaziora.
 - **Nabigatzaileak isolatuta exekutatzen du**, beste jatorri batetik baletor bezala. Horregatik **ez du `localStorage`-ik, ezta cookierik ere**: horrek eragozten du aplikazio batek beste baten zorroak edo datuak irakurtzea. Bisita batetik bestera gogoratu behar dena sarearen biltegira doa.
-- **Zerbitzatzen duen nodoari bakarrik egin diezazkioke eskaerak.** Ezin du beste zerbitzari batzuetatik scriptik, letra-tiporik edo irudirik kargatu, ezta haiei eskaerarik egin ere. Sartu karpetan erabiltzen duzun guztia. Isolamenduak eragozten **ez** duena: beste web bat estekatzea edo irekitzea, edo hari formulario bat bidaltzea (eta horrekin datuak pasatzea). Ez da, beraz, aplikazio batek datuak kanpora atera ezin dituelako bermea.
+- **Zerbitzatzen duen nodoari bakarrik egin diezazkioke eskaerak.** Ezin du beste zerbitzari batzuetatik scriptik, letra-tiporik edo irudirik kargatu, ezta haiei eskaerarik egin ere. Sartu karpetan erabiltzen duzun guztia. Existitzen ez den zure fitxategi bati egindako `fetch` batek ez du 404 bat ematen: `TypeError` batekin baztertzen du. Isolamenduak eragozten **ez** duena: beste web bat estekatzea edo irekitzea, edo hari formulario bat bidaltzea (eta horrekin datuak pasatzea). Ez da, beraz, aplikazio batek datuak kanpora atera ezin dituelako bermea.
 - **Ezin da marko batean txertatu**, beste orri baten barruan.
 - Fitxategi gisa existitzen ez den luzapenik gabeko bide batek `index.html` itzultzen du; beraz, bide propioak dituzten orri bakarreko aplikazioak badabiltza.
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Irakurtzea ez da balidatzaileetatik pasatzen: orriak zerbitzatzen duen nodoari galdetzen dio, eta hark daukanarekin erantzuten du. Berehalakoa da, ez du tokenik kontsumitzen eta ez da zorrorik behar.
+
+`wc.get` deiak `null` itzultzen du bai gakoa existitzen ez denean, bai datua kenduta dagoenean. Kendutako aplikazio baten biltegia irakurtzeak errore bat jaurtitzen du, `code: 'hidden'` duena.
 
 **Irakurtzen duzuna ezezagunek idatzi zuten: ez sartu inoiz `innerHTML`-n.** Erabili `textContent`.
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 «Nothing was charged» ordainketari dagokio: logikak baztertzen badu, ordainketa ez da egiten. Eragiketaren komisioa bai, kobratu egiten da.
+
+`value` zenbaki oso positibo bat izan behar da, unitatetan. Egiaztatu deitu aurretik: `NaN` batekin liburutegiak baztertu egiten du eta eskaera **ordainketarik gabe** ateratzen da; hamartar batekin, zorroaren leihoak eskaerari ez ikusiarena egiten dio. Erabili `wc.tokens(…)`.
 
 ### Bisitaria nor den jakitea
 
@@ -217,7 +221,7 @@ Webak erakusten duen guztia hemendik ateratzen da, JSON formatuan eta autentifik
 | --- | --- |
 | `status` | Sarearen egoera: identifikatzailea (`chain`), tokena, altuera, balidatzaileak, protokolo-bertsioa, hornidura, **indarrean dauden ezarpenak (`params`)**, gehieneko komisioa (`maxFee`), azken geldialdia (`halt`; abian da `halt.until` uneko ordua baino geroagokoa bada), nodoaren softwarea. |
 | `supply` | Zenbat dagoen, zenbat dagoen stake-an, zenbat sortu zen eta zenbat suntsitu zen. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` zorro horren hurrengo eragiketak eraman behar duen zenbakia da. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` zorro horren hurrengo eragiketak eraman behar duen zenbakia da. Ez du helbidea balidatzen: edozein testurekin 200 erantzuten du, zeroekin. |
 | `stake?address=<dirección>` | Stake-a nodoka, nork jarri zuen eta, helbide horretarako, kobratzeko dagoen etekina. |
 | `apps` | Argitaratutako aplikazioak, beren fitxarekin. |
 | `resolve/<nombre o identificador>` | `{ service, store }`: izen batek zer aplikaziotara daraman. |
@@ -226,7 +230,7 @@ Webak erakusten duen guztia hemendik ateratzen da, JSON formatuan eta autentifik
 | `tx/<huella>` | Eragiketa bat, bere ordezkagiriarekin eta mugitu zituen tokenekin. |
 | `block/<altura>` | Bloke bat: nork proposatu zuen, haren eragiketak eta mugimenduak. |
 | `blocks?limit=…&before=…` | Blokeen zerrenda, berrienetik zaharrenera. |
-| `activity`, `activity?address=…`, `activity?service=…` | Azken eragiketak: sare osoarenak, zorro batenak edo aplikazio batenak. |
+| `activity`, `activity?address=…`, `activity?service=…` | Azken eragiketak: sare osoarenak, zorro batenak edo aplikazio batenak. Gehienez 50, orrikatzerik gabe. |
 | `ledger?account=…&limit=…&before=…` | Token-mugimenduak, sare osoarenak edo kontu batenak. |
 | `domain/<dominio>` | Nork alokatu duen domeinu bat, eta egiaztatuta dagoen. |
 | `nodes` | Nodo honek ezagutzen dituen nodoak. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Idazketa (POST)
 
-Idazteko bide bakarra dago: `POST /_/api/tx`, `{ "tx": { … } }` gorputzarekin. Blokea behin betikoa denean erantzuten du, eragiketarekin eta haren ordezkagiriarekin. 20 segundo berretsi gabe igarotzen badira, `{ hash, pending: true }` erantzuten du, eta gero `tx/<huella>` kontsulta dezakezu.
+Idazteko bide bakarra dago: `POST /_/api/tx`, `{ "tx": { … } }` gorputzarekin. Blokea behin betikoa denean erantzuten du, eragiketarekin eta haren ordezkagiriarekin. 20 segundo berretsi gabe igarotzen badira, `{ hash, pending: true }` erantzuten du, eta gero `tx/<huella>` kontsulta dezakezu. Sinatutako eragiketa bera berriro bidaltzeak ez du bikoizten.
 
 Eragiketa batek forma hau du:
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Zati hau webeko gidakoa da. Ez da bere horretan proba automatikoen parte; proiektuaren proba-sortak funtzio horiek berak erabiltzen ditu.)
 
+Node-tik, pasa beti biltegia `node.get` eta `node.list` deiei: hura gabe `root` biltegia irakurtzen dute, ez zure aplikazioarena.
+
 Terminaletik, `webchain call <identificador> <operación> '<json>'` aginduak gauza bera egiten du.
 
 ### Erroreak bidaltzean
@@ -294,9 +300,9 @@ Hauek nodoak itzultzen ditu, eragiketa bloke batean sartzera iritsi gabe (ez da 
 | `bad_nonce` | Ordenatik kanpo iritsi zen. Irakurri berriro `next` eta saiatu berriro. |
 | `cannot_pay_fee` | Ez dago saldo librerik komisioaren kasurik txarrenerako. `detail.need` eremuak kasurik txarrena gehi erantsitako ordainketa ematen du (zain dauden zure beste eragiketak eta zip baten ostatatzea kontuan hartu gabe). |
 | `tx_too_big` | Datuek gehienekoa gainditzen dute. |
-| `too_many_pending` | Zorro horrek eragiketa gehiegi ditu zain. |
-| `too_slow` | Aplikazio horren aurreko eragiketa batek gehiegi behar izan zuen nodo honetan; hurrengoek minutu batzuk itxaroten dute. (Eragiketa motelak ez du errore hau jasotzen: `pending` egoeran geratzen da.) |
-| `queue_full` | Nodoaren ilara beteta dago. |
+| `too_many_pending` | Zorro horrek eragiketa gehiegi ditu zain (HTTP 429). |
+| `too_slow` | Aplikazio horren aurreko eragiketa batek gehiegi behar izan zuen nodo honetan; hurrengoek minutu batzuk itxaroten dute (HTTP 429). (Eragiketa motelak ez du errore hau jasotzen: `pending` egoeran geratzen da.) |
+| `queue_full` | Nodoaren ilara beteta dago (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | Eskaera handiegia da, gaizki eraikita dago edo existitzen ez den zerbait eskatzen du. |
 | `slow_down` | Eskaera gehiegi jarraian zure konexiotik (HTTP 429). Itxaron segundo batzuk. |
 

@@ -10,7 +10,7 @@ A página escreve-se como qualquer outra, à mão ou com o framework que preferi
 
 - **É servida dentro de um caminho** (`nodo/tu-app/`), não na raiz. Liga os teus ficheiros com caminhos relativos (`./style.css`). Um caminho que comece por `/` aponta para o nó, não para a tua aplicação.
 - **O navegador executa-a isolada**, como se viesse de uma origem diferente. Por isso **não tem `localStorage` nem cookies**: é o que impede que uma aplicação leia as carteiras ou os dados de outra. O que tiver de ser lembrado entre visitas vai para o armazém da rede.
-- **Só pode fazer pedidos ao nó que a serve.** Não pode carregar scripts, tipos de letra nem imagens de outros servidores, nem fazer-lhes pedidos. Põe na pasta tudo o que usares. O que o isolamento **não** impede: ligar para outro site ou abri-lo, ou enviar-lhe um formulário (e, com isso, passar-lhe dados). Não é, portanto, uma garantia de que uma aplicação não consiga levar dados para fora.
+- **Só pode fazer pedidos ao nó que a serve.** Não pode carregar scripts, tipos de letra nem imagens de outros servidores, nem fazer-lhes pedidos. Põe na pasta tudo o que usares. Um `fetch` a um ficheiro teu que não existe não dá um 404: rejeita com `TypeError`. O que o isolamento **não** impede: ligar para outro site ou abri-lo, ou enviar-lhe um formulário (e, com isso, passar-lhe dados). Não é, portanto, uma garantia de que uma aplicação não consiga levar dados para fora.
 - **Não pode ser incorporada numa moldura** de outra página.
 - Um caminho sem extensão que não exista como ficheiro devolve `index.html`, pelo que as aplicações de uma só página com caminhos próprios funcionam.
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Ler não passa pelos validadores: a página pergunta ao nó que a serve e este responde com o que tem. É imediato, não consome tokens e não é precisa carteira.
+
+`wc.get` devolve `null` tanto se a chave não existir como se o dado estiver retirado. Ler o armazém de uma aplicação retirada lança um erro com `code: 'hidden'`.
 
 **O que lês foi escrito por desconhecidos: nunca o metas em `innerHTML`.** Usa `textContent`.
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 «Nothing was charged» refere-se ao pagamento: se a lógica rejeitar, o pagamento não é feito. A comissão da operação, essa, é cobrada.
+
+`value` tem de ser um inteiro positivo, em unidades. Verifica-o antes de chamar: com `NaN` a biblioteca descarta-o e o pedido sai **sem pagamento**; com um decimal, a janela da carteira ignora o pedido. Usa `wc.tokens(…)`.
 
 ### Saber quem é o visitante
 
@@ -217,7 +221,7 @@ Tudo o que o site mostra sai daqui, em JSON e sem autenticação. A base é `htt
 | --- | --- |
 | `status` | O estado da rede: identificador (`chain`), token, altura, validadores, versão de protocolo, fornecimento, **definições em vigor (`params`)**, comissão máxima (`maxFee`), a última paragem (`halt`; está em curso se `halt.until` for posterior à hora atual), software do nó. |
 | `supply` | Quanto existe, quanto está em stake, quanto foi criado e quanto foi destruído. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` é o número que a operação seguinte dessa carteira tem de levar. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` é o número que a operação seguinte dessa carteira tem de levar. Não valida o endereço: com qualquer texto responde 200 com zeros. |
 | `stake?address=<dirección>` | O stake por nó, quem o colocou e, para esse endereço, o rendimento por cobrar. |
 | `apps` | As aplicações publicadas, com a sua ficha. |
 | `resolve/<nombre o identificador>` | `{ service, store }`: a que aplicação leva um nome. |
@@ -226,7 +230,7 @@ Tudo o que o site mostra sai daqui, em JSON e sem autenticação. A base é `htt
 | `tx/<huella>` | Uma operação com o seu recibo e os tokens que moveu. |
 | `block/<altura>` | Um bloco: quem o propôs, as suas operações e movimentos. |
 | `blocks?limit=…&before=…` | Lista de blocos, do mais recente para o mais antigo. |
-| `activity`, `activity?address=…`, `activity?service=…` | As últimas operações: de toda a rede, de uma carteira ou de uma aplicação. |
+| `activity`, `activity?address=…`, `activity?service=…` | As últimas operações: de toda a rede, de uma carteira ou de uma aplicação. No máximo 50, sem paginação. |
 | `ledger?account=…&limit=…&before=…` | Movimentos de tokens, de toda a rede ou de uma conta. |
 | `domain/<dominio>` | Quem alugou um domínio e se está verificado. |
 | `nodes` | Os nós que este conhece. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Escrita (POST)
 
-Só há um caminho de escrita: `POST /_/api/tx` com o corpo `{ "tx": { … } }`. Responde quando o bloco é definitivo, com a operação e o seu recibo. Se passarem 20 segundos sem ser confirmada, responde `{ hash, pending: true }`, e podes consultar depois `tx/<huella>`.
+Só há um caminho de escrita: `POST /_/api/tx` com o corpo `{ "tx": { … } }`. Responde quando o bloco é definitivo, com a operação e o seu recibo. Se passarem 20 segundos sem ser confirmada, responde `{ hash, pending: true }`, e podes consultar depois `tx/<huella>`. Reenviar a mesma operação assinada não a duplica.
 
 Uma operação tem esta forma:
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Este fragmento é o do guia do site. Não faz parte dos testes automáticos tal como está; a bateria do projeto usa essas mesmas funções.)
 
+A partir do Node, passa sempre o armazém a `node.get` e `node.list`: sem ele leem o armazém `root`, não o da tua aplicação.
+
 A partir do terminal, `webchain call <identificador> <operación> '<json>'` faz o mesmo.
 
 ### Erros ao enviar
@@ -294,9 +300,9 @@ Estes são devolvidos pelo nó sem que a operação chegue a entrar num bloco (n
 | `bad_nonce` | Chegou fora de ordem. Volta a ler `next` e tenta de novo. |
 | `cannot_pay_fee` | Não há saldo livre para o pior caso da comissão. `detail.need` dá o pior caso mais o pagamento em anexo (sem contar outras operações tuas em espera nem o alojamento de um zip). |
 | `tx_too_big` | Os dados ultrapassam o máximo. |
-| `too_many_pending` | Essa carteira tem demasiadas operações em espera. |
-| `too_slow` | Uma operação anterior dessa aplicação demorou demasiado neste nó; as seguintes esperam uns minutos. (A operação lenta não recebe este erro: fica em `pending`.) |
-| `queue_full` | A fila do nó está cheia. |
+| `too_many_pending` | Essa carteira tem demasiadas operações em espera (HTTP 429). |
+| `too_slow` | Uma operação anterior dessa aplicação demorou demasiado neste nó; as seguintes esperam uns minutos (HTTP 429). (A operação lenta não recebe este erro: fica em `pending`.) |
+| `queue_full` | A fila do nó está cheia (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | O pedido é demasiado grande, está mal construído ou pede algo que não existe. |
 | `slow_down` | Demasiados pedidos seguidos a partir da tua ligação (HTTP 429). Espera uns segundos. |
 

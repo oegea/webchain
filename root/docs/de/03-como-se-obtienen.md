@@ -15,9 +15,9 @@ Wenn du keinen einzigen Token hast, gibt es heute nur einen Weg, an die ersten z
 Jeder kann dir Token an deine Adresse senden. Es gibt zwei Formen:
 
 - **Eine normale Sendung.** Sie kommt in deinem Guthaben an, und du kannst sie sofort verwenden. Du musst nichts tun.
-- **Eine Sendung mit Einschränkung** („nicht überweisbar“ oder „Pflicht-Stake“, bis zu einem Datum). Sie ist ein **Angebot**: Sie gehört dir erst, wenn du sie annimmst. Du siehst sie in der Website unter **Offene Angebote**, mit den Schaltflächen **Annehmen** und **Ablehnen**. Das erklärt [Der Token](02-el-token.md).
+- **Eine Sendung mit Einschränkung** („nicht überweisbar“ oder „Pflicht-Stake“, bis zu einem Datum). Sie wartet auf ihre Annahme (die Website nennt sie **Angebot**): Sie gehört dir erst, wenn du sie annimmst. Du siehst sie auf der Website unter **Offene Angebote**, mit den Schaltflächen **Annehmen** und **Ablehnen**. Das erklärt [Der Token](02-el-token.md).
 
-Das Netz beginnt mit wenig Nutzung, offen für Bekannte. Wer es ausprobieren will, kann dem Autor schreiben, der von Fall zu Fall entscheidet, ob er ihm eine kleine Menge gibt, ohne etwas dafür zu verlangen. Wen man wie darum bittet, steht in [Der Token](02-el-token.md), Abschnitt „Token für alle, die das Netz ausprobieren“.
+Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe, gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen. Wie man darum bittet, steht in [Der Token](02-el-token.md), Abschnitt „Token für alle, die das Netz ausprobieren“.
 
 ### 1.2 Deinen Stake bei einem Knoten einsetzen
 
@@ -35,7 +35,7 @@ Du kannst deine Token als Stake beim Knoten einer anderen Person einsetzen.
 **Ein Vergleich, und wo er nicht mehr trägt.** Es ähnelt dem Hinterlegen einer Kaution, mit der du für den bürgst, der die Bücher der Hausgemeinschaft führt. Solange er es gut macht, bleibt deine Kaution unangetastet, und die Gemeinschaft erkennt dir etwas dafür an, dass du sie gestellt hast. Betrügt er, verlierst du den Teil, den die Strafe festlegt: Deshalb lohnt es sich, gut zu wählen, für wen du bürgst. An zwei Punkten trägt der Vergleich nicht mehr:
 
 - **Es ist keine Einlage bei einer Bank.** Niemand garantiert etwas, es gibt keinen Fonds, der dich absichert, und niemanden, bei dem du etwas einfordern könntest.
-- **Es gibt kein Geld.** Der Autor verkauft den Token nicht, und heute hat er keinen Preis. Mehr Token zu haben heißt, mehr Stimme und mehr Spielraum zur Nutzung des Netzes zu haben.
+- **Es gibt kein Geld.** Der Token wird nicht verkauft und hat keinen Preis. Mehr Token zu haben heißt, mehr Stimme und mehr Spielraum zur Nutzung des Netzes zu haben.
 
 **Das Minimum.** Nach den aktuellen Regeln beträgt jeder Einsatz mindestens 1 Token, und ein Knoten nimmt Stake von bis zu 100 verschiedenen Wallets an; ist er voll, scheitert dein Vorgang (und zahlt seine Gebühr). Das Netz lässt Stake bei einer begrenzten Zahl von Knoten zu (im Moment {{param:maxValidators}}). Bringt der Knoten, bei dem du einsetzt, das Minimum zum Validieren nicht zusammen, stimmt dein Stake ab, bringt aber keinen Ertrag.
 
@@ -80,7 +80,7 @@ Damit er außerdem **validiert**, muss der Knoten ein Minimum an Stake auf seine
 
 **Was der Betreiber des Knotens erhält.** Die Blöcke schreibt reihum einer der Validatoren (er „schlägt“ ihn „vor“), und jeder ist im Verhältnis zu seinem Stake an der Reihe. Wer einen Block vorschlägt, erhält in der Wallet des Knotens, was von den Gebühren dieses Blocks nicht vernichtet wird. Wer einen Knoten betreibt, bekommt für das Betreiben **nicht** den Ertrag des Stakes, den andere bei ihm eingesetzt haben: Dieser Ertrag gehört dem, der eingesetzt hat. Hat er eigenen Stake eingesetzt, holt er den Ertrag dieses Teils ab, wie jeder andere.
 
-Mit den heutigen Einstellungen sind das kleine Mengen. Niemand betreibt einen Knoten wegen dessen, was er dafür erhält: Man tut es, um das Netz zu tragen und darin Gewicht zu haben. Die Einzelheiten stehen in [Validator sein](13-ser-validador.md).
+Mit den heutigen Einstellungen sind das kleine Mengen. Niemand betreibt einen Knoten wegen dessen, was er dafür erhält: Man tut es, um das Netz zu tragen und darin Gewicht zu haben. Es werden keine Validatoren gesucht: Die validierenden Knoten gehören dem Autor und Personen, die er kennt. Die Einzelheiten stehen in [Validator sein](13-ser-validador.md).
 
 ## 2. Wie sie entstehen
 

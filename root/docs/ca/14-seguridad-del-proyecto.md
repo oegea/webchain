@@ -55,7 +55,7 @@ El detall de cada ronda és a `docs/seguridad-lecciones.md`, el mètode a `COMO_
 - **Hi ha peces menys provades que d’altres.** L’actualització automàtica és la més delicada; l’app del Ledger s’ha provat en un únic aparell físic; i el visor que ensenya aquesta documentació (el convertidor que la passa a pàgina web) i els últims canvis de la web estan pendents de la seva ronda.
 - **Hi ha límits coneguts sense resoldre**, resumits a [Com funciona](11-como-funciona.md).
 
-La conclusió del mateix projecte és aquesta: programari experimental, raonable per a una xarxa petita els tokens de la qual avui no tenen valor monetari, i no per a diners de debò.
+La conclusió del mateix projecte és aquesta: programari experimental, raonable per a una xarxa petita els tokens de la qual no tenen valor monetari, i no per a diners de debò.
 
 ## Com avisar d’una fallada de seguretat
 

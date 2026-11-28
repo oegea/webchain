@@ -170,7 +170,7 @@ C’est la première question de qui vient du développement de sites ordinaires
 - **Lire est libre.** Qui visite ton application la voit en entier sans portefeuille et sans jetons.
 - **Écrire est payé par celui qui signe.** Les frais sortent toujours du portefeuille qui signe l’opération. Ton application ne peut pas les payer pour ses utilisateurs.
 - **Qui n’a pas de portefeuille** et appuie sur un bouton qui demande une signature voit la fenêtre du réseau lui dire qu’il n’a pas encore de portefeuille, avec un lien pour le créer.
-- **D’où ils tirent les jetons :** de quelqu’un qui les leur envoie. Tu peux toi-même les leur envoyer, et ta logique peut payer un portefeuille avec `pay` depuis le solde de l’application. L’auteur ne les vend pas : il les donne en petites quantités à qui veut essayer le réseau.
+- **D’où ils tirent les jetons :** de quelqu’un qui les leur envoie. Tu peux toi-même les leur envoyer, et ta logique peut payer un portefeuille avec `pay` depuis le solde de l’application. Le jeton n’est pas vendu : il est donné gratuitement à qui le demande pour essayer le réseau ([Premiers pas](05-primeros-pasos.md)).
 
 Conçois en pensant que la plupart de tes visiteurs se contenteront de lire.
 

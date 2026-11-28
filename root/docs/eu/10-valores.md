@@ -10,7 +10,7 @@ Garai batean, edonork jar zezakeen martxan bere webgunea. Gaur, argitaratzea, ia
 
 Proiektu hau egilearen uste sendo batetik abiatzen da: baimenik eskatu gabe argitaratzea —testu bat, tresna bat, talde baten lana— baliotsua da, eta komeni da hori egiteko modu bat egotea, enpresa baten borondatearen mende ez dagoena.
 
-Hasieran, hori helburu bat da, ez egitate bat. Argitaratzeko tokenak behar dira, eta lehenak dituenari eskatu behar zaizkio: praktikan, egileari. Hala den bitartean, hemen argitaratzea pertsona batek tokenak eman nahi izatearen mende dago. Haren mende egoteari uzten dio tokenak esku gehiagotan dauden neurrian.
+Hasieran, hori helburu bat da, ez egitate bat. Argitaratzeko tokenak behar dira, eta ia guztiak egileak ditu, eta hark doan ematen dizkio eskatzen dizkionari. Hala den bitartean, hemen argitaratzea pertsona baten mende dago. Haren mende egoteari utziko lioke tokenak esku gehiagotan leudekeen neurrian.
 
 Bere kabuz ikasten duenarentzat, irakasten duenarentzat, ikerketa-talde batentzat, elkarte batentzat edo hedabide txiki batentzat pentsatuta dago.
 
@@ -22,7 +22,7 @@ Horregatik, sarea kontrolatuko duen enpresarik ez izateko eraikita dago, haren a
 
 **Ez da lortu nahi** negozioa egitea. Egilearentzat, Oriol Egearentzat, hark asmatu eta programatu baitzuen, proiektu pertsonala da eta ez profesionala: dituen tokenak doan ematen ditu eta ez ditu saltzen. Programa kode irekikoa da: edonork irakur, erabil eta alda dezake, edo bere sarea munta dezake.
 
-Ez dago plan itxirik. Sarea erabilera gutxirekin hasten da, ia erabilera pertsonalekoa, ezagunei irekia. Horrela gera daiteke, edo hazi, beste pertsona batzuek balidatzaile gisa batu nahi badute; kasu horretan, gobernua haien eskuetara igaroz joango litzateke stake-a jaso ahala. Horrek zer ekarriko lukeen, tokenarentzat ere bai, [Tokena](02-el-token.md) orrian dago.
+Ez dago plan itxirik. Proiektu pertsonala da. Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Sarearen gobernua banatzea helburu bat da oraindik, eta bide horretatik egiten da: egileak ezagutzen dituen pertsonei stake-a lagata. Stake-a banatzeak zer ekarriko lukeen [Tokena](02-el-token.md) orrian dago.
 
 ## Zergatik ken daitekeen materiala sare honetan
 

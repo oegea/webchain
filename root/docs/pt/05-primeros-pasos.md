@@ -32,13 +32,12 @@ Uma carteira acabada de criar está vazia. O site diz-to (**A tua carteira está
 
 1. Em **Início**, na caixa **A tua carteira**, carrega em **Receber**.
 2. Copia o endereço que aparece. É público: não dá acesso a nada.
-3. Envia-o a alguém que tenha tokens e queira ceder-te alguns. No arranque da rede, na prática, é o autor.
+3. Dá-o a quem te for enviar tokens.
 
-O autor não vende tokens. A rede começa com pouco uso, aberta a conhecidos; quem a quiser experimentar pode escrever-lhe, e ele decide caso a caso se lhe dá uma quantidade pequena e livre, sem pedir nada em troca. Para lha pedires, escreve para `imoriol@duck.com` ou em `https://github.com/oegea/webchain` com o teu endereço. Não é preciso mais nada. Tem em conta três coisas:
+O token não se vende: dá-se gratuitamente. Os tokens podem, sim, obter-se. Quem quiser experimentar a rede pode pedi-los ao autor: basta indicar-lhe um endereço de carteira. Recebe uma quantidade pequena, mais ou menos a mesma para todos, gratuitamente e sem condições: não se pede nem se guarda mais nada, não se pergunta para que se querem e não se espera nada em troca. O autor pode não atender um pedido. Para lhe escreveres: `imoriol@duck.com`, ou `https://github.com/oegea/webchain` (este último é público).
 
-- **É uma pessoa, não um serviço.** Não há um prazo de resposta nem uma quantidade fixa. Com muito poucos tokens fazem-se muitas operações; convém dizeres para que os queres (experimentar, publicar uma aplicação).
-- **Ao pedi-los ligas a tua identidade ao teu endereço.** Quem receber o teu e-mail ficará a saber que esse endereço é teu; se escreveres no GitHub, ficará a sabê-lo qualquer pessoa. E tudo o que esse endereço fizer é público. Se isso te importa, escreve a partir de um contacto que não te identifique, ou pede com uma carteira e usa depois outra.
-- **Enquanto esperas** podes fazer tudo o que não precisa de tokens: abrir aplicações e consultar o **Livro** e a **Rede**.
+- **Quem te envia tokens sabe que esse endereço é teu**, e tudo o que esse endereço fizer é público. Se isso te importa, recebe com uma carteira e usa depois outra.
+- **Sem tokens** podes fazer tudo o que não precisa deles: abrir aplicações e consultar o **Livro** e a **Rede**.
 
 Quando chegarem, verás o saldo em **A tua carteira** e o movimento em **A tua atividade**.
 

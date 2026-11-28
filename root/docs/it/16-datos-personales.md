@@ -29,7 +29,7 @@ Questa richiesta è la misura che protegge. Come si vede più sotto, ciò che si
 | Nomi, domini e i testi delle operazioni della rete stessa (il motivo di una richiesta, una proposta, la dichiarazione di chi gestisce un nodo) | Sì. Possono essere rimossi, ma non cancellati | Chiunque, finché non vengono rimossi |
 | Le applicazioni e ciò che vi viene scritto | Sì, finché la rete non lo cancella | Chiunque, finché non viene rimosso |
 
-Un indirizzo di wallet non dice chi sei. Ma tutto ciò che fai con esso resta legato a quell’indirizzo e visibile: chi arriva a collegarlo a te potrà vederne tutta l’attività. Se chiedi token attraverso un canale in cui sei conosciuto, quel collegamento lo stai facendo tu davanti a chi te li invia.
+Un indirizzo di wallet non dice chi sei. Ma tutto ciò che fai con esso resta legato a quell’indirizzo e visibile: chi arriva a collegarlo a te potrà vederne tutta l’attività. Chi ti invia token, per esempio, sa che quell’indirizzo è tuo.
 
 Le applicazioni ospitate funzionano isolate dal tuo wallet, ma quell’isolamento non impedisce che un’applicazione ti porti su un altro sito o ti apra un modulo esterno: lo spiega [Sicurezza pratica](04-seguridad-practica.md).
 

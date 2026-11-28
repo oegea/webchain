@@ -32,13 +32,12 @@ Un wallet appena creato è vuoto. Il sito te lo dice (**Il tuo wallet è vuoto.*
 
 1. In **Home**, nel riquadro **Il tuo wallet**, premi **Ricevi**.
 2. Copia l’indirizzo che compare. È pubblico: non dà accesso a niente.
-3. Invialo a qualcuno che abbia token e voglia cedertene alcuni. All’avvio della rete, in pratica, è l’autore.
+3. Dallo a chi ti invierà i token.
 
-L’autore non vende token. La rete comincia con poco uso, aperta a conoscenti; chi vuole provarla può scrivergli, e lui decide caso per caso se dargli una piccola quantità libera, senza chiedere niente in cambio. Per chiedergliela, scrivi a `imoriol@duck.com` o su `https://github.com/oegea/webchain` con il tuo indirizzo. Non serve altro. Tieni presenti tre cose:
+Il token non si vende: viene dato gratis. I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti, gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta. Per scrivergli: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (quest’ultimo è pubblico).
 
-- **È una persona, non un servizio.** Non c’è un tempo di risposta né una quantità fissa. Con pochissimi token si fanno molte operazioni; conviene dire a che cosa ti servono (provare, pubblicare un’applicazione).
-- **Chiedendoli colleghi la tua identità al tuo indirizzo.** Chi riceve la tua email saprà che quell’indirizzo è tuo; se scrivi su GitHub, lo saprà chiunque. E tutto ciò che quell’indirizzo fa è pubblico. Se ti importa, scrivi da un contatto che non ti identifichi, oppure chiedi con un wallet e poi usane un altro.
-- **Mentre aspetti** puoi fare tutto ciò che non richiede token: aprire applicazioni e consultare il **Registro** e la **Rete**.
+- **Chi ti invia token sa che quell’indirizzo è tuo**, e tutto ciò che quell’indirizzo fa è pubblico. Se ti importa, ricevi con un wallet e poi usane un altro.
+- **Senza token** puoi fare tutto ciò che non li richiede: aprire applicazioni e consultare il **Registro** e la **Rete**.
 
 Quando arriveranno, vedrai il saldo in **Il tuo wallet** e il movimento in **La tua attività**.
 

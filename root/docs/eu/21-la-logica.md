@@ -35,7 +35,9 @@ Formari buruzko arauak, programak finkatzen dituenak:
 - `logic/` karpeta batekin, fitxategiak bata bestearen atzetik batzen dira ordena alfabetikoan, eta dena partekatzen dute.
 - Funtzioetatik kanpo dagoen kodea oso-osorik exekutatzen da eragiketa bakoitzean: ez gorde hor iraun behar duen ezer. Eragiketa batetik hurrengora biltegiak bakarrik irauten du.
 
-**Oharra: gaizki jarritako `export` batek aplikazio osoa hausten du, eta argitaratzeak ez du abisatzen.** Onartzen den `export` bakarra `export function nombre(…)` da, lerro baten hasieran. Beste edozeinek (`export const`, `export async function`, `export default`), koska duen `export function` batek, edo `import` batek, aplikazioaren eragiketa **guztiek** huts egitea eragiten dute (`unsupported keyword: export` bezalako erroreekin), ondo idatzita daudenek ere bai. Zipa errorerik gabe argitaratzen da, eta kobratu egiten da. **Probatu beti eragiketa bat argitaratu ondoren.**
+**Oharra: gaizki jarritako `export` batek aplikazio osoa hausten du, eta argitaratzeak ez du abisatzen.** Onartzen den `export` bakarra `export function nombre(…)` da, lerro baten hasieran. `export const`, `export async function`, `export default` edo koska duen `export function` batekin, eragiketa **guztiek** huts egiten dute `unsupported keyword: export` errorearekin; `import` batekin, `could not load module` errorearekin. `export { a }` edo `export function* a()` erabiliz gero, eragiketak `no_method` ematen du. Eta bloke-iruzkin baten edo testu baten barruan dagoen `export function x` lerro bat existitzen ez den eragiketa gisa erregistratzen da (eskatzean `'x' is not defined` errorearekin huts egiten du). Zipa errorerik gabe argitaratzen da, eta kobratu egiten da. **Probatu beti eragiketa bat argitaratu ondoren.**
+
+**Ez deklaratu goi-mailan `ctx`, `db`, `fail`, `pay`, `balanceOf` edo `emit` izeneko ezer.** Kasuaren arabera, sareak ematen duena isilean ordezkatzen du, edo eragiketa guztiak hausten ditu (`redeclaration of 'ctx'`).
 
 ## Eskura duzuna
 
@@ -75,17 +77,21 @@ db.del(key)          // gakoa ezabatzen du
 - **Logikatik ez dago gakoak zerrendatzeko modurik.** Zeharkatu behar duzuna, gorde kontagailu batekin (`post:00000001`, `post:00000002`…), eta eraman kontua beste gako batean.
 - Hirurek onartzen dute aukerako azken argumentu bat, beste biltegi baten identifikatzailearekin: `db.get(key, store)`. Zure biltegiak eta `'root'` bakarrik irakur ditzakezu; beste aplikazio batenak `foreign_store` ematen du.
 
+- `db.set(clave, undefined)` deiak gakoa ezabatzen du; `db.set(clave, null)` deiak `null` gordetzen du. Biltegiaren argumentua `undefined` gisa iristen bada, biltegi nagusian idazten da, errorerik gabe.
+
 ### Nola araztu
 
 - **Ez dago `console.log`-ik**, ezta irteera propiorik ere: interpreteak ez du orri honetakoa besterik eskaintzen.
 - **`fail` ez den errore batek** (existitzen ez den aldagai bat, sintaxi-akats bat) eragiketa baztertzen du hark ere, eta haren testua `receipt.error` eremuan iristen da. Lehen arrastoa da.
 - **Tarteko balio bat ikusteko**, itzuli emaitzan, edo utzi ohar batean `emit('debug', { … })` erabiliz: biak ordezkagirian iristen dira, **eragiketa ondo amaitzen bada**. Huts egiten badu, ordezkagiriak errorea bakarrik dakar: huts egiten duen eragiketa batetik balio bat ateratzeko, pasa ezazu hutsegitean bertan, `fail('debug', { valor })`, eta `receipt.detail` eremuan iristen da.
-- **Eragiketa bati orririk gabe deitzeko**: `webchain call <identificador> <operación> '<datos en JSON>'` aginduak emaitza inprimatzen du (oharrak ez: horiek Liburuan edo APIaren `tx/<huella>` bidean ikusten dira). Lehenik argitaratu egin behar da; ez dago logika argitaratu gabe exekutatzeko modurik.
+- **Eragiketa bati orririk gabe deitzeko**: `webchain call <identificador> <operación> '<datos en JSON>'` aginduak emaitza inprimatzen du, edo errorearen kodea bakarrik eragiketa baztertzen bada (ez `detail` eremua, ezta oharrak ere: horiek Liburuan edo APIaren `tx/<huella>` bidean ikusten dira). Lehenik argitaratu egin behar da; ez dago logika argitaratu gabe exekutatzeko modurik. `webchain call` aginduak ezin du ordainketarik erantsi: `ctx.value` orritik edo gidoi batetik bakarrik probatzen da.
 - **Eragiketa bakoitza webeko Liburuan geratzen da**, bere ordezkagiriarekin.
 
 ### `fail(mensaje)`
 
 Eragiketa baztertzen du. Funtzioa gelditu egiten da, **idatzita zeukan ezer ez da gordetzen**, eta testua orrira iristen da `receipt.error` eremuan.
+
+`fail` JavaScripteko salbuespen arrunt bat da. `try { … } catch {}` batean biltzen baduzu, eragiketak aurrera jarraitzen du eta ondo amai daiteke. Gauza bera gertatzen da `foreign_store` eta `bad_key` erroreekin. Ez harrapatu tratatzeko asmorik ez duzuna.
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +103,15 @@ Esaldi bat pasa dezakezu, goian bezala, edo kode egonkor bat datuekin: `fail('to
 
 Tokenak bidaltzen ditu **aplikazioaren saldotik** zorro batera edo beste aplikazio batera. `amount` unitatetan doa, eta zenbaki oso positibo bat izan behar du. Huts egiten du aplikazioak nahikoa ez badu.
 
+`pay` funtzioak helburuaren forma bakarrik egiaztatzen du, ez aplikazio hori existitzen den: gaizki kopiatutako identifikatzaile bati egindako ordainketa galdu egiten da. Zenbatekoa testu gisa onartzen du (`"5"`). Eta aplikazio batek erantsitako ordainketa baten bidez edo beste aplikazio baten `pay` bidez bakarrik jasotzen ditu tokenak: aplikazio bati egindako bidalketa arrunt bat `bad_recipient` errorearekin baztertzen da.
+
 ### `balanceOf(account)`
 
 Zorro baten edo aplikazio baten saldoa, unitatetan. Argumenturik gabe, zure aplikazioarena.
 
 ### `emit(type, data)`
 
-Ohar publiko bat uzten du eragiketaren ordezkagirian. Ez du biltegia aldatzen. Liburua kontsultatzen duenak zer gertatu zen ikus dezan balio du. Eragiketa batek 64 ohar igor ditzake gehienez, bakoitza 1.024 karaktere artekoa. `move` mota sarearentzat gordeta dago.
+Ohar publiko bat uzten du eragiketaren ordezkagirian. Ez du biltegia aldatzen. Liburua kontsultatzen duenak zer gertatu zen ikus dezan balio du. Eragiketa batek 64 ohar igor ditzake gehienez, bakoitza 1.024 karaktere artekoa. Bi mugetako edozein gainditzeak errore bera ematen du, `too_many_events`. `data` argumentuak `type` eremu bat badu, lehen argumentua zapaltzen du. `move` mota sarearentzat gordeta dago.
 
 ## Datu-biltegiak
 
@@ -112,11 +120,11 @@ Aplikazio bakoitza biltegi propio batekin jaiotzen da: nodo guztiek gordetzen du
 **Ez da kontsultak dituen datu-base bat.** Orritik gako zehatz bat baino ezin da eskatu, edo aurrizki beraz hasten diren gako guztiak, ordena alfabetikoan. Horregatik, zure orriak egin beharko dituen galderak gakoen izenak aukeratzean erabakitzen dira:
 
 ```
-count                       un valor suelto
-post:00000042               números rellenos con ceros, para que la lista salga en orden
-comment:00000042:00000003   anidado: los comentarios de la entrada 42 empiezan por "comment:00000042:"
-member:w3f9a…               una entrada por wallet
-vote:7:w3f9a…               «¿esta wallet ya lo ha hecho?» en una sola lectura
+count                       balio solte bat
+post:00000042               zeroz betetako zenbakiak, zerrenda ordenan atera dadin
+comment:00000042:00000003   habiaratua: 42. sarreraren iruzkinak "comment:00000042:" aurrizkiarekin hasten dira
+member:w3f9a…               sarrera bat zorro bakoitzeko
+vote:7:w3f9a…               «zorro honek egin al du dagoeneko?» irakurketa bakarrean
 ```
 
 Bi arau praktiko. Ordena alfabetikoa denez, bete zenbakiak zeroekin: bestela, «10» «9» baino lehenago geratzen da. Eta datu berera bi bidetatik iritsi behar baduzu, gorde bi gako eragiketa berean.
@@ -191,6 +199,8 @@ Balidatzaile guztiek emaitza zehatz-mehatz bera lortu behar dute, bakoitzak bere
 
 - **Ez dago sarerik.** Ez dago `fetch`-ik. Kanpoko datu bat behar baduzu (prezio bat, emaitza bat), norbaitek biltegian idatzi behar du sinatutako eragiketa batekin.
 - **Ez dago fitxategirik, tenporizadorerik, ezta modulurik ere.**
+
+- **Nabigatzaile batek bai baina hemen falta diren gauzak:** ez dago `Intl`, `TextEncoder`, `crypto`, `URL` ez `atob`. `toLocaleString()` badago, baina hizkuntza-daturik gabe: zenbakia formaturik gabe itzultzen du.
 - **Ez dago erloju propiorik.** `Date.now()` eta `new Date()` deiek blokearen ordua itzultzen dute, `ctx.time` bera. Blokez bloke egiten du aurrera, ez etengabe. Ordu-eremua beti UTC da.
 - **Ez dago benetako zoririk.** `Math.random()` badabil, baina haren hazia bloketik ateratzen da: balidatzaile guztiek sekuentzia bera lortzen dute. Okerrago: hazia aurreko bloketik eta eragiketatik beretik abiatuta kalkulatzen da; beraz, **eragiketa bidaltzen duenak aldez aurretik kalkula dezake emaitza**, eta noiz eta nola bidali aukeratu; blokea proposatzen duenak, gainera, atzeratu egin dezake. Balio du jokoan ezer ez duen joko baterako; ez du balio norbaitek emaitzan interesa duenean.
 - **Eragiketa bat osorik aplikatzen da, edo ez da aplikatzen.** Funtzioak `fail` deitzen badu, errore bat jaurtitzen badu edo bere konputazioa agortzen badu, haren aldaketetako bat ere ez da gordetzen, eta ez da ordainketarik gertatzen.
@@ -217,7 +227,7 @@ Diseinurako ondorioa argia da: **gorde gutxi eragiketa bakoitzean**. Eragiketa b
 ### Sinatzen duenak ordaintzen duen komisioa
 
 ```
-comisión = comisión base + cómputo usado × precio del cómputo
+komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa
 ```
 
 Gaur: oinarria {{tokens:baseFee}} da, eta konputazio-unitate bakoitzak {{tokens:gasPrice}} balio du. **Zure logikak eragiketa baztertzen duenean ere** kobratzen da, balidatzaileek lana egin zutelako. Horregatik komeni da agerikoa dena orrian egiaztatzea (eremu hutsak, testu luzeak) sinadura eskatu aurretik.
@@ -245,7 +255,7 @@ Bada, gainera, sarearen araua ez den defentsa bat, nodo bakoitzarena baizik: zur
 ```
 my-app/
   logic/
-    00-helpers.js     ← se unen por orden alfabético
+    00-helpers.js     ← ordena alfabetikoan batzen dira
     orders.js
     catalogue.js
 ```

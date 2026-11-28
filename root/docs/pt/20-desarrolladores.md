@@ -170,7 +170,7 @@ Não podes abrir `index.html` diretamente do disco para testar: a página import
 - **Ler é livre.** Quem visita a tua aplicação vê-a inteira sem carteira e sem tokens.
 - **Escrever é pago por quem assina.** A comissão sai sempre da carteira que assina a operação. A tua aplicação não a pode pagar pelos seus utilizadores.
 - **Quem não tem carteira** e carrega num botão que pede assinatura vê a janela da rede a dizer-lhe que ainda não tem carteira, com uma ligação para a criar.
-- **De onde vêm os tokens:** de alguém que lhos envie. Tu próprio podes enviar-lhos, e a tua lógica pode pagar a uma carteira com `pay` a partir do saldo da aplicação. O autor não os vende: dá-os em quantidades pequenas a quem quer experimentar a rede.
+- **De onde vêm os tokens:** de alguém que lhos envie. Tu próprio podes enviar-lhos, e a tua lógica pode pagar a uma carteira com `pay` a partir do saldo da aplicação. O token não se vende: dá-se gratuitamente a quem o pede para experimentar a rede ([Primeiros passos](05-primeros-pasos.md)).
 
 Desenha a pensar que a maioria dos teus visitantes só vai ler.
 

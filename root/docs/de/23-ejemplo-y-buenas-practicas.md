@@ -189,7 +189,7 @@ Die Fehler beim Senden (`bad_tx`, `cannot_pay_fee`, `bad_nonce` …) sieht die P
 
 **„Ich habe kassiert und nicht geliefert.“** Das kann innerhalb eines Vorgangs nicht passieren: Kassieren und Liefern sind derselbe Vorgang, und weist die Logik zurück, findet die Zahlung nicht statt. Was sehr wohl passieren kann, ist, dass deine Logik die Zahlung annimmt und **vergisst, sie** mit `pay` **weiterzusenden**: Dann bleibt sie im Guthaben der Anwendung. Schreib einen Vorgang, mit dem der Inhaber sie herausholen kann.
 
-**Die Person klickt auf „Ablehnen“.** `wc.request` lehnt mit dem Code `not_signed` ab. Schließt sie das Fenster, mit `cancelled`. In beiden Fällen ist im Netz nichts geschehen; normalerweise zeigt man keinen Fehler an.
+**Die Person klickt auf „Ablehnen“ oder schließt das Fenster.** `wc.request` lehnt mit `not_signed` oder mit `cancelled` ab. Fast immer bedeutet das, dass im Netz nichts geschehen ist, und normalerweise zeigt man keinen Fehler an. Es gibt eine Ausnahme: Hat die Person unterschrieben und der Knoten nicht innerhalb von 20 Sekunden bestätigt, zeigt das Fenster den Fehler und bleibt offen; schließt sie es, erhält deine Seite `cancelled`, aber der Vorgang wurde bereits gesendet und kann später bestätigt werden. Lies nach einem `cancelled` die Daten erneut, bevor du etwas als nicht geschehen betrachtest.
 
 **`cannot_pay_fee` bei „ausreichendem“ Guthaben.** Nötig ist Guthaben für den schlimmsten Fall der Gebühr plus die beigefügte Zahlung, auch wenn dann weniger berechnet wird.
 

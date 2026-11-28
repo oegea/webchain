@@ -55,7 +55,7 @@ Die Einzelheiten jeder Runde stehen in `docs/seguridad-lecciones.md`, die Method
 - **Manche Bausteine sind weniger erprobt als andere.** Die automatische Aktualisierung ist der heikelste; die Ledger-App wurde auf einem einzigen physischen Gerät getestet; und der Betrachter, der diese Dokumentation anzeigt (der Konverter, der sie in eine Webseite umwandelt), und die letzten Änderungen der Website warten noch auf ihre Runde.
 - **Es gibt bekannte, ungelöste Grenzen**, zusammengefasst in [Wie es funktioniert](11-como-funciona.md).
 
-Die Schlussfolgerung des Projekts selbst lautet: experimentelle Software, vertretbar für ein kleines Netz, dessen Token heute keinen Geldwert haben, und nicht für echtes Geld.
+Die Schlussfolgerung des Projekts selbst lautet: experimentelle Software, vertretbar für ein kleines Netz, dessen Token keinen Geldwert haben, und nicht für echtes Geld.
 
 ## Wie man einen Sicherheitsfehler meldet
 

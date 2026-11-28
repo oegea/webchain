@@ -35,11 +35,11 @@ El que protegeix els altres són, per tant, dues coses: que calgui aquesta major
 
 Una xarxa neix amb tots els seus tokens a la wallet de qui la crea. El programa, si no se li indica una altra cosa, posa en stake només el mínim perquè el primer node validi i deixa la resta lliure. Mentre l’stake sigui tan poc, n’hi hauria prou que una altra persona n’aportés una mica més del doble per decidir ella: per això qui crea una xarxa ha d’aportar el seu abans de repartir.
 
-D’aquí endavant no hi ha un pla tancat. La xarxa comença amb poc ús, gairebé d’ús personal, oberta a coneguts. Pot quedar-se així, o créixer si algú s’hi vol unir voluntàriament com a validador. O el que es vagi veient.
+D’aquí endavant no hi ha un pla tancat. És un projecte personal. No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Repartir el govern de la xarxa continua sent un objectiu, i es fa per aquesta via: cedint stake a persones que l’autor coneix.
 
 ## El pressupost i el que suposaria per al control
 
-El pressupost és a [El token](02-el-token.md), amb la seva taula i amb el càlcul complet. És l’orientació de partida de l’autor: no és una regla, ni un compromís, ni un pla amb dates. Els percentatges són del total de tokens: 60 % per a l’autor en stake, 20 % per a validadors inicials en stake, 10 % de reserva, 5 % per a validadors posteriors, 3 % per a qui provi la xarxa i 2 % lliure per a l’autor.
+El pressupost és a [El token](02-el-token.md), amb la seva taula i amb el càlcul complet. És l’orientació de partida de l’autor: no és una regla, ni un compromís, ni un pla amb dates. Els percentatges són del total de tokens: 60 % per a l’autor en stake, 20 % d’stake per a persones que l’autor coneix i que mantenen un node, 10 % de reserva, 5 % d’stake per a altres persones que conegui més endavant, 3 % per a qui demani tokens per provar la xarxa i 2 % lliure per a l’autor.
 
 En resum, si el repartiment fos exactament aquest: l’autor tindria 60 dels 80 milions en stake, el 75 %, i **continuaria decidint sol**. Deixaria de fer-ho en passar a altres persones, perquè els aportin elles, una mica més de 6,66 milions (6.666.667 tokens) dels seus propis 60.
 
@@ -49,7 +49,7 @@ Tres coses que pesen en aquest càlcul:
 - **El rendiment.** L’stake en un node que valida produeix tokens nous per a qui l’aporta, en el percentatge que fixa un ajust (ara mateix, el {{pct:rewardBps}} % l’any), i aquest rendiment és lliure. Qui té més stake rep més. Si el torna a aportar, la seva part no baixa amb el temps.
 - **Les comissions.** Els blocs es proposen en proporció a l’stake de cada validador, de manera que el que no es destrueix de les comissions va, sobretot, als nodes amb més stake.
 
-**El que rebria un validador.** No hi ha una xifra fixada: com a molt, de l’ordre d’un 5 % o un 10 % del total, i segons es vagi veient; segurament amb restricció i per trams, segons el cas. No és una oferta: se’n parla cas per cas.
+**L’stake que se cedeix a altres persones.** Se cedeix a persones que l’autor coneix personalment i que formen part del projecte, parlant-ho amb elles. No hi ha convocatòria, ni condicions ni quantitats publicades. Qui el rep no dona res a canvi i decideix què fer-ne. El token cedit pot portar una restricció tècnica («no es pot transferir», o «obligat a stake» durant un termini): és una propietat d’aquests tokens.
 
 ## Com passaria el govern a altres mans
 
@@ -83,14 +83,14 @@ Hi ha per tant un tram intermedi, entre dos terços i un terç, en què ningú n
 - **La wallet publicadora.** Qui la controla publica el programa que instal·len els nodes amb actualització automàtica (vegeu [Com funciona](11-como-funciona.md)). La posa l’autor. L’autoritza, i la pot treure quan vulgui, qui tingui l’stake: mentre l’autor decideixi sol, ell; després, qui reuneixi més de dos terços. Cada persona que manté un node pot desactivar l’actualització automàtica al seu.
 - **El repositori.** El codi és obert i qualsevol el pot copiar, però el repositori de referència el manté l’autor.
 
-**En la posició de l’autor.** La pàgina **Legal** de la web diu que, quan l’autor deixi de tenir més de dos terços, no respondrà del que decideixi la xarxa, perquè ja no podrà imposar ni impedir res. La segona cosa no és exacta: amb un terç o més encara pot impedir, i mentre controli la wallet publicadora conserva aquest altre poder. Quines obligacions legals tindria cadascú és a [El token i la llei](15-el-token-y-la-ley.md).
+**En la posició de l’autor.** La pàgina **Legal** de la web diu que, quan l’autor deixi de tenir més de dos terços, no respondrà del que decideixi la xarxa, perquè ja no podrà imposar ni impedir res. La segona cosa no és exacta: amb un terç o més encara pot impedir, i mentre controli la wallet publicadora conserva aquest altre poder. La posició de l’autor sobre el token i la norma europea és a [El token i la llei](15-el-token-y-la-ley.md).
 
-**I la xarxa podria prendre un altre rumb.** És una hipòtesi, no un pla: amb el govern repartit, altres podrien decidir coses que l’autor no decidiria, inclòs el que es fa amb el token. Està explicat a [El token](02-el-token.md), a «Preu, venda, i si això és un negoci».
+**I la xarxa podria prendre un altre rumb.** És una hipòtesi, no un pla: amb el govern repartit, altres podrien decidir coses que l’autor no decidiria, inclòs el que es fa amb el token. Està explicat a [El token](02-el-token.md).
 
 ## El que aquesta pàgina no pot assegurar
 
 - Que el repartiment hagi de ser el del pressupost. És una orientació de partida.
-- Quan es creuaria cada llindar, o si es creuarà. No hi ha calendari: depèn que hi hagi persones que vulguin mantenir nodes.
+- Quan es creuaria cada llindar, o si es creuarà. No hi ha calendari: no es busquen validadors, i depèn del que es vagi veient.
 - Que el govern arribi a repartir-se. La xarxa pot quedar-se petita.
 
 Com està el repartiment en cada moment sí que es pot veure: a **Xarxa** i a **Llibre**.

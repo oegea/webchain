@@ -10,7 +10,7 @@ Durant un temps qualsevol va poder posar en peu un lloc web propi. Avui publicar
 
 Aquest projecte parteix d’una convicció del seu autor: publicar sense demanar permís —un text, una eina, la feina d’un grup— és valuós, i convé que existeixi una manera de fer-ho que no depengui de la voluntat d’una empresa.
 
-En començar, això és un objectiu i no un fet. Per publicar calen tokens, i els primers s’han de demanar a qui els té: a la pràctica, a l’autor. Mentre sigui així, publicar aquí depèn que una persona te’ls vulgui donar. Deixa de dependre d’ella en la mesura que els tokens siguin en més mans.
+En començar, això és un objectiu i no un fet. Per publicar calen tokens, i gairebé tots els té l’autor, que els dona gratis a qui els hi demana. Mentre sigui així, publicar aquí depèn d’una persona. Deixaria de dependre d’ella en la mesura que els tokens fossin en més mans.
 
 Està pensat per a qui aprèn pel seu compte, per a qui ensenya, per a un grup de recerca, una associació o un mitjà petit.
 
@@ -22,7 +22,7 @@ Per això la xarxa està construïda per no tenir una empresa que la controli, l
 
 **No s’intenta** fer negoci. Per a l’autor, Oriol Egea, que el va idear i el va programar, és un projecte personal i no professional: els tokens que té els dona gratis i no els ven. El programa és de codi obert: qualsevol el pot llegir, fer servir, modificar o muntar la seva pròpia xarxa.
 
-No hi ha un pla tancat. La xarxa comença amb poc ús, gairebé d’ús personal, oberta a coneguts. Pot quedar-se així, o créixer si altres persones s’hi volen afegir com a validadors; en aquest cas el govern aniria passant a elles a mesura que rebin stake. Què suposaria això, també per al token, és a [El token](02-el-token.md).
+No hi ha un pla tancat. És un projecte personal. No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Repartir el govern de la xarxa continua sent un objectiu, i es fa per aquesta via: cedint stake a persones que l’autor coneix. Què suposaria que l’stake es repartís és a [El token](02-el-token.md).
 
 ## Per què en aquesta xarxa es pot retirar material
 

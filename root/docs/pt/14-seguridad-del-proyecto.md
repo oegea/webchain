@@ -55,7 +55,7 @@ O pormenor de cada ronda está em `docs/seguridad-lecciones.md`, o método em `C
 - **Há peças menos testadas do que outras.** A atualização automática é a mais delicada; a app do Ledger foi testada num único aparelho físico; e o visualizador que mostra esta documentação (o conversor que a passa a página web) e as últimas alterações do site aguardam a sua ronda.
 - **Há limites conhecidos por resolver**, resumidos em [Como funciona](11-como-funciona.md).
 
-A conclusão do próprio projeto é esta: software experimental, razoável para uma rede pequena cujos tokens hoje não têm valor monetário, e não para dinheiro a sério.
+A conclusão do próprio projeto é esta: software experimental, razoável para uma rede pequena cujos tokens não têm valor monetário, e não para dinheiro a sério.
 
 ## Como avisar de uma falha de segurança
 

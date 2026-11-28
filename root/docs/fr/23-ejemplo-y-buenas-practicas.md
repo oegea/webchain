@@ -189,7 +189,7 @@ Les erreurs d’envoi (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…), la personne 
 
 **« J’ai encaissé et je n’ai pas livré ».** Cela ne peut pas se produire à l’intérieur d’une opération : l’encaissement et la livraison sont la même opération, et si la logique rejette, le paiement n’a pas lieu. Ce qui peut se produire, en revanche, c’est que ta logique accepte le paiement et **oublie de l’envoyer** avec `pay` : il reste alors dans le solde de l’application. Écris une opération pour que le titulaire puisse le sortir.
 
-**La personne appuie sur « Ne pas signer ».** `wc.request` rejette avec le code `not_signed`. Si elle ferme la fenêtre, avec `cancelled`. Dans les deux cas, il ne s’est rien passé sur le réseau ; le mieux est en général de n’afficher aucune erreur.
+**La personne appuie sur « Ne pas signer » ou ferme la fenêtre.** `wc.request` rejette avec `not_signed` ou avec `cancelled`. Cela signifie presque toujours qu’il ne s’est rien passé sur le réseau, et le mieux est en général de n’afficher aucune erreur. Il y a une exception : si la personne a signé et que le nœud n’a pas confirmé en 20 secondes, la fenêtre montre l’erreur et reste ouverte ; à sa fermeture, ta page reçoit `cancelled`, mais l’opération a déjà été envoyée et peut être confirmée plus tard. Après un `cancelled`, relis les données avant de considérer que rien n’a été fait.
 
 **`cannot_pay_fee` avec un solde « suffisant ».** Il faut du solde pour le pire cas des frais, plus le paiement joint, même si l’on prélève moins ensuite.
 

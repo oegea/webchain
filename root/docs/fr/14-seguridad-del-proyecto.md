@@ -55,7 +55,7 @@ Le détail de chaque série se trouve dans `docs/seguridad-lecciones.md`, la mé
 - **Certaines pièces sont moins testées que d’autres.** La mise à jour automatique est la plus délicate ; l’app du Ledger a été testée sur un seul appareil physique ; et la visionneuse qui affiche cette documentation (le convertisseur qui la transforme en page web) ainsi que les derniers changements du site attendent leur série.
 - **Il y a des limites connues non résolues**, résumées dans [Comment fonctionne le réseau](11-como-funciona.md).
 
-La conclusion du projet lui-même est celle-ci : logiciel expérimental, raisonnable pour un petit réseau dont les jetons n’ont aujourd’hui pas de valeur monétaire, et non pour de l’argent véritable.
+La conclusion du projet lui-même est celle-ci : logiciel expérimental, raisonnable pour un petit réseau dont les jetons n’ont pas de valeur monétaire, et non pour de l’argent véritable.
 
 ## Comment signaler une faille de sécurité
 

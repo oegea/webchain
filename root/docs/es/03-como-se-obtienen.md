@@ -15,9 +15,9 @@ Si no tienes ningún token, hoy hay una sola manera de conseguir los primeros: *
 Cualquiera puede enviarte tokens a tu dirección. Hay dos formas:
 
 - **Un envío normal.** Llega a tu saldo y puedes usarlo en el acto. No tienes que hacer nada.
-- **Un envío con restricción** («no se puede transferir» u «obligado a stake», hasta una fecha). Es una **oferta**: no es tuya hasta que la aceptas. La verás en la web, en **Ofertas pendientes**, con los botones **Aceptar** y **Rechazar**. Lo explica [El token](02-el-token.md).
+- **Un envío con restricción** («no se puede transferir» u «obligado a stake», hasta una fecha). Queda pendiente de aceptar (la web lo llama **oferta**): no es tuyo hasta que lo aceptas. La verás en la web, en **Ofertas pendientes**, con los botones **Aceptar** y **Rechazar**. Lo explica [El token](02-el-token.md).
 
-La red empieza con poco uso, abierta a conocidos. Quien quiera probarla puede escribir al autor, que decide caso a caso si le da una cantidad pequeña, sin pedir nada a cambio. A quién y cómo pedirlas está en [El token](02-el-token.md), apartado «Tokens para quien prueba la red».
+Los tokens sí se pueden conseguir. Quien quiera probar la red puede pedírselos al autor: solo hace falta decirle una dirección de wallet. Recibe una cantidad pequeña, más o menos la misma para todos, gratis y sin condiciones: no se pide ni se guarda nada más, no se pregunta para qué se quieren y no se espera nada a cambio. El autor puede no atender una petición. Cómo pedirlos está en [El token](02-el-token.md), apartado «Tokens para quien prueba la red».
 
 ### 1.2 Aportar tu stake a un nodo
 
@@ -35,7 +35,7 @@ Puedes aportar tus tokens como stake al nodo de otra persona.
 **Una comparación, y dónde deja de valer.** Se parece a dejar una fianza para avalar a quien lleva las cuentas de la comunidad. Mientras lo hace bien, tu fianza está intacta y la comunidad te reconoce algo por haberla puesto. Si hace trampa, pierdes la parte que fije la penalización: por eso te conviene elegir a quién avalas. Deja de valer en dos puntos:
 
 - **No es un depósito en un banco.** Nadie garantiza nada, no hay un fondo que te cubra y no hay a quién reclamar.
-- **No hay dinero.** El autor no vende el token, y hoy no tiene precio. Tener más tokens es tener más voto y más margen para usar la red.
+- **No hay dinero.** El token no se vende ni tiene precio. Tener más tokens es tener más voto y más margen para usar la red.
 
 **Lo mínimo.** Según las reglas actuales, cada aportación es de 1 token como mínimo y un nodo admite stake de hasta 100 wallets distintas; si está lleno, tu operación falla (y paga su comisión). La red admite stake en un número limitado de nodos (ahora mismo, {{param:maxValidators}}). Si el nodo al que aportas no reúne el mínimo para validar, tu stake vota pero no rinde.
 
@@ -80,7 +80,7 @@ Para que además **valide**, el nodo tiene que reunir un mínimo de stake a su n
 
 **Qué recibe quien mantiene el nodo.** Los bloques los escribe, por turnos, uno de los validadores (lo «propone»), y a cada uno le toca en proporción a su stake. Quien propone un bloque recibe, en la wallet del nodo, lo que no se destruye de las comisiones de ese bloque. Quien mantiene un nodo **no** cobra, por mantenerlo, el rendimiento del stake que otros le han aportado: ese rendimiento es de quien aportó. Si aportó stake propio, cobra el rendimiento de esa parte, como cualquiera.
 
-Con los ajustes de hoy son cantidades pequeñas. Nadie mantiene un nodo por lo que recibe: se hace por sostener la red y por pesar en ella. El detalle está en [Ser validador](13-ser-validador.md).
+Con los ajustes de hoy son cantidades pequeñas. Nadie mantiene un nodo por lo que recibe: se hace por sostener la red y por pesar en ella. No se buscan validadores: los nodos que validan son del autor y de personas que él conoce. El detalle está en [Ser validador](13-ser-validador.md).
 
 ## 2. Cómo se generan
 

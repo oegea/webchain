@@ -10,7 +10,7 @@ Durante un tempo calquera puido poñer en pé un sitio web propio. Hoxe publicar
 
 Este proxecto parte dunha convicción do seu autor: publicar sen pedir permiso —un texto, unha ferramenta, o traballo dun grupo— é valioso, e convén que exista unha forma de facelo que non dependa da vontade dunha empresa.
 
-Ao empezar, iso é un obxectivo e non un feito. Para publicar fan falta tokens, e os primeiros hai que pedirllos a quen os ten: na práctica, ao autor. Mentres sexa así, publicar aquí depende de que unha persoa queira dárchos. Deixa de depender dela na medida en que os tokens estean en máis mans.
+Ao empezar, iso é un obxectivo e non un feito. Para publicar fan falta tokens, e case todos os ten o autor, que llos dá gratis a quen llos pide. Mentres sexa así, publicar aquí depende dunha persoa. Deixaría de depender dela na medida en que os tokens estivesen en máis mans.
 
 Está pensado para quen aprende pola súa conta, para quen ensina, para un grupo de investigación, unha asociación ou un medio pequeno.
 
@@ -22,7 +22,7 @@ Por iso a rede está construída para non ter unha empresa que a controle, as s�
 
 **Non se intenta** facer negocio. Para o autor, Oriol Egea, que o ideou e o programou, é un proxecto persoal e non profesional: os tokens que ten dáos gratis e non os vende. O programa é de código aberto: calquera pode lelo, usalo, modificalo ou montar a súa propia rede.
 
-Non hai un plan pechado. A rede empeza con pouco uso, case de uso persoal, aberta a coñecidos. Pode quedar así, ou medrar se outras persoas queren sumarse como validadores; nese caso o goberno iría pasando a elas a medida que reciban stake. Que suporía iso, tamén para o token, está en [O token](02-el-token.md).
+Non hai un plan pechado. É un proxecto persoal. Non se buscan validadores: non hai convocatoria nin condicións publicadas. Os nodos que validan son do autor e de persoas que el coñece persoalmente e que forman parte do proxecto, coas que o falou. O protocolo é aberto: calquera pode montar un nodo co programa, que é libre. Repartir o goberno da rede segue a ser un obxectivo, e faise por esa vía: cedendo stake a persoas que o autor coñece. Que suporía que o stake se repartise está en [O token](02-el-token.md).
 
 ## Por que nesta rede se pode retirar material
 

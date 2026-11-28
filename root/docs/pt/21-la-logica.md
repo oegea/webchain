@@ -35,7 +35,9 @@ As regras de forma, fixadas pelo programa:
 - Com uma pasta `logic/`, os ficheiros são unidos uns a seguir aos outros por ordem alfabética e partilham tudo.
 - O código que estiver fora das funções é executado por inteiro em cada operação: não guardes aí nada que tenha de durar. Entre uma operação e a seguinte só persiste o armazém.
 
-**Aviso: um `export` mal colocado estraga a aplicação inteira, e publicar não avisa.** O único `export` admitido é `export function nombre(…)` no início de uma linha. Qualquer outro (`export const`, `export async function`, `export default`), um `export function` com indentação, ou um `import`, fazem com que **todas** as operações da aplicação falhem (com erros como `unsupported keyword: export`), incluindo as que estão bem escritas. O zip é publicado sem erro e é cobrado. **Testa sempre uma operação depois de publicar.**
+**Aviso: um `export` mal colocado estraga a aplicação inteira, e publicar não avisa.** O único `export` admitido é `export function nombre(…)` no início de uma linha. Com `export const`, `export async function`, `export default` ou um `export function` com indentação, **todas** as operações falham com `unsupported keyword: export`; com um `import`, com `could not load module`. Com `export { a }` ou `export function* a()` a operação dá `no_method`. E uma linha `export function x` dentro de um comentário de bloco ou de um texto fica registada como uma operação que não existe (ao pedi-la, falha com `'x' is not defined`). O zip é publicado sem erro e é cobrado. **Testa sempre uma operação depois de publicar.**
+
+**Não declares no nível superior nada que se chame `ctx`, `db`, `fail`, `pay`, `balanceOf` ou `emit`.** Consoante o caso, substitui em silêncio o que a rede dá ou estraga todas as operações (`redeclaration of 'ctx'`).
 
 ## O que tens à mão
 
@@ -75,17 +77,21 @@ db.del(key)          // apaga a chave
 - **Não há forma de listar chaves a partir da lógica.** O que precisares de percorrer, guarda-o com um contador (`post:00000001`, `post:00000002`…) e mantém a contagem noutra chave.
 - As três admitem um último argumento opcional com o identificador de outro armazém: `db.get(key, store)`. Só podes ler os teus armazéns e `'root'`; o de outra aplicação dá `foreign_store`.
 
+- `db.set(clave, undefined)` apaga a chave; `db.set(clave, null)` guarda `null`. Se o argumento do armazém chegar como `undefined`, escreve-se no armazém principal sem erro.
+
 ### Como depurar
 
 - **Não há `console.log`** nem nenhuma saída própria: o interpretador não oferece nada além do que está nesta página.
 - **Um erro que não seja um `fail`** (uma variável que não existe, uma falha de sintaxe) também rejeita a operação, e o seu texto chega em `receipt.error`. É a primeira pista.
 - **Para ver um valor intermédio**, devolve-o no resultado ou deixa-o num aviso com `emit('debug', { … })`: ambos chegam no recibo **se a operação terminar bem**. Se falhar, o recibo só traz o erro: para tirar um valor de uma operação que falha, passa-o na própria falha, `fail('debug', { valor })`, e chega em `receipt.detail`.
-- **Para chamar uma operação sem página**: `webchain call <identificador> <operación> '<datos en JSON>'` imprime o resultado (não os avisos: esses veem-se no Livro ou no caminho `tx/<huella>` da API). É preciso publicar antes; não há forma de executar a lógica sem a publicar.
+- **Para chamar uma operação sem página**: `webchain call <identificador> <operación> '<datos en JSON>'` imprime o resultado, ou apenas o código do erro se a operação for rejeitada (não o `detail`, nem os avisos: esses veem-se no Livro ou no caminho `tx/<huella>` da API). É preciso publicar antes; não há forma de executar a lógica sem a publicar. `webchain call` não pode anexar um pagamento: `ctx.value` só se testa a partir da página ou de um guião.
 - **Cada operação fica no Livro** do site, com o seu recibo.
 
 ### `fail(mensaje)`
 
 Rejeita a operação. A função para, **nada do que tivesse escrito é guardado**, e o texto chega à página em `receipt.error`.
+
+`fail` é uma exceção corrente de JavaScript. Se a envolveres num `try { … } catch {}`, a operação continua e pode terminar bem. O mesmo acontece com os erros `foreign_store` e `bad_key`. Não captures o que não tenciones tratar.
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +103,15 @@ Podes passar uma frase, como acima, ou um código estável com dados: `fail('too
 
 Envia tokens **do saldo da aplicação** para uma carteira ou para outra aplicação. `amount` vai em unidades e tem de ser um inteiro positivo. Falha se a aplicação não tiver o suficiente.
 
+`pay` só verifica a forma do destino, não que essa aplicação exista: um pagamento para um identificador mal copiado perde-se. Aceita o montante como texto (`"5"`). E uma aplicação só recebe tokens por um pagamento em anexo ou pelo `pay` de outra aplicação: um envio normal para uma aplicação é rejeitado com `bad_recipient`.
+
 ### `balanceOf(account)`
 
 O saldo, em unidades, de uma carteira ou de uma aplicação. Sem argumento, o da tua aplicação.
 
 ### `emit(type, data)`
 
-Deixa um aviso público no recibo da operação. Não modifica o armazém. Serve para que quem consultar o livro veja o que aconteceu. Uma operação pode emitir até 64 avisos de até 1.024 caracteres cada um. O tipo `move` está reservado à rede.
+Deixa um aviso público no recibo da operação. Não modifica o armazém. Serve para que quem consultar o livro veja o que aconteceu. Uma operação pode emitir até 64 avisos de até 1.024 caracteres cada um. Ultrapassar qualquer um dos dois limites dá o mesmo erro, `too_many_events`. Se `data` levar um campo `type`, este sobrepõe-se ao primeiro argumento. O tipo `move` está reservado à rede.
 
 ## Armazéns de dados
 
@@ -191,6 +199,8 @@ Todos os validadores têm de obter exatamente o mesmo resultado, cada um por si.
 
 - **Não há rede.** Não existe `fetch`. Se precisares de um dado de fora (um preço, um resultado), alguém tem de o escrever no armazém com uma operação assinada.
 - **Não há ficheiros, temporizadores nem módulos.**
+
+- **Faltam coisas que um navegador tem:** não há `Intl`, `TextEncoder`, `crypto`, `URL` nem `atob`. `toLocaleString()` existe, mas sem dados de idioma: devolve o número sem formatação.
 - **Não há relógio próprio.** `Date.now()` e `new Date()` devolvem a hora do bloco, a mesma que `ctx.time`. Avança de bloco em bloco, não de forma contínua. O fuso horário é sempre UTC.
 - **Não há acaso real.** `Math.random()` funciona, mas a sua semente sai do bloco: todos os validadores obtêm a mesma sequência. Pior: a semente é calculada a partir do bloco anterior e da própria operação, pelo que **quem envia a operação pode calcular o resultado de antemão** e escolher quando e como a enviar; quem propõe o bloco pode, além disso, atrasá-la. Serve para um jogo em que não há nada em jogo; não serve quando alguém tem interesse no resultado.
 - **Uma operação aplica-se inteira ou não se aplica.** Se a função chamar `fail`, lançar um erro ou esgotar a sua computação, nenhuma das suas alterações é guardada e nenhum pagamento é feito.

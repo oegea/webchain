@@ -55,7 +55,7 @@ Txanda bakoitzaren xehetasuna `docs/seguridad-lecciones.md` fitxategian dago, me
 - **Badira beste batzuk baino gutxiago probatutako piezak.** Eguneratze automatikoa da delikatuena; Ledger-eko appa gailu fisiko bakar batean probatu da; eta dokumentazio hau erakusten duen ikustailea (web orri bihurtzen duen bihurgailua) eta webaren azken aldaketak beren txandaren zain daude.
 - **Badira konpondu gabeko muga ezagunak**, [Nola dabilen](11-como-funciona.md) orrian laburbilduak.
 
-Proiektuaren beraren ondorioa hau da: software esperimentala, zentzuzkoa gaur egun diru-baliorik ez duten tokenak dituen sare txiki baterako, eta ez benetako dirurako.
+Proiektuaren beraren ondorioa hau da: software esperimentala, zentzuzkoa diru-baliorik ez duten tokenak dituen sare txiki baterako, eta ez benetako dirurako.
 
 ## Nola eman segurtasun-akats baten berri
 

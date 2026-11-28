@@ -15,9 +15,9 @@ Tokenik ez baduzu, gaur modu bakarra dago lehenak lortzeko: **norbaitek bidal di
 Edonork bidal diezazkizuke tokenak zure helbidera. Bi era daude:
 
 - **Bidalketa arrunt bat.** Zure saldora iristen da, eta berehala erabil dezakezu. Ez duzu ezer egin behar.
-- **Murrizketadun bidalketa bat** («ezin da transferitu» edo «stake-an nahitaez», data batera arte). **Eskaintza** bat da: ez da zurea onartzen duzun arte. Webean ikusiko duzu, **Zain dauden eskaintzak** atalean, **Onartu** eta **Baztertu** botoiekin. [Tokena](02-el-token.md) orriak azaltzen du.
+- **Murrizketadun bidalketa bat** («ezin da transferitu» edo «stake-an nahitaez», data batera arte). Onartzeko zain geratzen da (webak **eskaintza** deitzen dio): ez da zurea onartzen duzun arte. Webean ikusiko duzu, **Zain dauden eskaintzak** atalean, **Onartu** eta **Baztertu** botoiekin. [Tokena](02-el-token.md) orriak azaltzen du.
 
-Sarea erabilera gutxirekin hasten da, ezagunei irekia. Probatu nahi duenak egileari idatz diezaioke, eta hark kasuz kasu erabakitzen du kopuru txiki bat ematen dion, trukean ezer eskatu gabe. Nori eta nola eskatu [Tokena](02-el-token.md) orrian dago, «Sarea probatzen duenarentzako tokenak» atalean.
+Tokenak lor daitezke, bai. Sarea probatu nahi duenak egileari eska diezazkioke: zorro-helbide bat esatea besterik ez da behar. Kopuru txiki bat jasotzen du, gutxi gorabehera berdina denentzat, doan eta baldintzarik gabe: ez da beste ezer eskatzen ez gordetzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Gerta daiteke egileak eskaera bati ez erantzutea. Nola eskatu [Tokena](02-el-token.md) orrian dago, «Sarea probatzen duenarentzako tokenak» atalean.
 
 ### 1.2 Zure stake-a nodo bati jartzea
 
@@ -35,7 +35,7 @@ Zure tokenak stake gisa jar diezazkiokezu beste pertsona baten nodoari.
 **Konparazio bat, eta non uzten dion balio izateari.** Erkidegoko kontuak daramatzana abalatzeko fidantza bat uztearen antzekoa da. Ondo egiten duen bitartean, zure fidantza ukitu gabe dago, eta erkidegoak zerbait aitortzen dizu hura jarri izanagatik. Tranpa egiten badu, zigorrak finkatzen duen zatia galtzen duzu: horregatik komeni zaizu nor abalatzen duzun ondo aukeratzea. Bi puntutan uzten dio balio izateari:
 
 - **Ez da banku bateko gordailu bat.** Inork ez du ezer bermatzen, ez dago estaliko zaituen funtsik, eta ez dago nori erreklamatu.
-- **Ez dago dirurik.** Egileak ez du tokena saltzen, eta gaur ez du preziorik. Token gehiago edukitzea boto gehiago eta sarea erabiltzeko tarte handiagoa edukitzea da.
+- **Ez dago dirurik.** Tokena ez da saltzen, eta ez du preziorik. Token gehiago edukitzea boto gehiago eta sarea erabiltzeko tarte handiagoa edukitzea da.
 
 **Gutxienekoa.** Egungo arauen arabera, jartze bakoitza gutxienez token 1ekoa da, eta nodo batek gehienez 100 zorro desberdinen stake-a onartzen du; beteta badago, zure eragiketak huts egiten du (eta bere komisioa ordaintzen du). Sareak nodo kopuru mugatu batean onartzen du stake-a (oraintxe bertan, {{param:maxValidators}}). Stake-a jartzen diozun nodoak balidatzeko gutxienekoa biltzen ez badu, zure stake-ak bozkatzen du, baina ez du etekinik ematen.
 
@@ -80,7 +80,7 @@ Gainera **balida** dezan, nodoak gutxieneko stake bat bildu behar du bere izenea
 
 **Zer jasotzen du nodoa mantentzen duenak.** Blokeak, txandaka, balidatzaileetako batek idazten ditu («proposatu» egiten du), eta bakoitzari bere stake-aren proportzioan egokitzen zaio. Bloke bat proposatzen duenak, nodoaren zorroan, bloke horretako komisioetatik suntsitzen ez dena jasotzen du. Nodo bat mantentzen duenak **ez** du kobratzen, hura mantentzeagatik, beste batzuek jarri dioten stake-aren etekina: etekin hori jarri zuenarena da. Bere stake-a jarri badu, zati horren etekina kobratzen du, edonork bezala.
 
-Gaurko doikuntzekin, kopuru txikiak dira. Inork ez du nodo bat mantentzen jasotzen duenagatik: sareari eusteagatik eta hartan pisua izateagatik egiten da. Xehetasuna [Balidatzaile izatea](13-ser-validador.md) orrian dago.
+Gaurko doikuntzekin, kopuru txikiak dira. Inork ez du nodo bat mantentzen jasotzen duenagatik: sareari eusteagatik eta hartan pisua izateagatik egiten da. Ez da balidatzailerik bilatzen: balidatzen duten nodoak egilearenak dira eta hark ezagutzen dituen pertsonenak. Xehetasuna [Balidatzaile izatea](13-ser-validador.md) orrian dago.
 
 ## 2. Nola sortzen diren
 
@@ -117,8 +117,8 @@ Adibide honek **asmatutako zifrak** erabiltzen ditu, kontua erraza izan dadin au
 **Etekina.** 1.000 token jartzen dizkiozu urte oso batean bloke guztiak balidatzen eta sinatzen dituen nodo bati.
 
 ```
-1.000 tokens × 4 % = 40 tokens al año
-40 tokens ÷ 365 días ≈ 0,11 tokens al día
+1.000 token × % 4 = 40 token urtean
+40 token ÷ 365 egun ≈ 0,11 token egunean
 ```
 
 Urtearen buruan 40 token inguru izango zenituzke metatuta, eta zure saldora pasatzen dira kobratzen dituzunean. Nodoak hilabete oso bat sinatu gabe emango balu, hilabete horrek ez luke etekinik emango: 36,7 inguru, 40ren ordez.
@@ -126,8 +126,8 @@ Urtearen buruan 40 token inguru izango zenituzke metatuta, eta zure saldora pasa
 **Komisioa.** Norbaiti tokenak bidaltzen dizkiozu eta, *demagun*, eragiketak 0,001 token kontsumitzen ditu.
 
 ```
-0,001 tokens × 40 % = 0,0004 se destruyen
-0,001 − 0,0004      = 0,0006 van al validador que propuso el bloque
+0,001 token × % 40 = 0,0004 suntsitu egiten dira
+0,001 − 0,0004     = 0,0006 blokea proposatu zuen balidatzailearentzat dira
 ```
 
 Eskalaz jabetzeko: komisio horrekin, urteko 40 tokenek 40.000 eragiketa ingururako ematen dute. Zifra horiekin, lasai ematen du sarea erabiltzeko eta beste batzuei emateko.
@@ -135,7 +135,7 @@ Eskalaz jabetzeko: komisio horrekin, urteko 40 tokenek 40.000 eragiketa ingurura
 **Zigorra.** Zure 1.000 tokenak dauzkazun nodoak bloke beraren bi bertsio sinatzen ditu saiakera berean, eta norbaitek froga aurkezten du.
 
 ```
-1.000 tokens × 10 % = 100 tokens que pierdes
+1.000 token × % 10 = 100 token galtzen dituzu
 ```
 
 900 geratzen zaizkizu stake-an. Etekinetik lehendik metatuta zenuena zurea da oraindik.

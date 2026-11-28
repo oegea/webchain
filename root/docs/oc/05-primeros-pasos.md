@@ -32,13 +32,12 @@ Ua wallet just creada ei ueda. Era web t’ac ditz (**Era tua wallet ei ueda.**)
 
 1. En **Inici**, en quadre **Era tua wallet**, clica **Recéber**.
 2. Còpia era adreça qu’apareish. Ei publica: non da accès a arren.
-3. Envia-la a quauqu’un qu’age tokens e te’n volgue cedir bèri uns. En començar er hilat, ena practica, ei er autor.
+3. Da-la a qui te vage a enviar tokens.
 
-Er autor non ven tokens. Er hilat comence damb pòc usatge, dubèrt a coneishudi; qui lo volgue provar li pòt escríuer, e eth decidís cas per cas se li da ua quantitat petita e liura, sense demanar arren a cambi. Entà demanar-l’ac, escriu a `imoriol@duck.com` o en `https://github.com/oegea/webchain` damb era tua adreça. Non cau arren mès. Tie en compde tres causes:
+Eth token non se ven: se da a gratis. Es tokens òc que se pòden artenher. Qui volgue provar er hilat les ac pòt demanar ar autor: sonque cau díder-li ua adreça de wallet. Recep ua quantitat petita, mès o mens era madeisha entà toti, a gratis e sense condicions: non se demane ne se sauve arren mès, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Er autor pòt non atier ua peticion. Entà escríuer-li: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (aquerò darrèr ei public).
 
-- **Ei ua persona, non un servici.** Non i a un tèrme de responsa ne ua quantitat fixa. Damb plan pògui tokens se hèn fòrça operacions; conven díder entà qué les vòs (provar, publicar ua aplicacion).
-- **En demanar-les junhes era tua identitat ara tua adreça.** Qui recep eth tòn corrèu saberà qu’aguesta adreça ei tua; s’escriues en GitHub, ac saberà quinsevolh. E tot çò que hèsque aguesta adreça ei public. Se t’impòrte, escriu des d’un contacte que non t’identifique, o demana damb ua wallet e utiliza-ne dempús ua auta.
-- **Mentre demores** pòs hèr tot çò que non a besonh de tokens: daurir aplicacions e consultar eth **Libre** e er **Hilat**.
+- **Qui t’envie tokens sap qu’aguesta adreça ei tua**, e tot çò que hèsque aguesta adreça ei public. Se t’impòrte, recep damb ua wallet e utiliza-ne dempús ua auta.
+- **Sense tokens** pòs hèr tot çò que non n’a besonh: daurir aplicacions e consultar eth **Libre** e er **Hilat**.
 
 Quan arriben, veiràs eth sòlde en **Era tua wallet** e eth movement en **Era tua activitat**.
 

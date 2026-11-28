@@ -35,11 +35,11 @@ Was die anderen schützt, sind also zwei Dinge: dass diese Mehrheit nötig ist u
 
 Ein Netz entsteht mit all seinen Token in der Wallet dessen, der es anlegt. Das Programm legt, wenn man ihm nichts anderes vorgibt, nur das Minimum in den Stake, damit der erste Knoten validiert, und lässt den Rest frei. Solange der Stake so gering ist, würde es genügen, dass eine andere Person etwas mehr als das Doppelte einsetzt, damit sie entscheidet: Deshalb muss, wer ein Netz anlegt, das Seine einsetzen, bevor er verteilt.
 
-Von da an gibt es keinen festen Plan. Das Netz beginnt mit wenig Nutzung, fast für den persönlichen Gebrauch, offen für Bekannte. Es kann so bleiben oder wachsen, wenn jemand freiwillig als Validator dazukommen will. Oder was sich eben ergibt.
+Von da an gibt es keinen festen Plan. Es ist ein persönliches Projekt. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt.
 
 ## Das Budget und was es für die Kontrolle bedeuten würde
 
-Das Budget steht in [Der Token](02-el-token.md), mit seiner Tabelle und der vollständigen Rechnung. Es ist die anfängliche Orientierung des Autors: weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen. Die Prozentsätze beziehen sich auf die Gesamtmenge der Token: 60 % für den Autor im Stake, 20 % für anfängliche Validatoren im Stake, 10 % Reserve, 5 % für spätere Validatoren, 3 % für alle, die das Netz ausprobieren, und 2 % frei für den Autor.
+Das Budget steht in [Der Token](02-el-token.md), mit seiner Tabelle und der vollständigen Rechnung. Es ist die anfängliche Orientierung des Autors: weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen. Die Prozentsätze beziehen sich auf die Gesamtmenge der Token: 60 % für den Autor im Stake, 20 % Stake für Personen, die der Autor kennt und die einen Knoten betreiben, 10 % Reserve, 5 % Stake für weitere Personen, die er später kennenlernt, 3 % für alle, die um Token bitten, um das Netz auszuprobieren, und 2 % frei für den Autor.
 
 Kurz gesagt, wenn die Verteilung genau so wäre: Der Autor hätte 60 der 80 Millionen im Stake, also 75 %, und **würde weiter allein entscheiden**. Das würde enden, wenn er etwas mehr als 6,66 Millionen (6.666.667 Token) von seinen eigenen 60 an andere Personen weitergibt, damit diese sie einsetzen.
 
@@ -49,7 +49,7 @@ Drei Dinge, die in dieser Rechnung ins Gewicht fallen:
 - **Der Ertrag.** Der Stake bei einem Knoten, der validiert, erzeugt neue Token für den, der ihn einsetzt, zu dem Prozentsatz, den eine Einstellung festlegt (im Moment {{pct:rewardBps}} % im Jahr), und dieser Ertrag ist frei. Wer mehr Stake hat, erhält mehr. Setzt er ihn wieder ein, sinkt sein Anteil mit der Zeit nicht.
 - **Die Gebühren.** Blöcke werden im Verhältnis zum Stake jedes Validators vorgeschlagen, sodass das, was von den Gebühren nicht vernichtet wird, vor allem an die Knoten mit dem meisten Stake geht.
 
-**Was ein Validator erhielte.** Es gibt keine festgelegte Zahl: höchstens in der Größenordnung von 5 % oder 10 % der Gesamtmenge, und je nachdem, was sich zeigt; voraussichtlich mit Einschränkung und in Tranchen, je nach Fall. Das ist kein Angebot: Es wird von Fall zu Fall besprochen.
+**Der Stake, der an andere Personen abgegeben wird.** Er wird an Personen abgegeben, die der Autor persönlich kennt und die Teil des Projekts sind, im Gespräch mit ihnen. Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen oder Mengen. Wer ihn erhält, gibt nichts dafür und entscheidet, was er damit tut. Der abgegebene Token kann eine technische Einschränkung tragen („nicht überweisbar“ oder „Pflicht-Stake“ für eine Frist): Sie ist eine Eigenschaft dieser Token.
 
 ## Wie die Governance in andere Hände überginge
 
@@ -83,14 +83,14 @@ Es gibt also einen mittleren Bereich, zwischen zwei Dritteln und einem Drittel, 
 - **Die veröffentlichende Wallet.** Wer sie kontrolliert, veröffentlicht das Programm, das die Knoten mit automatischer Aktualisierung installieren (siehe [Wie es funktioniert](11-como-funciona.md)). Der Autor stellt sie. Ermächtigen und jederzeit wieder entfernen kann sie, wer den Stake hat: solange der Autor allein entscheidet, er; danach, wer mehr als zwei Drittel zusammenbringt. Jede Person, die einen Knoten betreibt, kann bei sich die automatische Aktualisierung abschalten.
 - **Das Repository.** Der Code ist offen, und jeder kann ihn kopieren, aber das Referenz-Repository pflegt der Autor.
 
-**Bei der Position des Autors.** Die Seite **Rechtliches** der Website sagt, dass der Autor, wenn er nicht mehr als zwei Drittel hat, nicht für das haftet, was das Netz entscheidet, weil er dann nichts mehr durchsetzen oder verhindern kann. Das Zweite ist nicht genau: Mit einem Drittel oder mehr kann er noch verhindern, und solange er die veröffentlichende Wallet kontrolliert, behält er diese andere Macht. Welche rechtlichen Pflichten jeder hätte, steht in [Der Token und das Recht](15-el-token-y-la-ley.md).
+**Bei der Position des Autors.** Die Seite **Rechtliches** der Website sagt, dass der Autor, wenn er nicht mehr als zwei Drittel hat, nicht für das haftet, was das Netz entscheidet, weil er dann nichts mehr durchsetzen oder verhindern kann. Das Zweite ist nicht genau: Mit einem Drittel oder mehr kann er noch verhindern, und solange er die veröffentlichende Wallet kontrolliert, behält er diese andere Macht. Die Position des Autors zum Token und zur europäischen Vorschrift steht in [Der Token und das Recht](15-el-token-y-la-ley.md).
 
-**Und das Netz könnte eine andere Richtung nehmen.** Das ist eine Hypothese, kein Plan: Mit verteilter Governance könnten andere Dinge entscheiden, die der Autor nicht entscheiden würde, einschließlich dessen, was mit dem Token geschieht. Erklärt ist das in [Der Token](02-el-token.md), unter „Preis, Verkauf und ob das ein Geschäft ist“.
+**Und das Netz könnte eine andere Richtung nehmen.** Das ist eine Hypothese, kein Plan: Mit verteilter Governance könnten andere Dinge entscheiden, die der Autor nicht entscheiden würde, einschließlich dessen, was mit dem Token geschieht. Erklärt ist das in [Der Token](02-el-token.md).
 
 ## Was diese Seite nicht zusichern kann
 
 - Dass die Verteilung die des Budgets sein wird. Es ist eine anfängliche Orientierung.
-- Wann jede Schwelle überschritten würde, oder ob sie überschritten wird. Es gibt keinen Zeitplan: Es hängt davon ab, dass es Personen gibt, die Knoten betreiben wollen.
+- Wann jede Schwelle überschritten würde, oder ob sie überschritten wird. Es gibt keinen Zeitplan: Es werden keine Validatoren gesucht, und es hängt davon ab, was sich zeigt.
 - Dass die Governance jemals verteilt wird. Das Netz kann klein bleiben.
 
 Wie die Verteilung zu jedem Zeitpunkt aussieht, lässt sich dagegen sehen: unter **Netz** und im **Kontobuch**.

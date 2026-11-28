@@ -35,11 +35,11 @@ Gainerakoak, beraz, bi gauzak babesten ditu: gehiengo hori behar izateak, eta al
 
 Sare bat bere token guztiak sortzen duenaren zorroan dituela jaiotzen da. Programak, besterik adierazten ez bazaio, lehen nodoak balida dezan behar den gutxienekoa bakarrik jartzen du stake-an, eta gainerakoa libre uzten du. Stake-a hain gutxi den bitartean, nahikoa litzateke beste pertsona batek bikoitza baino pixka bat gehiago jartzea hark erabakitzeko: horregatik, sare bat sortzen duenak berea jarri behar du banatu aurretik.
 
-Hortik aurrera ez dago plan itxirik. Sarea erabilera gutxirekin hasten da, ia erabilera pertsonalekoa, ezagunei irekia. Horrela gera daiteke, edo hazi, norbaitek bere borondatez balidatzaile gisa batu nahi badu. Edo ikusiz joango dena.
+Hortik aurrera ez dago plan itxirik. Proiektu pertsonala da. Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Sarearen gobernua banatzea helburu bat da oraindik, eta bide horretatik egiten da: egileak ezagutzen dituen pertsonei stake-a lagata.
 
 ## Aurrekontua eta kontrolerako ekarriko lukeena
 
-Aurrekontua [Tokena](02-el-token.md) orrian dago, bere taularekin eta kalkulu osoarekin. Egilearen abiapuntuko orientazioa da: ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere. Ehunekoak token guztien gainekoak dira: % 60 egilearentzat stake-an, % 20 hasierako balidatzaileentzat stake-an, % 10 erreserba, % 5 geroagoko balidatzaileentzat, % 3 sarea probatzen duenarentzat eta % 2 libre egilearentzat.
+Aurrekontua [Tokena](02-el-token.md) orrian dago, bere taularekin eta kalkulu osoarekin. Egilearen abiapuntuko orientazioa da: ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere. Ehunekoak token guztien gainekoak dira: % 60 egilearentzat stake-an, % 20 stake-a egileak ezagutzen dituen eta nodo bat mantentzen duten pertsonentzat, % 10 erreserba, % 5 stake-a aurrerago ezagutuko dituen beste pertsona batzuentzat, % 3 sarea probatzeko tokenak eskatzen dituenarentzat eta % 2 libre egilearentzat.
 
 Laburbilduz, banaketa zehazki hori balitz: egileak stake-an dauden 80 milioietatik 60 izango lituzke, % 75, eta **bakarrik erabakitzen jarraituko luke**. Hori egiteari utziko lioke beste pertsona batzuei, haiek jar ditzaten, 6,66 milioi baino pixka bat gehiago (6.666.667 token) pasatzean bere 60 milioietatik.
 
@@ -49,7 +49,7 @@ Kalkulu horretan pisua duten hiru gauza:
 - **Etekina.** Balidatzen duen nodo bateko stake-ak token berriak sortzen ditu jartzen duenarentzat, doikuntza batek finkatzen duen ehunekoan (oraintxe bertan, urtean % {{pct:rewardBps}}), eta etekin hori librea da. Stake gehiago duenak gehiago jasotzen du. Berriro jartzen badu, bere zatia ez da jaisten denborarekin.
 - **Komisioak.** Blokeak balidatzaile bakoitzaren stake-aren proportzioan proposatzen dira; beraz, komisioetatik suntsitzen ez dena, batez ere, stake gehien duten nodoetara doa.
 
-**Balidatzaile batek jasoko lukeena.** Ez dago zifra finkaturik: gehienez ere, guztizkoaren % 5 edo % 10 ingurukoa, eta ikusiz joan ahala; ziurrenik murrizketarekin eta zatika, kasuaren arabera. Ez da eskaintza bat: kasuz kasu hitz egiten da.
+**Beste pertsona batzuei lagatzen zaien stake-a.** Egileak pertsonalki ezagutzen dituen eta proiektuaren parte diren pertsonei lagatzen zaie, haiekin hitz eginda. Ez dago deialdirik, ezta argitaratutako baldintzarik edo kopururik ere. Jasotzen duenak ez du trukean ezer ematen, eta berak erabakitzen du harekin zer egin. Lagatako tokenak murrizketa tekniko bat eraman dezake («ezin da transferitu», edo «stake-an nahitaez» epe batez): token horien propietate bat da.
 
 ## Nola igaroko litzatekeen gobernua beste esku batzuetara
 
@@ -83,14 +83,14 @@ Bada, beraz, tarteko zati bat, bi herenen eta heren baten artean, non inork ez d
 - **Zorro argitaratzailea.** Hura kontrolatzen duenak eguneratze automatikoa duten nodoek instalatzen duten programa argitaratzen du (ikus [Nola dabilen](11-como-funciona.md)). Egileak jartzen du. Stake-a duenak baimentzen du, eta nahi duenean ken dezake: egileak bakarrik erabakitzen duen bitartean, berak; gero, bi heren baino gehiago biltzen dituenak. Nodo bat mantentzen duen pertsona bakoitzak eguneratze automatikoa desaktiba dezake berean.
 - **Biltegia.** Kodea irekia da eta edonork kopia dezake, baina erreferentziazko biltegia egileak mantentzen du.
 
-**Egilearen jarreran.** Webeko **Legezko oharra** orriak dio egileak bi heren baino gehiago izateari uzten dionean ez duela sareak erabakitzen duenaz erantzungo, jada ezingo duelako ezer inposatu, ezta eragotzi ere. Bigarrena ez da zehatza: heren batekin edo gehiagorekin oraindik eragotzi dezake, eta zorro argitaratzailea kontrolatzen duen bitartean beste ahalmen hori gordetzen du. Bakoitzak zein lege-betebehar izango lituzkeen [Tokena eta legea](15-el-token-y-la-ley.md) orrian dago.
+**Egilearen jarreran.** Webeko **Legezko oharra** orriak dio egileak bi heren baino gehiago izateari uzten dionean ez duela sareak erabakitzen duenaz erantzungo, jada ezingo duelako ezer inposatu, ezta eragotzi ere. Bigarrena ez da zehatza: heren batekin edo gehiagorekin oraindik eragotzi dezake, eta zorro argitaratzailea kontrolatzen duen bitartean beste ahalmen hori gordetzen du. Egileak tokenari eta Europako arauari buruz duen jarrera [Tokena eta legea](15-el-token-y-la-ley.md) orrian dago.
 
-**Eta sareak beste norabide bat har lezake.** Hipotesi bat da, ez plan bat: gobernua banatuta, beste batzuek egileak erabakiko ez lituzkeen gauzak erabaki litzakete, tokenarekin egiten dena barne. [Tokena](02-el-token.md) orrian azalduta dago, «Prezioa, salmenta, eta hau negozio bat den» atalean.
+**Eta sareak beste norabide bat har lezake.** Hipotesi bat da, ez plan bat: gobernua banatuta, beste batzuek egileak erabakiko ez lituzkeen gauzak erabaki litzakete, tokenarekin egiten dena barne. [Tokena](02-el-token.md).
 
 ## Orri honek ziurtatu ezin duena
 
 - Banaketa aurrekontukoa izango denik. Abiapuntuko orientazio bat da.
-- Noiz gurutzatuko litzatekeen atalase bakoitza, edo gurutzatuko den. Ez dago egutegirik: nodoak mantendu nahi dituzten pertsonak egotearen mende dago.
+- Noiz gurutzatuko litzatekeen atalase bakoitza, edo gurutzatuko den. Ez dago egutegirik: ez da balidatzailerik bilatzen, eta ikusiz joango denaren mende dago.
 - Gobernua banatzera iritsiko denik. Sarea txiki gera daiteke.
 
 Banaketa une bakoitzean nola dagoen bai ikus daiteke: **Sarea** eta **Liburua** ataletan.

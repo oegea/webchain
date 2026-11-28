@@ -189,7 +189,7 @@ Gli errori di invio (`bad_tx`, `cannot_pay_fee`, `bad_nonce`…) li vede la pers
 
 **«Ho incassato e non ho consegnato».** Non può succedere all’interno di un’operazione: incasso e consegna sono la stessa operazione, e se la logica rifiuta, il pagamento non avviene. Ciò che invece può succedere è che la tua logica accetti il pagamento e **si dimentichi di inviarlo** con `pay`: allora resta nel saldo dell’applicazione. Scrivi un’operazione perché il titolare possa prelevarlo.
 
-**La persona preme «Non firmare».** `wc.request` rifiuta con il codice `not_signed`. Se chiude la finestra, con `cancelled`. In entrambi i casi nella rete non è successo niente; di norma non si mostra alcun errore.
+**La persona preme «Non firmare» o chiude la finestra.** `wc.request` rifiuta con `not_signed` o con `cancelled`. Quasi sempre significa che nella rete non è successo niente, e di norma non si mostra alcun errore. C’è un’eccezione: se la persona ha firmato e il nodo non ha confermato entro 20 secondi, la finestra mostra l’errore e resta aperta; quando viene chiusa la tua pagina riceve `cancelled`, ma l’operazione è già stata inviata e può essere confermata in seguito. Dopo un `cancelled`, rileggi i dati prima di dare qualcosa per non fatto.
 
 **`cannot_pay_fee` con saldo «sufficiente».** Serve saldo per il caso peggiore della commissione, più il pagamento allegato, anche se poi viene addebitato meno.
 

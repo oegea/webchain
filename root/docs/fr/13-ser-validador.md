@@ -1,10 +1,10 @@
 # Être validateur
 
-**À qui s’adresse cette page :** à qui envisage de maintenir un nœud qui valide, ou veut savoir ce que cela suppose avant de se proposer.
+**À qui s’adresse cette page :** à qui veut comprendre ce qu’est valider et ce qu’implique le fait de maintenir un nœud.
 
 **Ce qu’il vaut mieux avoir lu avant :** [Comment on obtient les jetons](03-como-se-obtienen.md), [Comment fonctionne le réseau](11-como-funciona.md) et [Répartition et gouvernance](12-reparto-y-gobierno.md).
 
-**À quelle phase on en est :** un petit réseau, en test, presque à usage personnel. On y entre comme validateur par accord avec l’auteur, qui cède le stake à des personnes de confiance. Le contact se trouve à la fin de la page.
+**Où l’on en est aujourd’hui :** On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Monter son propre nœud, ou son propre réseau, ce n’est pas recevoir des jetons ni du stake de celui-ci.
 
 ## Ce qu’est valider
 
@@ -25,7 +25,7 @@ Maintenir un nœud et gouverner le réseau sont deux choses distinctes. Le vote 
 
 **Une connexion stable et une adresse web que les autres puissent atteindre.** Un nœud écoute par défaut sur le port 8080. Pour un nœud public, mieux vaut un domaine et une connexion sécurisée (HTTPS) : le programme demande et renouvelle les certificats tout seul (`webchain https tu-dominio.example`), une fois que le domaine pointe vers la machine. Cette commande fait passer le nœud aux ports 80 et 443, qui sur la plupart des systèmes exigent des permissions spéciales : tiens-en compte si tu l’exécutes avec un utilisateur dédié.
 
-**Du stake.** Le nœud valide quand il réunit le minimum : en ce moment, {{tokens:minStake}}. Peuvent l’apporter la personne qui le maintient, d’autres personnes ou un mélange. Aujourd’hui, cette quantité ne s’obtient que parce que quelqu’un te la cède.
+**Du stake.** Le nœud valide quand il réunit le minimum : en ce moment, {{tokens:minStake}}. Peuvent l’apporter la personne qui le maintient, d’autres personnes ou un mélange. Sur ce réseau, ce stake est apporté ou cédé par l’auteur.
 
 **Du solde libre sur le portefeuille du nœud.** Le nœud signe de lui-même la vérification des domaines, qui consomme des frais (signaler une double signature est gratuit). Avec les réglages d’aujourd’hui, très peu suffit : chaque vérification nécessite d’avoir {{maxfee:transfer}} de libre.
 
@@ -39,9 +39,9 @@ Maintenir un nœud et gouverner le réseau sont deux choses distinctes. Le vote 
 
 Ce que l’on reçoit ici, c’est du poids sur le réseau et de la marge pour l’utiliser, pas de l’argent. Avec les réglages d’aujourd’hui, ce que rapporte le stake d’un validateur permet d’utiliser le réseau confortablement.
 
-## Ce que tu risques et ce à quoi tu t’engages
+## Ce que tu risques
 
-**L’engagement.** Le stake dont tu as besoin, quelqu’un te le cède. Aucun chiffre n’est fixé (tout au plus, de l’ordre de 5 % ou 10 % du total des jetons, et selon ce que l’on verra) ; sans doute en « stake obligatoire » et par tranches, selon le cas. En l’acceptant, ces jetons sont à toi et tu ne peux pas les sortir du stake avant cette date. Si tu cesses de maintenir le nœud avant, tu ne les perds pas : tu peux déplacer ce stake vers un autre nœud (ce qui est déplacé reste un temps « en transit » avant de pouvoir être déplacé de nouveau). Mais tant qu’il reste sur un nœud éteint, il compte pour les deux tiers et ne signe pas, et il ne rapporte pas.
+**Le stake cédé.** Si l’auteur cède du stake à quelqu’un, il le fait sans rien en échange, et qui le reçoit décide de ce qu’il en fait. Le jeton cédé peut porter une restriction technique (« stake obligatoire » jusqu’à une date) : c’est une propriété de ces jetons. Avec elle, ils ne peuvent pas être sortis du stake avant la date, mais ils peuvent être déplacés vers un autre nœud (ce qui est déplacé reste un temps « en transit » avant de pouvoir être déplacé de nouveau). Tant qu’ils sont sur un nœud éteint, ils comptent pour les deux tiers, ne signent pas et ne rapportent pas.
 
 **La double signature.** Si ton nœud signe, lors de la même tentative, deux versions différentes du même bloc, n’importe qui peut présenter les deux signatures comme preuve, et une partie du stake du nœud est détruite (en ce moment, {{param:slashPct}} %) : du tien **et de celui de ceux qui te l’ont apporté**. Nul besoin de mauvaise foi. Les causes habituelles sont des négligences :
 
@@ -90,8 +90,8 @@ Pour un nœud stable, laisse le système le démarrer (le `README.md` fournit un
 
 ## La phase actuelle
 
-Le réseau commence petit, et ce que l’on cherche, c’est de le mettre à l’épreuve à petite échelle. Il commence avec un nœud, celui de l’auteur. Dans cette phase, l’auteur décide au cas par cas à qui il donne des jetons pour l’essayer, et il ajoute surtout des nœuds de personnes de confiance proches. Il n’y a pas de plan arrêté sur ce qui viendra ensuite.
+C’est un projet personnel. Le réseau a commencé avec un nœud, celui de l’auteur. On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Répartir la gouvernance du réseau reste un objectif, et cela se fait par cette voie : en cédant du stake à des personnes que l’auteur connaît.
 
-L’auteur est ouvert à tout message. Si tu veux collaborer ou être validateur, écris-lui : par e-mail à `imoriol@duck.com`, ou sur `https://github.com/oegea/webchain` (ce dernier est public). Il est utile que tu dises qui tu es, où se trouverait la machine et combien de temps tu peux la maintenir.
+Pour écrire à l’auteur : par e-mail à `imoriol@duck.com`, ou sur `https://github.com/oegea/webchain` (ce dernier est public).
 
 **Suivant :** [Sécurité du projet](14-seguridad-del-proyecto.md)

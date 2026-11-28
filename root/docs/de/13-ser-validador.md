@@ -1,10 +1,10 @@
 # Validator sein
 
-**Für wen das ist:** für alle, die überlegen, einen Knoten zu betreiben, der validiert, oder die wissen wollen, was das bedeutet, bevor sie sich anbieten.
+**Für wen das ist:** für alle, die verstehen wollen, was Validieren ist und was es bedeutet, einen Knoten zu betreiben.
 
 **Was du vorher gelesen haben solltest:** [Wie man Token bekommt](03-como-se-obtienen.md), [Wie das Netz funktioniert](11-como-funciona.md) und [Verteilung und Governance](12-reparto-y-gobierno.md).
 
-**In welcher Phase das ist:** ein kleines Netz, im Test, fast für den persönlichen Gebrauch. Validator wird man in Absprache mit dem Autor, der den Stake an Personen seines Vertrauens abgibt. Der Kontakt steht am Ende der Seite.
+**Wie es heute ist:** Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Einen eigenen Knoten oder ein eigenes Netz aufzusetzen heißt nicht, Token oder Stake von diesem zu erhalten.
 
 ## Was Validieren ist
 
@@ -25,7 +25,7 @@ Einen Knoten zu betreiben und das Netz zu regieren sind verschiedene Dinge. Die 
 
 **Eine stabile Verbindung und eine Webadresse, unter der die anderen dich erreichen.** Ein Knoten lauscht standardmäßig auf Port 8080. Für einen öffentlichen Knoten empfehlen sich eine Domain und eine sichere Verbindung (HTTPS): Das Programm beantragt und erneuert die Zertifikate von selbst (`webchain https tu-dominio.example`), sobald die Domain auf die Maschine zeigt. Dieser Befehl stellt den Knoten auf die Ports 80 und 443 um, die auf den meisten Systemen besondere Rechte verlangen: Bedenk das, wenn du ihn unter einem eigens dafür angelegten Benutzer ausführst.
 
-**Stake.** Der Knoten validiert, wenn er das Minimum zusammenbringt: im Moment {{tokens:minStake}}. Einsetzen kann ihn der Betreiber, andere Personen oder eine Mischung. Heute kommt man an diese Menge nur, weil jemand sie einem abgibt.
+**Stake.** Der Knoten validiert, wenn er das Minimum zusammenbringt: im Moment {{tokens:minStake}}. Einsetzen kann ihn der Betreiber, andere Personen oder eine Mischung. In diesem Netz setzt der Autor diesen Stake ein oder gibt ihn ab.
 
 **Freies Guthaben in der Wallet des Knotens.** Der Knoten unterschreibt von sich aus die Überprüfung von Domains, die eine Gebühr verbraucht (eine doppelte Unterschrift zu melden ist gratis). Mit den heutigen Einstellungen genügt sehr wenig: Für jede Überprüfung müssen {{maxfee:transfer}} frei sein.
 
@@ -39,9 +39,9 @@ Einen Knoten zu betreiben und das Netz zu regieren sind verschiedene Dinge. Die 
 
 Was man hier erhält, ist Gewicht im Netz und Spielraum, es zu nutzen, kein Geld. Mit den heutigen Einstellungen reicht der Ertrag des Stakes eines Validators, um das Netz bequem zu nutzen.
 
-## Was du riskierst und wozu du dich verpflichtest
+## Was du riskierst
 
-**Die Verpflichtung.** Den Stake, den du brauchst, gibt dir jemand ab. Es gibt keine festgelegte Zahl (höchstens in der Größenordnung von 5 % oder 10 % der Gesamtmenge der Token, und je nachdem, was sich zeigt); voraussichtlich als „Pflicht-Stake“ und in Tranchen, je nach Fall. Nimmst du ihn an, gehören diese Token dir, und du kannst sie bis zu diesem Datum nicht aus dem Stake nehmen. Hörst du vorher auf, den Knoten zu betreiben, verlierst du sie nicht: Du kannst diesen Stake zu einem anderen Knoten verschieben (das Verschobene bleibt eine Frist lang „unterwegs“, bevor es erneut verschoben werden kann). Solange er aber bei einem ausgeschalteten Knoten bleibt, zählt er für die zwei Drittel und unterschreibt nicht, und er bringt keinen Ertrag.
+**Der abgegebene Stake.** Gibt der Autor jemandem Stake ab, tut er das ohne Gegenleistung, und wer ihn erhält, entscheidet, was er damit tut. Der abgegebene Token kann eine technische Einschränkung tragen („Pflicht-Stake“ bis zu einem Datum): Sie ist eine Eigenschaft dieser Token. Mit ihr lassen sie sich bis zum Datum nicht aus dem Stake nehmen, wohl aber zu einem anderen Knoten verschieben (das Verschobene bleibt eine Frist lang „unterwegs“, bevor es erneut verschoben werden kann). Solange sie bei einem ausgeschalteten Knoten liegen, zählen sie für die zwei Drittel, unterschreiben nicht und bringen keinen Ertrag.
 
 **Die doppelte Unterschrift.** Unterschreibt dein Knoten im selben Versuch zwei verschiedene Fassungen desselben Blocks, kann jeder die beiden Unterschriften als Beweis vorlegen, und ein Teil des Stakes des Knotens wird vernichtet (im Moment {{param:slashPct}} %): von deinem **und von dem derer, die ihn bei dir eingesetzt haben**. Böser Wille ist dafür nicht nötig. Die üblichen Ursachen sind Unachtsamkeiten:
 
@@ -90,8 +90,8 @@ Für einen stabilen Knoten lass ihn vom System starten (die `README.md` bringt e
 
 ## Die aktuelle Phase
 
-Das Netz beginnt klein, und das Ziel ist, es im kleinen Maßstab auf die Probe zu stellen. Es beginnt mit einem Knoten, dem des Autors. In dieser Phase entscheidet der Autor von Fall zu Fall, wem er Token zum Ausprobieren gibt, und nimmt vor allem Knoten von Personen aus seinem engen Vertrauenskreis hinzu. Es gibt keinen festen Plan für das, was danach kommt.
+Es ist ein persönliches Projekt. Das Netz begann mit einem Knoten, dem des Autors. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt.
 
-Der Autor ist für jede Nachricht offen. Wenn du mitarbeiten oder Validator sein willst, schreib ihm: per E-Mail an `imoriol@duck.com` oder auf `https://github.com/oegea/webchain` (Letzteres ist öffentlich). Es hilft, wenn du erzählst, wer du bist, wo die Maschine stünde und wie lange du sie betreiben kannst.
+Um dem Autor zu schreiben: per E-Mail an `imoriol@duck.com` oder auf `https://github.com/oegea/webchain` (Letzteres ist öffentlich).
 
 **Weiter:** [Sicherheit des Projekts](14-seguridad-del-proyecto.md)

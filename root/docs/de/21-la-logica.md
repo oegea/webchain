@@ -35,7 +35,9 @@ Die Formregeln, die das Programm festlegt:
 - Bei einem Ordner `logic/` werden die Dateien in alphabetischer Reihenfolge hintereinander zusammengefügt und teilen alles.
 - Code, der außerhalb der Funktionen steht, wird bei jedem Vorgang vollständig ausgeführt: Bewahr dort nichts auf, was bestehen bleiben soll. Zwischen einem Vorgang und dem nächsten bleibt nur der Datenspeicher erhalten.
 
-**Warnung: Ein falsch gesetztes `export` macht die gesamte Anwendung kaputt, und das Veröffentlichen warnt nicht davor.** Das einzige zulässige `export` ist `export function nombre(…)` am Anfang einer Zeile. Jedes andere (`export const`, `export async function`, `export default`), ein `export function` mit Einrückung oder ein `import` führen dazu, dass **alle** Vorgänge der Anwendung scheitern (mit Fehlern wie `unsupported keyword: export`), auch die richtig geschriebenen. Das Zip wird ohne Fehler veröffentlicht und berechnet. **Teste nach dem Veröffentlichen immer einen Vorgang.**
+**Warnung: Ein falsch gesetztes `export` macht die gesamte Anwendung kaputt, und das Veröffentlichen warnt nicht davor.** Das einzige zulässige `export` ist `export function nombre(…)` am Anfang einer Zeile. Bei `export const`, `export async function`, `export default` oder einem `export function` mit Einrückung scheitern **alle** Vorgänge mit `unsupported keyword: export`; bei einem `import` mit `could not load module`. Bei `export { a }` oder `export function* a()` ergibt der Vorgang `no_method`. Und eine Zeile `export function x` in einem Blockkommentar oder in einem Text wird als ein Vorgang registriert, den es nicht gibt (wird er verlangt, scheitert er mit `'x' is not defined`). Das Zip wird ohne Fehler veröffentlicht und berechnet. **Teste nach dem Veröffentlichen immer einen Vorgang.**
+
+**Deklarier auf oberster Ebene nichts, das `ctx`, `db`, `fail`, `pay`, `balanceOf` oder `emit` heißt.** Je nach Fall ersetzt es stillschweigend das, was das Netz bereitstellt, oder macht alle Vorgänge kaputt (`redeclaration of 'ctx'`).
 
 ## Was dir zur Verfügung steht
 
@@ -75,17 +77,21 @@ db.del(key)          // löscht den Schlüssel
 - **Aus der Logik heraus lassen sich Schlüssel nicht auflisten.** Was du durchlaufen musst, speichere mit einem Zähler (`post:00000001`, `post:00000002` …) und führ den Zählerstand in einem anderen Schlüssel.
 - Alle drei nehmen ein optionales letztes Argument mit der Kennung eines anderen Datenspeichers an: `db.get(key, store)`. Lesen kannst du nur deine Datenspeicher und `'root'`; der einer anderen Anwendung ergibt `foreign_store`.
 
+- `db.set(clave, undefined)` löscht den Schlüssel; `db.set(clave, null)` speichert `null`. Kommt das Argument für den Datenspeicher als `undefined` an, wird ohne Fehler in den Haupt-Datenspeicher geschrieben.
+
 ### Wie man Fehler sucht
 
 - **Es gibt kein `console.log`** und keine eigene Ausgabe: Der Interpreter bietet nichts außer dem, was auf dieser Seite steht.
 - **Ein Fehler, der kein `fail` ist** (eine Variable, die es nicht gibt, ein Syntaxfehler), weist den Vorgang ebenfalls zurück, und sein Text kommt in `receipt.error` an. Das ist der erste Hinweis.
 - **Um einen Zwischenwert zu sehen**, gib ihn im Ergebnis zurück oder hinterlass ihn in einem Hinweis mit `emit('debug', { … })`: Beide kommen im Beleg an, **wenn der Vorgang gut endet**. Scheitert er, enthält der Beleg nur den Fehler: Um einen Wert aus einem scheiternden Vorgang herauszuholen, gib ihn im Fehler selbst mit, `fail('debug', { valor })`, und er kommt in `receipt.detail` an.
-- **Um einen Vorgang ohne Seite aufzurufen**: `webchain call <identificador> <operación> '<datos en JSON>'` gibt das Ergebnis aus (nicht die Hinweise: Die sieht man im Kontobuch oder unter dem Pfad `tx/<huella>` der API). Vorher muss veröffentlicht werden; die Logik lässt sich nicht ausführen, ohne sie zu veröffentlichen.
+- **Um einen Vorgang ohne Seite aufzurufen**: `webchain call <identificador> <operación> '<datos en JSON>'` gibt das Ergebnis aus, oder nur den Fehlercode, wenn der Vorgang zurückgewiesen wird (nicht das `detail` und nicht die Hinweise: Die sieht man im Kontobuch oder unter dem Pfad `tx/<huella>` der API). Vorher muss veröffentlicht werden; die Logik lässt sich nicht ausführen, ohne sie zu veröffentlichen. `webchain call` kann keine Zahlung beifügen: `ctx.value` lässt sich nur von der Seite oder von einem Skript aus testen.
 - **Jeder Vorgang steht im Kontobuch** der Website, mit seinem Beleg.
 
 ### `fail(mensaje)`
 
 Weist den Vorgang zurück. Die Funktion hält an, **nichts von dem, was sie geschrieben hätte, wird gespeichert**, und der Text kommt bei der Seite in `receipt.error` an.
+
+`fail` ist eine gewöhnliche JavaScript-Ausnahme. Umschließt du sie mit einem `try { … } catch {}`, läuft der Vorgang weiter und kann gut enden. Dasselbe gilt für die Fehler `foreign_store` und `bad_key`. Fang nichts ab, was du nicht behandeln willst.
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +103,15 @@ Du kannst einen Satz übergeben, wie oben, oder einen stabilen Code mit Daten: `
 
 Sendet Token **aus dem Guthaben der Anwendung** an eine Wallet oder an eine andere Anwendung. `amount` steht in Einheiten und muss eine positive ganze Zahl sein. Scheitert, wenn die Anwendung nicht genug hat.
 
+`pay` prüft nur die Form des Ziels, nicht, ob es diese Anwendung gibt: Eine Zahlung an eine falsch abgeschriebene Kennung ist verloren. Es nimmt den Betrag als Text an (`"5"`). Und eine Anwendung erhält Token nur durch eine beigefügte Zahlung oder durch das `pay` einer anderen Anwendung: Eine normale Sendung an eine Anwendung wird mit `bad_recipient` zurückgewiesen.
+
 ### `balanceOf(account)`
 
 Das Guthaben, in Einheiten, einer Wallet oder einer Anwendung. Ohne Argument das deiner Anwendung.
 
 ### `emit(type, data)`
 
-Hinterlässt einen öffentlichen Hinweis im Beleg des Vorgangs. Er verändert den Datenspeicher nicht. Er dient dazu, dass jeder, der im Kontobuch nachschlägt, sieht, was geschehen ist. Ein Vorgang kann bis zu 64 Hinweise mit jeweils bis zu 1.024 Zeichen ausgeben. Der Typ `move` ist dem Netz vorbehalten.
+Hinterlässt einen öffentlichen Hinweis im Beleg des Vorgangs. Er verändert den Datenspeicher nicht. Er dient dazu, dass jeder, der im Kontobuch nachschlägt, sieht, was geschehen ist. Ein Vorgang kann bis zu 64 Hinweise mit jeweils bis zu 1.024 Zeichen ausgeben. Jede der beiden Grenzen zu überschreiten ergibt denselben Fehler, `too_many_events`. Enthält `data` ein Feld `type`, überschreibt es das erste Argument. Der Typ `move` ist dem Netz vorbehalten.
 
 ## Datenspeicher
 
@@ -191,6 +199,8 @@ Alle Validatoren müssen getrennt voneinander genau dasselbe Ergebnis erhalten. 
 
 - **Es gibt kein Netzwerk.** `fetch` existiert nicht. Brauchst du einen Wert von außen (einen Preis, ein Ergebnis), muss ihn jemand mit einem unterschriebenen Vorgang in den Datenspeicher schreiben.
 - **Es gibt keine Dateien, keine Timer und keine Module.**
+
+- **Es fehlen Dinge, die ein Browser sehr wohl hat:** Es gibt weder `Intl` noch `TextEncoder`, `crypto`, `URL` oder `atob`. `toLocaleString()` existiert, aber ohne Sprachdaten: Es gibt die Zahl unformatiert zurück.
 - **Es gibt keine eigene Uhr.** `Date.now()` und `new Date()` geben die Zeit des Blocks zurück, dieselbe wie `ctx.time`. Sie schreitet von Block zu Block voran, nicht kontinuierlich. Die Zeitzone ist immer UTC.
 - **Es gibt keinen echten Zufall.** `Math.random()` funktioniert, aber sein Startwert stammt aus dem Block: Alle Validatoren erhalten dieselbe Folge. Schlimmer: Der Startwert wird aus dem vorigen Block und dem Vorgang selbst berechnet, sodass, **wer den Vorgang sendet, das Ergebnis vorab berechnen kann** und wählen kann, wann und wie er ihn sendet; wer den Block vorschlägt, kann ihn außerdem verzögern. Das taugt für ein Spiel, bei dem nichts auf dem Spiel steht; es taugt nicht, wenn jemand ein Interesse am Ergebnis hat.
 - **Ein Vorgang wird ganz angewandt oder gar nicht.** Ruft die Funktion `fail` auf, wirft sie einen Fehler oder schöpft sie ihren Rechenaufwand aus, wird keine ihrer Änderungen gespeichert, und keine Zahlung findet statt.

@@ -170,7 +170,7 @@ No pots obrir `index.html` directament des del disc per provar: la pàgina impor
 - **Llegir és lliure.** Qui visita la teva aplicació la veu sencera sense wallet i sense tokens.
 - **Escriure ho paga qui signa.** La comissió surt sempre de la wallet que signa l’operació. La teva aplicació no la pot pagar pels seus usuaris.
 - **Qui no té wallet** i prem un botó que demana signatura veu la finestra de la xarxa dient-li que encara no té wallet, amb un enllaç per crear-la.
-- **D’on treuen els tokens:** d’algú que els hi enviï. Tu mateix els hi pots enviar, i la teva lògica pot pagar a una wallet amb `pay` des del saldo de l’aplicació. L’autor no els ven: els dona en quantitats petites a qui vol provar la xarxa.
+- **D’on treuen els tokens:** d’algú que els hi enviï. Tu mateix els hi pots enviar, i la teva lògica pot pagar a una wallet amb `pay` des del saldo de l’aplicació. El token no es ven: es dona gratis a qui el demana per provar la xarxa ([Primers passos](05-primeros-pasos.md)).
 
 Dissenya pensant que la majoria dels teus visitants només llegirà.
 

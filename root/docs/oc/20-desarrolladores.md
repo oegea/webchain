@@ -55,9 +55,9 @@ Açò ei çò que hè fidables es donades: quinsevolh pòt modificar era tua pag
 
 ```
 my-app/
-  index.html      ← la página
-  logic.js        ← las reglas (opcional)
-  app.json        ← título, descripción, icono y color (opcional)
+  index.html      ← era pagina
+  logic.js        ← es règles (opcionau)
+  app.json        ← títol, descripcion, icòna e color (opcionau)
   app.js, style.css, logo.svg ...
 ```
 
@@ -67,7 +67,7 @@ my-app/
 
 Eth zip a de portar `index.html`, logica, o es dues causes. Ua aplicacion pòt èster sonque pagina (ua web estatica) o sonque logica (un servici qu’utilizen d’autes webs o programes).
 
-Limits deth zip: coma fòrça 500 fichèrs; era mesura comprimida maxima ei un ajustament der hilat (ara madeish, {{param:maxZipKb}} KB); e non se pòt daurir a mès de vint còps era sua mesura comprimida (mès 1 MB), ne a mès de 64 MB en totau.
+Limits deth zip: coma maxim 500 fichèrs; era mesura comprimida maxima ei un ajustament der hilat (ara madeish, {{param:maxZipKb}} KB); e non se pòt daurir a mès de vint còps era sua mesura comprimida (mès 1 MB), ne a mès de 64 MB en totau.
 
 ## Era aplicacion mès petita
 
@@ -170,7 +170,7 @@ Ei era prumèra pregunta de qui ven de hèr webs correntes, e era responsa condi
 - **Liéger ei liure.** Qui visite era tua aplicacion la ve sancera sense wallet e sense tokens.
 - **Escríuer ac pague qui signe.** Era comission ges tostemp dera wallet que signe era operacion. Era tua aplicacion non la pòt pagar pes sòns usuaris.
 - **Qui non a wallet** e clique un boton que demane signatura ve era hièstra der hilat que li ditz qu’encara non a wallet, damb un ligam entà crear-la.
-- **D’a on trèn es tokens:** de quauqu’un que les ac envie. Tu madeish les ac pòs enviar, e era tua logica pòt pagar a ua wallet damb `pay` des deth sòlde dera aplicacion. Er autor non les ven: les da en quantitats petites a qui vò provar er hilat.
+- **D’a on trèn es tokens:** de quauqu’un que les ac envie. Tu madeish les ac pòs enviar, e era tua logica pòt pagar a ua wallet damb `pay` des deth sòlde dera aplicacion. Eth token non se ven: se da a gratis a qui lo demane entà provar er hilat ([Prumèrs passi](05-primeros-pasos.md)).
 
 Dessenha en tot pensar qu’era majoritat des tòns visitants sonque liegerà.
 

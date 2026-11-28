@@ -32,13 +32,12 @@ Una wallet recién creada está vacía. La web te lo dice (**Tu wallet está vac
 
 1. En **Inicio**, en el recuadro **Tu wallet**, pulsa **Recibir**.
 2. Copia la dirección que aparece. Es pública: no da acceso a nada.
-3. Envíasela a alguien que tenga tokens y quiera cederte algunos. Al empezar la red, en la práctica, es el autor.
+3. Dásela a quien vaya a enviarte tokens.
 
-El autor no vende tokens. La red empieza con poco uso, abierta a conocidos; quien quiera probarla puede escribirle, y él decide caso a caso si le da una cantidad pequeña y libre, sin pedir nada a cambio. Para pedírsela, escribe a `imoriol@duck.com` o en `https://github.com/oegea/webchain` con tu dirección. No hace falta más. Ten en cuenta tres cosas:
+El token no se vende: se da gratis. Los tokens sí se pueden conseguir. Quien quiera probar la red puede pedírselos al autor: solo hace falta decirle una dirección de wallet. Recibe una cantidad pequeña, más o menos la misma para todos, gratis y sin condiciones: no se pide ni se guarda nada más, no se pregunta para qué se quieren y no se espera nada a cambio. El autor puede no atender una petición. Para escribirle: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (esto último es público).
 
-- **Es una persona, no un servicio.** No hay un plazo de respuesta ni una cantidad fija. Con muy pocos tokens se hacen muchas operaciones; conviene decir para qué los quieres (probar, publicar una aplicación).
-- **Al pedirlos unes tu identidad a tu dirección.** Quien recibe tu correo sabrá que esa dirección es tuya; si escribes en GitHub, lo sabrá cualquiera. Y todo lo que haga esa dirección es público. Si te importa, escribe desde un contacto que no te identifique, o pide con una wallet y usa después otra.
-- **Mientras esperas** puedes hacer todo lo que no necesita tokens: abrir aplicaciones y consultar el **Libro** y la **Red**.
+- **Quien te envía tokens sabe que esa dirección es tuya**, y todo lo que haga esa dirección es público. Si te importa, recibe con una wallet y usa después otra.
+- **Sin tokens** puedes hacer todo lo que no los necesita: abrir aplicaciones y consultar el **Libro** y la **Red**.
 
 Cuando lleguen, verás el saldo en **Tu wallet** y el movimiento en **Tu actividad**.
 

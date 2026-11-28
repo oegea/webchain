@@ -170,7 +170,7 @@ Es la primera pregunta de quien viene de hacer webs corrientes, y la respuesta c
 - **Leer es libre.** Quien visita tu aplicación la ve entera sin wallet y sin tokens.
 - **Escribir lo paga quien firma.** La comisión sale siempre de la wallet que firma la operación. Tu aplicación no puede pagarla por sus usuarios.
 - **Quien no tiene wallet** y pulsa un botón que pide firma ve la ventana de la red diciéndole que aún no tiene wallet, con un enlace para crearla.
-- **De dónde sacan los tokens:** de alguien que se los envíe. Tú mismo puedes enviárselos, y tu lógica puede pagar a una wallet con `pay` desde el saldo de la aplicación. El autor no los vende: los da en cantidades pequeñas a quien quiere probar la red.
+- **De dónde sacan los tokens:** de alguien que se los envíe. Tú mismo puedes enviárselos, y tu lógica puede pagar a una wallet con `pay` desde el saldo de la aplicación. El token no se vende: se da gratis a quien lo pide para probar la red ([Primeros pasos](05-primeros-pasos.md)).
 
 Diseña pensando que la mayoría de tus visitantes solo leerá.
 

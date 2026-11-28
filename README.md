@@ -6,9 +6,11 @@ A collaborative, decentralized network for serving websites and web apps. Every 
 serves the same thing: the network's own web interface (wallet, apps, public ledger and governance), the apps
 people publish, and an API. Everything a person needs to do can be done from the web.
 
-**This is a technical experiment, not a financial product.** As of today its tokens are not sold or given in
-exchange for anything: they meter usage so nobody can flood the network, and they decide who validates and who
-votes. You get them by collaborating as a validator or by receiving them from the community.
+**This is a personal, technical experiment, not a financial product.** Its tokens are not sold: they are given
+free. They meter usage so nobody can flood the network, and they decide who validates and who votes. Anyone who
+wants to try the network can ask the author for a small amount by giving a wallet address; nothing else is asked
+for and nothing is expected in return. Validators are not being sought: the nodes that validate belong to the
+author and to people he knows personally. The protocol is open, and anyone can run a node.
 
 Designed and built by [Oriol Egea](https://github.com/oegea). The goal is for governance and ownership of the
 network to pass gradually to other people, following the network's own rules.
@@ -419,12 +421,13 @@ What matters is **how much is staked and by whom**, not how many tokens exist:
 
 ### A way to distribute them
 
-There is no right answer, but there are ways to do it badly. A proposal, to adapt:
+There is no right answer, but there are ways to do it badly. What follows is guidance for whoever founds their own network with this software, and the starting orientation of the author for his. It is not an offer of tokens or stake to anyone: how the token of the author's network stands is explained in its documentation (*The token and the law*).
 
 **Principles**
 
-- **Hand out stake to people, not to wallets.** Give 5–10 % each to people you trust who commit to validating
-  with reliable, well-connected nodes. One person can hold 10–20 % if they have a leading role in the project.
+- **Cede stake to people you know personally, not to wallets.** Talk it over with each of them. Do not publish
+  amounts or conditions and do not make it an exchange: whoever receives stake gives nothing in return and
+  decides what to do with it.
 - **Know which threshold you are crossing.** With the defaults the founder holds 100 % of the stake at birth.
   Below 2/3 you can no longer decide alone; below 1/2 you cannot call an emergency halt alone; below 1/3 you
   cannot even block. Decide *when* it is the right moment to lose each of those, and do not cross them by accident.
@@ -433,7 +436,7 @@ There is no right answer, but there are ways to do it badly. A proposal, to adap
 - **Do it gradually, never all at once.** If you agree 10 % with someone serious, do not transfer 10 % on day one.
   Send part now and part later, and make each part unlock over time (below).
 - **Keep a locked reserve** for the future: people who will join later, things you cannot foresee.
-- **Give small free amounts** to those who only publish apps. A hundred 10 MB apps cost about 1,000 tokens.
+- **Give small free amounts**, about the same for everyone, to whoever asks for tokens to try the network. A hundred 10 MB apps cost about 1,000 tokens.
 
 **The tool: transfers with a restriction.** When you send tokens (web: *Send → Apply restrictions*; CLI:
 `webchain grant`) you can attach **one** restriction per transfer, and the recipient has to accept it:
@@ -461,14 +464,14 @@ revoked: that is the point.
 | Share | Tokens | For | How |
 | --- | --- | --- | --- |
 | 60 % | 60,000,000 | **Founder**, staked on the first node | You stake it right after creation (below). The starting majority. Lock it in yearly tranches. |
-| 20 % | 20,000,000 | **Initial validators**, at most 5 % each | *Must stay staked* on their own nodes, released in tranches over several years. Part now, the rest once they have proved reliable. |
+| 20 % | 20,000,000 | **Stake for people you know personally who run a node** | Usually *must stay staked*, released in tranches over several years. Not a quota and not an open offer. |
 | 10 % | 10,000,000 | **Foundation reserve**, a safety net | In a separate "foundation" wallet, *non-transferable* for years. Nobody can spend it early — you included. |
-| 5 % | 5,000,000 | **Later validators** | For people who join after the start. Smaller amounts than the initial ones, same pattern. |
-| 3 % | 3,000,000 | **Community** | Small free amounts for whoever wants to use the network: publish an app, rent a name. |
+| 5 % | 5,000,000 | **Stake for other people you know, later** | Same pattern. |
+| 3 % | 3,000,000 | **Tokens to try the network** | Small free amounts for whoever asks: publish an app, rent a name. Nothing in return. |
 | 2 % | 2,000,000 | **Founder, free** | Fees, node balances, day-to-day operations. |
 
-What this does to control once the initial validators' 20 % is staked: total stake is 80 million; the founder
-holds 75 % of it (still decides alone) and the validators 25 % together (no veto yet). When the later validators'
+What this does to control once the 20 % of stake held by other people is staked: total stake is 80 million; the founder
+holds 75 % of it (still decides alone) and the others 25 % together (no veto yet). When the later
 5 % is staked too, the founder holds about 70 %. Dropping below 2/3 only happens when you hand over part of your
 own 60 % — choose that moment on purpose.
 

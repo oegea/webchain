@@ -40,7 +40,7 @@ Stell dir ein offenes Netz vor, in dem Veröffentlichen nichts kostet. Es wäre 
 
 Ein System mit einem Eigentümer würde das mit Berechtigungen lösen: „Dir erlaube ich, so viel zu veröffentlichen.“ Das Programm dieses Netzes hat keinen Eigentümer, der Berechtigungen vergibt. Die Grenze ist etwas, das jede Person **besitzen, ausgeben und an eine andere weitergeben kann, ohne jemanden um Erlaubnis zu fragen**. Das ist der Token: eine Einheit, die misst, wie viel du das Netz nutzen kannst. Er funktioniert wie eine Mehrfahrtenkarte: Alles, was du schreibst, verbraucht ein wenig davon.
 
-Am Anfang hat fast alle Token eine Person, der Autor, und deshalb muss man heute ihn darum bitten. In dem Maß, in dem er sie abgibt, wird es mehr Personen geben, die welche geben können.
+Am Anfang hat fast alle Token eine Person, der Autor. Er gibt sie gratis: Wer das Netz ausprobieren will, kann ihn darum bitten.
 
 Der Token dieses Netzes **ist kein Geld**. Der Autor verkauft ihn nicht: Um ihn von ihm zu bekommen, zahlst du keine Euro. Was er „wert“ ist, ist das, was er ermöglicht: das Netz zu nutzen und bei seinen Entscheidungen Gewicht zu haben.
 
@@ -112,7 +112,7 @@ Zwei verschiedene Fassungen desselben Blocks im selben Versuch zu unterschreiben
 
 Diese Art zu entscheiden, wer validiert, nennt man „Proof of Stake“ (auf Deutsch etwa *Beteiligungsnachweis*).
 
-**Und was verliert man, wenn der Token keinen Preis hat?** Das, was der Token hier gibt: Spielraum, das Netz zu nutzen, und Gewicht bei seinen Entscheidungen. Geld steht nicht auf dem Spiel. Es ist gut zu sagen, was das bedeutet. In einem Netz, dessen Token gekauft und verkauft wird, heißt Stake verlieren Geld verlieren, und diese Angst bremst den, der validiert. Hier ist diese Bremse schwach. Die Strafe dient etwas anderem: dass der Betrug im Kontobuch bewiesen ist und den, der ihn begeht, genau das kostet, womit er ihn wiederholen könnte, sein Gewicht. Am Anfang validiert ein einziger Knoten, der des Autors, und das Netz beruht darauf, dass seine Nutzer ihm vertrauen. Kommen weitere Validatoren hinzu, werden es anfangs wenige Personen sein, die einander kennen. Der Stake dient heute dazu zu wissen, wie viel jeder wiegt.
+**Und was verliert man, wenn der Token keinen Preis hat?** Das, was der Token hier gibt: Spielraum, das Netz zu nutzen, und Gewicht bei seinen Entscheidungen. Geld steht nicht auf dem Spiel. Die Strafe dient dazu, dass der Betrug im Kontobuch bewiesen ist und den, der ihn begeht, genau das kostet, womit er ihn wiederholen könnte, sein Gewicht. Am Anfang validiert ein einziger Knoten, der des Autors, und das Netz beruht darauf, dass seine Nutzer ihm vertrauen. Die übrigen Knoten, die es gibt, betreiben Personen, die er kennt. Der Stake dient dazu zu wissen, wie viel jeder wiegt.
 
 **Falls du andere Netze dieser Art kennst:** Das hier ist eine Blockchain mit Proof of Stake. Es gibt kein Mining: Die Blöcke schreiben reihum die Knoten, die Stake haben. „Stake einsetzen“ ist das, was in anderen Netzen *Staking* oder Delegieren heißt, und der „Ertrag“ das, was man dort Belohnung nennt. Der Unterschied liegt nicht im Mechanismus, sondern in dem, was der Token ist.
 
@@ -142,20 +142,20 @@ Es gibt in dieser Dokumentation eine vierte Art von Satz, die zu keiner Schicht 
 
 Wie es zu jedem Zeitpunkt steht, muss man nicht glauben: In der Website zeigt der Bereich **Netz** jeden Knoten, wer bei ihm Stake eingesetzt hat und wie viel.
 
-Es gibt keinen festen Plan, wie es weitergeht. Sagen lässt sich, wie es beginnt: mit wenig Nutzung, fast für den persönlichen Gebrauch, offen für Bekannte. Es kann so bleiben oder wachsen, wenn andere Personen als Validatoren dazukommen wollen. [Der Token](02-el-token.md) erklärt, was geschehen müsste, damit der Autor nicht mehr allein entscheidet, und rechnet es vor.
+Es gibt keinen festen Plan, wie es weitergeht. Es ist ein persönliches Projekt. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt. [Der Token](02-el-token.md) erklärt, was geschehen müsste, damit der Autor nicht mehr allein entscheidet, und rechnet es vor.
 
 ## Was anders gemacht wurde als in anderen Netzen dieser Art
 
 - **Man kommt mit einem normalen Browser herein.** Es muss nichts installiert werden.
 - **Die Wallet wird direkt in der Website erstellt**, in einer Minute.
 - **Lesen ist frei.** Du kannst jede Anwendung ohne Wallet und ohne Token öffnen. Du brauchst sie nur für das, was eingetragen werden muss: senden, in einer Anwendung schreiben, veröffentlichen, über einen Vorschlag abstimmen.
-- **Es gibt nichts zu kaufen.** Um die ersten Token bittet man: Das erklärt [Wie man sie bekommt](03-como-se-obtienen.md).
+- **Es gibt nichts zu kaufen.** Der Token wird nicht verkauft: Es gibt ihn gratis für alle, die darum bitten. Das erklärt [Wie man sie bekommt](03-como-se-obtienen.md).
 - **Das Netz beherbergt die ganze Website**, nicht nur die Guthaben: Auch die Seiten der Anwendungen stehen im Kontobuch.
 - **Ein Inhalt kann nicht mehr angezeigt werden**, wenn die, die das Netz tragen, es so entscheiden. Das Warum steht in [Warum es das gibt und wofür es steht](10-valores.md).
 
 ## Was es nicht ist
 
-**Es ist keine Geldanlage und kein Geschäft.** Für den Autor ist es ein persönliches Projekt, kein berufliches. Die Token, die er hat, gibt er, ohne etwas dafür zu verlangen; er verkauft sie nicht. Was er nicht kontrolliert, ist, was jeder mit den seinen tut: Der Token gehört dem, der ihn hat. Dass er „keinen Preis hat“, beschreibt die Gegenwart und ist kein Versprechen, denn es hängt nicht von ihm ab. [Der Token](02-el-token.md) erklärt das vollständig.
+**Es ist keine Geldanlage und kein Geschäft.** Für den Autor ist es ein persönliches Projekt, kein berufliches. Der Token wird nicht verkauft und hat keinen Preis: Es gibt ihn gratis. [Der Token](02-el-token.md) erklärt das vollständig.
 
 **Es ist keine Firma und kein Dienst mit Garantien.** Es ist ein technisches Experiment, dessen Programm jeder lesen und kopieren kann, erdacht und entwickelt von einer Person, Oriol Egea. Es kann ausfallen, sich ändern oder von vorn beginnen, und was darin gespeichert ist, auch die Token, kann verloren gehen.
 

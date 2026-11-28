@@ -10,7 +10,7 @@ Era pagina s’escriu coma quinsevolha auta, a man o damb eth framework que t’
 
 - **Se servís laguens d’ua rota** (`nodo/tu-app/`), non ena arraïtz. Liga es tòns fichèrs damb rotes relatiues (`./style.css`). Ua rota que comence per `/` apunte ath nòde, non ara tua aplicacion.
 - **Eth navegador l’execute isolada**, coma se venguesse d’un origen diferent. Per aquerò **non a `localStorage` ne cookies**: ei çò qu’empedís qu’ua aplicacion lieja es wallets o es donades d’ua auta. Çò que s’age de rebrembar entre visites va entath magasèm der hilat.
-- **Sonque pòt hèr peticions ath nòde que la servís.** Non pòt cargar scripts, hònts ne imatges d’auti servidors, ne hèr-les peticions. Met ena carpeta tot çò qu’utilizes. Çò qu’er isolament **non** empedís: ligar o daurir ua auta web, o enviar-li un formulari (e passar-li donades damb aquerò). Non ei, donc, ua garantia de qu’ua aplicacion non pogue trèir donades entà dehòra.
+- **Sonque pòt hèr peticions ath nòde que la servís.** Non pòt cargar scripts, hònts ne imatges d’auti servidors, ne hèr-les peticions. Met ena carpeta tot çò qu’utilizes. Un `fetch` a un fichèr tòn que non existís non da un 404: refuse damb `TypeError`. Çò qu’er isolament **non** empedís: ligar o daurir ua auta web, o enviar-li un formulari (e passar-li donades damb aquerò). Non ei, donc, ua garantia de qu’ua aplicacion non pogue trèir donades entà dehòra.
 - **Non se pòt incrustar en un marc** d’ua auta pagina.
 - Ua rota sense extension que non existisque coma fichèr torne `index.html`, atau qu’es aplicacions d’ua soleta pagina damb rotes pròpries foncionen.
 
@@ -25,7 +25,7 @@ import * as wc from '/_/client.js';
 | Crida | Qué hè |
 | --- | --- |
 | `wc.get(key, store?)` | Lieg ua clau deth magasèm dera tua aplicacion. Torne era valor, o `null` se non existís. |
-| `wc.list(prefix, store?, limit?)` | Torne `[{ key, value }]` damb es entrades qu’era sua clau comence peth prefix, en orde alfabetic. Per defècte 200; coma fòrça 1.000. |
+| `wc.list(prefix, store?, limit?)` | Torne `[{ key, value }]` damb es entrades qu’era sua clau comence peth prefix, en orde alfabetic. Per defècte 200; coma maxim 1.000. |
 | `wc.request(method, args, { value })` | Demane ara wallet de qui visite que signe ua operacion dera tua logica, damb un pagament adjunt opcionau. Torne eth recebut. |
 | `wc.account()` | Demane ara persona qu’indique quina wallet utilize. Torne `{ address }`. Non signe arren ne còste arren. |
 | `wc.tokens(2.5)` | Convertís tokens a unitats minimes: `2500000`. |
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Liéger non passe pes validadors: era pagina pregunte ath nòde que la servís e aguest respon damb çò qu’a. Ei immediat, non consumís tokens e non cau wallet.
+
+`wc.get` torne `null` tant s’era clau non existís coma s’era donada ei retirada. Liéger eth magasèm d’ua aplicacion retirada lance un error damb `code: 'hidden'`.
 
 **Çò que lieges ac escriueren desconeishudi: non ac metes jamès en `innerHTML`.** Utiliza `textContent`.
 
@@ -111,6 +113,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 
 «Nothing was charged» se referís ath pagament: s’era logica refuse, eth pagament non se hè. Era comission dera operacion òc que se crube.
 
+`value` a d’èster un entièr positiu, en unitats. Compròva-lo abans de cridar: damb `NaN` era libreria lo descarte e era peticion ges **sense pagament**; damb un decimau, era hièstra dera wallet ignòre era peticion. Utiliza `wc.tokens(…)`.
+
 ### Saber qui ei eth visitant
 
 ```js
@@ -122,7 +126,7 @@ Servís entà personalizar era vista. Non demòstre arren: quinsevolh pòt díde
 
 ### Mès de 1.000 entrades
 
-`wc.list` torne coma fòrça 1.000 entrades per crida e non a «pagina seguenta». Entà recórrer-ne mès, demana trams damb prefixi mès longs: damb claus coma `post:00001234`, eth prefix `post:00001` pòrte es entrades 1000 a 1999. Ei ua auta rason entà aumplir es numèros damb zèros.
+`wc.list` torne coma maxim 1.000 entrades per crida e non a «pagina seguenta». Entà recórrer-ne mès, demana trams damb prefixi mès longs: damb claus coma `post:00001234`, eth prefix `post:00001` pòrte es entrades 1000 a 1999. Ei ua auta rason entà aumplir es numèros damb zèros.
 
 ## Contengut retirat o esfaçat
 
@@ -217,8 +221,8 @@ Tot çò que mòstre era web ges d’aciu, en JSON e sense autentificacion. Era 
 | --- | --- |
 | `status` | Er estat der hilat: identificador (`chain`), token, nautada, validadors, version de protocòl, provediment, **ajustaments vigents (`params`)**, comission maxima (`maxFee`), era darrèra arturada (`halt`; ei en cors se `halt.until` ei posterior ara ora actuau), logiciau deth nòde. |
 | `supply` | Guaire n’existís, guaire n’i a en stake, guaire se’n creèc e guaire se’n destruïc. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` ei eth numèro qu’a de portar era operacion seguenta d’aquera wallet. |
-| `stake?address=<dirección>` | Eth stake per nòde, qui lo metec e, entad aquera adreça, eth rendiment pendent de cobrar. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` ei eth numèro qu’a de portar era operacion seguenta d’aquera wallet. Non valide era adreça: damb quinsevolh tèxte respon 200 damb zèros. |
+| `stake?address=<dirección>` | Er stake per nòde, qui lo metec e, entad aquera adreça, eth rendiment pendent de cobrar. |
 | `apps` | Es aplicacions publicades, damb era sua ficha. |
 | `resolve/<nombre o identificador>` | `{ service, store }`: entà quina aplicacion amie un nòm. |
 | `store/<almacén>?prefix=…&limit=…` | `{ items: [{ key, value }] }`. Limit per defècte 200, maxim 1.000. S’era aplicacion d’aqueth magasèm ei retirada, respon HTTP 451 damb er error `hidden`. |
@@ -226,7 +230,7 @@ Tot çò que mòstre era web ges d’aciu, en JSON e sense autentificacion. Era 
 | `tx/<huella>` | Ua operacion damb eth sòn recebut e es tokens que moiguec. |
 | `block/<altura>` | Un blòc: qui lo prepausèc, es sues operacions e movements. |
 | `blocks?limit=…&before=…` | Lista de blòcs, deth mès recent ath mès antic. |
-| `activity`, `activity?address=…`, `activity?service=…` | Es darrères operacions: de tot er hilat, d’ua wallet o d’ua aplicacion. |
+| `activity`, `activity?address=…`, `activity?service=…` | Es darrères operacions: de tot er hilat, d’ua wallet o d’ua aplicacion. Coma maxim 50, sense paginacion. |
 | `ledger?account=…&limit=…&before=…` | Movements de tokens, de tot er hilat o d’un compde. |
 | `domain/<dominio>` | Qui a logat un domeni e s’ei comprovat. |
 | `nodes` | Es nòdes qu’aguest coneish. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Escritura (POST)
 
-Sonque i a ua rota d’escritura: `POST /_/api/tx` damb eth còs `{ "tx": { … } }`. Respon quan eth blòc ei definitiu, damb era operacion e eth sòn recebut. Se passen 20 segons sense confirmar-se respon `{ hash, pending: true }`, e pòs consultar dempús `tx/<huella>`.
+Sonque i a ua rota d’escritura: `POST /_/api/tx` damb eth còs `{ "tx": { … } }`. Respon quan eth blòc ei definitiu, damb era operacion e eth sòn recebut. Se passen 20 segons sense confirmar-se respon `{ hash, pending: true }`, e pòs consultar dempús `tx/<huella>`. Reenviar era madeisha operacion signada non la duplique.
 
 Ua operacion a aguesta forma:
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Aguest fragment ei eth dera guida dera web. Non hè part des pròves automatiques tau quau; era bateria deth projècte utilize aqueres madeishes foncions.)
 
+Des de Node, passa tostemp eth magasèm a `node.get` e `node.list`: sense eth liegen eth magasèm `root`, non eth dera tua aplicacion.
+
 Des dera terminau, `webchain call <identificador> <operación> '<json>'` hè çò de madeish.
 
 ### Errors en enviar
@@ -294,9 +300,9 @@ Aguesti les torne eth nòde sense qu’era operacion arribe a entrar en un blòc
 | `bad_nonce` | Arribèc dehòra d’orde. Torna a liéger `next` e torna-ac a sajar. |
 | `cannot_pay_fee` | Non i a sòlde liure entath cas pejor dera comission. `detail.need` da eth cas pejor mès eth pagament adjunt (sense compdar d’autes operacions tues en espèra ne er aubergament d’un zip). |
 | `tx_too_big` | Es donades depassen eth maxim. |
-| `too_many_pending` | Aquera wallet a massa operacions en espèra. |
-| `too_slow` | Ua operacion anteriora d’aquera aplicacion tardèc massa en aguest nòde; es seguentes demoren ues menutes. (Era operacion lenta non recep aguest error: se demore en `pending`.) |
-| `queue_full` | Era coa deth nòde ei plia. |
+| `too_many_pending` | Aquera wallet a massa operacions en espèra (HTTP 429). |
+| `too_slow` | Ua operacion anteriora d’aquera aplicacion tardèc massa en aguest nòde; es seguentes demoren ues menutes (HTTP 429). (Era operacion lenta non recep aguest error: se demore en `pending`.) |
+| `queue_full` | Era coa deth nòde ei plia (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | Era peticion ei massa grana, ei mau bastida o demane quauquarren que non existís. |
 | `slow_down` | Massa peticions seguides des dera tua connexion (HTTP 429). Demora uns segons. |
 

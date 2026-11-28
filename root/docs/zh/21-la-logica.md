@@ -35,7 +35,9 @@ export function post({ text }) {
 - 使用 `logic/` 文件夹时，各文件按字母顺序一个接一个地拼接，并共享一切。
 - 函数之外的代码在每笔操作中都会完整执行：不要在那里保存任何需要持久的东西。在一笔操作和下一笔之间，只有存储会保留下来。
 
-**警告：一个放错位置的 `export` 会弄坏整个应用，而发布时不会有提示。**唯一允许的 `export` 是位于行首的 `export function nombre(…)`。任何其他写法（`export const`、`export async function`、`export default`）、带缩进的 `export function`，或者一个 `import`，都会使应用的**所有**操作失败（报出 `unsupported keyword: export` 之类的错误），包括那些写得正确的操作。zip 会毫无报错地发布出去，并照样收费。**发布之后务必测试一笔操作。**
+**警告：一个放错位置的 `export` 会弄坏整个应用，而发布时不会有提示。**唯一允许的 `export` 是位于行首的 `export function nombre(…)`。用了 `export const`、`export async function`、`export default` 或带缩进的 `export function`，**所有**操作都会以 `unsupported keyword: export` 失败；用了 `import`，则以 `could not load module` 失败。用了 `export { a }` 或 `export function* a()`，操作会得到 `no_method`。而位于块注释或文本里的一行 `export function x` 会被登记为一笔并不存在的操作（请求它时以 `'x' is not defined` 失败）。zip 会毫无报错地发布出去，并照样收费。**发布之后务必测试一笔操作。**
+
+**不要在顶层声明任何名为 `ctx`、`db`、`fail`、`pay`、`balanceOf` 或 `emit` 的东西。**视情况不同，它要么悄悄取代网络提供的东西，要么弄坏所有操作（`redeclaration of 'ctx'`）。
 
 ## 你手头有什么
 
@@ -74,18 +76,21 @@ db.del(key)          // 删除该键
 - 值在写成 JSON 之后最多占 64 KB（实际上先起作用的是计算上限）。
 - **在逻辑里没有办法列出键。**需要遍历的东西，用计数器来保存（`post:00000001`、`post:00000002`……），并在另一个键里记下数目。
 - 这三个函数都接受一个可选的末位参数，即另一个存储的标识符：`db.get(key, store)`。你只能读取自己的存储和 `'root'`；读取其他应用的存储会得到 `foreign_store`。
+- `db.set(clave, undefined)` 会删除该键；`db.set(clave, null)` 则保存 `null`。如果存储参数传进来的是 `undefined`，就会写入主存储而不报错。
 
 ### 如何调试
 
 - **没有 `console.log`**，也没有任何自有的输出：解释器除了本页所列的东西之外什么都不提供。
 - **不是 `fail` 的错误**（一个不存在的变量、一处语法错误）同样会使操作被拒绝，它的文本会出现在 `receipt.error` 里。这是第一条线索。
 - **要查看中间值**，把它放在结果里返回，或者用 `emit('debug', { … })` 把它放进一条通知：**如果操作顺利结束**，两者都会随回执到达。如果它失败了，回执里只有错误：要从一笔失败的操作中取出一个值，就把它放在失败本身里传出来，`fail('debug', { valor })`，它会出现在 `receipt.detail` 里。
-- **要不通过页面调用一笔操作**：`webchain call <identificador> <operación> '<datos en JSON>'` 会打印结果（不打印通知：通知可以在账本里或 API 的 `tx/<huella>` 路径上看到）。必须先发布；没有办法不发布就执行逻辑。
+- **要不通过页面调用一笔操作**：`webchain call <identificador> <operación> '<datos en JSON>'` 会打印结果，如果操作被拒绝则只打印错误代码（不打印 `detail`，也不打印通知：这些可以在账本里或 API 的 `tx/<huella>` 路径上看到）。必须先发布；没有办法不发布就执行逻辑。`webchain call` 不能附带付款：`ctx.value` 只能从页面或脚本里测试。
 - **每笔操作都留在账本里**，也就是网页上的账本，并附有它的回执。
 
 ### `fail(mensaje)`
 
 拒绝操作。函数就此停止，**它写下的任何东西都不会保存**，文本会在 `receipt.error` 里传到页面。
+
+`fail` 是一个普通的 JavaScript 异常。如果你把它包在 `try { … } catch {}` 里，操作会继续，并可能顺利结束。`foreign_store` 和 `bad_key` 错误也是如此。不要捕获你不打算处理的东西。
 
 ```js
 if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
@@ -97,13 +102,15 @@ if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
 
 **从应用的余额**向某个钱包或另一个应用发送代币。`amount` 以单位表示，必须是正整数。如果应用的余额不够，它会失败。
 
+`pay` 只检查收款方的形式，不检查那个应用是否存在：付给一个抄错了的标识符的款项就丢了。它接受以文本形式给出的金额（`"5"`）。另外，应用只能通过附带付款或另一个应用的 `pay` 收到代币：向应用作普通发送会以 `bad_recipient` 被拒绝。
+
 ### `balanceOf(account)`
 
 某个钱包或某个应用的余额，以单位表示。不带参数时，是你的应用的余额。
 
 ### `emit(type, data)`
 
-在操作的回执里留下一条公开通知。它不修改存储。它的用处是让查阅账本的人看到发生了什么。一笔操作最多可以发出 64 条通知，每条最多 1,024 个字符。`move` 类型保留给网络使用。
+在操作的回执里留下一条公开通知。它不修改存储。它的用处是让查阅账本的人看到发生了什么。一笔操作最多可以发出 64 条通知，每条最多 1,024 个字符。超出这两项限制中的任何一项，得到的都是同一个错误 `too_many_events`。如果 `data` 带有 `type` 字段，它会覆盖第一个参数。`move` 类型保留给网络使用。
 
 ## 数据存储
 
@@ -194,6 +201,8 @@ export function join({ name }) {
 - **没有自己的时钟。**`Date.now()` 和 `new Date()` 返回区块的时间，与 `ctx.time` 相同。它一个区块一个区块地前进，而不是连续前进。时区始终是 UTC。
 - **没有真正的随机性。**`Math.random()` 可以用，但它的种子来自区块：所有验证者得到相同的序列。更糟的是：种子是根据上一个区块和操作本身算出的，所以**发送操作的人可以事先算出结果**，并选择何时以及如何发送；提议区块的人还可以推迟它。它适用于没有任何利害关系的游戏；当有人对结果有利害关系时就不适用。
 - **一笔操作要么整体生效，要么完全不生效。**如果函数调用了 `fail`、抛出了错误或者用尽了计算量，它的任何改动都不会保存，任何付款都不会发生。
+
+- **缺少浏览器里有的一些东西：**没有 `Intl`、`TextEncoder`、`crypto`、`URL` 和 `atob`。`toLocaleString()` 存在，但没有语言数据：它返回未经格式化的数字。
 
 ## 限制和费用
 

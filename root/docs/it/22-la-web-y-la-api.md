@@ -10,7 +10,7 @@ La pagina si scrive come qualsiasi altra, a mano o con il framework che preferis
 
 - **Viene servita dentro un percorso** (`nodo/tu-app/`), non nella radice. Collega i tuoi file con percorsi relativi (`./style.css`). Un percorso che comincia per `/` punta al nodo, non alla tua applicazione.
 - **Il browser la esegue isolata**, come se venisse da un’origine diversa. Per questo **non ha `localStorage` né cookie**: è ciò che impedisce a un’applicazione di leggere i wallet o i dati di un’altra. Ciò che va ricordato da una visita all’altra va nell’archivio della rete.
-- **Può fare richieste solo al nodo che la serve.** Non può caricare script, font né immagini da altri server, né fare richieste verso di essi. Metti nella cartella tutto ciò che usi. Ciò che l’isolamento **non** impedisce: collegare o aprire un altro sito, o inviargli un modulo (e passargli dati in questo modo). Non è, quindi, una garanzia che un’applicazione non possa portare dati all’esterno.
+- **Può fare richieste solo al nodo che la serve.** Non può caricare script, font né immagini da altri server, né fare richieste verso di essi. Metti nella cartella tutto ciò che usi. Un `fetch` a un tuo file che non esiste non dà un 404: rifiuta con `TypeError`. Ciò che l’isolamento **non** impedisce: collegare o aprire un altro sito, o inviargli un modulo (e passargli dati in questo modo). Non è, quindi, una garanzia che un’applicazione non possa portare dati all’esterno.
 - **Non può essere incorporata in un frame** di un’altra pagina.
 - Un percorso senza estensione che non esiste come file restituisce `index.html`, quindi le applicazioni a pagina singola con percorsi propri funzionano.
 
@@ -47,6 +47,8 @@ const some  = await wc.list('post:', undefined, 20);   // at most 20 (default 20
 ```
 
 Leggere non passa dai validatori: la pagina chiede al nodo che la serve e questo risponde con ciò che ha. È immediato, non consuma token e non serve un wallet.
+
+`wc.get` restituisce `null` sia se la chiave non esiste sia se il dato è stato rimosso. Leggere l’archivio di un’applicazione rimossa lancia un errore con `code: 'hidden'`.
 
 **Ciò che leggi l’hanno scritto degli sconosciuti: non metterlo mai in `innerHTML`.** Usa `textContent`.
 
@@ -110,6 +112,8 @@ if (!receipt.ok) return alert(receipt.error);           // rejected → nothing 
 ```
 
 «Nothing was charged» si riferisce al pagamento: se la logica rifiuta, il pagamento non avviene. La commissione dell’operazione viene invece addebitata.
+
+`value` deve essere un intero positivo, in unità. Controllalo prima di chiamare: con `NaN` la libreria lo scarta e la richiesta parte **senza pagamento**; con un decimale, la finestra del wallet ignora la richiesta. Usa `wc.tokens(…)`.
 
 ### Sapere chi è il visitatore
 
@@ -217,7 +221,7 @@ Tutto ciò che il sito mostra viene da qui, in JSON e senza autenticazione. La b
 | --- | --- |
 | `status` | Lo stato della rete: identificatore (`chain`), token, altezza, validatori, versione di protocollo, offerta, **impostazioni in vigore (`params`)**, commissione massima (`maxFee`), l’ultimo fermo (`halt`; è in corso se `halt.until` è successivo all’ora attuale), software del nodo. |
 | `supply` | Quanto esiste, quanto è in stake, quanto è stato creato e quanto è stato distrutto. |
-| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` è il numero che deve portare la prossima operazione di quel wallet. |
+| `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` è il numero che deve portare la prossima operazione di quel wallet. Non convalida l’indirizzo: con qualsiasi testo risponde 200 con degli zeri. |
 | `stake?address=<dirección>` | Lo stake per nodo, chi lo ha messo e, per quell’indirizzo, il rendimento ancora da riscuotere. |
 | `apps` | Le applicazioni pubblicate, con la loro scheda. |
 | `resolve/<nombre o identificador>` | `{ service, store }`: a quale applicazione porta un nome. |
@@ -226,7 +230,7 @@ Tutto ciò che il sito mostra viene da qui, in JSON e senza autenticazione. La b
 | `tx/<huella>` | Un’operazione con la sua ricevuta e i token che ha mosso. |
 | `block/<altura>` | Un blocco: chi lo ha proposto, le sue operazioni e i suoi movimenti. |
 | `blocks?limit=…&before=…` | Elenco di blocchi, dal più recente al più vecchio. |
-| `activity`, `activity?address=…`, `activity?service=…` | Le ultime operazioni: di tutta la rete, di un wallet o di un’applicazione. |
+| `activity`, `activity?address=…`, `activity?service=…` | Le ultime operazioni: di tutta la rete, di un wallet o di un’applicazione. Al massimo 50, senza paginazione. |
 | `ledger?account=…&limit=…&before=…` | Movimenti di token, di tutta la rete o di un account. |
 | `domain/<dominio>` | Chi ha affittato un dominio e se è verificato. |
 | `nodes` | I nodi che questo conosce. |
@@ -244,7 +248,7 @@ curl "https://your-node.example/_/api/activity?service=s1f…"        # the late
 
 ### Scrittura (POST)
 
-C’è un solo percorso di scrittura: `POST /_/api/tx` con il corpo `{ "tx": { … } }`. Risponde quando il blocco è definitivo, con l’operazione e la sua ricevuta. Se passano 20 secondi senza conferma risponde `{ hash, pending: true }`, e puoi consultare in seguito `tx/<huella>`.
+C’è un solo percorso di scrittura: `POST /_/api/tx` con il corpo `{ "tx": { … } }`. Risponde quando il blocco è definitivo, con l’operazione e la sua ricevuta. Se passano 20 secondi senza conferma risponde `{ hash, pending: true }`, e puoi consultare in seguito `tx/<huella>`. Reinviare la stessa operazione firmata non la duplica.
 
 Un’operazione ha questa forma:
 
@@ -279,6 +283,8 @@ console.log(out.receipt.ok, out.receipt.result);
 
 (Questo frammento è quello della guida del sito. Non fa parte delle prove automatiche così com’è; la batteria del progetto usa quelle stesse funzioni.)
 
+Da Node, passa sempre l’archivio a `node.get` e `node.list`: senza di esso leggono l’archivio `root`, non quello della tua applicazione.
+
 Dal terminale, `webchain call <identificador> <operación> '<json>'` fa la stessa cosa.
 
 ### Errori all’invio
@@ -294,9 +300,9 @@ Questi li restituisce il nodo senza che l’operazione arrivi a entrare in un bl
 | `bad_nonce` | È arrivata fuori ordine. Rileggi `next` e riprova. |
 | `cannot_pay_fee` | Non c’è saldo libero per il caso peggiore della commissione. `detail.need` dà il caso peggiore più il pagamento allegato (senza contare altre tue operazioni in attesa né l’ospitalità di uno zip). |
 | `tx_too_big` | I dati superano il massimo. |
-| `too_many_pending` | Quel wallet ha troppe operazioni in attesa. |
-| `too_slow` | Un’operazione precedente di quell’applicazione ha impiegato troppo su questo nodo; le successive aspettano qualche minuto. (L’operazione lenta non riceve questo errore: resta in `pending`.) |
-| `queue_full` | La coda del nodo è piena. |
+| `too_many_pending` | Quel wallet ha troppe operazioni in attesa (HTTP 429). |
+| `too_slow` | Un’operazione precedente di quell’applicazione ha impiegato troppo su questo nodo; le successive aspettano qualche minuto (HTTP 429). (L’operazione lenta non riceve questo errore: resta in `pending`.) |
+| `queue_full` | La coda del nodo è piena (HTTP 503). |
 | `body_too_big` (HTTP 413), `bad_request`, `not_found` (404) | La richiesta è troppo grande, è costruita male o chiede qualcosa che non esiste. |
 | `slow_down` | Troppe richieste di fila dalla tua connessione (HTTP 429). Aspetta qualche secondo. |
 

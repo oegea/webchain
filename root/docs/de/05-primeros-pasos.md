@@ -32,13 +32,12 @@ Eine frisch erstellte Wallet ist leer. Die Website sagt es dir (**Deine Wallet i
 
 1. Klick unter **Start**, im Kasten **Deine Wallet**, auf **Empfangen**.
 2. Kopier die Adresse, die erscheint. Sie ist öffentlich: Sie gibt auf nichts Zugriff.
-3. Schick sie jemandem, der Token hat und dir welche abgeben will. Zu Beginn des Netzes ist das in der Praxis der Autor.
+3. Gib sie dem, der dir Token senden wird.
 
-Der Autor verkauft keine Token. Das Netz beginnt mit wenig Nutzung, offen für Bekannte; wer es ausprobieren will, kann ihm schreiben, und er entscheidet von Fall zu Fall, ob er ihm eine kleine, freie Menge gibt, ohne etwas dafür zu verlangen. Um ihn darum zu bitten, schreib mit deiner Adresse an `imoriol@duck.com` oder auf `https://github.com/oegea/webchain`. Mehr braucht es nicht. Beachte drei Dinge:
+Der Token wird nicht verkauft: Es gibt ihn gratis. Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe, gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen. Um ihm zu schreiben: `imoriol@duck.com` oder `https://github.com/oegea/webchain` (Letzteres ist öffentlich).
 
-- **Es ist eine Person, kein Dienst.** Es gibt keine Antwortfrist und keine feste Menge. Mit sehr wenigen Token lassen sich viele Vorgänge ausführen; es ist sinnvoll zu sagen, wofür du sie willst (ausprobieren, eine Anwendung veröffentlichen).
-- **Mit der Bitte verbindest du deine Identität mit deiner Adresse.** Wer deine E-Mail erhält, weiß, dass diese Adresse dir gehört; schreibst du auf GitHub, weiß es jeder. Und alles, was diese Adresse tut, ist öffentlich. Ist dir das wichtig, schreib von einem Kontakt aus, der dich nicht identifiziert, oder bitte mit einer Wallet und benutz danach eine andere.
-- **Während du wartest**, kannst du alles tun, was keine Token braucht: Anwendungen öffnen und im **Kontobuch** und unter **Netz** nachschlagen.
+- **Wer dir Token sendet, weiß, dass diese Adresse dir gehört**, und alles, was diese Adresse tut, ist öffentlich. Ist dir das wichtig, empfang mit einer Wallet und benutz danach eine andere.
+- **Ohne Token** kannst du alles tun, was keine braucht: Anwendungen öffnen und im **Kontobuch** und unter **Netz** nachschlagen.
 
 Wenn sie ankommen, siehst du das Guthaben unter **Deine Wallet** und die Bewegung unter **Deine Aktivität**.
 

@@ -40,7 +40,7 @@ Imajinatu sare ireki bat, non argitaratzeak ezer kostatuko ez litzatekeen. Bereh
 
 Jabe bat duen sistema batek baimenekin konponduko luke: «zuri hainbeste argitaratzen uzten dizut». Sare honen programak ez du baimenak ematen dituen jaberik. Muga zerbait da, pertsona bakoitzak **eduki, gastatu eta beste bati pasa diezaiokeena, inori baimenik eskatu gabe**. Hori da tokena: sarea zenbat erabil dezakezun neurtzen duen unitate bat. Bidaia-bonu batek bezala funtzionatzen du: idazten duzun gauza bakoitzak pixka bat gastatzen du.
 
-Hasieran, ia token guztiak pertsona batek ditu, egileak, eta horregatik gaur hari eskatu behar zaizkio. Lagatzen dituen neurrian, eman dezaketen pertsona gehiago egongo dira.
+Hasieran, ia token guztiak pertsona batek ditu, egileak. Doan ematen ditu: sarea probatu nahi duenak eska diezazkioke.
 
 Sare honen tokena **ez da dirua**. Egileak ez du saltzen: harengandik lortzeko ez duzu eurorik jartzen. «Balio» duena egiten uzten duena da: sarea erabiltzea eta haren erabakietan pisua izatea.
 
@@ -112,7 +112,7 @@ Bloke beraren bi bertsio desberdin saiakera berean sinatzea da sareak zigortzen 
 
 Nork balidatzen duen erabakitzeko modu horri «parte-hartze froga» esaten zaio (ingelesez, *proof of stake*).
 
-**Eta zer galtzen da, tokenak preziorik ez badu?** Tokenak hemen ematen duena: sarea erabiltzeko tartea eta haren erabakietan pisua. Ez da dirurik arriskatzen. Komeni da esatea horrek zer esan nahi duen. Tokena erosi eta saltzen den sare batean, stake-a galtzea dirua galtzea da, eta beldur horrek geldiarazten du balidatzen duena. Hemen, balazta hori ahula da. Zigorrak beste zerbaitetarako balio du: tranpa liburuan frogatuta gera dadin, eta egiten duenari tranpa errepikatzeko balioko liokeen hori bera kosta dakion, bere pisua. Hasieran nodo bakar batek balidatzen du, egilearenak, eta sareak horri eusten dio: erabiltzen duena harengan fidatzen dela. Beste balidatzaile batzuk gehitzen badira, hasieran elkar ezagutzen duten pertsona gutxi izango dira. Stake-ak gaur bakoitzak zenbat pisu duen jakiteko balio du.
+**Eta zer galtzen da, tokenak preziorik ez badu?** Tokenak hemen ematen duena: sarea erabiltzeko tartea eta haren erabakietan pisua. Ez da dirurik arriskatzen. Zigorrak honetarako balio du: tranpa liburuan frogatuta gera dadin, eta egiten duenari tranpa errepikatzeko balioko liokeen hori bera kosta dakion, bere pisua. Hasieran nodo bakar batek balidatzen du, egilearenak, eta sareak horri eusten dio: erabiltzen duena harengan fidatzen dela. Gainerako nodoak, daudenean, hark ezagutzen dituen pertsonek mantentzen dituzte. Stake-ak bakoitzak zenbat pisu duen jakiteko balio du.
 
 **Mota honetako beste sare batzuk ezagutzen badituzu:** hau parte-hartze frogadun bloke-kate bat da. Ez dago meatzaritzarik: blokeak stake-a duten nodoek idazten dituzte, txandaka. «Stake-a jartzea» beste sare batzuetan *staking* edo delegatzea esaten zaiona da, eta «etekina», han sari esaten diotena. Aldea ez dago mekanismoan, tokena denean baizik.
 
@@ -142,20 +142,20 @@ Dokumentazio honetan bada laugarren esaldi mota bat, ezein geruzatakoa ez dena: 
 
 Une bakoitzean nola dagoen ez dago sinetsi beharrik: webean, **Sarea** atalak nodo bakoitza erakusten du, nork jarri dion stake-a eta zenbat.
 
-Ez dago plan itxirik nola jarraituko duen. Esan daitekeena da nola hasten den: erabilera gutxirekin, ia erabilera pertsonalekoa, ezagunei irekia. Horrela gera daiteke, edo hazi, beste pertsona batzuek balidatzaile gisa batu nahi badute. [Tokena](02-el-token.md) orriak azaltzen du zer gertatu beharko litzatekeen egileak bakarrik erabakitzeari uzteko, eta kalkulua egiten du.
+Ez dago plan itxirik nola jarraituko duen. Proiektu pertsonala da. Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Sarearen gobernua banatzea helburu bat da oraindik, eta bide horretatik egiten da: egileak ezagutzen dituen pertsonei stake-a lagata. [Tokena](02-el-token.md) orriak azaltzen du zer gertatu beharko litzatekeen egileak bakarrik erabakitzeari uzteko, eta kalkulua egiten du.
 
 ## Zer egin den desberdin mota honetako beste sareekiko
 
 - **Nabigatzaile arrunt batekin sartzen da.** Ez dago ezer instalatu beharrik.
 - **Zorroa webean bertan sortzen da**, minutu batean.
 - **Irakurtzea librea da.** Edozein aplikazio ireki dezakezu zorrorik eta tokenik gabe. Idatzi behar denerako bakarrik behar dituzu: bidaltzeko, aplikazio batean idazteko, argitaratzeko, proposamen bat bozkatzeko.
-- **Ez dago ezer erosi beharrik.** Lehen tokenak eskatu egiten dira: [Nola lortzen diren](03-como-se-obtienen.md) orriak azaltzen du.
+- **Ez dago ezer erosi beharrik.** Tokena ez da saltzen: doan ematen zaio eskatzen duenari. [Nola lortzen diren](03-como-se-obtienen.md) orriak azaltzen du.
 - **Sareak web osoa ostatatzen du**, ez saldoak bakarrik: aplikazioen orriak ere liburuan daude.
 - **Eduki bat erakusteari utz dakioke**, sareari eusten diotenen erabakiz. Zergatia [Zergatik existitzen den eta zer defendatzen duen](10-valores.md) orrian dago.
 
 ## Zer ez den
 
-**Ez da inbertsio bat, ezta negozio bat ere.** Egilearentzat proiektu pertsonala da, ez profesionala. Dituen tokenak trukean ezer eskatu gabe ematen ditu; berak ez ditu saltzen. Kontrolatzen ez duena da bakoitzak bereekin egiten duena: tokena daukanarena da. «Preziorik ez izateak» oraina deskribatzen du eta ez da promesa bat, ez baitago haren esku. [Tokena](02-el-token.md) orriak osorik azaltzen du.
+**Ez da inbertsio bat, ezta negozio bat ere.** Egilearentzat proiektu pertsonala da, ez profesionala. Tokena ez da saltzen, eta ez du preziorik: doan ematen da. [Tokena](02-el-token.md) orriak osorik azaltzen du.
 
 **Ez da enpresa bat, ezta bermeak dituen zerbitzu bat ere.** Esperimentu tekniko bat da, programa edonork irakur eta kopia dezakeena, pertsona batek, Oriol Egeak, asmatua eta garatua. Huts egin dezake, aldatu edo hutsetik hasi, eta bertan gordetakoa, tokenak ere bai, gal daiteke.
 
