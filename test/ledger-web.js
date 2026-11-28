@@ -346,7 +346,8 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'comprobación cerrada');
   // Con una app anterior a la publicada, «Comprobar mi Ledger» no dice que todo está bien: ofrece actualizarla.
   await sim(`L.version = [0, 0, 1]`);
-  await p.click(`[data-wallet="${ledger2}"] [data-act=ledgerCheck]`);
+  // La web atiende una acción cada vez: se vuelve a pulsar hasta que la comprobación anterior ha terminado de cerrarse.
+  await p.until(`document.querySelector('#dialog').open || (document.querySelector('[data-wallet="${ledger2}"] [data-act=ledgerCheck]').click(), false)`, 'segunda comprobación abierta');
   await p.until(`document.querySelector('#hw-ver #hw-old') && document.querySelector('#hw-ver #hw-update')`, 'comprobación con una app anterior a la publicada'); await p.shot('H18b-comprobar-version-anterior');
   if (!(await p.ev(`document.querySelector('#hw-allok').hidden`))) throw new Error('«Comprobar mi Ledger» da por bueno un aparato con una app anterior a la publicada');
   await noRawKeys('«Comprobar mi Ledger» con una app anterior');
