@@ -76,4 +76,4 @@ Ten presente que el proyecto lo mantiene una persona: no hay un equipo de guardi
 
 Si lo que quieres avisar no es un fallo del programa sino **un contenido** que no debería estar en la red, el camino es otro: la petición de retirada, explicada en [Valores](10-valores.md).
 
-**Siguiente:** [Guía para desarrolladores](20-desarrolladores.md)
+**Siguiente:** [El token y la ley](15-el-token-y-la-ley.md)
