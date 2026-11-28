@@ -28,20 +28,28 @@ Si ya tienes una wallet de esta red, en el primer paso pulsa **Ya tengo una** y 
 
 ## 2. Conseguir tus primeros tokens
 
-Una wallet recién creada está vacía. La web te lo dice (**Tu wallet está vacía.**) y te ofrece **Ver mi dirección**.
+Una wallet recién creada está vacía. El token no se vende: se da gratis. Hay dos maneras de conseguir los primeros.
+
+**Pedirlos a la red.** Es gratis y sin condiciones: no cuesta comisión, no hay nada que rellenar y no se espera nada a cambio.
+
+1. En **Inicio**, busca el recuadro **Pedir tokens**. Dice cuánto entrega la red y cada cuánto (ahora mismo, {{tokens:handoutAmount}} cada {{param:handoutHours}} horas, como mucho, entre todas las wallets). Si acabas de crear tu primera wallet, la web te lo propone ahí mismo, en la pantalla **Tu wallet está lista**.
+2. Pulsa **Pedir tokens**. La petición la firma tu wallet.
+3. En unos segundos verás el aviso de lo que has recibido, el saldo en **Tu wallet** y el movimiento en **Tu actividad**.
+
+La red hace una entrega por intervalo para todas las wallets, y se la lleva la primera petición que llega. Si el botón está apagado, el recuadro dice por qué: la entrega de este intervalo ya se ha hecho (y desde cuándo se puede volver a pedir), o el fondo de entregas no tiene tokens suficientes. Si la cantidad que entrega la red es 0, el recuadro no aparece: la web te dice **Tu wallet está vacía.** y te propone **Ver mi dirección**. Cómo funciona está en [El token](02-el-token.md).
+
+**Que te los envíe alguien que ya tenga.**
 
 1. En **Inicio**, en el recuadro **Tu wallet**, pulsa **Recibir**.
 2. Copia la dirección que aparece. Es pública: no da acceso a nada.
-3. Dásela a quien vaya a enviarte tokens.
+3. Dásela a quien vaya a enviarte tokens. Cuando lleguen, verás el saldo en **Tu wallet** y el movimiento en **Tu actividad**.
 
-El token no se vende: se da gratis. Los tokens sí se pueden conseguir. Quien quiera probar la red puede pedírselos al autor: solo hace falta decirle una dirección de wallet. Recibe una cantidad pequeña, más o menos la misma para todos, gratis y sin condiciones: no se pide ni se guarda nada más, no se pregunta para qué se quieren y no se espera nada a cambio. El autor puede no atender una petición. Para escribirle: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (esto último es público).
+Ten en cuenta:
 
 - **Quien te envía tokens sabe que esa dirección es tuya**, y todo lo que haga esa dirección es público. Si te importa, recibe con una wallet y usa después otra.
 - **Sin tokens** puedes hacer todo lo que no los necesita: abrir aplicaciones y consultar el **Libro** y la **Red**.
 
-Cuando lleguen, verás el saldo en **Tu wallet** y el movimiento en **Tu actividad**.
-
-**Si te envían tokens con una restricción**, no llegan a tu saldo: aparecen en **Ofertas pendientes**, con lo que te ofrecen y los botones **Aceptar** y **Rechazar**. Lee la condición y el plazo antes de aceptar. Para aceptar necesitas algo de saldo libre, porque es una operación y paga comisión.
+**Si te envían tokens con una restricción**, no llegan a tu saldo: aparecen en **Cesiones pendientes**, con la condición, el plazo y los botones **Aceptar** y **Rechazar**. Lee la condición y el plazo antes de aceptar. Para aceptar necesitas algo de saldo libre, porque es una operación y paga comisión.
 
 ## 3. Usar una aplicación
 
@@ -71,7 +79,8 @@ Cada operación consume la comisión que fijan los ajustes. Pero para poder firm
 | Para | Tienes que tener libres | Lo que suele consumir |
 | --- | --- | --- |
 | Enviar tokens | {{maxfee:transfer}} | del orden de {{fee:1000}} |
-| Aportar o recuperar stake, cobrar el rendimiento, aceptar una oferta | {{maxfee:stake}} | del orden de {{fee:1000}} |
+| Aportar o recuperar stake, cobrar el rendimiento, aceptar una cesión | {{maxfee:stake}} | del orden de {{fee:1000}} |
+| Pedir tokens | nada | nada: no paga comisión |
 | Proponer o votar | {{maxfee:vote}} | algo más |
 | Firmar una operación de una aplicación | {{maxfee:app}} | del orden de {{fee:300}} |
 
@@ -85,7 +94,7 @@ No hace falta para usar la red. Sirve para respaldar un nodo y para votar; mient
 2. Elige un nodo. Aportarle stake es fiarte de quien lo mantiene: si ese nodo hace trampa, pierdes una parte (ahora mismo, el {{param:slashPct}} %). Qué mirar en la tarjeta: si **valida** (o **le falta stake**), si aparece como **no está firmando**, y **quién lo respalda**. La página **Legal** enseña, si la ha publicado, la declaración de quien mantiene el nodo por el que entras.
 3. Pulsa **Aportar stake**, escribe la cantidad (según las reglas actuales, 1 token como mínimo) y confirma.
 
-Desde ese momento esos tokens votan, y rinden mientras el nodo valide y firme. En **Inicio** aparecen en el apartado **Tu stake**.
+Desde ese momento esos tokens votan, y rinden mientras el nodo valide y firme. En **Inicio**, el recuadro **Tu wallet** los resume en una línea; el desglose, nodo a nodo, está en la página de wallets (botón **Ver todas mis wallets**), en el apartado **Detalle** de la wallet en uso.
 
 **Para recuperar tu stake**, en el nodo pulsa **Retirar** (así se llama el botón). La cantidad deja de contar en el acto. Hay un plazo de espera, que hoy es de {{param:unstakeDays}} días. Si ese plazo es mayor que cero, cuando ha pasado aparece como **ya disponible** en **Tu stake en espera de retirada** y la recoges con **Recoger lo disponible**; si es cero, vuelve a tu saldo en el acto.
 
@@ -95,7 +104,7 @@ Desde ese momento esos tokens votan, y rinden mientras el nodo valide y firme. E
 
 El rendimiento se acumula a tu nombre, pero no pasa solo a tu saldo.
 
-1. En **Inicio**, bajo **Tu wallet**, busca **Rendimiento por cobrar**.
+1. En **Inicio**, en el recuadro **Tu wallet**, pulsa **Ver el detalle** y busca **Rendimiento por cobrar**.
 2. Pulsa **Cobrar**. Se firma al pulsar, sin paso intermedio: una operación, con su comisión, por cada nodo en que tengas rendimiento pendiente.
 
 También se cobra solo cada vez que aportas más, recuperas o mueves ese stake. Cobrar el rendimiento es una operación y consume su comisión, así que no compensa hacerlo por cantidades diminutas.

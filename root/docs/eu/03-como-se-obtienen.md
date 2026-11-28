@@ -8,16 +8,16 @@ Orri honetan badira **sarearen doikuntzak** diren zifrak: stake-a duenak bozketa
 
 ## 1. Nola lortzen diren
 
-Tokenik ez baduzu, gaur modu bakarra dago lehenak lortzeko: **norbaitek bidal diezazkizula** (1.1 atala). Dagoeneko badituzunean, bi modu daude gehiago jasotzeko: nodo bati **stake gisa jartzea** (1.2) edo **balidatzen duen nodo bat zuk zeuk mantentzea** (1.3). Bat ere ez da haiek erostea.
+Tokenik ez baduzu, bi modu daude lehenak lortzeko: **sareari eskatzea**, **Tokenak eskatu** botoiarekin, edo **norbaitek bidal diezazkizula** (biak, 1.1 atalean). Dagoeneko badituzunean, bi modu daude gehiago jasotzeko: nodo bati **stake gisa jartzea** (1.2) edo **balidatzen duen nodo bat zuk zeuk mantentzea** (1.3). Bat ere ez da haiek erostea.
 
-### 1.1 Beste pertsona batengandik jasotzea
+### 1.1 Sareari eskatzea, edo beste pertsona batengandik jasotzea
 
-Edonork bidal diezazkizuke tokenak zure helbidera. Bi era daude:
+**Sareari eskatzea.** Sarea probatu nahi duenak **Tokenak eskatu** sakatzen du webean, eta berehala jasotzen du kopuru txiki bat, berdina eskatzen duen edonorentzat. Oraintxe, sareak {{tokens:handoutAmount}} ematen ditu, eta gehienez emate bat egiten du {{param:handoutHours}} orduro sare osorako; kopurua 0 bada, ez du ematen eta botoia ez da agertzen. Doan da, eta baldintzarik gabe: eskatzeak ez du komisiorik kostatzen, ez da inolako daturik eskatzen, eta ez da trukean ezer espero. Nahi duenak hornitzen duen emateen funts batetik ateratzen dira. Nola funtzionatzen duen [Tokena](02-el-token.md) orrian dago, «Sarea probatzen duenarentzako tokenak» atalean.
+
+**Beste pertsona batengandik jasotzea.** Edonork bidal diezazkizuke tokenak zure helbidera. Bi era daude:
 
 - **Bidalketa arrunt bat.** Zure saldora iristen da, eta berehala erabil dezakezu. Ez duzu ezer egin behar.
-- **Murrizketadun bidalketa bat** («ezin da transferitu» edo «stake-an nahitaez», data batera arte). Onartzeko zain geratzen da (webak **eskaintza** deitzen dio): ez da zurea onartzen duzun arte. Webean ikusiko duzu, **Zain dauden eskaintzak** atalean, **Onartu** eta **Baztertu** botoiekin. [Tokena](02-el-token.md) orriak azaltzen du.
-
-Tokenak lor daitezke, bai. Sarea probatu nahi duenak egileari eska diezazkioke: zorro-helbide bat esatea besterik ez da behar. Kopuru txiki bat jasotzen du, gutxi gorabehera berdina denentzat, doan eta baldintzarik gabe: ez da beste ezer eskatzen ez gordetzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Gerta daiteke egileak eskaera bati ez erantzutea. Nola eskatu [Tokena](02-el-token.md) orrian dago, «Sarea probatzen duenarentzako tokenak» atalean.
+- **Murrizketadun bidalketa bat** («ezin da transferitu» edo «stake-an nahitaez», data batera arte). Onartzeko zain geratzen da: ez da zurea onartzen duzun arte. Webean ikusiko duzu, **Zain dauden lagapenak** atalean, **Onartu** eta **Baztertu** botoiekin. [Tokena](02-el-token.md) orriak azaltzen du.
 
 ### 1.2 Zure stake-a nodo bati jartzea
 
@@ -94,7 +94,7 @@ Nola dabilen:
 - Denboraren araberakoa da, ez bloke kopuruaren araberakoa: bloke asko fabrikatzeak ez du gehiago ematen.
 - Eragiketarik ez dagoenean ez da blokerik sortzen. Bi blokeren artean denbora asko igarotzen bada, denbora horren zati batek bakarrik balio du: gehieneko bat dago, oraintxe bertan {{param:rewardMaxDays}} egunekoa.
 
-Kasu berezi bat, tokenik sortzen ez duena: eduki bat saretik ken dadin eskatzen duenak ([Zergatik existitzen den eta zer defendatzen duen](10-valores.md) orriak azaltzen du; ez du zerikusirik stake-a berreskuratzearekin) gordailu bat uzten du, eta gordailu hori bere eskaera bozkatzen duten lehenen artean banatzen da (eskaera egin zuena ere bai, stake-a badu). Lehendik existitzen ziren tokenak dira, eskuz aldatzen direnak.
+Kasu berezi bat, tokenik sortzen ez duena: eduki bat saretik ken dadin eskatzen duenak ([Zergatik existitzen den eta zer defendatzen duen](10-valores.md) orriak azaltzen du; ez du zerikusirik stake-a berreskuratzearekin) gordailu bat uzten du, eta gordailu hori bere eskaera bozkatzen duten lehenen artean banatzen da (eskaera egin zuena ere bai, stake-a badu). Lehendik existitzen ziren tokenak dira, eskuz aldatzen direnak. Gauza bera gertatzen da **Tokenak eskatu** botoiarekin: ez du ezer sortzen; norbaitek lehenago emateen funtsean jarri zituen tokenak ematen ditu.
 
 ## 3. Noiz suntsitzen diren
 

@@ -40,7 +40,7 @@ Imaxina unha rede aberta onde publicar non custase nada. Encheríase axiña: rob
 
 Un sistema cun dono resolveríao con permisos: «a ti déixote publicar tanto». O programa desta rede non ten un dono que dea permisos. O límite é algo que cada persoa pode **ter, gastar e pasar a outra sen pedir permiso a ninguén**. Iso é o token: unha unidade que mide canto podes usar a rede. Funciona como un bono de viaxes: cada cousa que escribes gasta un pouco.
 
-Ao empezar, case todos os tokens tenos unha persoa, o autor. Dáos gratis: quen queira probar a rede pode pedirllos.
+Ao empezar, case todos os tokens tenos unha persoa, o autor. Danse gratis: quen queira probar a rede pídeos co botón **Pedir tokens**.
 
 O token desta rede **non é diñeiro**. O autor non o vende: para conseguilo del non pos euros. O que «vale» é o que permite facer: usar a rede e pesar nas súas decisións.
 

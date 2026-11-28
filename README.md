@@ -8,8 +8,9 @@ people publish, and an API. Everything a person needs to do can be done from the
 
 **This is a personal, technical experiment, not a financial product.** Its tokens are not sold: they are given
 free. They meter usage so nobody can flood the network, and they decide who validates and who votes. Anyone who
-wants to try the network can ask the author for a small amount by giving a wallet address; nothing else is asked
-for and nothing is expected in return. Validators are not being sought: the nodes that validate belong to the
+wants to try the network asks for them with the **Request tokens** button in the web: the network hands out a
+small amount from a voluntarily funded pool, asks for no data and expects nothing in return (how much and how
+often are settings voted by the stake). Validators are not being sought: the nodes that validate belong to the
 author and to people he knows personally. The protocol is open, and anyone can run a node.
 
 Designed and built by [Oriol Egea](https://github.com/oegea). The goal is for governance and ownership of the
@@ -457,7 +458,7 @@ webchain grant <their-wallet> 1250000 --days 1095 --stake --on <their-node>
 webchain grant <their-wallet> 1250000 --days 1460 --stake --on <their-node>
 ```
 
-Until they accept, you can withdraw the offer (`webchain grant-cancel <their-wallet>`). Once accepted it cannot be
+Until they accept, you can withdraw it (`webchain grant-cancel <their-wallet>`). Once accepted it cannot be
 revoked: that is the point.
 
 **A budget for the default 100 million**
@@ -465,16 +466,15 @@ revoked: that is the point.
 | Share | Tokens | For | How |
 | --- | --- | --- | --- |
 | 60 % | 60,000,000 | **Founder**, staked on the first node | You stake it right after creation (below). The starting majority. Lock it in yearly tranches. |
-| 20 % | 20,000,000 | **Stake for people you know personally who run a node** | Usually *must stay staked*, released in tranches over several years. Not a quota and not an open offer. |
 | 10 % | 10,000,000 | **Foundation reserve**, a safety net | In a separate "foundation" wallet, *non-transferable* for years. Nobody can spend it early — you included. |
-| 5 % | 5,000,000 | **Stake for other people you know, later** | Same pattern. |
-| 3 % | 3,000,000 | **Tokens to try the network** | Small free amounts for whoever asks: publish an app, rent a name. Nothing in return. |
+| 3 % | 3,000,000 | **Tokens to try the network** | Small free amounts for whoever asks, through the handout fund (below): publish an app, rent a name. Nothing in return. |
 | 2 % | 2,000,000 | **Founder, free** | Fees, node balances, day-to-day operations. |
+| No figure | — | **Stake for people you know personally** | Usually *must stay staked*, released in tranches over several years. Not a quota and not a call for applicants: talk it over with each of them. |
 
-What this does to control once the 20 % of stake held by other people is staked: total stake is 80 million; the founder
-holds 75 % of it (still decides alone) and the others 25 % together (no veto yet). When the later
-5 % is staked too, the founder holds about 70 %. Dropping below 2/3 only happens when you hand over part of your
-own 60 % — choose that moment on purpose.
+What this does to control: only staked tokens vote. The founder decides alone while holding more than 2/3 of the
+stake, that is, while everybody else's stake together is less than half of the founder's. With 60 million staked by
+the founder, the others would have to reach 30 million together before the founder stops deciding alone (and from
+there they can block). Choose that moment on purpose.
 
 **Locking the founder's own stake**
 
@@ -497,7 +497,7 @@ tokens until the founder hands them out, so there is no risk in the network bein
 staked — as long as this is the first thing you do. Two ways:
 
 *From a hardware wallet (recommended).* Add a Ledger account in the web, then send it the tokens already staked and
-locked in dated tranches. The Ledger account accepts each one from the web (*Wallets* shows the pending offers):
+locked in dated tranches. The Ledger account accepts each one from the web (*Wallets* lists them as pending, to accept or decline):
 
 ```sh
 webchain init                                     # 100 million tokens; 10,000 staked, the rest free in the founder wallet

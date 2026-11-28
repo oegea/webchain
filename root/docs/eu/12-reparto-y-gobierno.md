@@ -21,6 +21,8 @@ Egungo arauen arabera, hau da stake-aren zati bakoitzak ahalbidetzen duena. Bozk
 
 Frakzio hauek arauen parte dira, ez doikuntzak. Aldatzeko arau berriak onartu behar dira, eta horrek, era berean, bi heren baino gehiago eskatzen ditu.
 
+Gehiengo horrek erabakitzen dituen doikuntzen artean daude **Tokenak eskatu** botoiaren biak: sareak zenbat ematen dion eskatzen duenari eta zenbat ordutan behin (oraintxe, {{tokens:handoutAmount}} {{param:handoutHours}} orduro; kopurua 0n dagoela, sareak ez du ematen). Emateen funtsean dagoena ezin da atera: egungo arauen arabera, emanez bakarrik ateratzen da. Mekanismoa [Nola dabilen sarea](11-como-funciona.md) orrian dago.
+
 Bada bigarren atalase bat, bestelakoa: blokeak berresteko, **balidatzaileen** stake-aren bi heren baino gehiago behar dira. Stake horren heren bat edo gehiago batzen duten balidatzaileak mantentzen dituenak blokeen berrespena geldi dezake sinatzeari utzita. Ahalmen hori nodoak mantentzen dituenarena da, ez stake-a jarri zuenarena.
 
 ## Zer egin dezakeen bi heren baino gehiago dituenak
@@ -39,13 +41,13 @@ Hortik aurrera ez dago plan itxirik. Proiektu pertsonala da. Ez da balidatzailer
 
 ## Aurrekontua eta kontrolerako ekarriko lukeena
 
-Aurrekontua [Tokena](02-el-token.md) orrian dago, bere taularekin eta kalkulu osoarekin. Egilearen abiapuntuko orientazioa da: ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere. Ehunekoak token guztien gainekoak dira: % 60 egilearentzat stake-an, % 20 stake-a egileak ezagutzen dituen eta nodo bat mantentzen duten pertsonentzat, % 10 erreserba, % 5 stake-a aurrerago ezagutuko dituen beste pertsona batzuentzat, % 3 sarea probatzeko tokenak eskatzen dituenarentzat eta % 2 libre egilearentzat.
+Aurrekontua [Tokena](02-el-token.md) orrian dago, bere taularekin eta kalkulu osoarekin. Egilearen abiapuntuko orientazioa da: ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere. Ehunekoak token guztien gainekoak dira: % 60 egilearentzat stake-an, % 10 erreserba, % 3 sarea probatzeko tokenak ateratzen diren funtserako eta % 2 libre egilearentzat. Egileak ezagutzen dituen pertsonentzako stake-ak ez du zifrarik.
 
-Laburbilduz, banaketa zehazki hori balitz: egileak stake-an dauden 80 milioietatik 60 izango lituzke, % 75, eta **bakarrik erabakitzen jarraituko luke**. Hori egiteari utziko lioke beste pertsona batzuei, haiek jar ditzaten, 6,66 milioi baino pixka bat gehiago (6.666.667 token) pasatzean bere 60 milioietatik.
+Laburbilduz: egileak **bakarrik erabakitzen jarraitzen du** stake-aren bi heren baino gehiago dituen bitartean, hau da, gainerako pertsona guztien stake-a, batera, harenaren erdira iristen ez den bitartean. Bere 60 milioi stake-an daudela, gainerakoek 30 milioi bildu beharko lituzkete.
 
 Kalkulu horretan pisua duten hiru gauza:
 
-- **Erreserba egilearena da, eta berak kudeatzen du.** Haren tokenek «ezin da transferitu» murrizketa daramate urte batzuetan: ezin ditu garaia baino lehen gastatu, ezta bidali ere. Murrizketa horrek ez du eragozten stake gisa jartzea, eta orduan harekin bozkatzen dute: 90etik 70, % 77,8.
+- **Erreserba egilearena da, eta berak kudeatzen du.** Haren tokenek «ezin da transferitu» murrizketa daramate urte batzuetan: ezin ditu garaia baino lehen gastatu, ezta bidali ere. Murrizketa horrek ez du eragozten stake gisa jartzea, eta orduan harekin bozkatzen dute: 70 milioi stake-an daudela, gainerako pertsonek 35 bildu beharko lituzkete.
 - **Etekina.** Balidatzen duen nodo bateko stake-ak token berriak sortzen ditu jartzen duenarentzat, doikuntza batek finkatzen duen ehunekoan (oraintxe bertan, urtean % {{pct:rewardBps}}), eta etekin hori librea da. Stake gehiago duenak gehiago jasotzen du. Berriro jartzen badu, bere zatia ez da jaisten denborarekin.
 - **Komisioak.** Blokeak balidatzaile bakoitzaren stake-aren proportzioan proposatzen dira; beraz, komisioetatik suntsitzen ez dena, batez ere, stake gehien duten nodoetara doa.
 

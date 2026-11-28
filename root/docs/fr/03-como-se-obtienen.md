@@ -8,16 +8,16 @@ Cette page contient des chiffres qui sont des **réglages du réseau** : qui a 
 
 ## 1. Comment on les obtient
 
-Si tu n’as aucun jeton, il n’y a aujourd’hui qu’une seule façon d’obtenir les premiers : **que quelqu’un te les envoie** (section 1.1). Une fois que tu en as, il y a deux façons d’en recevoir davantage : **les apporter en stake** à un nœud (1.2) ou **maintenir toi-même un nœud qui valide** (1.3). Aucune ne consiste à les acheter.
+Si tu n’as aucun jeton, il y a deux façons d’obtenir les premiers : **les demander au réseau** avec le bouton **Demander des tokens**, ou **que quelqu’un te les envoie** (les deux, à la section 1.1). Une fois que tu en as, il y a deux façons d’en recevoir davantage : **les apporter en stake** à un nœud (1.2) ou **maintenir toi-même un nœud qui valide** (1.3). Aucune ne consiste à les acheter.
 
-### 1.1 Les recevoir d’une autre personne
+### 1.1 Les demander au réseau, ou les recevoir d’une autre personne
 
-N’importe qui peut t’envoyer des jetons à ton adresse. Il y a deux formes :
+**Les demander au réseau.** Qui veut essayer le réseau appuie sur **Demander des tokens** sur le site et reçoit sur-le-champ une petite quantité, la même pour quiconque la demande. En ce moment, le réseau remet {{tokens:handoutAmount}}, et fait au plus une remise toutes les {{param:handoutHours}} heures pour tout le réseau ; si la quantité est 0, il ne remet rien et le bouton n’apparaît pas. C’est gratuit et sans conditions : demander ne coûte pas de frais, aucune donnée n’est demandée et rien n’est attendu en échange. Ils sortent d’un fonds de remises que dote qui veut. Son fonctionnement est décrit dans [Le jeton](02-el-token.md), section « Des jetons pour qui essaie le réseau ».
+
+**Les recevoir d’une autre personne.** N’importe qui peut t’envoyer des jetons à ton adresse. Il y a deux formes :
 
 - **Un envoi normal.** Il arrive sur ton solde et tu peux l’utiliser sur-le-champ. Tu n’as rien à faire.
-- **Un envoi avec restriction** (« non transférable » ou « stake obligatoire », jusqu’à une date). Il reste en attente d’acceptation (le site l’appelle **offre**) : il n’est pas à toi tant que tu ne l’acceptes pas. Tu la verras sur le site, dans **Offres en attente**, avec les boutons **Accepter** et **Refuser**. [Le jeton](02-el-token.md) l’explique.
-
-Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau peut les demander à l’auteur : il suffit de lui indiquer une adresse de portefeuille. Il reçoit une petite quantité, à peu près la même pour tous, gratuitement et sans conditions : rien d’autre n’est demandé ni conservé, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. L’auteur peut ne pas donner suite à une demande. Comment les demander, c’est dans [Le jeton](02-el-token.md), section « Des jetons pour qui essaie le réseau ».
+- **Un envoi avec restriction** (« non transférable » ou « stake obligatoire », jusqu’à une date). Il reste en attente d’acceptation : il n’est pas à toi tant que tu ne l’acceptes pas. Tu le verras sur le site, dans **Cessions en attente**, avec les boutons **Accepter** et **Refuser**. [Le jeton](02-el-token.md) l’explique.
 
 ### 1.2 Apporter ton stake à un nœud
 
@@ -94,7 +94,7 @@ Comment cela fonctionne :
 - Cela dépend du temps, pas du nombre de blocs : fabriquer beaucoup de blocs ne donne pas plus.
 - Quand il n’y a pas d’opérations, aucun bloc n’est produit. S’il s’écoule beaucoup de temps entre deux blocs, seule une partie de ce temps compte : il y a un maximum, qui est en ce moment de {{param:rewardMaxDays}} jours.
 
-Un cas à part, qui ne crée pas de jetons : qui demande qu’un contenu soit retiré du réseau ([Pourquoi il existe et ce qu’il défend](10-valores.md) l’explique ; cela n’a rien à voir avec le fait de récupérer du stake) laisse un dépôt, et ce dépôt est réparti entre les premiers qui votent sa demande (y compris celui qui l’a faite, s’il a du stake). Ce sont des jetons qui existaient déjà et qui changent de mains.
+Un cas à part, qui ne crée pas de jetons : qui demande qu’un contenu soit retiré du réseau ([Pourquoi il existe et ce qu’il défend](10-valores.md) l’explique ; cela n’a rien à voir avec le fait de récupérer du stake) laisse un dépôt, et ce dépôt est réparti entre les premiers qui votent sa demande (y compris celui qui l’a faite, s’il a du stake). Ce sont des jetons qui existaient déjà et qui changent de mains. Il en va de même pour **Demander des tokens** : cela ne crée rien, cela remet des jetons que quelqu’un a versés auparavant dans le fonds de remises.
 
 ## 3. Quand ils sont détruits
 

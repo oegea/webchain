@@ -8,16 +8,16 @@ On this page there are figures that are **network settings**: whoever has stake 
 
 ## 1. How they are obtained
 
-If you have no tokens at all, today there is only one way to get the first ones: **someone sends them to you** (section 1.1). Once you have some, there are two ways to receive more: **staking them** on a node (1.2) or **running a node that validates yourself** (1.3). Neither is buying them.
+If you have no tokens at all, there are two ways to get the first ones: **asking the network for them** with the **Request tokens** button, or **having someone send them to you** (both in section 1.1). Once you have some, there are two ways to receive more: **staking them** on a node (1.2) or **running a node that validates yourself** (1.3). Neither is buying them.
 
-### 1.1 Receiving them from another person
+### 1.1 Asking the network for them, or receiving them from another person
 
-Anyone can send tokens to your address. There are two forms:
+**Asking the network for them.** Anyone who wants to try out the network presses **Request tokens** on the web and receives on the spot a small amount, the same for anyone who asks. Right now, the network hands out {{tokens:handoutAmount}}, and makes at most one handout every {{param:handoutHours}} hours for the whole network; if the amount is 0, it hands out nothing and the button does not appear. It is free and with no conditions: asking costs no fee, no data is asked for and nothing is expected in return. They come out of a handout fund that anyone who wishes contributes to. How it works is in [The token](02-el-token.md), section “Tokens for those who try out the network”.
+
+**Receiving them from another person.** Anyone can send tokens to your address. There are two forms:
 
 - **An ordinary transfer.** It reaches your balance and you can use it at once. You do not have to do anything.
-- **A restricted transfer** (“cannot be transferred” or “must stay in stake”, until a date). It remains pending acceptance (the web calls it an **offer**): it is not yours until you accept it. You will see it on the web, under **Pending offers**, with the **Accept** and **Decline** buttons. [The token](02-el-token.md) explains it.
-
-Tokens can indeed be obtained. Anyone who wants to try out the network can ask the author for them: all that is needed is to tell him a wallet address. They receive a small amount, more or less the same for everyone, for free and with no conditions: nothing else is asked for or kept, nobody asks what they are wanted for and nothing is expected in return. The author may leave a request unattended. How to ask for them is in [The token](02-el-token.md), section “Tokens for those who try out the network”.
+- **A restricted transfer** (“cannot be transferred” or “must stay in stake”, until a date). It remains pending acceptance: it is not yours until you accept it. You will see it on the web, under **Pending grants**, with the **Accept** and **Decline** buttons. [The token](02-el-token.md) explains it.
 
 ### 1.2 Staking on a node
 
@@ -94,7 +94,7 @@ How it works:
 - It depends on time, not on the number of blocks: producing many blocks does not give more.
 - When there are no operations, no blocks are produced. If a long time passes between two blocks, only part of that time counts: there is a maximum, which right now is {{param:rewardMaxDays}} days.
 
-A separate case, which does not create tokens: whoever asks for a piece of content to be withdrawn from the network ([Why it exists and what it stands for](10-valores.md) explains it; it has nothing to do with getting stake back) leaves a deposit, and that deposit is shared among the first to vote on their request (including whoever made it, if they have stake). They are tokens that already existed and change hands.
+A separate case, which does not create tokens: whoever asks for a piece of content to be withdrawn from the network ([Why it exists and what it stands for](10-valores.md) explains it; it has nothing to do with getting stake back) leaves a deposit, and that deposit is shared among the first to vote on their request (including whoever made it, if they have stake). They are tokens that already existed and change hands. The same goes for **Request tokens**: it creates nothing, it hands over tokens that someone put into the handout fund beforehand.
 
 ## 3. When they are destroyed
 

@@ -21,6 +21,8 @@ Nach den aktuellen Regeln erlaubt jeder Anteil am Stake Folgendes. Bei den Absti
 
 Diese Bruchteile sind Teil der Regeln, keine Einstellungen. Sie zu ändern verlangt, neue Regeln zu beschließen, was seinerseits mehr als zwei Drittel erfordert.
 
+Zu den Einstellungen, über die diese Mehrheit entscheidet, gehören die beiden von **Tokens anfordern**: wie viel das Netz an Anfordernde ausgibt und alle wie viele Stunden (im Moment {{tokens:handoutAmount}} alle {{param:handoutHours}} Stunden; steht die Menge auf 0, gibt das Netz nichts aus). Was schon im Ausgabefonds liegt, lässt sich nicht zurückholen: Nach den aktuellen Regeln verlässt es ihn nur, indem es ausgegeben wird. Der Mechanismus steht in [Wie das Netz funktioniert](11-como-funciona.md).
+
 Es gibt eine zweite, andere Schwelle: Um Blöcke zu bestätigen, sind mehr als zwei Drittel des Stakes **der Validatoren** nötig. Wer Validatoren betreibt, die zusammen ein Drittel oder mehr dieses Stakes haben, kann die Bestätigung von Blöcken anhalten, indem er nicht mehr unterschreibt. Diese Macht hat, wer die Knoten betreibt, nicht, wer den Stake eingesetzt hat.
 
 ## Was tun kann, wer mehr als zwei Drittel hat
@@ -39,13 +41,13 @@ Von da an gibt es keinen festen Plan. Es ist ein persönliches Projekt. Es werde
 
 ## Das Budget und was es für die Kontrolle bedeuten würde
 
-Das Budget steht in [Der Token](02-el-token.md), mit seiner Tabelle und der vollständigen Rechnung. Es ist die anfängliche Orientierung des Autors: weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen. Die Prozentsätze beziehen sich auf die Gesamtmenge der Token: 60 % für den Autor im Stake, 20 % Stake für Personen, die der Autor kennt und die einen Knoten betreiben, 10 % Reserve, 5 % Stake für weitere Personen, die er später kennenlernt, 3 % für alle, die um Token bitten, um das Netz auszuprobieren, und 2 % frei für den Autor.
+Das Budget steht in [Der Token](02-el-token.md), mit seiner Tabelle und der vollständigen Rechnung. Es ist die anfängliche Orientierung des Autors: weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen. Die Prozentsätze beziehen sich auf die Gesamtmenge der Token: 60 % für den Autor im Stake, 10 % Reserve, 3 % für den Fonds, aus dem die Token zum Ausprobieren des Netzes kommen, und 2 % frei für den Autor. Der Stake für Personen, die der Autor kennt, trägt keine Zahl.
 
-Kurz gesagt, wenn die Verteilung genau so wäre: Der Autor hätte 60 der 80 Millionen im Stake, also 75 %, und **würde weiter allein entscheiden**. Das würde enden, wenn er etwas mehr als 6,66 Millionen (6.666.667 Token) von seinen eigenen 60 an andere Personen weitergibt, damit diese sie einsetzen.
+Kurz gesagt: Der Autor **entscheidet weiter allein**, solange er mehr als zwei Drittel des Stakes hat, das heißt, solange der Stake aller anderen Personen zusammen nicht die Hälfte seines eigenen erreicht. Bei 60 Millionen von ihm im Stake müssten die anderen 30 Millionen zusammenbringen.
 
 Drei Dinge, die in dieser Rechnung ins Gewicht fallen:
 
-- **Die Reserve gehört dem Autor, und er verwaltet sie.** Ihre Token tragen jahrelang die Einschränkung „nicht überweisbar“: Er kann sie nicht vorzeitig ausgeben oder senden. Diese Einschränkung hindert nicht daran, sie als Stake einzusetzen, und dann stimmen sie mit ihm ab: 70 von 90, also 77,8 %.
+- **Die Reserve gehört dem Autor, und er verwaltet sie.** Ihre Token tragen jahrelang die Einschränkung „nicht überweisbar“: Er kann sie nicht vorzeitig ausgeben oder senden. Diese Einschränkung hindert nicht daran, sie als Stake einzusetzen, und dann stimmen sie mit ihm ab: Bei 70 Millionen im Stake müssten die anderen Personen 35 zusammenbringen.
 - **Der Ertrag.** Der Stake bei einem Knoten, der validiert, erzeugt neue Token für den, der ihn einsetzt, zu dem Prozentsatz, den eine Einstellung festlegt (im Moment {{pct:rewardBps}} % im Jahr), und dieser Ertrag ist frei. Wer mehr Stake hat, erhält mehr. Setzt er ihn wieder ein, sinkt sein Anteil mit der Zeit nicht.
 - **Die Gebühren.** Blöcke werden im Verhältnis zum Stake jedes Validators vorgeschlagen, sodass das, was von den Gebühren nicht vernichtet wird, vor allem an die Knoten mit dem meisten Stake geht.
 

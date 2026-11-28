@@ -451,7 +451,7 @@ try {
   await eventually(async () => (await api('stake')).stakers[myNode][principal.address] === 15e6, 'retirada de 10');
   if (await p.ev(`[...document.querySelectorAll('.vnode')].some((e) => e.scrollWidth > e.clientWidth + 1)`)) throw new Error('las tarjetas de nodos desbordan');
   // La cartera lo desglosa: cuánto hay en total y cuánto se puede mover, el stake nodo a nodo y lo que espera retirada.
-  await p.go(BASE + '/#/'); await p.until(`document.querySelector('#holdings [data-part=stake] .line') && document.querySelector('#holdings [data-part=leaving] .line') && document.querySelector('#summary')`, 'desglose de la cartera'); await p.shot('Q04-cartera');
+  await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('#holdings [data-part=stake] .line') && document.querySelector('#holdings [data-part=leaving] .line') && document.querySelector('#summary')`, 'desglose de la cartera'); await p.shot('Q04-cartera');
   log('cartera · resumen: ' + (await p.text('#summary')).trim());
   log('cartera · en stake: ' + (await p.ev(`[...document.querySelectorAll('#holdings [data-part=stake] .line')].map((l) => l.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)) + ' · en espera de retirada: ' + (await p.ev(`[...document.querySelectorAll('#holdings [data-part=leaving] .line')].map((l) => l.innerText.replace(/\\s+/g, ' ')).join(' ‖ ')`)));
   if (!(await p.text('#holdings [data-part=stake]')).includes('15') || !(await p.text('#holdings [data-part=leaving]')).includes('10')) throw new Error('el desglose de la cartera no muestra 15 en stake y 10 en espera');
@@ -486,6 +486,9 @@ try {
   // Una única interfaz de transferencia. Sin «Aplicar restricciones» es un envío corriente (ya probado arriba, desde
   // Wallets); aquí, desde la cartera: las opciones de la restricción solo aparecen al marcar la casilla.
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('.balance [data-act=send]')`, 'cartera de la fundadora');
+  // El inicio lleva a la lista de wallets con un botón a la vista, y la cabecera no crece con el nombre de la wallet.
+  if (!(await p.ev(`document.querySelector('#allwallets')?.getAttribute('href') === '#/wallets' && !document.querySelector('#holdings')`))) throw new Error('el inicio no ofrece «Ver todas mis wallets» o sigue mostrando el desglose entero');
+  if (await p.ev(`document.querySelector('#who').offsetHeight > 46 || document.querySelector('#who').scrollWidth > document.querySelector('#who').clientWidth + 1`)) throw new Error('la wallet de la cabecera ocupa más de una línea o se desborda');
   if (await p.ev(`!!document.querySelector('[data-act=grant]')`)) throw new Error('sigue habiendo un botón aparte para ceder con condiciones');
   await p.click('.balance [data-act=send]'); await p.dlgTitle('Enviar');
   const shown = () => p.ev(`['kind', 'days', 'node'].filter((n) => !document.querySelector('#dialog [name=' + n + ']').closest('label').hidden).join()`);
@@ -508,6 +511,7 @@ try {
   if (!(lk.bal === 150e6 && lk.grants.length === 1)) throw new Error('el envío con restricciones no quedó como se pidió: ' + JSON.stringify(lk));
   log('hecho: ' + lk.bal / 1e6 + ' bloqueados hasta ' + new Date(lk.grants[0].until).toISOString().slice(0, 10));
   // El desglose de la cartera: las condiciones (cada cesión en su línea), el stake nodo a nodo y el rendimiento por cobrar.
+  await p.go(BASE + '/#/wallets'); // el desglose está en la página de wallets
   await p.until(`document.querySelector('#holdings [data-part=locks] .grant') && document.querySelectorAll('#holdings [data-part=stake] .line').length >= 2 && document.querySelector('#holdings [data-part=pending] [data-act=claim]')`, 'desglose de la cartera de la fundadora'); await p.shot('U03-cartera-desglose');
   log('cartera · ' + (await p.text('#summary')).trim() + ' · bloques: ' + (await p.ev(`[...document.querySelectorAll('#holdings .hold')].map((h) => h.dataset.part + ' («' + h.querySelector('.htitle').innerText.replace(/\\s+/g, ' ') + '»)').join(', ')`)));
   log('cartera · con condiciones: ' + (await p.text('#holdings [data-part=locks] .grant')).replace(/\s+/g, ' ') + ' · explicación: ' + (await p.text('#holdings [data-part=locks] .help summary')).trim());
@@ -530,7 +534,7 @@ try {
   const sendRestricted = async (vals) => {
     await p.go(BASE + '/#/'); await p.until(`document.querySelector('.balance [data-act=send]')`, 'cartera');
     await p.click('.balance [data-act=send]'); await p.dlgTitle('Enviar'); await p.dlg({ restrict: true, ...vals });
-    await p.dlgTitle('Revisa la cesión'); const review = (await p.text('#dialog .lead')).trim(); await p.dlg({}); await p.noteHas('Oferta enviada');
+    await p.dlgTitle('Revisa la cesión'); const review = (await p.text('#dialog .lead')).trim(); await p.dlg({}); await p.noteHas('Cesión enviada');
     return review;
   };
   const offerNode = Object.keys((await api('stake')).validators)[0];
@@ -538,6 +542,7 @@ try {
   if (!/acept/.test(review)) throw new Error('la revisión no recuerda que quien recibe tiene que aceptar: ' + review);
   await eventually(async () => !!(await api('store/root/offer:' + principal.address + ':' + founder)).value, 'oferta registrada');
   if ((await api('store/root/locks:' + principal.address)).value) throw new Error('una oferta sin aceptar ha impuesto condiciones a quien la recibe');
+  await p.go(BASE + '/#/wallets'); // el desglose está en la página de wallets
   await p.until(`!!document.querySelector('#holdings .offer.out [data-act=grantCancel]')`, 'oferta pendiente a la vista en la cartera'); await p.shot('U04-oferta');
   log('oferta (obligado a stake) pendiente: ' + (await p.ev(`document.querySelector('#holdings .offer.out').innerText.replace(/\\s+/g, ' ').slice(0, 200)`)) + ' · revisión: ' + review.slice(0, 90) + '…');
   await p.click('#holdings .offer.out [data-act=grantCancel]'); await p.noteHas('Hecho');
@@ -548,7 +553,7 @@ try {
   await sendRestricted({ to: principal.address, amount: '200', kind: 'hold', days: '10' });
   await eventually(async () => !!(await api('store/root/offer:' + principal.address + ':' + founder)).value, 'segunda oferta registrada');
   await useWallet(principal.address, 'Principal');
-  await p.go(BASE + '/#/'); await p.until(`!!document.querySelector('#holdings .offer.in [data-act=grantAccept]') && !!document.querySelector('#holdings .offer.in [data-act=grantDecline]')`, 'oferta recibida a la vista en la cartera'); await p.shot('U05-oferta-recibida');
+  await p.go(BASE + '/#/wallets'); await p.until(`!!document.querySelector('#holdings .offer.in [data-act=grantAccept]') && !!document.querySelector('#holdings .offer.in [data-act=grantDecline]')`, 'oferta recibida a la vista en la cartera'); await p.shot('U05-oferta-recibida');
   log('oferta recibida: ' + (await p.ev(`document.querySelector('#holdings .offer.in span').innerText.replace(/\\s+/g, ' ').slice(0, 220)`)));
   await p.click('#holdings .offer.in [data-act=grantAccept]'); await p.dlgTitle('Aceptar la cesión'); await p.dlg({}); await p.noteHas('Hecho');
   await eventually(async () => (await api('store/root/locks:' + principal.address)).value?.bal === 200e6, 'cesión aceptada');

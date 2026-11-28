@@ -50,7 +50,8 @@ Zergatik bi txanda eta ez bat? Bigarrenak eragozten duelako bi bloke desberdinek
 | Transferitu | Tokenak beste helbide batera bidaltzen ditu | Saldoa duen edozein zorrok |
 | Stake-a | Jarri, berreskuratu, berreskuratutakoa jaso, beste nodo batera eraman, etekina kobratu | Edozein zorrok |
 | Sinadura bikoitzaren salaketa | Balidatzaile baten bi sinadura kontraesankor aurkezten ditu | Edonork; praktikan, nodoek beren kabuz egiten dute |
-| Murrizketadun lagapenak | Lagapen bat eskaini, onartu, baztertu edo baliogabetu; blokeatutakoa stake gisa jarri; mugaeguneratutakoa askatu | Lagatzen duenak eta jasotzen duenak |
+| Murrizketadun lagapenak | Lagapen bat bidali, onartu, baztertu edo baliogabetu; blokeatutakoa stake gisa jarri; mugaeguneratutakoa askatu | Lagatzen duenak eta jasotzen duenak |
+| Tokenak eskatu | Emateen funtsa hornitu; tarteko ematea eskatu | Hornitzeko, saldoa duen edozein zorrok; eskatzeko, edozein zorrok, saldorik gabe ere bai |
 | Izenak | Izen bat egunka alokatu, aplikazio batera zuzendu, berritzea aktibatu | Edozein zorrok |
 | Domeinuak | Domeinu propio bat alokatu, zuzendu, egiazta dadin eskatu | Edozein zorrok; egiaztapena balidatzaileek idazten dute |
 | Aplikazioak argitaratu | Aplikazio bat edo bertsio berri bat argitaratu; biltegi gehigarri bat sortu | Edozein zorrok; bertsio berri bat, haren titularrak bakarrik |
@@ -63,7 +64,7 @@ Zergatik bi txanda eta ez bat? Bigarrenak eragozten duelako bi bloke desberdinek
 
 ### Komisioa
 
-Eragiketa orok bi zati dituen komisio bat kontsumitzen du (salbuespen bakarra, egungo programaren arabera, sinadura bikoitz baten baliozko salaketa da, doakoa dena):
+Eragiketa orok bi zati dituen komisio bat kontsumitzen du (bi salbuespen daude, egungo programaren arabera: sinadura bikoitz baten baliozko salaketa eta aurrera ateratzen den token-eskaera, doakoak direnak):
 
 ```
 komisioa = oinarrizko komisioa + erabilitako konputazioa × konputazioaren prezioa
@@ -89,12 +90,12 @@ Eragiketa bakoitzak **konputazio-muga** bat du: gehienez erabil dezakeena. Aplik
 
 | Eragiketak | Gutxieneko muga |
 | --- | --- |
-| Bidali, izenak, domeinuak, argitaratu, lagapen bat baztertu edo baliogabetu | 25.000 unitate |
-| Stake-arenak; lagapen bat eskaini edo onartu | 50.000 unitate |
+| Bidali, izenak, domeinuak, argitaratu, lagapen bat baztertu edo baliogabetu, emateen funtsa hornitu | 25.000 unitate |
+| Stake-arenak; lagapen bat bidali edo onartu | 50.000 unitate |
 | Proposamen bat proposatu, bozkatu eta itxi | 150.000 unitate |
 | Sinadura bikoitz bat salatu | 400.000 unitate |
 
-Doikuntza orokorra errenkadako muga baino handiagoa balitz, doikuntzak balio du.
+Doikuntza orokorra errenkadako muga baino handiagoa balitz, doikuntzak balio du. Tokenak eskatzea aparte doa: haren muga finkoa da, 5.000 unitatekoa, eta ez dago inongo doikuntzaren mende, ez baitu komisiorik ordaintzen.
 
 **Zenbat saldo libre behar den.** Eragiketa bat sinatu ahal izateko, gehienez kontsumi lezakeena eduki behar duzu libre (haren komisioaren «kasurik txarrena»):
 
@@ -158,6 +159,28 @@ Hiru kasuetan gauza bera gertatzen da:
 
 Beste kontu bat da eragiketa **baliogabe** bat: gaizki sinatua, kasurik txarrenerako saldorik gabea, edo ordenaz kanpokoa (zorro baten eragiketak zenbakituta doaz, eta egokitzen ez den zenbaki batekin iristen dena baztertu egiten da). Hori ez da inongo bloketan sartzen, eta ez du ezer kobratzen.
 
+## Tokenak eskatu
+
+Sarea probatzeko token gutxi batzuk behar dira. Sareak bere kabuz ematen dizkio eskatzen dituenari, **emateen funts** batetik. Bi eragiketa dira.
+
+**Funtsa hornitu** (`handout_fund`). Funtsa arauek gordetzen duten saldo bat da, ez inoren zorroa. Edonork pasa diezazkioke tokenak bere saldo libretik eragiketa arrunt batekin, bere komisioa ordaintzen duena. Egungo arauen arabera ez dago hornitutakoa ateratzen duen eragiketarik: emanez bakarrik ateratzen da.
+
+**Eskatu** (`handout_claim`). Sinatzen duenari doikuntza batek finkatzen duen kopurua ematen dio (`handoutAmount`; oraintxe, {{tokens:handoutAmount}}), hiru baldintza betetzen badira:
+
+- doikuntza hori 0 baino handiagoa da;
+- azken ematetik igaro dira beste doikuntza batek finkatzen dituen orduak (`handoutHours`; oraintxe, {{param:handoutHours}}), blokeen orduarekin neurtuta;
+- funtsak gutxienez kopuru hori du.
+
+**Emate bat tarte bakoitzeko, sare osoan.** Muga ez da zorro bakoitzekoa, zorroak sortzeak ez duelako ezer kostatzen eta halako muga batek ez lukeelako ezer mugatuko: emate bat da sare osorako tarte bakoitzean, eta iristen den lehen eskaerak eramaten du. Funtsetik ez da kopuru hori baino gehiago ateratzen tarte bakoitzeko, eskatzen duena eskatzen duela. Arauek ez dute begiratzen nork eskatzen duen.
+
+**Eskatzea doakoa da, eta aurrera atera ezin den eskaera bat ez da existitzen.** Hau mekanismoaren parte da (programak finkatzen du, protokoloaren 4. bertsiotik aurrera). Eskaera bat baliozkoa da soilik blokearen puntu horretan aurrera ateratzen bada; orduan ez du komisiorik ordaintzen eta ez du saldorik behar, eta, beraz, sortu berri den zorro batek sina dezake. Aurrera aterako ez balitz (doikuntza 0n dago, tartea ez da igaro, funtsak ez du nahikorik, sarea larrialdiko geldialdian dago), ez da huts egindako eragiketa bat: nodoak ez du onartzen, ez da inongo bloketan sartzen eta ez du ezer idatzita uzten. Horrela, inork ezin du liburuan kosturik gabe idatzi. Gainera, bloke batean gehienez eskaera bat sartzen da, argumenturik, ordainketarik eta fitxategirik ez daramana, eta haren konputazioak muga finko bat du.
+
+**Doikuntzak.** Aipatutako biak dira, eta gainerakoak bezala bozkatzen dira. Programak 0tik 1.000 tokenera arteko kopurua eta 1etik 8.760 ordura arteko tartea onartzen ditu. Kopurua 0n dagoela ezin da eskatu, eta webak ez du **Tokenak eskatu** botoia erakusten.
+
+**Agerian.** Hornidura bakoitza eta emate bakoitza liburuko mugimendu bat da. Webean, **Liburua → Hornidura** atalak erakusten ditu funtsean dagoena, guztira emandakoa, emate-kopurua eta azkena, eta **Emateen funtsa hornitu** botoia du.
+
+Protokoloaren 4. bertsioa baino lehen bi eragiketa hauek ez dira existitzen.
+
 ## Gobernua
 
 ### Nork proposa dezakeen
@@ -201,7 +224,7 @@ Ustiatzen ari den akats baten edo abian den eraso baten aurrean, stake-aren erdi
 
 ## Protokolo-bertsioak
 
-**Nukleoaren** arauak (konputazioa nola kalkulatzen den, zerk egiten duen bloke bat baliozko) ezin dira kolpetik aldatu: nodo guztiek berak aplikatu behar dituzte bloke bakoitzean, eta bloke zahar batek emaitza bera ematen jarraitu behar du berriro exekutatzean. Horregatik zenbakituta doaz. Gaur indarrean dagoen bertsioa, eta sartzen zaren nodoaren programak zeinera arte ulertzen duen, webean ikusten dira, **Sarea → Gobernua** atalean.
+**Nukleoaren** arauak (konputazioa nola kalkulatzen den, zerk egiten duen bloke bat baliozko) ezin dira kolpetik aldatu: nodo guztiek berak aplikatu behar dituzte bloke bakoitzean, eta bloke zahar batek emaitza bera ematen jarraitu behar du berriro exekutatzean. Horregatik zenbakituta doaz. Gaur indarrean dagoen bertsioa, eta sartzen zaren nodoaren programak zeinera arte ulertzen duen, webean ikusten dira, **Sarea → Gobernua** atalean. Egungo programak 4. bertsiora arte ulertzen du; bertsio horrek doako token-eskaera erantsi zuen, eta sinadura oro forma zehatz bakar batean etortzea eskatzen du.
 
 Bertsioz aldatzeak honela funtzionatzen du:
 

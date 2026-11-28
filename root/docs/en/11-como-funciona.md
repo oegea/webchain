@@ -50,7 +50,8 @@ Why two rounds and not one? Because the second is the one that prevents two diff
 | Transfer | Sends tokens to another address | Any wallet with a balance |
 | Stake | Staking, getting stake back, collecting what has come back, moving to another node, collecting the yield | Any wallet |
 | Double-signing report | Submits two contradictory signatures by a validator | Anyone; in practice the nodes do it by themselves |
-| Restricted handovers | Offering, accepting, declining or cancelling a handover; staking what is locked; releasing what has matured | Whoever hands over and whoever receives |
+| Restricted handovers | Sending, accepting, declining or cancelling a handover; staking what is locked; releasing what has matured | Whoever hands over and whoever receives |
+| Requesting tokens | Contributing to the handout fund; asking for the interval’s handout | Contributing, any wallet with balance; asking, any wallet, even with no balance |
 | Names | Renting a name by the day, pointing it at an application, turning on renewal | Any wallet |
 | Domains | Renting a custom domain, pointing it, asking for it to be checked | Any wallet; the check is recorded by the validators |
 | Publishing applications | Publishing an application or a new version; creating an additional store | Any wallet; a new version, only its holder |
@@ -63,7 +64,7 @@ Why two rounds and not one? Because the second is the one that prevents two diff
 
 ### The fee
 
-Every operation uses up a fee with two parts (the only exception, under the current software, is a valid report of double-signing, which is free):
+Every operation uses up a fee with two parts (there are two exceptions, under the current software: a valid report of double-signing and a request for tokens that succeeds, which are free):
 
 ```
 fee = base fee + computation used × price of computation
@@ -89,12 +90,12 @@ Each operation has a **computation limit**: the most it can use. For application
 
 | Operations | Minimum limit |
 | --- | --- |
-| Sending, names, domains, publishing, declining or cancelling a handover | 25,000 units |
-| Stake operations; offering or accepting a handover | 50,000 units |
+| Sending, names, domains, publishing, declining or cancelling a handover, contributing to the handout fund | 25,000 units |
+| Stake operations; sending or accepting a handover | 50,000 units |
 | Proposing, voting and closing a proposal | 150,000 units |
 | Reporting double-signing | 400,000 units |
 
-If the general setting were greater than the limit in the row, the setting applies.
+If the general setting were greater than the limit in the row, the setting applies. Requesting tokens is separate: its limit is fixed, at 5,000 units, and does not depend on any setting, because it pays no fee.
 
 **What free balance is needed.** To be able to sign an operation you must have free the most it could come to use (the “worst case” of its fee):
 
@@ -158,6 +159,28 @@ In all three cases the same thing happens:
 
 An **invalid** operation is a different matter: badly signed, without the balance for the worst case, or out of order (a wallet’s operations are numbered, and one that arrives with a number out of turn is rejected). That one does not go into any block and is charged nothing.
 
+## Requesting tokens
+
+To try out the network you need a few tokens. The network hands them over by itself to whoever asks for them, from a **handout fund**. There are two operations.
+
+**Contributing to the fund** (`handout_fund`). The fund is a balance kept by the rules, not anyone’s wallet. Anyone can move tokens into it from their free balance with an ordinary operation, which pays its fee. Under the current rules no operation exists that takes out what has been contributed: it only leaves by being handed out.
+
+**Asking** (`handout_claim`). It hands to whoever signs it the amount set by a setting (`handoutAmount`; right now, {{tokens:handoutAmount}}) if three conditions are met:
+
+- that setting is greater than 0;
+- since the last handout, the hours set by another setting (`handoutHours`; right now, {{param:handoutHours}}) have passed, measured by the time of the blocks;
+- the fund holds at least that amount.
+
+**One handout per interval, across the whole network.** The limit is not per wallet, because creating wallets costs nothing and such a limit would limit nothing: it is one handout for the whole network in each interval, and the first request to arrive gets it. No more than that amount leaves the fund per interval, whoever asks. The rules do not look at who is asking.
+
+**Asking is free, and a request that cannot succeed does not exist.** This is part of the mechanism (it is set by the software, from protocol version 4). A request is only valid if, at that point in the block, it succeeds; it then pays no fee and needs no balance, so a newly created wallet can sign it. If it would not succeed (the setting is at 0, the interval has not passed, the fund does not hold enough, the network is in an emergency halt), it is not a failed operation: the node does not admit it, it goes into no block and it leaves nothing recorded. That way nobody can write to the ledger at no cost. In addition, at most one request goes into a block, it carries no arguments, payment or file, and its computation has a fixed limit.
+
+**The settings.** They are the two mentioned, and they are voted on like the rest. The software accepts an amount from 0 to 1,000 tokens and an interval from 1 to 8,760 hours. With the amount at 0 nobody can ask, and the web does not show the **Request tokens** button.
+
+**In plain view.** Each contribution and each handout is a movement in the ledger. On the web, **Ledger → Supply** shows what is in the fund, the total handed out, the number of handouts and the last one, and has the **Contribute to the handout fund** button.
+
+Before protocol version 4 these two operations do not exist.
+
 ## Governance
 
 ### Who can propose
@@ -201,7 +224,7 @@ Faced with a flaw that is being exploited or an attack in progress, half or more
 
 ## Protocol versions
 
-The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**.
+The rules of the **kernel** (how computation is calculated, what makes a block valid) cannot change all of a sudden: all nodes have to apply the same ones in each block, and an old block has to go on giving the same result when it is executed again. That is why they are numbered. The version in force today, and up to which one the software of the node you come in through understands, can be seen on the web, under **Network → Governance**. The current software understands up to version 4, which added the free request for tokens and requires every signature to come in a single exact form.
 
 Changing version works like this:
 

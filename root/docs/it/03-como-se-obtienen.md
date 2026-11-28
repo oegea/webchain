@@ -8,16 +8,16 @@ In questa pagina ci sono cifre che sono **impostazioni della rete**: chi ha stak
 
 ## 1. Come si ottengono
 
-Se non hai nessun token, oggi c’è un solo modo per ottenere i primi: **che qualcuno te li invii** (paragrafo 1.1). Quando ne hai già, ci sono due modi per riceverne altri: **metterli in stake** su un nodo (1.2) o **gestire tu un nodo che valida** (1.3). Nessuno dei due è comprarli.
+Se non hai nessun token, ci sono due modi per ottenere i primi: **chiederli alla rete** con il pulsante **Chiedi token**, o **che qualcuno te li invii** (tutti e due nel paragrafo 1.1). Quando ne hai già, ci sono due modi per riceverne altri: **metterli in stake** su un nodo (1.2) o **gestire tu un nodo che valida** (1.3). Nessuno dei due è comprarli.
 
-### 1.1 Riceverli da un’altra persona
+### 1.1 Chiederli alla rete, o riceverli da un’altra persona
 
-Chiunque può inviarti token al tuo indirizzo. Ci sono due forme:
+**Chiederli alla rete.** Chi vuole provare la rete preme **Chiedi token** nel sito e riceve all’istante una piccola quantità, la stessa per chiunque la chieda. In questo momento la rete consegna {{tokens:handoutAmount}}, e fa al massimo una consegna ogni {{param:handoutHours}} ore per tutta la rete; se la quantità è 0, non consegna e il pulsante non compare. È gratis e senza condizioni: chiedere non costa commissione, non si chiede alcun dato e non ci si aspetta niente in cambio. Escono da un fondo delle consegne che dota chi vuole. Come funziona è spiegato in [Il token](02-el-token.md), paragrafo «Token per chi prova la rete».
+
+**Riceverli da un’altra persona.** Chiunque può inviarti token al tuo indirizzo. Ci sono due forme:
 
 - **Un invio normale.** Arriva sul tuo saldo e puoi usarlo subito. Non devi fare niente.
-- **Un invio con restrizione** («non trasferibile» o «obbligato allo stake», fino a una data). Resta in attesa di essere accettato (il sito lo chiama **offerta**): non è tuo finché non lo accetti. La vedrai nel sito, in **Offerte in sospeso**, con i pulsanti **Accetta** e **Rifiuta**. Lo spiega [Il token](02-el-token.md).
-
-I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti, gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta. Come chiederli è spiegato in [Il token](02-el-token.md), paragrafo «Token per chi prova la rete».
+- **Un invio con restrizione** («non trasferibile» o «obbligato allo stake», fino a una data). Resta in attesa di essere accettato: non è tuo finché non lo accetti. Lo vedrai nel sito, in **Cessioni in sospeso**, con i pulsanti **Accetta** e **Rifiuta**. Lo spiega [Il token](02-el-token.md).
 
 ### 1.2 Mettere il tuo stake su un nodo
 
@@ -94,7 +94,7 @@ Come funziona:
 - Dipende dal tempo, non dal numero di blocchi: fabbricare molti blocchi non dà di più.
 - Quando non ci sono operazioni non vengono prodotti blocchi. Se tra due blocchi passa molto tempo, conta solo una parte di quel tempo: c’è un massimo, che in questo momento è di {{param:rewardMaxDays}} giorni.
 
-Un caso a parte, che non crea token: chi chiede che un contenuto venga rimosso dalla rete (lo spiega [Perché esiste e che cosa difende](10-valores.md); non ha a che vedere con il recuperare stake) lascia un deposito, e quel deposito viene distribuito tra i primi che votano la sua richiesta (anche chi l’ha fatta, se ha stake). Sono token che esistevano già e cambiano di mano.
+Un caso a parte, che non crea token: chi chiede che un contenuto venga rimosso dalla rete (lo spiega [Perché esiste e che cosa difende](10-valores.md); non ha a che vedere con il recuperare stake) lascia un deposito, e quel deposito viene distribuito tra i primi che votano la sua richiesta (anche chi l’ha fatta, se ha stake). Sono token che esistevano già e cambiano di mano. Lo stesso vale per **Chiedi token**: non crea niente, consegna token che qualcuno aveva messo prima nel fondo delle consegne.
 
 ## 3. Quando si distruggono
 

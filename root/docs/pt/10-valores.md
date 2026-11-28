@@ -10,7 +10,7 @@ Durante algum tempo, qualquer pessoa pôde pôr de pé um site próprio. Hoje, p
 
 Este projeto parte de uma convicção do seu autor: publicar sem pedir autorização —um texto, uma ferramenta, o trabalho de um grupo— é valioso, e convém que exista uma forma de o fazer que não dependa da vontade de uma empresa.
 
-No início, isso é um objetivo e não um facto. Para publicar são precisos tokens, e quase todos estão com o autor, que os dá gratuitamente a quem lhos pede. Enquanto assim for, publicar aqui depende de uma pessoa. Deixaria de depender dela na medida em que os tokens estivessem em mais mãos.
+No início, isso é um objetivo e não um facto. Para publicar são precisos tokens, e quase todos estão com o autor; dão-se gratuitamente a quem os pede. Enquanto assim for, publicar aqui depende de uma pessoa. Deixaria de depender dela na medida em que os tokens estivessem em mais mãos.
 
 Foi pensado para quem aprende por conta própria, para quem ensina, para um grupo de investigação, uma associação ou um meio de comunicação pequeno.
 

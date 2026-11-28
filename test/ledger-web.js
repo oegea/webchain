@@ -338,6 +338,8 @@ export async function ledgerTests({ p, attach, BASE, PW, log, api, cli, eventual
   await p.go(BASE + '/?ledger=3#/wallets'); await p.until(`document.querySelector('[data-wallet="${ledger2}"] [data-act=ledgerCheck]')`, 'botón de comprobar');
   await sim(`L.granted = true`);
   if (await p.ev(`!!document.querySelector('[data-wallet="${ledger1}"] [data-act=showKey]')`)) throw new Error('una cuenta de Ledger ofrece ver su clave privada');
+  // Con una wallet de Ledger en uso, su icono cabe en la cabecera sin partir la línea ni desbordarla.
+  if (await p.ev(`!!document.querySelector('#who .hwtag') && (document.querySelector('#who').offsetHeight > 46 || document.querySelector('#who').scrollWidth > document.querySelector('#who').clientWidth + 1 || document.querySelector('#who .hwtag').getBoundingClientRect().right > document.querySelector('#who').getBoundingClientRect().right)`)) throw new Error('el icono del Ledger descuadra la cabecera');
   await p.click(`[data-wallet="${ledger2}"] [data-act=ledgerCheck]`);
   await p.until(`document.querySelector('#hw-dev')?.dataset.stage === 'ready' && !document.querySelector('#hw-allok').hidden`, 'Ledger comprobado'); await p.shot('H18-comprobar');
   const checks = await p.ev(`[...document.querySelectorAll('#hw-dev li.ok')].map((l) => l.innerText.trim()).join(' ✓ ')`);

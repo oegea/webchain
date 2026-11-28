@@ -11,8 +11,10 @@ This file is meant to be sufficient on its own: an agent should be able to desig
 app from it without reading anything else and without guessing. Where something could not be confirmed it
 says so. Section 14 lists exactly what was executed to write it.
 
-Written against: protocol version 3, node software 0.1.102, and the network rules (`root/` folder) shipped
-with that software. Check what a node runs: `GET /_/api/status` → `protocol.version`, `software`,
+Written and executed against protocol version 3, node software 0.1.102, and the network rules (`root/`
+folder) shipped with that software; then revised from the code for protocol version 4, the one current
+software supports. What protocol 4 adds is marked "protocol 4" and was not re-executed for this file
+(section 14). Check what a node runs: `GET /_/api/status` → `protocol.version`, `software`,
 `root.version` / `root.codeHash` (the rules; `version` goes up each time a stake vote replaces them).
 Source repository (as stated by the project; not verified from here): https://github.com/oegea/webchain
 
@@ -105,7 +107,8 @@ network's founding wallet, two user wallets and the validator's wallet.
    arguments (and this attached payment)". The logic decides. Anyone can also call your operations without
    your page (CLI, script), so the logic is the only place where a rule is actually enforced.
 9. Your users need tokens to write, and you cannot pay their fees for them. Most visitors will only read:
-   design for that.
+   design for that. (When the network hands tokens out, a new user gets a small free amount with the
+   "Request tokens" button of the node's site: 8.4.)
 
 What does not fit this model (do not attempt): server-side rendering, user accounts with passwords, private
 messages or any private data, calling third-party APIs or oracles from the app (a human or bot with a wallet
@@ -252,7 +255,7 @@ Rules [program]:
 ## 4. Logic reference
 
 Everything in this section is [program] unless marked, and every statement in 4.1–4.8 was executed against
-the real kernel (protocol 3).
+the real kernel (protocol 3). Protocol 4 does not touch the sandbox.
 
 ### 4.1 The exact shape of an operation
 
@@ -803,17 +806,22 @@ Also served outside `/_/api/`: `GET /_/client.js` (the library) and `/_/p2p/…`
  "validators":[{"address":"we510…2360","stake":10000000000}],"totalStake":10000000000,
  "protocol":{"version":3,"supported":3,"next":null},"software":"0.1.102","autoUpdate":false,
  "publisher":null,"release":null,"halt":null,
- "supply":{"total":99999998457146,"staked":10000000000,"circulating":99989998457146,"burned":1544459,
+ "handout":{"amount":…,"hours":…,"pool":0,"given":0,"count":0,"last":null,"next":0},
+ "supply":{"total":99999998457146,"staked":10000000000,"circulating":99989998457146,"handout":0,"burned":1544459,
            "minted":{"genesis":100000000000000,"rewards":1605},"burnedBy":{"fees":13459,"services":1531000}},
  "counts":{"ops":41,"moves":118},
  "params":{"baseFee":…,"gasPrice":…,"gasLimit":…,"burnPct":…,"rewardBps":…,"minStake":…,"maxValidators":…,
            "slashPct":…,"unstakeDays":…,"voteDays":…,"reportDeposit":…,"proposeShare":…,"domainCheckFee":…,
            "rewardMaxDays":…,"idleBlocks":…,"idleHours":…,"haltHours":…,"haltExtendHours":…,
            "haltCooldownFactor":…,"flagDays":…,"maxZipKb":…,"storagePerKb":…,"storeCreate":…,"nameShort":…,
-           "nameMid":…,"nameLong":…,"domainDay":…},
+           "nameMid":…,"nameLong":…,"domainDay":…,"handoutAmount":…,"handoutHours":…},
  "maxFee":…,
  "root":{"owner":"governance","codeHash":"cf0dd…208d","size":1375424,"version":1,"stores":["root"],"created":1795830802053}}
 ```
+
+(Captured on a protocol-3 network. `handout`, `supply.handout` and the two `handout…` params are what current
+software adds; they were inserted here from the code, with the values of a network that has never handed
+anything out.)
 
 - `chain`: network id; part of every signature.
 - `height`, `time`: last block. They do not advance while nobody sends operations.
@@ -823,9 +831,17 @@ Also served outside `/_/api/`: `GET /_/client.js` (the library) and `/_/p2p/…`
   change `{ version, height, notBefore, case }` or null.
 - `halt`: the current OR LAST emergency halt `{ since, until, case, extended }`, or null. A halt is in force
   only while `halt.until > Date.now()`; during it every app operation fails with `halted`.
+- `handout`: the state of "Request tokens" (8.4). `amount`: units handed out per request, the [setting]
+  `handoutAmount`; it is reported as 0 while the network is below protocol 4, whatever the setting says, and 0
+  means nothing is handed out. `hours`: the [setting] `handoutHours`. `pool`: units in the handout fund.
+  `given`: units handed out so far. `count`: number of handouts. `last`: block time (ms) of the last handout,
+  or null. `next`: `last + hours × 3,600,000`, the time (ms) from which a request can succeed again; 0 if there
+  has been none.
+- `supply.handout`: units in the handout fund (the same number as `handout.pool`). They are part of `total`
+  and of `circulating`.
 - `root`: the rules in force (`version`, `codeHash`).
 
-`GET supply` → `{"total":99999998457146,"staked":10000000000,"circulating":99989998457146,"burned":1544459,"minted":{"genesis":100000000000000,"rewards":1605},"burnedBy":{"fees":13459,"services":1531000}}`
+`GET supply` → `{"total":99999998457146,"staked":10000000000,"circulating":99989998457146,"handout":0,"burned":1544459,"minted":{"genesis":100000000000000,"rewards":1605},"burnedBy":{"fees":13459,"services":1531000}}`
 
 `GET account/<address>`
 
@@ -984,6 +1000,9 @@ sig = hex( ed25519_sign( privateKey, utf8( canonical({ chain, service, method, a
 ```
 
 - `chain`: `status.chain`. `service`: an app id or `root`. `method`: the operation name. `args`: a JSON object.
+- `sig`: exactly 128 lowercase hex characters (the 64 bytes of the signature). A node refuses any other
+  form at the door (upper case, padding, anything after it) with `bad_signature`; from protocol 4 a block
+  carrying one is invalid too. (From the code; not executed for this file.)
 - `from`: `w` + the 32-byte ed25519 public key in hex. `nonce`: `account/<from>` → `next` (an integer; each
   wallet's operations execute strictly in nonce order).
 - `value`: attached payment in units; omit the field when there is none (it is then absent from the signed
@@ -1036,7 +1055,8 @@ webchain store-create <app id> [<app id>…]
 webchain name rent <name> [--days 30] [--auto]        ·  webchain name point <name> <app id>
 webchain domain rent <domain> [--days 30] [--auto] [--target <app id>]
 webchain domain point <domain> <app id> · domain check <domain> [--wallet <alias|address>] · domain status <domain>
-webchain ledger [alias|address|mint|burn] [--limit N]
+webchain ledger [alias|address|mint|burn|handout] [--limit N]
+webchain handout  ·  handout fund <tokens>  ·  handout claim        (protocol 4; see 8.4)
 ```
 
 Options on every command: `--from <alias>` (signing wallet; default `founder`), `--node <url>` (default: the
@@ -1074,7 +1094,8 @@ tip     = fee − burned                          to the validator that proposed
 ```
 
 - `gasUsed` is the compute actually used (4.9); it is in the receipt as `gas`.
-- The fee is charged whenever the operation enters a block, whether the logic accepts or rejects it.
+- The fee is charged whenever the operation enters a block, whether the logic accepts or rejects it
+  (two `root` operations are exempt: 8.4).
   Operations refused before running the logic (`no_method`, `no_service`, `no_logic`, `erased`, `halted`)
   use 0 gas and pay `baseFee`. An operation that runs out of compute pays for the whole `gasLimit`.
 - To be accepted at all, the wallet must hold the WORST CASE as free balance, although only the fee actually
@@ -1117,10 +1138,47 @@ the fee, because the zip is stored in the ledger.
   balance ≥ `maxFee` (+ `value`).
 - A visitor without a wallet who presses a "sign" button sees the wallet window saying they have none yet,
   with a link to create one.
-- Tokens come from someone who sends them (`transfer`), or from an app that pays them out with `pay`.
-  The author of the network states he does not sell them.
+- Tokens come from the network itself when it hands them out ("Request tokens", 8.4: a small free amount
+  for whoever asks, while `status.handout.amount > 0`), from someone who sends them (`transfer`), or from an
+  app that pays them out with `pay`. The author of the network states he does not sell them.
 - Fees are per operation: design flows with few operations, and never make a user pay for an operation the
   page could have known would fail.
+
+### 8.4 Requesting tokens, and the two operations that pay no fee [program and rules; protocol 4]
+
+Stated from the code (`src/kernel.js`, `src/node.js`, `root/logic/handout.js`) and the project's tests; not
+executed for this file. Both operations belong to `root`: a page cannot ask for them through `wc.request`
+(`root_not_allowed`); people use the node's site ("Request tokens" on the home page; "Ledger → Supply" to
+contribute) or the CLI.
+
+- `root.handout_fund { amount }` [rules]: moves `amount` units (a safe integer ≥ 1, else `bad_amount`) from
+  the signer's free balance into the handout fund. An ordinary, paid operation (worst case as `transfer`:
+  `baseFee + max(gasLimit, 25,000) × gasPrice`). Result `{ pool }`. There is no operation that takes funds
+  back out. Any argument other than `amount` → `bad_args`.
+- `root.handout_claim {}` [rules]: pays `handoutAmount` units from the fund to the signer if, and only if,
+  `handoutAmount > 0`, at least `handoutHours` hours of block time have passed since the last handout, and
+  the fund holds at least that amount. Result `{ amount, next }`. It is ONE handout per interval for the whole
+  network, not one per wallet; the first valid request gets it, and the rules do not look at who asks.
+- [program] From protocol 4, `root.handout_claim` is valid ONLY IF IT SUCCEEDS at that point of the block.
+  Then it pays no fee (neither `baseFee` nor compute) and needs no balance, so a brand-new wallet can sign it
+  (its first nonce is 1). If it would not succeed it is not a failed operation: the node refuses it at the
+  door, no proposer includes it, a block that carried it would be invalid, and nothing is written or charged.
+  Refusal codes: `handout_off` (the setting is 0), `handout_wait` (`detail: { until }`), `handout_empty`,
+  `handout_taken` (another request is already queued on that node, or got into the block first), `halted`,
+  `no_method` (the rules in force do not know the operation), `handout_failed`, and `bad_tx` if it is not
+  exactly `{ service: "root", method: "handout_claim", args: {}, from, nonce, sig }` (no arguments, no
+  `value`, no `blob`). At most one per block. Its compute cap is fixed at 5,000 units and does not depend on
+  any setting.
+- The other fee-free operation is `root.report` (evidence of a validator's double signature), from protocol 3,
+  when the evidence is valid and has not been presented before.
+- Before protocol 4 neither `handout_…` operation exists: the rules answer `no_method`, charged like any
+  other rejected operation.
+- [setting] `handoutAmount` (units; the program accepts 0 to 1,000 tokens; 0 = off, and the site then shows
+  no button) and `handoutHours` (1 to 8,760). Read the live values in `status.params`, or the effective
+  ones in `status.handout`.
+- Record: `status.handout`, `supply.handout`, and the ledger account `handout`
+  (`GET ledger?account=handout`): each contribution is a movement with reason `handout_fund`, each handout
+  one with reason `handout`.
 
 ## 9. Names, domains, extra stores, updates, withdrawn content
 
@@ -1240,6 +1298,8 @@ resolved receipt with `ok: false` (10.3), or is shown to the user inside the wal
 `bad_json`, `bad_request`, `body_too_big`, `bad_tx`, `tx_too_big`, `bad_signature`, `bad_nonce`,
 `cannot_pay_fee`, `blob_too_big`, `blob_mismatch`, `too_many_pending`, `too_slow`, `queue_full`, `slow_down`,
 `internal` — table in 6.3. Plus `pending` (thrown by `node.call`; not an error of the operation).
+Only for `root.handout_claim` (8.4): `handout_off`, `handout_wait`, `handout_empty`, `handout_taken`,
+`handout_failed`, and `halted` / `no_method` at the door instead of in a receipt.
 Reads: `not_found` (404), `hidden` (451), `slow_down` (429).
 
 ### 10.3 In the receipt (`ok: false`; the operation entered a block; the fee was charged; nothing else changed)
@@ -2188,6 +2248,9 @@ NOT executed (stated from the code, or from the project's own tests and reviews)
   imported by path); whether the repository is public.
 - The page of section 2 in a browser (it is a reduced version of 12.1, whose page was executed); the paging
   arithmetic of 11.4 beyond one block of 100; the commit–reveal idea of 4.6 (no code given).
+- Everything marked "protocol 4": `handout_fund`, `handout_claim` and its fee-free rule (8.4),
+  `status.handout`, `supply.handout`, the `webchain handout` commands and the exact form of `sig` (7.1). Stated
+  from the code; the project's own test suite covers them.
 - Networks on protocol 1 or 2 (different compute limits); networks with more than one validator (the
   project's own test suite covers a 4-node network; not run here).
 - Everything was run on one machine. The software is experimental and has had no external audit.

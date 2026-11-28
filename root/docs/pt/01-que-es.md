@@ -40,7 +40,7 @@ Imagina uma rede aberta onde publicar não custasse nada. Encher-se-ia num insta
 
 Um sistema com dono resolveria isso com permissões: «a ti deixo-te publicar tanto». O programa desta rede não tem um dono que dê permissões. O limite é algo que cada pessoa pode **ter, gastar e passar a outra sem pedir autorização a ninguém**. Isso é o token: uma unidade que mede quanto podes usar a rede. Funciona como um passe de viagens pré-compradas: cada coisa que escreves gasta um pouco.
 
-No início, quase todos os tokens estão com uma pessoa, o autor. Dá-os gratuitamente: quem quiser experimentar a rede pode pedi-los.
+No início, quase todos os tokens estão com uma pessoa, o autor. Dão-se gratuitamente: quem quiser experimentar a rede pede-os com o botão **Pedir tokens**.
 
 O token desta rede **não é dinheiro**. O autor não o vende: para o obteres dele não pões euros. O que «vale» é o que permite fazer: usar a rede e pesar nas suas decisões.
 

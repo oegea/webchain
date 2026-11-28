@@ -8,16 +8,16 @@ Nesta páxina hai cifras que son **axustes da rede**: quen ten stake pode cambia
 
 ## 1. Como se obteñen
 
-Se non tes ningún token, hoxe hai unha soa maneira de conseguir os primeiros: **que alguén chos envíe** (apartado 1.1). Cando xa tes, hai dúas maneiras de recibir máis: **achegalos como stake** a un nodo (1.2) ou **manter ti un nodo que valide** (1.3). Ningunha é mercalos.
+Se non tes ningún token, hai dúas maneiras de conseguir os primeiros: **pedilos á rede** co botón **Pedir tokens**, ou **que alguén chos envíe** (as dúas, no apartado 1.1). Cando xa tes, hai dúas maneiras de recibir máis: **achegalos como stake** a un nodo (1.2) ou **manter ti un nodo que valide** (1.3). Ningunha é mercalos.
 
-### 1.1 Recibilos doutra persoa
+### 1.1 Pedilos á rede, ou recibilos doutra persoa
 
-Calquera pode enviarche tokens ao teu enderezo. Hai dúas formas:
+**Pedilos á rede.** Quen queira probar a rede preme **Pedir tokens** na web e recibe no acto unha cantidade pequena, a mesma para calquera que a pida. Agora mesmo, a rede entrega {{tokens:handoutAmount}}, e fai como moito unha entrega cada {{param:handoutHours}} horas para toda a rede; se a cantidade é 0, non entrega e o botón non aparece. É gratis e sen condicións: pedir non custa comisión, non se pide ningún dato e non se agarda nada a cambio. Saen dun fondo de entregas que dota quen quere. Como funciona está en [O token](02-el-token.md), apartado «Tokens para quen proba a rede».
+
+**Recibilos doutra persoa.** Calquera pode enviarche tokens ao teu enderezo. Hai dúas formas:
 
 - **Un envío normal.** Chega ao teu saldo e podes usalo no acto. Non tes que facer nada.
-- **Un envío con restrición** («non se pode transferir» ou «obrigado a stake», ata unha data). Queda pendente de aceptar (a web chámalle **oferta**): non é teu ata que o aceptas. Verala na web, en **Ofertas pendentes**, cos botóns **Aceptar** e **Rexeitar**. Explícao [O token](02-el-token.md).
-
-Os tokens si se poden conseguir. Quen queira probar a rede pode pedirllos ao autor: só fai falta dicirlle un enderezo de wallet. Recibe unha cantidade pequena, máis ou menos a mesma para todos, gratis e sen condicións: non se pide nin se garda nada máis, non se pregunta para que se queren e non se agarda nada a cambio. O autor pode non atender unha petición. Como pedilos está en [O token](02-el-token.md), apartado «Tokens para quen proba a rede».
+- **Un envío con restrición** («non se pode transferir» ou «obrigado a stake», ata unha data). Queda pendente de aceptar: non é teu ata que o aceptas. Veralo na web, en **Cesións pendentes**, cos botóns **Aceptar** e **Rexeitar**. Explícao [O token](02-el-token.md).
 
 ### 1.2 Achegar o teu stake a un nodo
 
@@ -94,7 +94,7 @@ Como funciona:
 - Depende do tempo, non do número de bloques: fabricar moitos bloques non dá máis.
 - Cando non hai operacións non se producen bloques. Se pasa moito tempo entre dous bloques, só conta unha parte dese tempo: hai un máximo, que agora mesmo é de {{param:rewardMaxDays}} días.
 
-Un caso á parte, que non crea tokens: quen pide que se retire un contido da rede (explícao [Por que existe e que defende](10-valores.md); non ten que ver con recuperar stake) deixa un depósito, e ese depósito repártese entre os primeiros que votan a súa petición (tamén quen a fixo, se ten stake). Son tokens que xa existían e cambian de mans.
+Un caso á parte, que non crea tokens: quen pide que se retire un contido da rede (explícao [Por que existe e que defende](10-valores.md); non ten que ver con recuperar stake) deixa un depósito, e ese depósito repártese entre os primeiros que votan a súa petición (tamén quen a fixo, se ten stake). Son tokens que xa existían e cambian de mans. O mesmo pasa con **Pedir tokens**: non crea nada, entrega tokens que alguén puxo antes no fondo de entregas.
 
 ## 3. Cando se destrúen
 

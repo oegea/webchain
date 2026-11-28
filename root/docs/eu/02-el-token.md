@@ -10,7 +10,7 @@ Sare honen tokenak gaur **{{token:name}}** du izena ({{token:symbol}}). Ez da di
 
 **1. Zerbaitek mugatu behar du bakoitzak zenbat idazten duen.** Argitaratzeak ezer kostatuko ez litzatekeen sare ireki batean, robot bat nahikoa litzateke arratsalde batean betetzeko eta eusten dioten ordenagailuak gainezka jartzeko.
 
-**2. Programak ez du baimenak ematen dituen jaberik.** Zerbitzu arrunt batek baimenekin eta kuotekin konpontzen du: «zuri hainbeste argitaratzen uzten dizut». Hemen muga zerbait da, pertsona bakoitzak eduki, gastatu eta beste bati pasa diezaiokeena baimenik eskatu gabe. Hori da tokena. Hasieran, ia guztiak pertsona batek ditu, egileak, eta hark doan ematen dizkio sarea probatzeko eskatzen dizkionari.
+**2. Programak ez du baimenak ematen dituen jaberik.** Zerbitzu arrunt batek baimenekin eta kuotekin konpontzen du: «zuri hainbeste argitaratzen uzten dizut». Hemen muga zerbait da, pertsona bakoitzak eduki, gastatu eta beste bati pasa diezaiokeena baimenik eskatu gabe. Hori da tokena. Hasieran, ia guztiak pertsona batek ditu, egileak. Doan ematen dira: sarea probatu nahi duenak **Tokenak eskatu** botoiarekin eskatzen ditu.
 
 **3. Horregatik kontsumitzen ditu tokenak sarea erabiltzeak.** Liburuan idazten den eragiketa bakoitzak doikuntzek finkatzen duten komisioa kontsumitzen du, eta hartatik beste doikuntza batek finkatzen duen zatia suntsitzen da. Aplikazio bat argitaratzeak, edo erraz aurkitzeko moduko izen bat alokatzeak, tokenak kontsumitzen ditu halaber. Sarea gainezka jarri nahi duena tokenik gabe geratzen da.
 
@@ -38,11 +38,11 @@ Balio duena ahalbidetzen duena da: **sarea erabiltzea** eta **haren erabakietan 
 
 ## Tokena ez da saltzen: doan ematen da
 
-**Ez da saltzen.** Inork ez du diruaren truke eskaintzen, ezta beste inolako kontraprestazioren truke ere, eta ez du preziorik. Egilearentzat proiektu pertsonala da, ez profesionala: dituen tokenak doan ematen ditu, orri honek deskribatzen dituen mekanismoekin (probatzeko kopuru txikiak; murrizketa teknikoak stake-lagapenetan).
+**Ez da saltzen.** Inork ez du diruaren truke eskaintzen, ezta beste inolako kontraprestazioren truke ere, eta ez du preziorik. Egilearentzat proiektu pertsonala da, ez profesionala: dituen tokenak doan ematen ditu, orri honek deskribatzen dituen mekanismoekin (probatzeko kopuru txikiak, sareak bere kabuz ematen dizkionak eskatzen dituenari; murrizketa teknikoak stake-lagapenetan).
 
 **Bistan dagoena.** Egileak nori bidali dizkion tokenak, zenbat eta zein murrizketarekin, liburuan dago.
 
-**Tokena daukanarena da.** Egungo arauekin, token bat daukanak bakarrik mugi dezake. Hirugarren batek tokena bere kontura eskainiko balu, proiektu honekin loturarik gabe egingo luke, eta arauak eskaintza egiten duenari ezartzen dizkion betebeharrak harenak lirateke. Tokena Europako arauaren aurrean nola kokatzen den [Tokena eta legea](15-el-token-y-la-ley.md) orrian dago.
+**Tokena daukanarena da.** Egungo arauekin, token bat daukanak bakarrik mugi dezake. Hirugarren batek tokena bere kontura eskainiko balu, proiektu honekin loturarik gabe egingo luke, eta arauak hori egiteagatik ezartzen dituen betebeharrak harenak lirateke. Tokena Europako arauaren aurrean nola kokatzen den [Tokena eta legea](15-el-token-y-la-ley.md) orrian dago.
 
 **Gobernua banatuko balitz.** Stake-a banatuko balitz egileak jada bakarrik erabakiko ez lukeen arte, sareari buruzko erabakiak orduan gobernatuko luketenenak lirateke. Sarea sendoagoa izan dadin gobernua banatzeak berekin dakar besteek beste zerbait erabakitzea onartzea. Egileak stake-aren heren bat edo gehiago gordeko lukeen bitartean, hura gabe ere ez litzateke erabakiko ([Banaketa eta gobernua](12-reparto-y-gobierno.md)).
 
@@ -97,7 +97,7 @@ Murrizketa bat ez da betiko atxikitzeko modu bat: mugaeguneratzen den zati bakoi
 
 **Nola dabilen**, egungo arauen arabera:
 
-- **Inork ezin dizu murrizketarik inposatu.** Murrizketadun bidalketa bat zuk onartzeko zain geratzen da (webak «eskaintza» deitzen dio): tokenak lagatzen dituenarengandik ateratzen dira eta bereizita geratzen dira zuk onartu arte (eta orduan hasten da epea zenbatzen), baztertu arte, edo egin zuenak baliogabetu arte. Onartzea eragiketa bat da: saldo librea behar duzu haren komisiorako.
+- **Inork ezin dizu murrizketarik inposatu.** Murrizketadun lagapen bat zuk onartzeko zain geratzen da (webak **Zain dauden lagapenak** atalean erakusten du): tokenak lagatzen dituenarengandik ateratzen dira eta bereizita geratzen dira zuk onartu arte (eta orduan hasten da epea zenbatzen), baztertu arte, edo egin zuenak baliogabetu arte. Onartzea eragiketa bat da: saldo librea behar duzu haren komisiorako.
 - **Behin onartuta, ez dago hura desegiten duen eragiketarik.** Ez laga zuenak ez beste inork ezin ditu tokenak berreskuratu, ezta epea laburtu edo luzatu ere. Hori aldatzeko arau berriak onartu beharko lirateke, stake-aren bi heren baino gehiagorekin eta denen bistan.
 - **Murrizketa duena ez dago zure saldoan.** Aparte gordetzen da, eta, hala, ez komisio batek ez ordainketa batek ezin dute ukitu.
 - **Etekina librea da.** Token horiek stake-an egonda ematen dutena zure saldo arruntera doa.
@@ -110,16 +110,15 @@ Horrek gainerakoei ematen dien bermea arauak aldatzea zaila den bezain sendoa da
 
 Hau **ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere**. Egileak hasierako tokenak banatzen hasteko duen orientazioa da, eta alda daiteke, ikusiz joan ahala. Benetan egiten duena liburuan geratzen da.
 
-Ehunekoak beti dira **token guztien gainekoak**: % 5 bost milioi dira. Beste pertsona batzuentzako stake-partidak ez dira kupoak, ezta eskaintzen den zerbait ere: egileak pertsonalki ezagutzen dituen pertsonentzat dira, eta bakoitzarekin hitz egiten da.
+Ehunekoak beti dira **token guztien gainekoak**: % 10 hamar milioi dira. Beste pertsona batzuentzako stake-ak ez du zifrarik: ez da kupo bat, ezta deialdi bat ere. Egileak pertsonalki ezagutzen dituen pertsonentzat da, eta bakoitzarekin hitz egiten da.
 
 | Guztizkoaren zatia | Tokenak | Zertarako | Nola |
 | --- | --- | --- | --- |
 | % 60 | 60.000.000 | Egilea, stake-an, lehen nodoaren gainean | «Stake-an nahitaez» murrizketarekin, urte desberdinetan mugaeguneratzen diren hainbat bidalketatan. |
-| % 20 | 20.000.000 | Egileak ezagutzen dituen eta nodo bat mantentzen duten pertsonentzako stake-a | Stake-an; normalean murrizketa tekniko batekin eta zatika. |
 | % 10 | 10.000.000 | Erreserba | Egilearen aparteko zorro batean, «ezin da transferitu» urte batzuetan. |
-| % 5 | 5.000.000 | Egileak aurrerago ezagutuko dituen beste pertsona batzuentzako stake-a | Era berean. |
-| % 3 | 3.000.000 | Sarea probatzeko tokenak eskatzen dituena | Kopuru txikiak, libreak, doan. |
+| % 3 | 3.000.000 | Sarea probatzeko tokenak | Kopuru txikiak, libreak, doan: emateen funtsera doaz, eta handik **Tokenak eskatu** botoiarekin ateratzen dira. |
 | % 2 | 2.000.000 | Egilea, libreak | Komisioak eta egunerokoa. |
+| Zifrarik gabe | — | Egileak ezagutzen dituen pertsonentzako stake-a | Stake-an; normalean murrizketa tekniko batekin eta zatika. |
 
 **Beste pertsona batzuei lagatzen zaien stake-a.** Egileak pertsonalki ezagutzen dituen eta proiektuaren parte diren pertsonei lagatzen zaie, haiekin hitz eginda. Ez dago deialdirik, ezta argitaratutako baldintzarik edo kopururik ere. Jasotzen duenak ez du trukean ezer ematen, eta berak erabakitzen du harekin zer egin. Lagatako tokenak murrizketa tekniko bat eraman dezake («ezin da transferitu», edo «stake-an nahitaez» epe batez): token horien propietate bat da.
 
@@ -127,35 +126,41 @@ Ehunekoak beti dira **token guztien gainekoak**: % 5 bost milioi dira. Beste per
 
 ### Kontuz taula irakurtzean: token-ehunekoak dira, ez boto-ehunekoak
 
-Erraza da «% 60» ikustea, gogoratzea erabakitzeko bi heren baino gehiago (% 66,7) behar direla, eta ondorioztatzea banaketa honekin egileak bakarrik erabakitzeari uzten diola. **Ez da horrela.** Stake-an dauden tokenek bakarrik bozkatzen dute. Kalkulua, banaketa zehazki taulakoa dela suposatuz:
+Erraza da «% 60» ikustea, gogoratzea erabakitzeko bi heren baino gehiago (% 66,7) behar direla, eta ondorioztatzea banaketa honekin egileak bakarrik erabakitzeari uzten diola. **Ez da horrela.** Stake-an dauden tokenek bakarrik bozkatzen dute: erreserbak (stake gisa jartzen ez den bitartean), sarea probatzeko ematen denak eta egilearen libreak ez dute bozkatzen. Kontatzen duena da bakoitzak **stake-aren** zer zati duen.
+
+Kontua erraza da. Egileak bakarrik erabakitzen du stake-aren bi heren baino gehiago dituen bitartean, hau da, gainerako pertsona guztien stake-a, batera, harenaren erdira iristen ez den bitartean:
 
 ```
-Tokenak guztira:                       100.000.000
+Stake-an, egilearenak:                            60.000.000
 
-Stake-an, egilearenak:                  60.000.000
-Stake-an, beste pertsona batzuenak:     20.000.000
-Stake-an, guztira:                      80.000.000   ← honen gainean bozkatzen da
-
-Stake-an ez daudenak, botorik gabe:     20.000.000   (erreserba, aurreragokoa,
-                                                      erabiltzaileak, eta egilearen librea)
-
-Egilearen boto-zatia:        80tik 60 = % 75   → bi heren baino gehiago: bakarrik erabakitzen jarraitzen du
-Beste pertsonen zatia:       80tik 20 = % 25   → heren bat baino gutxiago: elkarrekin ezin dute geldiarazi
+Gainerako pertsonen stake-a, batera:
+  30.000.000 baino gutxiago → egileak bi heren baino gehiago ditu: bakarrik erabakitzen jarraitzen du,
+                              eta gainerakoek, elkarrekin, ezin dute geldiarazi
+  30.000.000 edo gehiago    → 90etik 60 = % 66,7: jada ez da «bi heren baino gehiago».
+                              Egileak bakarrik erabakitzeari uzten dio, eta gainerakoek, elkarrekin, blokea dezakete
 ```
 
-Beste % 5a ere stake-an jarriko balitz: 85etik 60, % 70,6. Bi heren baino gehiago da oraindik. Eta egileak erreserba jartzen badu: 90etik 70, % 77,8.
+Egileak erreserba ere stake gisa jartzen badu, 70 milioirekin bozkatzen du, eta gainerako pertsonek 35 bildu beharko lituzkete.
 
-**Zer gertatu beharko litzateke bakarrik erabakitzeari uzteko?** Stake-aren bere zatia bi herenera edo gutxiagora jaistea. 80 milioi stake-an daudela, 6,66 milioi baino pixka bat gehiago (6.666.667 token) pasatu beharko lizkieke beste pertsona batzuei, haiek jar ditzaten, **bere 60 milioietatik**. Ez dago horretarako datarik, eta ez da agintzen.
+**Zer gertatu beharko litzateke bakarrik erabakitzeari uzteko?** Stake-aren bere zatia bi herenera edo gutxiagora jaistea: beste pertsona batzuei lagatzen dien stake-a, haiek jar dezaten, berak gordetzen duenaren erdira iristea. Ez dago horretarako datarik, eta ez da agintzen.
 
 Urrats bakoitzean zer gertatzen den [Banaketa eta gobernua](12-reparto-y-gobierno.md) orrian dago.
 
 ## Sarea probatzen duenarentzako tokenak
 
-Tokenak lor daitezke, bai. Sarea probatu nahi duenak egileari eska diezazkioke: zorro-helbide bat esatea besterik ez da behar. Kopuru txiki bat jasotzen du, gutxi gorabehera berdina denentzat, doan eta baldintzarik gabe: ez da beste ezer eskatzen ez gordetzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Gerta daiteke egileak eskaera bati ez erantzutea.
+Tokenak lor daitezke, bai, eta inorekin hitz egin gabe. Sarea probatu nahi duenak webeko **Tokenak eskatu** botoiarekin eskatzen ditu, eta sareak berehala ematen dizkio: kopuru txiki bat, berdina eskatzen duen edonorentzat. Doan da, eta baldintzarik gabe: eskatzeak ez du komisiorik kostatzen, ez da inolako daturik eskatzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero.
 
 Ez dira lan baten ordainketa, eta ez dute murrizketarik. Probatzeko balio dute: aplikazio bat argitaratzeko, izen bat alokatzeko, eragiketa batzuk egiteko.
 
-**Nola eskatzen diren:** idatzi egileari (posta elektronikoz `imoriol@duck.com` helbidera, edo `https://github.com/oegea/webchain` gunean, publikoa dena), zorro-helbide bat adieraziz, `w` letraz hasten dena. Nola sortu [Lehen urratsak](05-primeros-pasos.md) orrian dago.
+**Nola funtzionatzen duen:**
+
+- **Emateen funts batetik ateratzen dira**, ez inoren zorrotik. Nahi duenak hornitzen du, eragiketa arrunt batekin (webean, **Liburua → Hornidura → Emateen funtsa hornitu**). Egungo arauen arabera, hornitutakoa ez da berreskuratzen.
+- **Zenbat eta zenbatean behin, bi doikuntza dira**, stake-ak bozkatzen dituenak. Oraintxe, sareak {{tokens:handoutAmount}} ematen ditu {{param:handoutHours}} orduro. Kopurua 0 bada, sareak ez du ematen eta botoia ez da agertzen.
+- **Emate bat da tarte bakoitzeko, sare osorako**, ez zorro bakoitzeko bat: iristen den lehen eskaerak eramaten du. Tarte honetakoa eginda badago, edo funtsak nahikorik ez badu, botoia itzalita geratzen da, eta webak esaten du zergatik eta, lehen kasuan, noiztik eska daitekeen berriro.
+- **Sareak ez du begiratzen nork eskatzen duen**, ezta aukeratzen ere nori eman.
+- **Agerian geratzen da.** Hornidura bakoitza eta emate bakoitza liburuko mugimendu bat da, eta **Liburua → Hornidura** atalak erakusten du zenbat dagoen funtsean, zenbat eman den eta zenbat aldiz.
+
+**Nola eskatzen diren:** sortu zorro bat ([Lehen urratsak](05-primeros-pasos.md) orriak azaltzen du) eta sakatu **Tokenak eskatu** **Hasiera** atalean. Bere lehen zorroa sortzen duenari, webak amaitzean proposatzen dio.
 
 Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Egileak stake-a laga diezaieke pertsona horiei, normalean murrizketa tekniko batekin. Balidatzea zer den eta zer dakarren [Balidatzaile izatea](13-ser-validador.md) orrian dago.
 

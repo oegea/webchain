@@ -10,7 +10,7 @@ Durante un tiempo cualquiera pudo poner en pie un sitio web propio. Hoy publicar
 
 Este proyecto parte de una convicción de su autor: publicar sin pedir permiso —un texto, una herramienta, el trabajo de un grupo— es valioso, y conviene que exista una forma de hacerlo que no dependa de la voluntad de una empresa.
 
-Al empezar, eso es un objetivo y no un hecho. Para publicar hacen falta tokens, y casi todos los tiene el autor, que los da gratis a quien se los pide. Mientras sea así, publicar aquí depende de una persona. Dejaría de depender de ella en la medida en que los tokens estuvieran en más manos.
+Al empezar, eso es un objetivo y no un hecho. Para publicar hacen falta tokens, y casi todos los tiene el autor; se dan gratis a quien los pide. Mientras sea así, publicar aquí depende de una persona. Dejaría de depender de ella en la medida en que los tokens estuvieran en más manos.
 
 Está pensado para quien aprende por su cuenta, para quien enseña, para un grupo de investigación, una asociación o un medio pequeño.
 

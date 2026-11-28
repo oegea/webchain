@@ -6,7 +6,7 @@
 
 webchain est un projet personnel et expérimental : un réseau distribué qui héberge des applications web, écrit par une personne, dont le programme est publié comme logiciel libre. Cette page explique comment son jeton se situe au regard du règlement (UE) 2023/1114 (MiCA), avec les citations sous les yeux. Elle décrit des faits ; elle vaut tant que ces faits demeurent, et dit à la fin ce qui les changerait.
 
-Un mot avant de commencer : ce que le site appelle « offres » (**Offres en attente**), ce sont des envois avec restriction en attente d’acceptation ; elles n’ont rien à voir avec l’« offre au public » du règlement. Et ce que cette documentation appelle « rendement » est ce que le règlement appelle « rémunération ».
+Un mot avant de commencer : ce que cette documentation appelle « rendement » est ce que le règlement appelle « rémunération ».
 
 ## Ce qu’est le jeton pour le règlement
 
@@ -20,9 +20,9 @@ Personne ne l’offre en échange d’argent ni d’aucune autre contrepartie. I
 
 ## Comment on l’obtient : il est donné gratuitement
 
-Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau peut les demander à l’auteur : il suffit de lui indiquer une adresse de portefeuille. Il reçoit une petite quantité, à peu près la même pour tous. C’est gratuit et sans conditions : rien d’autre n’est demandé ni conservé, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. L’auteur peut ne pas donner suite à une demande.
+Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau les demande avec le bouton **Demander des tokens** du site, et le réseau les remet automatiquement : une petite quantité, la même pour quiconque la demande, qui sort d’un fonds doté volontairement. C’est gratuit et sans conditions : demander ne coûte pas de frais, aucune donnée n’est demandée, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. Personne ne choisit à qui l’on remet : les règles servent la première demande de chaque intervalle, sans regarder de qui elle vient. Combien est remis et à quel rythme, ce sont des réglages du réseau ; le mécanisme est décrit dans [Le jeton](02-el-token.md).
 
-MiCA régit les offres au public de crypto-actifs dans son titre II, qui exige, entre autres, que l’offreur soit une personne morale et publie un « livre blanc sur les crypto-actifs ». Ce titre ne s’applique pas lorsque « le crypto-actif est offert gratuitement » (article 4, paragraphe 3, point a). Le règlement précise quand une remise n’est pas gratuite : lorsque celui qui reçoit doit fournir des données à caractère personnel en échange, ou lorsque celui qui remet reçoit de lui des frais, des commissions ou d’autres avantages en échange du crypto-actif. Ici, ni l’un ni l’autre ne se produit.
+MiCA régit les offres au public de crypto-actifs dans son titre II, qui exige, entre autres, que l’offreur soit une personne morale et publie un « livre blanc sur les crypto-actifs ». Ce titre ne s’applique pas lorsque « le crypto-actif est offert gratuitement » (article 4, paragraphe 3, point a). Le règlement précise quand une remise n’est pas gratuite : lorsque celui qui reçoit doit fournir des données à caractère personnel en échange, ou lorsque celui qui remet reçoit de lui des frais, des commissions ou d’autres avantages en échange du crypto-actif. Ici, ni l’un ni l’autre ne se produit : pour demander, il suffit d’un portefeuille, que chacun crée dans son navigateur sans donner de nom, d’adresse e-mail ni aucune autre donnée, et l’on ne paie rien, pas même les frais de cette opération.
 
 Utiliser le réseau consomme des frais en jetons. La part fixée par un réglage en est détruite, et le reste va au nœud qui propose le bloc, quel qu’en soit le propriétaire. C’est ce que consomme chaque opération, de la même façon pour tous, et non une condition pour recevoir des jetons.
 

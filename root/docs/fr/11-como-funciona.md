@@ -50,7 +50,8 @@ Pourquoi deux tours et pas un seul ? Parce que le second est celui qui empêch
 | Transférer | Envoie des jetons à une autre adresse | Tout portefeuille ayant du solde |
 | Stake | Apporter, récupérer, recueillir ce qui a été récupéré, déplacer vers un autre nœud, percevoir le rendement | Tout portefeuille |
 | Signalement de double signature | Présente deux signatures contradictoires d’un validateur | N’importe qui ; en pratique, les nœuds le font tout seuls |
-| Cessions avec restriction | Offrir, accepter, refuser ou annuler une cession ; apporter en stake ce qui est bloqué ; libérer ce qui est arrivé à échéance | Qui cède et qui reçoit |
+| Cessions avec restriction | Envoyer, accepter, refuser ou annuler une cession ; apporter en stake ce qui est bloqué ; libérer ce qui est arrivé à échéance | Qui cède et qui reçoit |
+| Demander des jetons | Doter le fonds de remises ; demander la remise de l’intervalle | Doter, tout portefeuille ayant du solde ; demander, tout portefeuille, même sans solde |
 | Noms | Louer un nom à la journée, le faire pointer vers une application, activer le renouvellement | Tout portefeuille |
 | Domaines | Louer un domaine personnel, le faire pointer, demander sa vérification | Tout portefeuille ; la vérification est inscrite par les validateurs |
 | Publier des applications | Publier une application ou une nouvelle version ; créer un espace de données supplémentaire | Tout portefeuille ; une nouvelle version, seulement son titulaire |
@@ -63,7 +64,7 @@ Pourquoi deux tours et pas un seul ? Parce que le second est celui qui empêch
 
 ### Les frais
 
-Toute opération consomme des frais en deux parties (la seule exception, selon le programme actuel, est le signalement valide d’une double signature, qui est gratuit) :
+Toute opération consomme des frais en deux parties (il y a deux exceptions, selon le programme actuel : le signalement valide d’une double signature et la demande de jetons qui aboutit, qui sont gratuits) :
 
 ```
 frais = frais de base + calcul utilisé × prix du calcul
@@ -89,12 +90,12 @@ Chaque opération a une **limite de calcul** : le maximum qu’elle peut utilis
 
 | Opérations | Limite minimale |
 | --- | --- |
-| Envoyer, noms, domaines, publier, refuser ou annuler une cession | 25 000 unités |
-| Celles de stake ; offrir ou accepter une cession | 50 000 unités |
+| Envoyer, noms, domaines, publier, refuser ou annuler une cession, doter le fonds de remises | 25 000 unités |
+| Celles de stake ; envoyer ou accepter une cession | 50 000 unités |
 | Proposer, voter et clore une proposition | 150 000 unités |
 | Signaler une double signature | 400 000 unités |
 
-Si le réglage général était supérieur à la limite de la ligne, c’est le réglage qui vaut.
+Si le réglage général était supérieur à la limite de la ligne, c’est le réglage qui vaut. Demander des jetons est à part : sa limite est fixe, de 5 000 unités, et ne dépend d’aucun réglage, parce que cela ne paie pas de frais.
 
 **Quel solde libre il faut.** Pour pouvoir signer une opération, tu dois avoir de libre le maximum qu’elle pourrait consommer (le « pire cas » de ses frais) :
 
@@ -158,6 +159,28 @@ Dans les trois cas, il se passe la même chose :
 
 Autre chose est une opération **invalide** : mal signée, sans solde pour le pire cas, ou hors d’ordre (les opérations d’un portefeuille sont numérotées, et celle qui arrive avec un numéro qui n’est pas le bon est rejetée). Celle-là n’entre dans aucun bloc et rien n’est prélevé.
 
+## Demander des jetons
+
+Pour essayer le réseau, il faut quelques jetons. Le réseau les remet de lui-même à qui les demande, à partir d’un **fonds de remises**. Ce sont deux opérations.
+
+**Doter le fonds** (`handout_fund`). Le fonds est un solde que gardent les règles, non le portefeuille de qui que ce soit. N’importe qui peut y faire passer des jetons de son solde libre par une opération ordinaire, qui paie ses frais. Selon les règles actuelles, aucune opération ne permet de retirer ce qui a été versé : cela n’en sort qu’en étant remis.
+
+**Demander** (`handout_claim`). Elle remet à qui la signe la quantité fixée par un réglage (`handoutAmount` ; en ce moment, {{tokens:handoutAmount}}) si trois conditions sont remplies :
+
+- ce réglage est supérieur à 0 ;
+- il s’est écoulé, depuis la dernière remise, les heures fixées par un autre réglage (`handoutHours` ; en ce moment, {{param:handoutHours}}), mesurées avec l’heure des blocs ;
+- le fonds contient au moins cette quantité.
+
+**Une remise par intervalle, sur tout le réseau.** La limite n’est pas par portefeuille, parce que créer des portefeuilles ne coûte rien et qu’une telle limite ne limiterait rien : c’est une remise pour tout le réseau à chaque intervalle, et c’est la première demande arrivée qui l’obtient. Il ne sort du fonds que cette quantité par intervalle, quel que soit le demandeur. Les règles ne regardent pas qui demande.
+
+**Demander est gratuit, et une demande qui ne peut pas aboutir n’existe pas.** Cela fait partie du mécanisme (c’est le programme qui le fixe, depuis la version 4 du protocole). Une demande n’est valide que si, à ce point du bloc, elle aboutit ; elle ne paie alors pas de frais et n’a pas besoin de solde, de sorte qu’un portefeuille tout juste créé peut la signer. Si elle ne devait pas aboutir (le réglage est à 0, l’intervalle n’est pas écoulé, le fonds n’a pas assez, le réseau est en arrêt d’urgence), ce n’est pas une opération échouée : le nœud ne l’admet pas, elle n’entre dans aucun bloc et ne laisse rien d’inscrit. Ainsi, personne ne peut écrire dans le registre sans coût. En outre, il entre au plus une demande par bloc, elle ne porte ni arguments, ni paiement, ni fichier, et son calcul a une limite fixe.
+
+**Les réglages.** Ce sont les deux cités, et ils se votent comme les autres. Le programme admet une quantité de 0 à 1 000 jetons et un intervalle de 1 à 8 760 heures. Avec la quantité à 0, on ne peut pas demander, et le site n’affiche pas le bouton **Demander des tokens**.
+
+**À la vue de tous.** Chaque dotation et chaque remise est un mouvement du registre. Sur le site, **Registre → Offre** montre ce qu’il y a dans le fonds, le total remis, le nombre de remises et la dernière, et comporte le bouton **Doter le fonds de remises**.
+
+Avant la version 4 du protocole, ces deux opérations n’existent pas.
+
 ## La gouvernance
 
 ### Qui peut proposer
@@ -201,7 +224,7 @@ Face à une faille en cours d’exploitation ou à une attaque en cours, la moit
 
 ## Versions de protocole
 
-Les règles du **noyau** (comment le calcul est compté, ce qui rend un bloc valide) ne peuvent pas changer d’un coup : tous les nœuds doivent appliquer les mêmes à chaque bloc, et un bloc ancien doit continuer à donner le même résultat quand on l’exécute de nouveau. C’est pourquoi elles sont numérotées. La version en vigueur aujourd’hui, et celle jusqu’à laquelle comprend le programme du nœud par lequel tu entres, se voient sur le site, dans **Réseau → Gouvernance**.
+Les règles du **noyau** (comment le calcul est compté, ce qui rend un bloc valide) ne peuvent pas changer d’un coup : tous les nœuds doivent appliquer les mêmes à chaque bloc, et un bloc ancien doit continuer à donner le même résultat quand on l’exécute de nouveau. C’est pourquoi elles sont numérotées. La version en vigueur aujourd’hui, et celle jusqu’à laquelle comprend le programme du nœud par lequel tu entres, se voient sur le site, dans **Réseau → Gouvernance**. Le programme actuel comprend jusqu’à la version 4, qui a ajouté la demande gratuite de jetons et exige que toute signature se présente sous une seule forme exacte.
 
 Changer de version fonctionne ainsi :
 

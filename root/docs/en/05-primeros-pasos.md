@@ -28,20 +28,28 @@ If you already have a wallet on this network, at the first step press **I alread
 
 ## 2. Getting your first tokens
 
-A newly created wallet is empty. The web tells you so (**Your wallet is empty.**) and offers you **Show my address**.
+A newly created wallet is empty. The token is not sold: it is given for free. There are two ways to get the first ones.
+
+**Asking the network for them.** It is free and with no conditions: it costs no fee, there is nothing to fill in and nothing is expected in return.
+
+1. On **Home**, look for the **Request tokens** box. It says how much the network hands out and how often (right now, {{tokens:handoutAmount}} every {{param:handoutHours}} hours, at most, across all wallets). If you have just created your first wallet, the web suggests it right there, on the **Your wallet is ready** screen.
+2. Press **Request tokens**. The request is signed by your wallet.
+3. In a few seconds you will see the notice of what you have received, the balance in **Your wallet** and the movement in **Your activity**.
+
+The network makes one handout per interval for all wallets, and the first request to arrive gets it. If the button is disabled, the box says why: this interval’s handout has already been made (and from when you can ask again), or the handout fund does not hold enough tokens. If the amount the network hands out is 0, the box does not appear: the web tells you **Your wallet is empty.** and suggests **Show my address**. How it works is in [The token](02-el-token.md).
+
+**Having someone who already has some send them to you.**
 
 1. On **Home**, in the **Your wallet** box, press **Receive**.
 2. Copy the address that appears. It is public: it gives access to nothing.
-3. Give it to whoever is going to send you tokens.
+3. Give it to whoever is going to send you tokens. When they arrive, you will see the balance in **Your wallet** and the movement in **Your activity**.
 
-The token is not sold: it is given for free. Tokens can indeed be obtained. Anyone who wants to try out the network can ask the author for them: all that is needed is to tell him a wallet address. They receive a small amount, more or less the same for everyone, for free and with no conditions: nothing else is asked for or kept, nobody asks what they are wanted for and nothing is expected in return. The author may leave a request unattended. To write to him: `imoriol@duck.com`, or `https://github.com/oegea/webchain` (the latter is public).
+Bear in mind:
 
 - **Whoever sends you tokens knows that the address is yours**, and everything that address does is public. If that matters to you, receive with one wallet and use another afterwards.
 - **Without tokens** you can do everything that does not need them: open applications and consult the **Ledger** and the **Network**.
 
-When they arrive, you will see the balance in **Your wallet** and the movement in **Your activity**.
-
-**If you are sent tokens with a restriction**, they do not reach your balance: they appear under **Pending offers**, with what you are being offered and the **Accept** and **Decline** buttons. Read the condition and the period before accepting. To accept you need some free balance, because it is an operation and pays a fee.
+**If you are sent tokens with a restriction**, they do not reach your balance: they appear under **Pending grants**, with the condition, the period and the **Accept** and **Decline** buttons. Read the condition and the period before accepting. To accept you need some free balance, because it is an operation and pays a fee.
 
 ## 3. Using an application
 
@@ -71,7 +79,8 @@ Each operation uses up the fee set by the settings. But to be able to sign it yo
 | To | You need to have free | What it usually uses |
 | --- | --- | --- |
 | Send tokens | {{maxfee:transfer}} | in the order of {{fee:1000}} |
-| Stake or get stake back, collect the yield, accept an offer | {{maxfee:stake}} | in the order of {{fee:1000}} |
+| Stake or get stake back, collect the yield, accept a handover | {{maxfee:stake}} | in the order of {{fee:1000}} |
+| Request tokens | nothing | nothing: it pays no fee |
 | Propose or vote | {{maxfee:vote}} | somewhat more |
 | Sign an application’s operation | {{maxfee:app}} | in the order of {{fee:300}} |
 
@@ -85,7 +94,7 @@ It is not needed in order to use the network. It serves to back a node and to vo
 2. Choose a node. Staking on it means trusting whoever runs it: if that node cheats, you lose a part (right now, {{param:slashPct}}%). What to look at on the card: whether it is **validating** (or **needs more stake**), whether it appears as **not signing**, and **who backs it**. The **Legal** page shows, if they have published one, the statement of whoever runs the node you come in through.
 3. Press **Stake**, type the amount (under the current rules, at least 1 token) and confirm.
 
-From that moment those tokens vote, and yield while the node validates and signs. On **Home** they appear in the **Your stake** section.
+From that moment those tokens vote, and yield while the node validates and signs. On **Home**, the **Your wallet** box sums them up in one line; the breakdown, node by node, is on the wallets page (**See all my wallets** button), in the **Details** section of the wallet in use.
 
 **To get your stake back**, on the node press **Withdraw** (that is what the button is called). The amount stops counting at once. There is a waiting period, which today is {{param:unstakeDays}} days. If that period is greater than zero, once it has passed it appears as **available now** under **Your stake waiting to be withdrawn** and you collect it with **Collect what is available**; if it is zero, it returns to your balance at once.
 
@@ -95,7 +104,7 @@ From that moment those tokens vote, and yield while the node validates and signs
 
 The yield builds up in your name, but it does not move to your balance by itself.
 
-1. On **Home**, under **Your wallet**, look for **Yield to be collected**.
+1. On **Home**, in the **Your wallet** box, press **See the details** and look for **Yield to be collected**.
 2. Press **Collect**. It is signed on pressing, with no intermediate step: one operation, with its fee, for each node on which you have yield pending.
 
 It is also collected automatically each time you add more, get back or move that stake. Collecting the yield is an operation and uses up its fee, so it is not worth doing for tiny amounts.

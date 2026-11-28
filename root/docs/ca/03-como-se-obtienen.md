@@ -8,16 +8,16 @@ En aquesta pàgina hi ha xifres que són **ajustos de la xarxa**: qui té stake 
 
 ## 1. Com s’obtenen
 
-Si no tens cap token, avui hi ha una sola manera d’aconseguir els primers: **que algú te’ls enviï** (apartat 1.1). Quan ja en tens, hi ha dues maneres de rebre’n més: **aportar-los com a stake** a un node (1.2) o **mantenir tu un node que validi** (1.3). Cap d’elles és comprar-los.
+Si no tens cap token, hi ha dues maneres d’aconseguir els primers: **demanar-los a la xarxa** amb el botó **Demanar tokens**, o **que algú te’ls enviï** (totes dues, a l’apartat 1.1). Quan ja en tens, hi ha dues maneres de rebre’n més: **aportar-los com a stake** a un node (1.2) o **mantenir tu un node que validi** (1.3). Cap d’elles és comprar-los.
 
-### 1.1 Rebre’ls d’una altra persona
+### 1.1 Demanar-los a la xarxa, o rebre’ls d’una altra persona
 
-Qualsevol et pot enviar tokens a la teva adreça. Hi ha dues formes:
+**Demanar-los a la xarxa.** Qui vulgui provar la xarxa prem **Demanar tokens** a la web i rep a l’instant una quantitat petita, la mateixa per a qualsevol que la demani. Ara mateix, la xarxa lliura {{tokens:handoutAmount}}, i fa com a màxim un lliurament cada {{param:handoutHours}} hores per a tota la xarxa; si la quantitat és 0, no lliura i el botó no apareix. És gratis i sense condicions: demanar no costa comissió, no es demana cap dada i no s’espera res a canvi. Surten d’un fons de lliuraments que dota qui vol. Com funciona és a [El token](02-el-token.md), apartat «Tokens per a qui prova la xarxa».
+
+**Rebre’ls d’una altra persona.** Qualsevol et pot enviar tokens a la teva adreça. Hi ha dues formes:
 
 - **Un enviament normal.** Arriba al teu saldo i el pots fer servir a l’instant. No has de fer res.
-- **Un enviament amb restricció** («no es pot transferir» o «obligat a stake», fins a una data). Queda pendent d’acceptar (la web en diu **oferta**): no és teu fins que l’acceptes. El veuràs a la web, a **Ofertes pendents**, amb els botons **Accepta** i **Rebutja**. Ho explica [El token](02-el-token.md).
-
-Els tokens sí que es poden aconseguir. Qui vulgui provar la xarxa els pot demanar a l’autor: només cal dir-li una adreça de wallet. Rep una quantitat petita, més o menys la mateixa per a tothom, gratis i sense condicions: no es demana ni es desa res més, no es pregunta per a què es volen i no s’espera res a canvi. L’autor pot no atendre una petició. Com demanar-los és a [El token](02-el-token.md), apartat «Tokens per a qui prova la xarxa».
+- **Un enviament amb restricció** («no es pot transferir» o «obligat a stake», fins a una data). Queda pendent d’acceptar: no és teu fins que l’acceptes. El veuràs a la web, a **Cessions pendents**, amb els botons **Accepta** i **Rebutja**. Ho explica [El token](02-el-token.md).
 
 ### 1.2 Aportar el teu stake a un node
 
@@ -94,7 +94,7 @@ Com funciona:
 - Depèn del temps, no del nombre de blocs: fabricar molts blocs no dona més.
 - Quan no hi ha operacions no es produeixen blocs. Si passa molt de temps entre dos blocs, només en compta una part: hi ha un màxim, que ara mateix és de {{param:rewardMaxDays}} dies.
 
-Un cas a part, que no crea tokens: qui demana que es retiri un contingut de la xarxa (ho explica [Per què existeix i què defensa](10-valores.md); no té a veure amb recuperar stake) deixa un dipòsit, i aquest dipòsit es reparteix entre els primers que voten la seva petició (també qui la va fer, si té stake). Són tokens que ja existien i canvien de mans.
+Un cas a part, que no crea tokens: qui demana que es retiri un contingut de la xarxa (ho explica [Per què existeix i què defensa](10-valores.md); no té a veure amb recuperar stake) deixa un dipòsit, i aquest dipòsit es reparteix entre els primers que voten la seva petició (també qui la va fer, si té stake). Són tokens que ja existien i canvien de mans. El mateix passa amb **Demanar tokens**: no crea res, lliura tokens que algú va posar abans al fons de lliuraments.
 
 ## 3. Quan es destrueixen
 

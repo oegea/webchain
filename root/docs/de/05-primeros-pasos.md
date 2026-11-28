@@ -28,20 +28,28 @@ Hast du schon eine Wallet dieses Netzes, klick im ersten Schritt auf **Ich habe 
 
 ## 2. Deine ersten Token bekommen
 
-Eine frisch erstellte Wallet ist leer. Die Website sagt es dir (**Deine Wallet ist leer.**) und bietet dir **Meine Adresse zeigen** an.
+Eine frisch erstellte Wallet ist leer. Der Token wird nicht verkauft: Es gibt ihn gratis. Es gibt zwei Wege, an die ersten zu kommen.
+
+**Sie beim Netz anfordern.** Das ist gratis und ohne Bedingungen: Es kostet keine Gebühr, es ist nichts auszufüllen, und es wird keine Gegenleistung erwartet.
+
+1. Such unter **Start** den Kasten **Tokens anfordern**. Er sagt, wie viel das Netz ausgibt und wie oft (im Moment {{tokens:handoutAmount}} höchstens alle {{param:handoutHours}} Stunden, über alle Wallets hinweg). Hast du gerade deine erste Wallet erstellt, schlägt die Website es dir gleich dort vor, auf dem Bildschirm **Deine Wallet ist bereit**.
+2. Klick auf **Tokens anfordern**. Die Anforderung unterschreibt deine Wallet.
+3. In wenigen Sekunden siehst du den Hinweis auf das, was du erhalten hast, das Guthaben unter **Deine Wallet** und die Bewegung unter **Deine Aktivität**.
+
+Das Netz macht eine Ausgabe pro Zeitraum für alle Wallets, und die erste Anforderung, die eintrifft, erhält sie. Ist die Schaltfläche deaktiviert, sagt der Kasten, warum: Die Ausgabe dieses Zeitraums ist schon erfolgt (und ab wann wieder angefordert werden kann), oder der Ausgabefonds enthält nicht genug Token. Ist die Menge, die das Netz ausgibt, 0, erscheint der Kasten nicht: Die Website sagt dir **Deine Wallet ist leer.** und schlägt dir **Meine Adresse zeigen** vor. Wie das funktioniert, steht in [Der Token](02-el-token.md).
+
+**Sie dir von jemandem senden lassen, der schon welche hat.**
 
 1. Klick unter **Start**, im Kasten **Deine Wallet**, auf **Empfangen**.
 2. Kopier die Adresse, die erscheint. Sie ist öffentlich: Sie gibt auf nichts Zugriff.
-3. Gib sie dem, der dir Token senden wird.
+3. Gib sie dem, der dir Token senden wird. Wenn sie ankommen, siehst du das Guthaben unter **Deine Wallet** und die Bewegung unter **Deine Aktivität**.
 
-Der Token wird nicht verkauft: Es gibt ihn gratis. Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe, gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen. Um ihm zu schreiben: `imoriol@duck.com` oder `https://github.com/oegea/webchain` (Letzteres ist öffentlich).
+Beachte:
 
 - **Wer dir Token sendet, weiß, dass diese Adresse dir gehört**, und alles, was diese Adresse tut, ist öffentlich. Ist dir das wichtig, empfang mit einer Wallet und benutz danach eine andere.
 - **Ohne Token** kannst du alles tun, was keine braucht: Anwendungen öffnen und im **Kontobuch** und unter **Netz** nachschlagen.
 
-Wenn sie ankommen, siehst du das Guthaben unter **Deine Wallet** und die Bewegung unter **Deine Aktivität**.
-
-**Wenn dir jemand Token mit einer Einschränkung sendet**, kommen sie nicht in deinem Guthaben an: Sie erscheinen unter **Offene Angebote**, mit dem, was dir angeboten wird, und den Schaltflächen **Annehmen** und **Ablehnen**. Lies die Bedingung und die Frist, bevor du annimmst. Zum Annehmen brauchst du etwas freies Guthaben, denn es ist ein Vorgang und kostet eine Gebühr.
+**Wenn dir jemand Token mit einer Einschränkung sendet**, kommen sie nicht in deinem Guthaben an: Sie erscheinen unter **Offene Abtretungen**, mit der Bedingung, der Frist und den Schaltflächen **Annehmen** und **Ablehnen**. Lies die Bedingung und die Frist, bevor du annimmst. Zum Annehmen brauchst du etwas freies Guthaben, denn es ist ein Vorgang und kostet eine Gebühr.
 
 ## 3. Eine Anwendung benutzen
 
@@ -71,7 +79,8 @@ Jeder Vorgang verbraucht die Gebühr, die die Einstellungen festlegen. Um ihn ab
 | Um | Musst du frei haben | Was es üblicherweise verbraucht |
 | --- | --- | --- |
 | Token zu senden | {{maxfee:transfer}} | in der Größenordnung von {{fee:1000}} |
-| Stake einzusetzen oder zurückzuholen, den Ertrag abzuholen, ein Angebot anzunehmen | {{maxfee:stake}} | in der Größenordnung von {{fee:1000}} |
+| Stake einzusetzen oder zurückzuholen, den Ertrag abzuholen, eine Abtretung anzunehmen | {{maxfee:stake}} | in der Größenordnung von {{fee:1000}} |
+| Tokens anzufordern | nichts | nichts: Es kostet keine Gebühr |
 | Vorzuschlagen oder abzustimmen | {{maxfee:vote}} | etwas mehr |
 | Einen Vorgang einer Anwendung zu unterschreiben | {{maxfee:app}} | in der Größenordnung von {{fee:300}} |
 
@@ -85,7 +94,7 @@ Zum Benutzen des Netzes ist das nicht nötig. Es dient dazu, hinter einem Knoten
 2. Wähl einen Knoten. Bei ihm Stake einzusetzen heißt, seinem Betreiber zu vertrauen: Betrügt dieser Knoten, verlierst du einen Teil (im Moment {{param:slashPct}} %). Worauf du auf der Karte achtest: ob er **validiert** (oder **zu wenig Stake** hat), ob er als **unterschreibt nicht** erscheint und **wer ihn stützt**. Die Seite **Rechtliches** zeigt, falls er sie veröffentlicht hat, die Erklärung des Betreibers des Knotens, über den du hereinkommst.
 3. Klick auf **Stake einsetzen**, gib den Betrag ein (nach den aktuellen Regeln mindestens 1 Token) und bestätige.
 
-Von diesem Moment an stimmen diese Token ab und bringen Ertrag, solange der Knoten validiert und unterschreibt. Unter **Start** erscheinen sie im Abschnitt **Dein Stake**.
+Von diesem Moment an stimmen diese Token ab und bringen Ertrag, solange der Knoten validiert und unterschreibt. Unter **Start** fasst der Kasten **Deine Wallet** sie in einer Zeile zusammen; die Aufschlüsselung, Knoten für Knoten, steht auf der Seite der Wallets (Schaltfläche **Alle meine Wallets anzeigen**), im Abschnitt **Details** der Wallet in Verwendung.
 
 **Um deinen Stake zurückzuholen**, klick beim Knoten auf **Abziehen** (so heißt die Schaltfläche). Der Betrag zählt sofort nicht mehr. Es gibt eine Wartezeit, die heute {{param:unstakeDays}} Tage beträgt. Ist diese Wartezeit größer als null, erscheint er nach ihrem Ablauf als **jetzt verfügbar** unter **Dein Stake in Wartezeit**, und du holst ihn mit **Verfügbares abholen** ab; ist sie null, kehrt er sofort in dein Guthaben zurück.
 
@@ -95,7 +104,7 @@ Von diesem Moment an stimmen diese Token ab und bringen Ertrag, solange der Knot
 
 Der Ertrag sammelt sich auf deinen Namen an, geht aber nicht von selbst in dein Guthaben über.
 
-1. Such unter **Start**, unterhalb von **Deine Wallet**, nach **Noch nicht abgeholter Ertrag**.
+1. Klick unter **Start**, im Kasten **Deine Wallet**, auf **Details ansehen** und such nach **Noch nicht abgeholter Ertrag**.
 2. Klick auf **Abholen**. Unterschrieben wird beim Klicken, ohne Zwischenschritt: ein Vorgang, mit seiner Gebühr, für jeden Knoten, bei dem du ausstehenden Ertrag hast.
 
 Er wird auch jedes Mal von selbst abgeholt, wenn du mehr einsetzt, diesen Stake zurückholst oder verschiebst. Den Ertrag abzuholen ist ein Vorgang und verbraucht seine Gebühr, es lohnt sich also nicht für winzige Mengen.

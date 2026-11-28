@@ -40,7 +40,7 @@ Imagina una xarxa oberta on publicar no costés res. S’ompliria de seguida: ro
 
 Un sistema amb un amo ho resoldria amb permisos: «a tu et deixo publicar tant». El programa d’aquesta xarxa no té un amo que doni permisos. El límit és una cosa que cada persona pot **tenir, gastar i passar a una altra sense demanar permís a ningú**. Això és el token: una unitat que mesura quant pots fer servir la xarxa. Funciona com un abonament de viatges: cada cosa que escrius en gasta una mica.
 
-En començar, gairebé tots els tokens els té una persona, l’autor. Els dona gratis: qui vulgui provar la xarxa els hi pot demanar.
+En començar, gairebé tots els tokens els té una persona, l’autor. Es donen gratis: qui vulgui provar la xarxa els demana amb el botó **Demanar tokens**.
 
 El token d’aquesta xarxa **no és diners**. L’autor no el ven: per aconseguir-lo d’ell no hi poses euros. El que «val» és el que permet fer: fer servir la xarxa i pesar en les seves decisions.
 

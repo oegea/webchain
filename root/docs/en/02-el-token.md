@@ -10,7 +10,7 @@ This network’s token is currently called **{{token:name}}** ({{token:symbol}})
 
 **1. Something has to limit how much each person writes.** On an open network where publishing cost nothing, one bot would be enough to fill it in an afternoon and overload the computers that sustain it.
 
-**2. The software has no owner to hand out permissions.** An ordinary service solves it with permissions and quotas: “I’ll let you publish this much”. Here the limit is something each person can hold, spend and pass on to someone else without asking permission. That is the token. At the start, almost all of them are held by one person, the author, who gives them for free to whoever asks him for them in order to try out the network.
+**2. The software has no owner to hand out permissions.** An ordinary service solves it with permissions and quotas: “I’ll let you publish this much”. Here the limit is something each person can hold, spend and pass on to someone else without asking permission. That is the token. At the start, almost all of them are held by one person, the author. They are given for free: anyone who wants to try out the network asks for them with the **Request tokens** button.
 
 **3. That is why using the network uses up tokens.** Each operation entered in the ledger uses up the fee set by the settings, and of it the part set by another setting is destroyed. Publishing an application, or renting a name so that it is easy to find, also uses up tokens. Anyone who wants to flood the network runs out of them.
 
@@ -38,11 +38,11 @@ What it is worth is what it allows: **using the network** and **carrying weight 
 
 ## The token is not sold: it is given for free
 
-**It is not sold.** Nobody offers it in exchange for money or any other consideration, and it has no price. For the author it is a personal project, not a professional one: the tokens he holds he gives away for free, with the mechanisms this page describes (small amounts for trying it out; technical restrictions on handovers of stake).
+**It is not sold.** Nobody offers it in exchange for money or any other consideration, and it has no price. For the author it is a personal project, not a professional one: the tokens he holds he gives away for free, with the mechanisms this page describes (small amounts for trying it out, which the network hands over by itself to whoever asks for them; technical restrictions on handovers of stake).
 
 **What is in plain view.** To whom the author has sent tokens, how many and with which restriction is in the ledger.
 
-**The token belongs to whoever holds it.** Under the current rules, only whoever holds a token can move it. If a third party offered the token on their own account, they would do so with no connection to this project, and the obligations the regulation imposes on whoever offers it would be theirs. How the token stands in relation to the European regulation is in [The token and the law](15-el-token-y-la-ley.md).
+**The token belongs to whoever holds it.** Under the current rules, only whoever holds a token can move it. If a third party offered the token on their own account, they would do so with no connection to this project, and the obligations the regulation imposes for doing so would be theirs. How the token stands in relation to the European regulation is in [The token and the law](15-el-token-y-la-ley.md).
 
 **If governance were distributed.** If the stake were spread out until the author no longer decided alone, decisions about the network would belong to those governing at that point. Distributing governance so that the network is more robust means accepting that others may decide something else. As long as the author kept a third or more of the stake, nothing would be decided without him either ([Distribution and governance](12-reparto-y-gobierno.md)).
 
@@ -97,7 +97,7 @@ A restriction is not a way of holding on for ever: each tranche that matures fre
 
 **How it works**, under the current rules:
 
-- **Nobody can impose a restriction on you.** A restricted transfer remains pending until you accept it (the web calls it an “offer”): the tokens leave whoever hands them over and are set aside until you accept it (and then the period starts counting), you decline it, or whoever made it cancels it. Accepting is an operation: you need free balance for its fee.
+- **Nobody can impose a restriction on you.** A restricted handover remains pending until you accept it (the web shows it under **Pending grants**): the tokens leave whoever hands them over and are set aside until you accept it (and then the period starts counting), you decline it, or whoever made it cancels it. Accepting is an operation: you need free balance for its fee.
 - **Once accepted, no operation exists that undoes it.** Neither whoever handed them over nor anyone else can get the tokens back, or shorten or lengthen the period. Changing that would require approving new rules, with more than two thirds of the stake and in plain view of everyone.
 - **What is restricted is not in your balance.** It is kept apart, so that neither a fee nor a payment can touch it.
 - **The yield is free.** Whatever those tokens yield while staked goes to your normal balance.
@@ -110,16 +110,15 @@ The guarantee this gives everyone else is as strong as the rules are hard to cha
 
 This **is not a rule, or a commitment, or a plan with dates**. It is the guideline with which the author starts distributing the initial tokens, and it may change as things become apparent. What he actually does remains in the ledger.
 
-The percentages are always **of the total number of tokens**: 5% is 5 million. The allocations of stake for other people are not quotas or something on offer: they are for people the author knows personally, and it is discussed with each one.
+The percentages are always **of the total number of tokens**: 10% is 10 million. The stake for other people carries no figure: it is not a quota or a call. It is for people the author knows personally, and it is discussed with each one.
 
 | Share of the total | Tokens | What for | How |
 | --- | --- | --- | --- |
 | 60% | 60,000,000 | The author, staked on the first node | With the “must stay in stake” restriction, in several transfers that mature in different years. |
-| 20% | 20,000,000 | Stake for people the author knows and who run a node | Staked; normally with a technical restriction and in tranches. |
 | 10% | 10,000,000 | Reserve | In a separate wallet of the author’s, “cannot be transferred” for years. |
-| 5% | 5,000,000 | Stake for other people the author may come to know, later on | In the same way. |
-| 3% | 3,000,000 | Those who ask for tokens to try out the network | Small amounts, unrestricted, for free. |
+| 3% | 3,000,000 | Tokens for trying out the network | Small amounts, unrestricted, for free: they go to the handout fund, from which they come out with the **Request tokens** button. |
 | 2% | 2,000,000 | The author, free | Fees and day-to-day use. |
+| No figure | — | Stake for people the author knows | Staked; normally with a technical restriction and in tranches. |
 
 **The stake handed over to other people.** It is handed over to people the author knows personally and who are part of the project, after discussing it with them. There is no call, and there are no published conditions or amounts. Whoever receives it gives nothing in exchange and decides what to do with it. The token handed over may carry a technical restriction (“cannot be transferred”, or “must stay in stake” for a period): it is a property of those tokens.
 
@@ -127,35 +126,41 @@ The percentages are always **of the total number of tokens**: 5% is 5 million. T
 
 ### Careful when reading the table: these are percentages of tokens, not of votes
 
-It is easy to see “60%”, remember that more than two thirds (66.7%) are needed to decide, and conclude that with this distribution the author stops deciding alone. **That is not so.** Only staked tokens vote. The sum, assuming the distribution were exactly that of the table:
+It is easy to see “60%”, remember that more than two thirds (66.7%) are needed to decide, and conclude that with this distribution the author stops deciding alone. **That is not so.** Only staked tokens vote: the reserve (as long as it is not staked), what is given for trying out the network and the author’s free tokens do not vote. What counts is what share **of the stake** each one holds.
+
+The sum is simple. The author decides alone as long as he holds more than two thirds of the stake, that is, as long as the stake of all the other people together does not reach half of his:
 
 ```
-Tokens in total:                       100,000,000
+Staked, the author’s:                             60,000,000
 
-Staked, the author’s:                   60,000,000
-Staked, other people’s:                 20,000,000
-Staked, in total:                       80,000,000   ← this is what votes are counted over
-
-Not staked and not voting:              20,000,000   (reserve, what comes later,
-                                                      users, and the author’s free tokens)
-
-Author’s share of the vote:  60 of 80 = 75%   → more than two thirds: he still decides alone
-Other people’s share:        20 of 80 = 25%   → less than a third: together they cannot stop him
+Stake of the other people, together:
+  less than 30,000,000  → the author holds more than two thirds: he still decides alone,
+                          and the others, together, cannot stop him
+  30,000,000 or more    → 60 of 90 = 66.7%: it is no longer “more than two thirds”.
+                          The author stops deciding alone, and the others, together, can block
 ```
 
-If the other 5% were also staked: 60 of 85, 70.6%. Still more than two thirds. And if the author stakes the reserve: 70 of 90, 77.8%.
+If the author also stakes the reserve, he votes with 70 million, and the other people would have to gather 35.
 
-**What would have to happen for him to stop deciding alone?** His share of the stake would have to fall to two thirds or less. With 80 million staked, he would have to pass on to other people, for them to stake, a little over 6.66 million (6,666,667 tokens) **of his own 60**. There is no date for that, nor is it promised.
+**What would have to happen for him to stop deciding alone?** His share of the stake would have to fall to two thirds or less: the stake he hands over to other people, for them to stake, would have to reach half of what he keeps. There is no date for that, nor is it promised.
 
 What happens at each step is in [Distribution and governance](12-reparto-y-gobierno.md).
 
 ## Tokens for those who try out the network
 
-Tokens can indeed be obtained. Anyone who wants to try out the network can ask the author for them: all that is needed is to tell him a wallet address. They receive a small amount, more or less the same for everyone, for free and with no conditions: nothing else is asked for or kept, nobody asks what they are wanted for and nothing is expected in return. The author may leave a request unattended.
+Tokens can indeed be obtained, and without talking to anyone. Anyone who wants to try out the network asks for them with the web’s **Request tokens** button, and the network hands them over on the spot: a small amount, the same for anyone who asks. It is free and with no conditions: asking costs no fee, no data is asked for, nobody asks what they are wanted for and nothing is expected in return.
 
 They are not payment for work and carry no restriction. They serve for trying things out: publishing an application, renting a name, carrying out a handful of operations.
 
-**How to ask for them:** write to the author (by email at `imoriol@duck.com`, or at `https://github.com/oegea/webchain`, which is public) giving a wallet address, the one beginning with `w`. How to create it is in [First steps](05-primeros-pasos.md).
+**How it works:**
+
+- **They come out of a handout fund**, not out of anyone’s wallet. Anyone who wishes contributes to it, with an ordinary operation (on the web, **Ledger → Supply → Contribute to the handout fund**). Under the current rules, what is contributed cannot be taken back.
+- **How much and how often are two settings** voted on by the stake. Right now, the network hands out {{tokens:handoutAmount}} every {{param:handoutHours}} hours. If the amount is 0, the network hands out nothing and the button does not appear.
+- **It is one handout per interval for the whole network**, not one per wallet: the first request to arrive gets it. If this interval’s handout has already been made, or if the fund does not hold enough, the button is disabled and the web says why and, in the first case, from when you can ask again.
+- **The network does not look at who is asking**, nor does it choose whom it hands out to.
+- **It stays in plain view.** Each contribution and each handout is a movement in the ledger, and **Ledger → Supply** shows how much is in the fund, how much has been handed out and in how many handouts.
+
+**How to ask for them:** create a wallet ([First steps](05-primeros-pasos.md) explains how) and press **Request tokens** on **Home**. To whoever creates their first wallet, the web suggests it at the end.
 
 Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. The author may hand stake over to those people, normally with a technical restriction. What validating is and what it involves is in [Being a validator](13-ser-validador.md).
 

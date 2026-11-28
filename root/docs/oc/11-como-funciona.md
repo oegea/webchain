@@ -50,7 +50,8 @@ Per qué dues rondes e non ua? Pr’amor qu’era dusau ei era qu’empedís que
 | Transferir | Envie tokens entà ua auta adreça | Quinsevolha wallet damb sòlde |
 | Stake | Méter, recuperar, arremassar çò de recuperat, mòir entà un aute nòde, cobrar eth rendiment | Quinsevolha wallet |
 | Denóncia de dobla signatura | Presente dues signatures contradictòries d’un validador | Quinsevolh; ena practica ac hèn es nòdes solets |
-| Cessions damb restriccion | Aufrir, acceptar, refusar o anullar ua cession; méter coma stake çò de blocat; liberar çò de vençut | Qui cedís e qui recep |
+| Cessions damb restriccion | Enviar, acceptar, refusar o anullar ua cession; méter coma stake çò de blocat; liberar çò de vençut | Qui cedís e qui recep |
+| Demanar tokens | Dotar eth fons de liuraments; demanar eth liurament der intervau | Dotar, quinsevolha wallet damb sòlde; demanar, quinsevolha wallet, tanben sense sòlde |
 | Nòms | Logar per dies un nòm, apuntar-lo a ua aplicacion, activar era renovacion | Quinsevolha wallet |
 | Domenis | Logar un domeni pròpri, apuntar-lo, demanar que se compròve | Quinsevolha wallet; era comprovacion l’anòten es validadors |
 | Publicar aplicacions | Publicar ua aplicacion o ua version naua; crear un magasèm addicionau | Quinsevolha wallet; ua version naua, sonque eth sòn titular |
@@ -63,7 +64,7 @@ Per qué dues rondes e non ua? Pr’amor qu’era dusau ei era qu’empedís que
 
 ### Era comission
 
-Tota operacion consumís ua comission damb dues parts (era soleta excepcion, segons eth programa actuau, ei era denóncia valida d’ua dobla signatura, qu’ei gratuïta):
+Tota operacion consumís ua comission damb dues parts (i a dues excepcions, segons eth programa actuau: era denóncia valida d’ua dobla signatura e era peticion de tokens que prospère, que son gratuïtes):
 
 ```
 comission = comission basa + calcul utilizat × prètz deth calcul
@@ -89,12 +90,12 @@ Cada operacion a un **limit de calcul**: eth maxim que pòt utilizar. Entàs ope
 
 | Operacions | Limit minim |
 | --- | --- |
-| Enviar, nòms, domenis, publicar, refusar o anullar ua cession | 25.000 unitats |
-| Es de stake; aufrir o acceptar ua cession | 50.000 unitats |
+| Enviar, nòms, domenis, publicar, refusar o anullar ua cession, dotar eth fons de liuraments | 25.000 unitats |
+| Es de stake; enviar o acceptar ua cession | 50.000 unitats |
 | Prepausar, votar e barrar ua prepausa | 150.000 unitats |
 | Denonciar ua dobla signatura | 400.000 unitats |
 
-S’er ajustament generau siguesse màger qu’eth limit dera hilèra, vau er ajustament.
+S’er ajustament generau siguesse màger qu’eth limit dera hilèra, vau er ajustament. Demanar tokens ei a part: eth sòn limit ei fixe, de 5.000 unitats, e non depen de cap d’ajustament, pr’amor que non pague comission.
 
 **Quin sòlde liure cau.** Entà poder signar ua operacion as d’auer liure eth maxim que poirie arribar a consumir (eth «cas pejor» dera sua comission):
 
@@ -158,6 +159,28 @@ Enes tres casi passe çò de madeish:
 
 Diferent ei ua operacion **invalida**: mau signada, sense sòlde entath cas pejor, o dehòra d’orde (es operacions d’ua wallet van numerotades, e ua qu’arribe damb un numèro que non tòque se refuse). Aguesta non entre en cap de blòc e non cobre arren.
 
+## Demanar tokens
+
+Entà provar er hilat calen uns pògui tokens. Er hilat les liure solet a qui les demane, des d’un **fons de liuraments**. Son dues operacions.
+
+**Dotar eth fons** (`handout_fund`). Eth fons ei un sòlde que sauven es règles, non era wallet d’arrés. Quinsevolh li pòt passar tokens deth sòn sòlde liure damb ua operacion correnta, que pague era sua comission. Segons es règles actuaus non i a cap d’operacion que trègue çò de dotat: sonque ges en tot liurar-se.
+
+**Demanar** (`handout_claim`). Liure a qui la signe era quantitat que fixe un ajustament (`handoutAmount`; ara madeish, {{tokens:handoutAmount}}) se se complissen tres condicions:
+
+- aguest ajustament ei màger que 0;
+- an passat, des deth darrèr liurament, es ores que fixe un aute ajustament (`handoutHours`; ara madeish, {{param:handoutHours}}), mesurades damb era ora des blòcs;
+- eth fons a aumens aguesta quantitat.
+
+**Un liurament per intervau, en tot er hilat.** Eth limit non ei per wallet, pr’amor que crear wallets non còste arren e un limit atau non limitarie: ei un liurament entà tot er hilat en cada intervau, e se l’emporte era prumèra peticion qu’arribe. Deth fons non ges mès qu’aguesta quantitat per intervau, demane qui demane. Es règles non guarden qui demane.
+
+**Demanar ei a gratis, e ua peticion que non pòt prosperar non existís.** Açò hè part deth mecanisme (ac fixe eth programa, des dera version 4 deth protocòl). Ua peticion sonque ei valida se, en aqueth punt deth blòc, prospère; alavetz non pague comission ne a besonh de sòlde, de manèra que la pòt signar ua wallet just creada. Se non prosperarie (er ajustament ei a 0, non a passat er intervau, eth fons non n’a pro, er hilat ei en arturada d’emergéncia), non ei ua operacion falhida: eth nòde non l’admet, non entre en cap de blòc e non dèishe arren anotat. Atau arrés pòt escríuer en libre sense còst. Ath delà, en un blòc i entre coma molt ua peticion, que non pòrte arguments, pagament ne fichèr, e eth sòn calcul a un limit fixe.
+
+**Es ajustaments.** Son es dus citadi, e se vòten coma es auti. Eth programa admet ua quantitat de 0 a 1.000 tokens e un intervau d’1 a 8.760 ores. Damb era quantitat a 0 non se pòt demanar, e era web non mòstre eth boton **Demanar tokens**.
+
+**Ara vista.** Cada dotacion e cada liurament ei un movement deth libre. Ena web, **Libre → Provediment** mòstre çò que i a en fons, çò de liurat en totau, eth nombre de liuraments e eth darrèr, e a eth boton **Dotar eth fons de liuraments**.
+
+Abans dera version 4 deth protocòl aguestes dues operacions non existissen.
+
 ## Eth govèrn
 
 ### Qui pòt prepausar
@@ -201,7 +224,7 @@ Dauant d’ua fauta que s’ei en tot explotar o d’un atac en cors, era mitat 
 
 ## Versions de protocòl
 
-Es règles deth **nuclèu** (com se calcule eth calcul, qué hè valid un blòc) non pòden cambiar d’un còp: toti es nòdes an d’aplicar es madeishes en cada blòc, e un blòc ancian a de seguir dant eth madeish resultat en tornar-lo a executar. Per aquerò van numerotades. Era version que regís aué, e enquia quina compren eth programa deth nòde que per eth entres, se ven ena web, en **Hilat → Govèrn**.
+Es règles deth **nuclèu** (com se calcule eth calcul, qué hè valid un blòc) non pòden cambiar d’un còp: toti es nòdes an d’aplicar es madeishes en cada blòc, e un blòc ancian a de seguir dant eth madeish resultat en tornar-lo a executar. Per aquerò van numerotades. Era version que regís aué, e enquia quina compren eth programa deth nòde que per eth entres, se ven ena web, en **Hilat → Govèrn**. Eth programa actuau compren enquiara version 4, qu’ahigec era peticion gratuïta de tokens e exigís que tota signatura venga en ua soleta forma exacta.
 
 Cambiar de version foncione atau:
 

@@ -10,7 +10,7 @@ Per un certo tempo chiunque ha potuto mettere in piedi un proprio sito web. Oggi
 
 Questo progetto parte da una convinzione del suo autore: pubblicare senza chiedere il permesso —un testo, uno strumento, il lavoro di un gruppo— ha valore, ed è bene che esista un modo di farlo che non dipenda dalla volontà di un’azienda.
 
-All’inizio, questo è un obiettivo e non un fatto. Per pubblicare servono token, e quasi tutti li ha l’autore, che li dà gratis a chi glieli chiede. Finché è così, pubblicare qui dipende da una persona. Smetterebbe di dipendere da lei nella misura in cui i token fossero in più mani.
+All’inizio, questo è un obiettivo e non un fatto. Per pubblicare servono token, e quasi tutti li ha l’autore; vengono dati gratis a chi li chiede. Finché è così, pubblicare qui dipende da una persona. Smetterebbe di dipendere da lei nella misura in cui i token fossero in più mani.
 
 È pensato per chi impara da solo, per chi insegna, per un gruppo di ricerca, un’associazione o una piccola testata.
 

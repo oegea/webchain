@@ -28,20 +28,28 @@ Se hai già un wallet di questa rete, al primo passo premi **Ne ho già uno** e 
 
 ## 2. Ottenere i tuoi primi token
 
-Un wallet appena creato è vuoto. Il sito te lo dice (**Il tuo wallet è vuoto.**) e ti propone **Vedi il mio indirizzo**.
+Un wallet appena creato è vuoto. Il token non si vende: viene dato gratis. Ci sono due modi per ottenere i primi.
+
+**Chiederli alla rete.** È gratis e senza condizioni: non costa commissione, non c’è niente da compilare e non ci si aspetta niente in cambio.
+
+1. In **Home**, cerca il riquadro **Chiedi token**. Dice quanto consegna la rete e ogni quanto (in questo momento, {{tokens:handoutAmount}} ogni {{param:handoutHours}} ore, al massimo, fra tutti i wallet). Se hai appena creato il tuo primo wallet, il sito te lo propone lì stesso, nella schermata **Il tuo wallet è pronto**.
+2. Premi **Chiedi token**. La richiesta la firma il tuo wallet.
+3. In pochi secondi vedrai l’avviso di ciò che hai ricevuto, il saldo in **Il tuo wallet** e il movimento in **La tua attività**.
+
+La rete fa una consegna per intervallo per tutti i wallet, e la ottiene la prima richiesta che arriva. Se il pulsante è disattivato, il riquadro dice perché: la consegna di questo intervallo è già stata fatta (e da quando si può chiedere di nuovo), oppure il fondo delle consegne non ha abbastanza token. Se la quantità che la rete consegna è 0, il riquadro non compare: il sito ti dice **Il tuo wallet è vuoto.** e ti propone **Vedi il mio indirizzo**. Come funziona è spiegato in [Il token](02-el-token.md).
+
+**Fatteli inviare da qualcuno che ne ha già.**
 
 1. In **Home**, nel riquadro **Il tuo wallet**, premi **Ricevi**.
 2. Copia l’indirizzo che compare. È pubblico: non dà accesso a niente.
-3. Dallo a chi ti invierà i token.
+3. Dallo a chi ti invierà i token. Quando arriveranno, vedrai il saldo in **Il tuo wallet** e il movimento in **La tua attività**.
 
-Il token non si vende: viene dato gratis. I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti, gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta. Per scrivergli: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (quest’ultimo è pubblico).
+Tieni presente:
 
 - **Chi ti invia token sa che quell’indirizzo è tuo**, e tutto ciò che quell’indirizzo fa è pubblico. Se ti importa, ricevi con un wallet e poi usane un altro.
 - **Senza token** puoi fare tutto ciò che non li richiede: aprire applicazioni e consultare il **Registro** e la **Rete**.
 
-Quando arriveranno, vedrai il saldo in **Il tuo wallet** e il movimento in **La tua attività**.
-
-**Se ti inviano token con una restrizione**, non arrivano sul tuo saldo: compaiono in **Offerte in sospeso**, con ciò che ti viene offerto e i pulsanti **Accetta** e **Rifiuta**. Leggi la condizione e la durata prima di accettare. Per accettare ti serve un po’ di saldo libero, perché è un’operazione e paga la commissione.
+**Se ti inviano token con una restrizione**, non arrivano sul tuo saldo: compaiono in **Cessioni in sospeso**, con la condizione, la durata e i pulsanti **Accetta** e **Rifiuta**. Leggi la condizione e la durata prima di accettare. Per accettare ti serve un po’ di saldo libero, perché è un’operazione e paga la commissione.
 
 ## 3. Usare un’applicazione
 
@@ -71,7 +79,8 @@ Ogni operazione consuma la commissione fissata dalle impostazioni. Ma per poterl
 | Per | Devi avere liberi | Quanto consuma di solito |
 | --- | --- | --- |
 | Inviare token | {{maxfee:transfer}} | nell’ordine di {{fee:1000}} |
-| Mettere o recuperare stake, riscuotere il rendimento, accettare un’offerta | {{maxfee:stake}} | nell’ordine di {{fee:1000}} |
+| Mettere o recuperare stake, riscuotere il rendimento, accettare una cessione | {{maxfee:stake}} | nell’ordine di {{fee:1000}} |
+| Chiedere token | niente | niente: non paga commissione |
 | Proporre o votare | {{maxfee:vote}} | un po’ di più |
 | Firmare un’operazione di un’applicazione | {{maxfee:app}} | nell’ordine di {{fee:300}} |
 
@@ -85,7 +94,7 @@ Non serve per usare la rete. Serve per sostenere un nodo e per votare; finché i
 2. Scegli un nodo. Mettere stake su di esso significa fidarti di chi lo gestisce: se quel nodo bara, ne perdi una parte (in questo momento, il {{param:slashPct}} %). Che cosa guardare nel riquadro: se **valida** (o **gli manca stake**), se compare come **non sta firmando**, e **chi lo sostiene**. La pagina **Note legali** mostra, se l’ha pubblicata, la dichiarazione di chi gestisce il nodo da cui entri.
 3. Premi **Metti in stake**, scrivi la quantità (secondo le regole attuali, almeno 1 token) e conferma.
 
-Da quel momento quei token votano, e rendono finché il nodo valida e firma. In **Home** compaiono nella sezione **Il tuo stake**.
+Da quel momento quei token votano, e rendono finché il nodo valida e firma. In **Home**, il riquadro **Il tuo wallet** li riassume in una riga; il dettaglio, nodo per nodo, sta nella pagina dei wallet (pulsante **Vedi tutti i miei wallet**), nella sezione **Dettaglio** del wallet in uso.
 
 **Per recuperare il tuo stake**, sul nodo premi **Ritira** (così si chiama il pulsante). La quantità smette subito di contare. C’è un periodo di attesa, che oggi è di {{param:unstakeDays}} giorni. Se quel periodo è maggiore di zero, una volta trascorso compare come **già disponibile** in **Il tuo stake in attesa di ritiro** e lo ritiri con **Riscuoti il disponibile**; se è zero, torna subito al tuo saldo.
 
@@ -95,7 +104,7 @@ Da quel momento quei token votano, e rendono finché il nodo valida e firma. In 
 
 Il rendimento si accumula a tuo nome, ma non passa da solo al tuo saldo.
 
-1. In **Home**, sotto **Il tuo wallet**, cerca **Rendimento da riscuotere**.
+1. In **Home**, nel riquadro **Il tuo wallet**, premi **Vedi il dettaglio** e cerca **Rendimento da riscuotere**.
 2. Premi **Riscuoti**. Si firma premendo, senza passaggio intermedio: un’operazione, con la sua commissione, per ogni nodo su cui hai rendimento in sospeso.
 
 Viene riscosso da solo anche ogni volta che aggiungi, recuperi o sposti quello stake. Riscuotere il rendimento è un’operazione e consuma la sua commissione, quindi non conviene farlo per quantità minuscole.

@@ -50,7 +50,8 @@ Perché due turni e non uno? Perché il secondo è quello che impedisce che due 
 | Trasferire | Invia token a un altro indirizzo | Qualsiasi wallet con saldo |
 | Stake | Mettere, recuperare, ritirare ciò che è stato recuperato, spostare su un altro nodo, riscuotere il rendimento | Qualsiasi wallet |
 | Segnalazione di doppia firma | Presenta due firme contraddittorie di un validatore | Chiunque; in pratica lo fanno i nodi da soli |
-| Cessioni con restrizione | Offrire, accettare, rifiutare o annullare una cessione; mettere in stake ciò che è bloccato; sbloccare ciò che è scaduto | Chi cede e chi riceve |
+| Cessioni con restrizione | Inviare, accettare, rifiutare o annullare una cessione; mettere in stake ciò che è bloccato; sbloccare ciò che è scaduto | Chi cede e chi riceve |
+| Chiedere token | Dotare il fondo delle consegne; chiedere la consegna dell’intervallo | Dotare, qualsiasi wallet con saldo; chiedere, qualsiasi wallet, anche senza saldo |
 | Nomi | Affittare a giorni un nome, puntarlo a un’applicazione, attivare il rinnovo | Qualsiasi wallet |
 | Domini | Affittare un dominio proprio, puntarlo, chiedere che venga verificato | Qualsiasi wallet; la verifica la annotano i validatori |
 | Pubblicare applicazioni | Pubblicare un’applicazione o una nuova versione; creare un archivio aggiuntivo | Qualsiasi wallet; una nuova versione, solo il suo titolare |
@@ -63,7 +64,7 @@ Perché due turni e non uno? Perché il secondo è quello che impedisce che due 
 
 ### La commissione
 
-Ogni operazione consuma una commissione con due parti (l’unica eccezione, secondo il programma attuale, è la segnalazione valida di una doppia firma, che è gratuita):
+Ogni operazione consuma una commissione con due parti (ci sono due eccezioni, secondo il programma attuale: la segnalazione valida di una doppia firma e la richiesta di token che va a buon fine, che sono gratuite):
 
 ```
 commissione = commissione base + calcolo usato × prezzo del calcolo
@@ -89,12 +90,12 @@ Ogni operazione ha un **limite di calcolo**: il massimo che può usare. Per le o
 
 | Operazioni | Limite minimo |
 | --- | --- |
-| Inviare, nomi, domini, pubblicare, rifiutare o annullare una cessione | 25.000 unità |
-| Quelle di stake; offrire o accettare una cessione | 50.000 unità |
+| Inviare, nomi, domini, pubblicare, rifiutare o annullare una cessione, dotare il fondo delle consegne | 25.000 unità |
+| Quelle di stake; inviare o accettare una cessione | 50.000 unità |
 | Proporre, votare e chiudere una proposta | 150.000 unità |
 | Segnalare una doppia firma | 400.000 unità |
 
-Se l’impostazione generale fosse maggiore del limite della riga, vale l’impostazione.
+Se l’impostazione generale fosse maggiore del limite della riga, vale l’impostazione. Chiedere token è un caso a parte: il suo limite è fisso, di 5.000 unità, e non dipende da alcuna impostazione, perché non paga commissione.
 
 **Quanto saldo libero serve.** Per poter firmare un’operazione devi avere libero il massimo che potrebbe arrivare a consumare (il «caso peggiore» della sua commissione):
 
@@ -158,6 +159,28 @@ In tutti e tre i casi succede la stessa cosa:
 
 Diversa è un’operazione **non valida**: firmata male, senza saldo per il caso peggiore, o fuori ordine (le operazioni di un wallet sono numerate, e una che arriva con un numero che non le spetta viene rifiutata). Questa non entra in nessun blocco e non addebita niente.
 
+## Chiedere token
+
+Per provare la rete servono pochi token. La rete li consegna da sola a chi li chiede, da un **fondo delle consegne**. Sono due operazioni.
+
+**Dotare il fondo** (`handout_fund`). Il fondo è un saldo custodito dalle regole, non il wallet di qualcuno. Chiunque può passargli token dal proprio saldo libero con un’operazione ordinaria, che paga la sua commissione. Secondo le regole attuali non c’è operazione che tolga ciò che è stato versato: esce soltanto venendo consegnato.
+
+**Chiedere** (`handout_claim`). Consegna a chi la firma la quantità fissata da un’impostazione (`handoutAmount`; in questo momento, {{tokens:handoutAmount}}) se sono soddisfatte tre condizioni:
+
+- quell’impostazione è maggiore di 0;
+- sono trascorse, dall’ultima consegna, le ore fissate da un’altra impostazione (`handoutHours`; in questo momento, {{param:handoutHours}}), misurate con l’ora dei blocchi;
+- il fondo ha almeno quella quantità.
+
+**Una consegna per intervallo, in tutta la rete.** Il limite non è per wallet, perché creare wallet non costa niente e un limite così non limiterebbe: è una consegna per tutta la rete in ogni intervallo, e la ottiene la prima richiesta che arriva. Dal fondo non esce più di quella quantità per intervallo, chiunque chieda. Le regole non guardano chi chiede.
+
+**Chiedere è gratis, e una richiesta che non può andare a buon fine non esiste.** Questo fa parte del meccanismo (lo fissa il programma, dalla versione 4 del protocollo). Una richiesta è valida solo se, in quel punto del blocco, va a buon fine; allora non paga commissione né ha bisogno di saldo, sicché può firmarla un wallet appena creato. Se non andrebbe a buon fine (l’impostazione è a 0, l’intervallo non è trascorso, il fondo non ha abbastanza, la rete è in fermo di emergenza), non è un’operazione fallita: il nodo non la ammette, non entra in nessun blocco e non lascia niente di annotato. Così nessuno può scrivere nel registro senza costo. Inoltre, in un blocco entra al massimo una richiesta, che non porta argomenti, pagamento né file, e il suo calcolo ha un limite fisso.
+
+**Le impostazioni.** Sono le due citate, e si votano come le altre. Il programma ammette una quantità da 0 a 1.000 token e un intervallo da 1 a 8.760 ore. Con la quantità a 0 non si può chiedere, e il sito non mostra il pulsante **Chiedi token**.
+
+**Sotto gli occhi di tutti.** Ogni dotazione e ogni consegna è un movimento del registro. Nel sito, **Registro → Token esistenti** mostra ciò che c’è nel fondo, il totale consegnato, il numero di consegne e l’ultima, e ha il pulsante **Dotare il fondo delle consegne**.
+
+Prima della versione 4 del protocollo queste due operazioni non esistono.
+
 ## La governance
 
 ### Chi può proporre
@@ -201,7 +224,7 @@ Di fronte a un difetto che viene sfruttato o a un attacco in corso, la metà o p
 
 ## Versioni di protocollo
 
-Le regole del **nucleo** (come si calcola il calcolo usato, che cosa rende valido un blocco) non possono cambiare di colpo: tutti i nodi devono applicare le stesse a ogni blocco, e un blocco vecchio deve continuare a dare lo stesso risultato quando viene rieseguito. Per questo sono numerate. La versione in vigore oggi, e fino a quale arriva a capire il programma del nodo da cui entri, si vedono nel sito, in **Rete → Governance**.
+Le regole del **nucleo** (come si calcola il calcolo usato, che cosa rende valido un blocco) non possono cambiare di colpo: tutti i nodi devono applicare le stesse a ogni blocco, e un blocco vecchio deve continuare a dare lo stesso risultato quando viene rieseguito. Per questo sono numerate. La versione in vigore oggi, e fino a quale arriva a capire il programma del nodo da cui entri, si vedono nel sito, in **Rete → Governance**. Il programma attuale capisce fino alla versione 4, che ha aggiunto la richiesta gratuita di token ed esige che ogni firma arrivi in un’unica forma esatta.
 
 Cambiare versione funziona così:
 

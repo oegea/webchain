@@ -40,7 +40,7 @@ Imagina un hilat dubèrt a on publicar non costèsse arren. S’aumplirie de seg
 
 Un sistèma damb un patron ac resolverie damb permisi: «a tu te dèishi publicar tant». Eth programa d’aguest hilat non a un patron que dongue permisi. Eth limit ei quauquarren que cada persona pòt **auer, despéner e passar a ua auta sense demanar permís ad arrés**. Aquerò ei eth token: ua unitat que mesure guaire pòs utilizar er hilat. Foncione coma un abonament de viatges: cada causa qu’escriues ne despen un shinhau.
 
-En començar, lèu toti es tokens les a ua persona, er autor. Les da a gratis: qui volgue provar er hilat les ac pòt demanar.
+En començar, lèu toti es tokens les a ua persona, er autor. Se dan a gratis: qui volgue provar er hilat les demane damb eth boton **Demanar tokens**.
 
 Eth token d’aguest hilat **non ei sòs**. Er autor non lo ven: entà obtier-lo d’eth non i mets èuros. Çò que «vau» ei çò que permet de hèr: utilizar er hilat e pesar enes sues decisions.
 

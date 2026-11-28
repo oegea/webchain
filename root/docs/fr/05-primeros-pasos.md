@@ -28,20 +28,28 @@ Si tu as déjà un portefeuille de ce réseau, à la première étape appuie sur
 
 ## 2. Obtenir tes premiers jetons
 
-Un portefeuille qui vient d’être créé est vide. Le site te le dit (**Ton portefeuille est vide.**) et te propose **Voir mon adresse**.
+Un portefeuille qui vient d’être créé est vide. Le jeton n’est pas vendu : il est donné gratuitement. Il y a deux façons d’obtenir les premiers.
+
+**Les demander au réseau.** C’est gratuit et sans conditions : cela ne coûte pas de frais, il n’y a rien à remplir et rien n’est attendu en échange.
+
+1. Dans **Accueil**, cherche l’encadré **Demander des tokens**. Il indique combien le réseau remet et à quel rythme (en ce moment, {{tokens:handoutAmount}} toutes les {{param:handoutHours}} heures, au plus, pour l’ensemble des portefeuilles). Si tu viens de créer ton premier portefeuille, le site te le propose sur place, à l’écran **Ton portefeuille est prêt**.
+2. Appuie sur **Demander des tokens**. La demande est signée par ton portefeuille.
+3. En quelques secondes, tu verras l’avis de ce que tu as reçu, le solde dans **Ton portefeuille** et le mouvement dans **Ton activité**.
+
+Le réseau fait une remise par intervalle pour tous les portefeuilles, et c’est la première demande arrivée qui l’obtient. Si le bouton est désactivé, l’encadré dit pourquoi : la remise de cet intervalle a déjà été faite (et à partir de quand on pourra redemander), ou le fonds de remises n’a pas assez de jetons. Si la quantité que remet le réseau est 0, l’encadré n’apparaît pas : le site te dit **Ton portefeuille est vide.** et te propose **Voir mon adresse**. Son fonctionnement est décrit dans [Le jeton](02-el-token.md).
+
+**Que quelqu’un qui en a déjà te les envoie.**
 
 1. Dans **Accueil**, dans l’encadré **Ton portefeuille**, appuie sur **Recevoir**.
 2. Copie l’adresse qui apparaît. Elle est publique : elle ne donne accès à rien.
-3. Donne-la à la personne qui va t’envoyer des jetons.
+3. Donne-la à la personne qui va t’envoyer des jetons. Quand ils arriveront, tu verras le solde dans **Ton portefeuille** et le mouvement dans **Ton activité**.
 
-Le jeton n’est pas vendu : il est donné gratuitement. Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau peut les demander à l’auteur : il suffit de lui indiquer une adresse de portefeuille. Il reçoit une petite quantité, à peu près la même pour tous, gratuitement et sans conditions : rien d’autre n’est demandé ni conservé, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. L’auteur peut ne pas donner suite à une demande. Pour lui écrire : `imoriol@duck.com`, ou `https://github.com/oegea/webchain` (ce dernier est public).
+À noter :
 
 - **Qui t’envoie des jetons sait que cette adresse est la tienne**, et tout ce que fait cette adresse est public. Si cela t’importe, reçois avec un portefeuille et utilises-en ensuite un autre.
 - **Sans jetons**, tu peux faire tout ce qui n’en nécessite pas : ouvrir des applications et consulter le **Registre** et le **Réseau**.
 
-Quand ils arriveront, tu verras le solde dans **Ton portefeuille** et le mouvement dans **Ton activité**.
-
-**Si l’on t’envoie des jetons avec une restriction**, ils n’arrivent pas sur ton solde : ils apparaissent dans **Offres en attente**, avec ce que l’on t’offre et les boutons **Accepter** et **Refuser**. Lis la condition et le délai avant d’accepter. Pour accepter, il te faut un peu de solde libre, car c’est une opération et elle paie des frais.
+**Si l’on t’envoie des jetons avec une restriction**, ils n’arrivent pas sur ton solde : ils apparaissent dans **Cessions en attente**, avec la condition, le délai et les boutons **Accepter** et **Refuser**. Lis la condition et le délai avant d’accepter. Pour accepter, il te faut un peu de solde libre, car c’est une opération et elle paie des frais.
 
 ## 3. Utiliser une application
 
@@ -71,7 +79,8 @@ Chaque opération consomme les frais fixés par les réglages. Mais pour pouvoir
 | Pour | Tu dois avoir de libre | Ce que cela consomme d’ordinaire |
 | --- | --- | --- |
 | Envoyer des jetons | {{maxfee:transfer}} | de l’ordre de {{fee:1000}} |
-| Apporter ou récupérer du stake, percevoir le rendement, accepter une offre | {{maxfee:stake}} | de l’ordre de {{fee:1000}} |
+| Apporter ou récupérer du stake, percevoir le rendement, accepter une cession | {{maxfee:stake}} | de l’ordre de {{fee:1000}} |
+| Demander des jetons | rien | rien : cela ne paie pas de frais |
 | Proposer ou voter | {{maxfee:vote}} | un peu plus |
 | Signer une opération d’une application | {{maxfee:app}} | de l’ordre de {{fee:300}} |
 
@@ -85,7 +94,7 @@ Ce n’est pas nécessaire pour utiliser le réseau. Cela sert à soutenir un n�
 2. Choisis un nœud. Lui apporter du stake, c’est faire confiance à qui le maintient : si ce nœud triche, tu en perds une partie (en ce moment, {{param:slashPct}} %). Ce qu’il faut regarder sur la carte : s’il **valide** (ou **manque de stake**), s’il apparaît comme **ne signe pas**, et **qui le soutient**. La page **Mentions légales** montre, si elle a été publiée, la déclaration de la personne qui maintient le nœud par lequel tu entres.
 3. Appuie sur **Mettre en stake**, saisis la quantité (selon les règles actuelles, 1 jeton au minimum) et confirme.
 
-À partir de ce moment, ces jetons votent, et ils rapportent tant que le nœud valide et signe. Dans **Accueil**, ils apparaissent dans la section **Ton stake**.
+À partir de ce moment, ces jetons votent, et ils rapportent tant que le nœud valide et signe. Dans **Accueil**, l’encadré **Ton portefeuille** les résume en une ligne ; le détail, nœud par nœud, se trouve sur la page des portefeuilles (bouton **Voir tous mes portefeuilles**), dans la section **Détail** du portefeuille utilisé.
 
 **Pour récupérer ton stake**, sur le nœud appuie sur **Retirer** (c’est le nom du bouton). La quantité cesse de compter sur-le-champ. Il y a un délai d’attente, qui est aujourd’hui de {{param:unstakeDays}} jours. Si ce délai est supérieur à zéro, une fois écoulé il apparaît comme **déjà disponible** dans **Ton stake en attente de retrait** et tu le recueilles avec **Récupérer ce qui est disponible** ; s’il est nul, il revient sur ton solde sur-le-champ.
 
@@ -95,7 +104,7 @@ Ce n’est pas nécessaire pour utiliser le réseau. Cela sert à soutenir un n�
 
 Le rendement s’accumule à ton nom, mais il ne passe pas tout seul à ton solde.
 
-1. Dans **Accueil**, sous **Ton portefeuille**, cherche **Rendement à percevoir**.
+1. Dans **Accueil**, dans l’encadré **Ton portefeuille**, appuie sur **Voir le détail** et cherche **Rendement à percevoir**.
 2. Appuie sur **Percevoir**. La signature se fait en appuyant, sans étape intermédiaire : une opération, avec ses frais, pour chaque nœud où tu as du rendement en attente.
 
 Il est aussi perçu tout seul chaque fois que tu apportes davantage, que tu récupères ou que tu déplaces ce stake. Percevoir le rendement est une opération et consomme ses frais, cela ne vaut donc pas la peine pour des quantités minuscules.

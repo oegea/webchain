@@ -50,7 +50,8 @@ Porquê duas rondas e não uma? Porque é a segunda que impede que dois blocos d
 | Transferir | Envia tokens para outro endereço | Qualquer carteira com saldo |
 | Stake | Colocar, recuperar, levantar o recuperado, mover para outro nó, cobrar o rendimento | Qualquer carteira |
 | Denúncia de dupla assinatura | Apresenta duas assinaturas contraditórias de um validador | Qualquer pessoa; na prática fazem-no os nós sozinhos |
-| Cedências com restrição | Oferecer, aceitar, recusar ou anular uma cedência; colocar como stake o que está bloqueado; libertar o que venceu | Quem cede e quem recebe |
+| Cedências com restrição | Enviar, aceitar, recusar ou anular uma cedência; colocar como stake o que está bloqueado; libertar o que venceu | Quem cede e quem recebe |
+| Pedir tokens | Dotar o fundo de entregas; pedir a entrega do intervalo | Dotar, qualquer carteira com saldo; pedir, qualquer carteira, também sem saldo |
 | Nomes | Alugar um nome por dias, apontá-lo para uma aplicação, ativar a renovação | Qualquer carteira |
 | Domínios | Alugar um domínio próprio, apontá-lo, pedir que seja verificado | Qualquer carteira; a verificação é anotada pelos validadores |
 | Publicar aplicações | Publicar uma aplicação ou uma versão nova; criar um armazém adicional | Qualquer carteira; uma versão nova, só o seu titular |
@@ -63,7 +64,7 @@ Porquê duas rondas e não uma? Porque é a segunda que impede que dois blocos d
 
 ### A comissão
 
-Qualquer operação consome uma comissão com duas partes (a única exceção, segundo o programa atual, é a denúncia válida de uma dupla assinatura, que é gratuita):
+Qualquer operação consome uma comissão com duas partes (há duas exceções, segundo o programa atual: a denúncia válida de uma dupla assinatura e o pedido de tokens que tem êxito, que são gratuitos):
 
 ```
 comissão = comissão base + computação usada × preço da computação
@@ -89,12 +90,12 @@ Cada operação tem um **teto de computação**: o máximo que pode usar. Para a
 
 | Operações | Teto mínimo |
 | --- | --- |
-| Enviar, nomes, domínios, publicar, recusar ou anular uma cedência | 25.000 unidades |
-| As de stake; oferecer ou aceitar uma cedência | 50.000 unidades |
+| Enviar, nomes, domínios, publicar, recusar ou anular uma cedência, dotar o fundo de entregas | 25.000 unidades |
+| As de stake; enviar ou aceitar uma cedência | 50.000 unidades |
 | Propor, votar e encerrar uma proposta | 150.000 unidades |
 | Denunciar uma dupla assinatura | 400.000 unidades |
 
-Se a definição geral for maior do que o teto da linha, vale a definição.
+Se a definição geral for maior do que o teto da linha, vale a definição. Pedir tokens é à parte: o seu teto é fixo, de 5.000 unidades, e não depende de nenhuma definição, porque não paga comissão.
 
 **Que saldo livre é preciso.** Para poderes assinar uma operação tens de ter livre o máximo que ela poderia chegar a consumir (o «pior caso» da sua comissão):
 
@@ -158,6 +159,28 @@ Nos três casos acontece o mesmo:
 
 Coisa diferente é uma operação **inválida**: mal assinada, sem saldo para o pior caso, ou fora de ordem (as operações de uma carteira vão numeradas, e uma que chegue com um número que não é o da vez é rejeitada). Essa não entra em nenhum bloco e não cobra nada.
 
+## Pedir tokens
+
+Para experimentar a rede são precisos uns poucos tokens. A rede entrega-os sozinha a quem os pede, a partir de um **fundo de entregas**. São duas operações.
+
+**Dotar o fundo** (`handout_fund`). O fundo é um saldo guardado pelas regras, não a carteira de ninguém. Qualquer pessoa pode passar-lhe tokens do seu saldo livre com uma operação corrente, que paga a sua comissão. Segundo as regras atuais não há operação que retire o que foi dotado: só sai sendo entregue.
+
+**Pedir** (`handout_claim`). Entrega a quem a assina a quantidade fixada por uma definição (`handoutAmount`; neste momento, {{tokens:handoutAmount}}) se se cumprirem três condições:
+
+- essa definição é maior do que 0;
+- passaram, desde a última entrega, as horas fixadas por outra definição (`handoutHours`; neste momento, {{param:handoutHours}}), medidas com a hora dos blocos;
+- o fundo tem pelo menos essa quantidade.
+
+**Uma entrega por intervalo, em toda a rede.** O limite não é por carteira, porque criar carteiras não custa nada e um limite assim não limitaria: é uma entrega para toda a rede em cada intervalo, e fica com ela o primeiro pedido que chega. Do fundo não sai mais do que essa quantidade por intervalo, peça quem pedir. As regras não olham a quem pede.
+
+**Pedir é gratuito, e um pedido que não pode ter êxito não existe.** Isto faz parte do mecanismo (é fixado pelo programa, desde a versão 4 do protocolo). Um pedido só é válido se, nesse ponto do bloco, tiver êxito; nesse caso não paga comissão nem precisa de saldo, de modo que pode assiná-lo uma carteira acabada de criar. Se não tivesse êxito (a definição está a 0, não passou o intervalo, o fundo não tem o suficiente, a rede está em paragem de emergência), não é uma operação falhada: o nó não o admite, não entra em nenhum bloco e não deixa nada registado. Assim ninguém pode escrever no livro sem custo. Além disso, num bloco entra no máximo um pedido, que não leva argumentos, pagamento nem ficheiro, e a sua computação tem um teto fixo.
+
+**As definições.** São as duas referidas, e votam-se como as restantes. O programa admite uma quantidade de 0 a 1.000 tokens e um intervalo de 1 a 8.760 horas. Com a quantidade a 0 não se pode pedir, e o site não mostra o botão **Pedir tokens**.
+
+**À vista.** Cada dotação e cada entrega é um movimento do livro. No site, **Livro → Fornecimento** mostra o que há no fundo, o total entregue, o número de entregas e a última, e tem o botão **Dotar o fundo de entregas**.
+
+Antes da versão 4 do protocolo estas duas operações não existem.
+
 ## A governação
 
 ### Quem pode propor
@@ -201,7 +224,7 @@ Perante uma falha que está a ser explorada ou um ataque em curso, metade ou mai
 
 ## Versões de protocolo
 
-As regras do **núcleo** (como se calcula a computação, o que torna válido um bloco) não podem mudar de repente: todos os nós têm de aplicar as mesmas em cada bloco, e um bloco antigo tem de continuar a dar o mesmo resultado quando volta a ser executado. Por isso vão numeradas. A versão que vigora hoje, e até qual entende o programa do nó por onde entras, veem-se no site, em **Rede → Governação**.
+As regras do **núcleo** (como se calcula a computação, o que torna válido um bloco) não podem mudar de repente: todos os nós têm de aplicar as mesmas em cada bloco, e um bloco antigo tem de continuar a dar o mesmo resultado quando volta a ser executado. Por isso vão numeradas. A versão que vigora hoje, e até qual entende o programa do nó por onde entras, veem-se no site, em **Rede → Governação**. O programa atual entende até à versão 4, que acrescentou o pedido gratuito de tokens e exige que toda a assinatura venha numa única forma exata.
 
 Mudar de versão funciona assim:
 

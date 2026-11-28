@@ -10,7 +10,7 @@ Le jeton de ce réseau s’appelle aujourd’hui **{{token:name}}** ({{token:sym
 
 **1. Il faut quelque chose qui limite ce que chacun écrit.** Sur un réseau ouvert où publier ne coûterait rien, un robot suffirait à le remplir en un après-midi et à saturer les ordinateurs qui le font tenir.
 
-**2. Le programme n’a pas de propriétaire qui accorde des permissions.** Un service ordinaire résout cela par des permissions et des quotas : « toi, je te laisse publier tant ». Ici, la limite est quelque chose que chaque personne peut avoir, dépenser et passer à une autre sans demander la permission. C’est cela, le jeton. Au début, presque tous sont détenus par une personne, l’auteur, qui les donne gratuitement à qui les lui demande pour essayer le réseau.
+**2. Le programme n’a pas de propriétaire qui accorde des permissions.** Un service ordinaire résout cela par des permissions et des quotas : « toi, je te laisse publier tant ». Ici, la limite est quelque chose que chaque personne peut avoir, dépenser et passer à une autre sans demander la permission. C’est cela, le jeton. Au début, presque tous sont détenus par une personne, l’auteur. Ils sont donnés gratuitement : qui veut essayer le réseau les demande avec le bouton **Demander des tokens**.
 
 **3. C’est pourquoi utiliser le réseau consomme des jetons.** Chaque opération inscrite dans le registre consomme les frais fixés par les réglages, et une part de ces frais, fixée par un autre réglage, est détruite. Publier une application, ou louer un nom pour qu’elle soit facile à trouver, consomme aussi des jetons. Qui voudrait inonder le réseau se retrouve sans jetons.
 
@@ -38,11 +38,11 @@ Ce qu’il vaut, c’est ce qu’il permet : **utiliser le réseau** et **peser
 
 ## Le jeton n’est pas vendu : il est donné gratuitement
 
-**Il n’est pas vendu.** Personne ne l’offre en échange d’argent ni d’aucune autre contrepartie, et il n’a pas de prix. Pour l’auteur, c’est un projet personnel, non professionnel : les jetons qu’il détient, il les donne gratuitement, avec les mécanismes que décrit cette page (de petites quantités pour essayer ; des restrictions techniques dans les cessions de stake).
+**Il n’est pas vendu.** Personne ne l’offre en échange d’argent ni d’aucune autre contrepartie, et il n’a pas de prix. Pour l’auteur, c’est un projet personnel, non professionnel : les jetons qu’il détient, il les donne gratuitement, avec les mécanismes que décrit cette page (de petites quantités pour essayer, que le réseau remet de lui-même à qui les demande ; des restrictions techniques dans les cessions de stake).
 
 **Ce qui est visible.** À qui l’auteur a envoyé des jetons, combien et avec quelle restriction, cela figure dans le registre.
 
-**Le jeton appartient à qui le détient.** Avec les règles actuelles, seul celui qui détient un jeton peut le déplacer. Si un tiers offrait le jeton pour son propre compte, il le ferait sans lien avec ce projet, et les obligations que le règlement impose à qui l’offre seraient les siennes. Comment le jeton se situe au regard du règlement européen, c’est dans [Le jeton et la loi](15-el-token-y-la-ley.md).
+**Le jeton appartient à qui le détient.** Avec les règles actuelles, seul celui qui détient un jeton peut le déplacer. Si un tiers offrait le jeton pour son propre compte, il le ferait sans lien avec ce projet, et les obligations que le règlement impose de ce fait seraient les siennes. Comment le jeton se situe au regard du règlement européen, c’est dans [Le jeton et la loi](15-el-token-y-la-ley.md).
 
 **Si la gouvernance était répartie.** Si le stake se répartissait jusqu’à ce que l’auteur ne décide plus seul, les décisions sur le réseau appartiendraient à ceux qui gouverneraient alors. Répartir la gouvernance pour que le réseau soit plus robuste implique d’accepter que d’autres décident autre chose. Tant que l’auteur conserverait un tiers ou plus du stake, on ne déciderait pas non plus sans lui ([Répartition et gouvernance](12-reparto-y-gobierno.md)).
 
@@ -97,7 +97,7 @@ Une restriction n’est pas une façon de retenir pour toujours : chaque tranch
 
 **Comment cela fonctionne**, selon les règles actuelles :
 
-- **Personne ne peut t’imposer une restriction.** Un envoi avec restriction reste en attente de ton acceptation (le site l’appelle « offre ») : les jetons sortent de chez celui qui cède et restent mis de côté jusqu’à ce que tu l’acceptes (et le délai commence alors à courir), que tu la refuses, ou que celui qui l’a faite l’annule. Accepter est une opération : il te faut du solde libre pour ses frais.
+- **Personne ne peut t’imposer une restriction.** Une cession avec restriction reste en attente de ton acceptation (le site la montre dans **Cessions en attente**) : les jetons sortent de chez celui qui cède et restent mis de côté jusqu’à ce que tu l’acceptes (et le délai commence alors à courir), que tu la refuses, ou que celui qui l’a faite l’annule. Accepter est une opération : il te faut du solde libre pour ses frais.
 - **Une fois acceptée, aucune opération n’existe pour la défaire.** Ni celui qui a cédé ni personne d’autre ne peut récupérer les jetons, ni raccourcir ou allonger le délai. Changer cela exigerait d’approuver de nouvelles règles, avec plus des deux tiers du stake et à la vue de tous.
 - **Ce qui porte une restriction n’est pas dans ton solde.** C’est conservé à part, de sorte que ni des frais ni un paiement ne peuvent y toucher.
 - **Le rendement est libre.** Ce que rapportent ces jetons tant qu’ils sont en stake va à ton solde normal.
@@ -110,16 +110,15 @@ La garantie que cela donne aux autres est aussi forte qu’il est difficile de c
 
 Ceci **n’est ni une règle, ni un engagement, ni un plan daté**. C’est l’orientation avec laquelle l’auteur commence à répartir les jetons initiaux, et elle peut changer selon ce que l’on verra. Ce qu’il fera effectivement reste dans le registre.
 
-Les pourcentages portent toujours **sur le total des jetons** : 5 %, ce sont 5 millions. Les parts de stake destinées à d’autres personnes ne sont ni des quotas ni quelque chose qui serait offert : elles sont pour des personnes que l’auteur connaît personnellement, et l’on en parle avec chacune.
+Les pourcentages portent toujours **sur le total des jetons** : 10 %, ce sont 10 millions. Le stake destiné à d’autres personnes n’est pas chiffré : ce n’est ni un quota ni un appel à candidatures. Il est pour des personnes que l’auteur connaît personnellement, et l’on en parle avec chacune.
 
 | Part du total | Jetons | Pour quoi | Comment |
 | --- | --- | --- | --- |
 | 60 % | 60 000 000 | L’auteur, en stake sur le premier nœud | Avec la restriction « stake obligatoire », en plusieurs envois arrivant à échéance des années différentes. |
-| 20 % | 20 000 000 | Stake pour des personnes que l’auteur connaît et qui maintiennent un nœud | En stake ; normalement avec une restriction technique et par tranches. |
 | 10 % | 10 000 000 | Réserve | Dans un portefeuille distinct de l’auteur, « non transférable » pendant des années. |
-| 5 % | 5 000 000 | Stake pour d’autres personnes que l’auteur connaîtrait, plus tard | De la même façon. |
-| 3 % | 3 000 000 | Qui demande des jetons pour essayer le réseau | Petites quantités, libres, gratuites. |
+| 3 % | 3 000 000 | Jetons pour essayer le réseau | Petites quantités, libres, gratuites : elles vont au fonds de remises, d’où elles sortent avec le bouton **Demander des tokens**. |
 | 2 % | 2 000 000 | L’auteur, libres | Frais et quotidien. |
+| Non chiffré | — | Stake pour des personnes que l’auteur connaît | En stake ; normalement avec une restriction technique et par tranches. |
 
 **Le stake cédé à d’autres personnes.** Il est cédé à des personnes que l’auteur connaît personnellement et qui font partie du projet, en en parlant avec elles. Il n’y a ni appel à candidatures, ni conditions, ni quantités publiées. Qui le reçoit ne donne rien en échange et décide de ce qu’il en fait. Le jeton cédé peut porter une restriction technique (« non transférable », ou « stake obligatoire » pendant un délai) : c’est une propriété de ces jetons.
 
@@ -127,35 +126,41 @@ Les pourcentages portent toujours **sur le total des jetons** : 5 %, ce sont 5
 
 ### Attention en lisant le tableau : ce sont des pourcentages de jetons, pas de votes
 
-Il est facile de voir « 60 % », de se rappeler qu’il faut plus des deux tiers (66,7 %) pour décider, et de conclure qu’avec cette répartition l’auteur cesse de décider seul. **Ce n’est pas le cas.** Seuls votent les jetons qui sont en stake. Le calcul, en supposant que la répartition soit exactement celle du tableau :
+Il est facile de voir « 60 % », de se rappeler qu’il faut plus des deux tiers (66,7 %) pour décider, et de conclure qu’avec cette répartition l’auteur cesse de décider seul. **Ce n’est pas le cas.** Seuls votent les jetons qui sont en stake : la réserve (tant qu’elle n’est pas apportée en stake), ce qui est donné pour essayer le réseau et le libre de l’auteur ne votent pas. Ce qui compte, c’est la part **du stake** que détient chacun.
+
+Le calcul est simple. L’auteur décide seul tant qu’il détient plus des deux tiers du stake, c’est-à-dire tant que le stake de toutes les autres personnes réunies n’atteint pas la moitié du sien :
 
 ```
-Jetons au total :                      100 000 000
+En stake, de l’auteur :                           60 000 000
 
-En stake, de l’auteur :                 60 000 000
-En stake, d’autres personnes :          20 000 000
-En stake, au total :                    80 000 000   ← c’est là-dessus que l’on vote
-
-Pas en stake, ne votent pas :           20 000 000   (réserve, ce qui viendra plus tard,
-                                                      utilisateurs, et le libre de l’auteur)
-
-Part du vote de l’auteur :  60 sur 80 = 75 %  → plus des deux tiers : il décide toujours seul
-Part des autres personnes : 20 sur 80 = 25 %  → moins d’un tiers : ensemble, elles ne peuvent pas le freiner
+Stake des autres personnes, réunies :
+  moins de 30 000 000   → l’auteur détient plus des deux tiers : il décide toujours seul,
+                          et les autres, ensemble, ne peuvent pas le freiner
+  30 000 000 ou plus    → 60 sur 90 = 66,7 % : ce n’est plus « plus des deux tiers ».
+                          L’auteur cesse de décider seul, et les autres, ensemble, peuvent bloquer
 ```
 
-Si les autres 5 % étaient aussi apportés en stake : 60 sur 85, soit 70,6 %. C’est toujours plus des deux tiers. Et si l’auteur apporte la réserve : 70 sur 90, soit 77,8 %.
+Si l’auteur apporte en outre la réserve, il vote avec 70 millions, et les autres personnes devraient en réunir 35.
 
-**Que devrait-il se passer pour qu’il cesse de décider seul ?** Que sa part du stake descende à deux tiers ou moins. Avec 80 millions en stake, il devrait passer à d’autres personnes, pour qu’elles les apportent elles-mêmes, un peu plus de 6,66 millions (6 666 667 jetons) **de ses propres 60**. Il n’y a pas de date pour cela, et rien n’est promis.
+**Que devrait-il se passer pour qu’il cesse de décider seul ?** Que sa part du stake descende à deux tiers ou moins : que le stake qu’il cède à d’autres personnes, pour qu’elles l’apportent elles-mêmes, atteigne la moitié de celui qu’il conserve. Il n’y a pas de date pour cela, et rien n’est promis.
 
 Ce qui se passe à chaque étape se trouve dans [Répartition et gouvernance](12-reparto-y-gobierno.md).
 
 ## Des jetons pour qui essaie le réseau
 
-Les jetons, eux, peuvent s’obtenir. Qui veut essayer le réseau peut les demander à l’auteur : il suffit de lui indiquer une adresse de portefeuille. Il reçoit une petite quantité, à peu près la même pour tous, gratuitement et sans conditions : rien d’autre n’est demandé ni conservé, on ne demande pas pour quoi on les veut et rien n’est attendu en échange. L’auteur peut ne pas donner suite à une demande.
+Les jetons, eux, peuvent s’obtenir, et sans parler à personne. Qui veut essayer le réseau les demande avec le bouton **Demander des tokens** du site, et le réseau les lui remet sur-le-champ : une petite quantité, la même pour quiconque la demande. C’est gratuit et sans conditions : demander ne coûte pas de frais, aucune donnée n’est demandée, on ne demande pas pour quoi on les veut et rien n’est attendu en échange.
 
 Ce n’est pas le paiement d’un travail et ils ne portent pas de restriction. Ils servent à essayer : publier une application, louer un nom, faire quelques opérations.
 
-**Comment les demander :** écris à l’auteur (par e-mail à `imoriol@duck.com`, ou sur `https://github.com/oegea/webchain`, qui est public) en indiquant une adresse de portefeuille, celle qui commence par `w`. Comment la créer, c’est dans [Premiers pas](05-primeros-pasos.md).
+**Comment cela fonctionne :**
+
+- **Ils sortent d’un fonds de remises**, non du portefeuille de qui que ce soit. Le dote qui veut, par une opération ordinaire (sur le site, **Registre → Offre → Doter le fonds de remises**). Selon les règles actuelles, ce qui a été versé ne se récupère pas.
+- **Combien et à quel rythme, ce sont deux réglages** que vote le stake. En ce moment, le réseau remet {{tokens:handoutAmount}} toutes les {{param:handoutHours}} heures. Si la quantité est 0, le réseau ne remet rien et le bouton n’apparaît pas.
+- **C’est une remise par intervalle pour tout le réseau**, non une par portefeuille : c’est la première demande arrivée qui l’obtient. Si celle de cet intervalle a déjà été faite, ou si le fonds n’a pas assez, le bouton reste désactivé et le site dit pourquoi et, dans le premier cas, à partir de quand on pourra redemander.
+- **Le réseau ne regarde pas qui demande** et ne choisit pas à qui il remet.
+- **Tout reste visible.** Chaque dotation et chaque remise est un mouvement du registre, et **Registre → Offre** montre combien il y a dans le fonds, combien a été remis et en combien de fois.
+
+**Comment les demander :** crée un portefeuille ([Premiers pas](05-primeros-pasos.md) l’explique) et appuie sur **Demander des tokens** dans **Accueil**. À qui crée son premier portefeuille, le site le propose à la fin.
 
 On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. L’auteur peut céder du stake à ces personnes, normalement avec une restriction technique. Ce qu’est valider et ce que cela implique, c’est dans [Être validateur](13-ser-validador.md).
 

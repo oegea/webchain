@@ -28,20 +28,28 @@ Se já tens uma carteira desta rede, no primeiro passo carrega em **Já tenho um
 
 ## 2. Obter os teus primeiros tokens
 
-Uma carteira acabada de criar está vazia. O site diz-to (**A tua carteira está vazia.**) e oferece-te **Ver o meu endereço**.
+Uma carteira acabada de criar está vazia. O token não se vende: dá-se gratuitamente. Há duas maneiras de conseguir os primeiros.
+
+**Pedi-los à rede.** É gratuito e sem condições: não custa comissão, não há nada para preencher e não se espera nada em troca.
+
+1. Em **Início**, procura a caixa **Pedir tokens**. Diz quanto a rede entrega e de quanto em quanto tempo (neste momento, {{tokens:handoutAmount}} a cada {{param:handoutHours}} horas, no máximo, entre todas as carteiras). Se acabaste de criar a tua primeira carteira, o site propõe-to aí mesmo, no ecrã **A tua carteira está pronta**.
+2. Carrega em **Pedir tokens**. O pedido é assinado pela tua carteira.
+3. Em poucos segundos verás o aviso do que recebeste, o saldo em **A tua carteira** e o movimento em **A tua atividade**.
+
+A rede faz uma entrega por intervalo para todas as carteiras, e fica com ela o primeiro pedido que chega. Se o botão estiver desativado, a caixa diz porquê: a entrega deste intervalo já foi feita (e a partir de quando se pode voltar a pedir), ou o fundo de entregas não tem tokens suficientes. Se a quantidade que a rede entrega for 0, a caixa não aparece: o site diz-te **A tua carteira está vazia.** e propõe-te **Ver o meu endereço**. Como funciona está em [O token](02-el-token.md).
+
+**Que tos envie alguém que já os tenha.**
 
 1. Em **Início**, na caixa **A tua carteira**, carrega em **Receber**.
 2. Copia o endereço que aparece. É público: não dá acesso a nada.
-3. Dá-o a quem te for enviar tokens.
+3. Dá-o a quem te for enviar tokens. Quando chegarem, verás o saldo em **A tua carteira** e o movimento em **A tua atividade**.
 
-O token não se vende: dá-se gratuitamente. Os tokens podem, sim, obter-se. Quem quiser experimentar a rede pode pedi-los ao autor: basta indicar-lhe um endereço de carteira. Recebe uma quantidade pequena, mais ou menos a mesma para todos, gratuitamente e sem condições: não se pede nem se guarda mais nada, não se pergunta para que se querem e não se espera nada em troca. O autor pode não atender um pedido. Para lhe escreveres: `imoriol@duck.com`, ou `https://github.com/oegea/webchain` (este último é público).
+Tem em conta:
 
 - **Quem te envia tokens sabe que esse endereço é teu**, e tudo o que esse endereço fizer é público. Se isso te importa, recebe com uma carteira e usa depois outra.
 - **Sem tokens** podes fazer tudo o que não precisa deles: abrir aplicações e consultar o **Livro** e a **Rede**.
 
-Quando chegarem, verás o saldo em **A tua carteira** e o movimento em **A tua atividade**.
-
-**Se te enviarem tokens com uma restrição**, não chegam ao teu saldo: aparecem em **Ofertas pendentes**, com o que te oferecem e os botões **Aceitar** e **Recusar**. Lê a condição e o prazo antes de aceitar. Para aceitar precisas de algum saldo livre, porque é uma operação e paga comissão.
+**Se te enviarem tokens com uma restrição**, não chegam ao teu saldo: aparecem em **Cedências pendentes**, com a condição, o prazo e os botões **Aceitar** e **Recusar**. Lê a condição e o prazo antes de aceitar. Para aceitar precisas de algum saldo livre, porque é uma operação e paga comissão.
 
 ## 3. Usar uma aplicação
 
@@ -71,7 +79,8 @@ Cada operação consome a comissão fixada pelas definições. Mas, para a poder
 | Para | Tens de ter livres | O que costuma consumir |
 | --- | --- | --- |
 | Enviar tokens | {{maxfee:transfer}} | na ordem de {{fee:1000}} |
-| Colocar ou recuperar stake, cobrar o rendimento, aceitar uma oferta | {{maxfee:stake}} | na ordem de {{fee:1000}} |
+| Colocar ou recuperar stake, cobrar o rendimento, aceitar uma cedência | {{maxfee:stake}} | na ordem de {{fee:1000}} |
+| Pedir tokens | nada | nada: não paga comissão |
 | Propor ou votar | {{maxfee:vote}} | um pouco mais |
 | Assinar uma operação de uma aplicação | {{maxfee:app}} | na ordem de {{fee:300}} |
 
@@ -85,7 +94,7 @@ Não é preciso para usar a rede. Serve para apoiar um nó e para votar; enquant
 2. Escolhe um nó. Colocar stake nele é confiar em quem o mantém: se esse nó fizer batota, perdes uma parte (neste momento, {{param:slashPct}} %). O que ver no cartão: se **valida** (ou **falta-lhe stake**), se aparece como **não está a assinar**, e **quem o apoia**. A página **Legal** mostra, se tiver sido publicada, a declaração de quem mantém o nó por onde entras.
 3. Carrega em **Colocar stake**, escreve a quantia (segundo as regras atuais, 1 token no mínimo) e confirma.
 
-A partir desse momento esses tokens votam, e rendem enquanto o nó validar e assinar. Em **Início** aparecem na secção **O teu stake**.
+A partir desse momento esses tokens votam, e rendem enquanto o nó validar e assinar. Em **Início**, a caixa **A tua carteira** resume-os numa linha; o detalhe, nó a nó, está na página das carteiras (botão **Ver todas as minhas carteiras**), na secção **Detalhe** da carteira em uso.
 
 **Para recuperares o teu stake**, no nó carrega em **Retirar** (é assim que se chama o botão). A quantia deixa de contar de imediato. Há um prazo de espera, que hoje é de {{param:unstakeDays}} dias. Se esse prazo for maior do que zero, depois de passar aparece como **já disponível** em **O teu stake à espera de retirada** e levanta-la com **Levantar o disponível**; se for zero, volta ao teu saldo de imediato.
 
@@ -95,7 +104,7 @@ A partir desse momento esses tokens votam, e rendem enquanto o nó validar e ass
 
 O rendimento acumula-se em teu nome, mas não passa sozinho para o teu saldo.
 
-1. Em **Início**, por baixo de **A tua carteira**, procura **Rendimento por cobrar**.
+1. Em **Início**, na caixa **A tua carteira**, carrega em **Ver o detalhe** e procura **Rendimento por cobrar**.
 2. Carrega em **Cobrar**. Assina-se ao carregar, sem passo intermédio: uma operação, com a sua comissão, por cada nó em que tenhas rendimento pendente.
 
 Também é cobrado automaticamente sempre que colocas mais, recuperas ou moves esse stake. Cobrar o rendimento é uma operação e consome a sua comissão, pelo que não compensa fazê-lo por quantias minúsculas.

@@ -28,20 +28,28 @@ Si ja tens una wallet d’aquesta xarxa, al primer pas prem **Ja en tinc una** i
 
 ## 2. Aconseguir els teus primers tokens
 
-Una wallet acabada de crear és buida. La web t’ho diu (**La teva wallet és buida.**) i t’ofereix **Mostra la meva adreça**.
+Una wallet acabada de crear és buida. El token no es ven: es dona gratis. Hi ha dues maneres d’aconseguir els primers.
+
+**Demanar-los a la xarxa.** És gratis i sense condicions: no costa comissió, no hi ha res a omplir i no s’espera res a canvi.
+
+1. A **Inici**, busca el requadre **Demanar tokens**. Diu quant lliura la xarxa i cada quant (ara mateix, {{tokens:handoutAmount}} cada {{param:handoutHours}} hores, com a màxim, entre totes les wallets). Si acabes de crear la teva primera wallet, la web t’ho proposa allà mateix, a la pantalla **La teva wallet ja està a punt**.
+2. Prem **Demanar tokens**. La petició la signa la teva wallet.
+3. En uns segons veuràs l’avís del que has rebut, el saldo a **La teva wallet** i el moviment a **La teva activitat**.
+
+La xarxa fa un lliurament per interval per a totes les wallets, i se l’emporta la primera petició que arriba. Si el botó està desactivat, el requadre diu per què: el lliurament d’aquest interval ja s’ha fet (i des de quan es pot tornar a demanar), o el fons de lliuraments no té prou tokens. Si la quantitat que lliura la xarxa és 0, el requadre no apareix: la web et diu **La teva wallet és buida.** i et proposa **Mostra la meva adreça**. Com funciona és a [El token](02-el-token.md).
+
+**Que te’ls enviï algú que ja en tingui.**
 
 1. A **Inici**, al requadre **La teva wallet**, prem **Rep**.
 2. Copia l’adreça que apareix. És pública: no dona accés a res.
-3. Dona-la a qui t’hagi d’enviar tokens.
+3. Dona-la a qui t’hagi d’enviar tokens. Quan arribin, veuràs el saldo a **La teva wallet** i el moviment a **La teva activitat**.
 
-El token no es ven: es dona gratis. Els tokens sí que es poden aconseguir. Qui vulgui provar la xarxa els pot demanar a l’autor: només cal dir-li una adreça de wallet. Rep una quantitat petita, més o menys la mateixa per a tothom, gratis i sense condicions: no es demana ni es desa res més, no es pregunta per a què es volen i no s’espera res a canvi. L’autor pot no atendre una petició. Per escriure-li: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (això últim és públic).
+Tingues en compte:
 
 - **Qui t’envia tokens sap que aquesta adreça és teva**, i tot el que faci aquesta adreça és públic. Si t’importa, rep amb una wallet i fes-ne servir després una altra.
 - **Sense tokens** pots fer tot el que no en necessita: obrir aplicacions i consultar el **Llibre** i la **Xarxa**.
 
-Quan arribin, veuràs el saldo a **La teva wallet** i el moviment a **La teva activitat**.
-
-**Si t’envien tokens amb una restricció**, no arriben al teu saldo: apareixen a **Ofertes pendents**, amb el que t’ofereixen i els botons **Accepta** i **Rebutja**. Llegeix la condició i el termini abans d’acceptar. Per acceptar necessites una mica de saldo lliure, perquè és una operació i paga comissió.
+**Si t’envien tokens amb una restricció**, no arriben al teu saldo: apareixen a **Cessions pendents**, amb la condició, el termini i els botons **Accepta** i **Rebutja**. Llegeix la condició i el termini abans d’acceptar. Per acceptar necessites una mica de saldo lliure, perquè és una operació i paga comissió.
 
 ## 3. Fer servir una aplicació
 
@@ -71,7 +79,8 @@ Cada operació consumeix la comissió que fixen els ajustos. Però per poder-la 
 | Per a | Has de tenir lliures | El que sol consumir |
 | --- | --- | --- |
 | Enviar tokens | {{maxfee:transfer}} | de l’ordre de {{fee:1000}} |
-| Aportar o recuperar stake, cobrar el rendiment, acceptar una oferta | {{maxfee:stake}} | de l’ordre de {{fee:1000}} |
+| Aportar o recuperar stake, cobrar el rendiment, acceptar una cessió | {{maxfee:stake}} | de l’ordre de {{fee:1000}} |
+| Demanar tokens | res | res: no paga comissió |
 | Proposar o votar | {{maxfee:vote}} | una mica més |
 | Signar una operació d’una aplicació | {{maxfee:app}} | de l’ordre de {{fee:300}} |
 
@@ -85,7 +94,7 @@ No cal per fer servir la xarxa. Serveix per donar suport a un node i per votar; 
 2. Tria un node. Aportar-li stake és refiar-te de qui el manté: si aquest node fa trampa, en perds una part (ara mateix, el {{param:slashPct}} %). Què mirar a la targeta: si **valida** (o **li falta stake**), si apareix com a **no està signant**, i **qui hi dona suport**. La pàgina **Legal** ensenya, si l’ha publicada, la declaració de qui manté el node pel qual entres.
 3. Prem **Aporta stake**, escriu la quantitat (segons les regles actuals, 1 token com a mínim) i confirma.
 
-Des d’aquell moment aquests tokens voten, i rendeixen mentre el node validi i signi. A **Inici** apareixen a l’apartat **El teu stake**.
+Des d’aquell moment aquests tokens voten, i rendeixen mentre el node validi i signi. A **Inici**, el requadre **La teva wallet** els resumeix en una línia; el desglossament, node a node, és a la pàgina de wallets (botó **Veure totes les meves wallets**), a l’apartat **Detall** de la wallet en ús.
 
 **Per recuperar el teu stake**, al node prem **Retira** (així es diu el botó). La quantitat deixa de comptar a l’instant. Hi ha un termini d’espera, que avui és de {{param:unstakeDays}} dies. Si aquest termini és més gran que zero, quan ha passat apareix com a **ja disponible** a **El teu stake en espera de retirada** i la reculls amb **Recull el que hi ha disponible**; si és zero, torna al teu saldo a l’instant.
 
@@ -95,7 +104,7 @@ Des d’aquell moment aquests tokens voten, i rendeixen mentre el node validi i 
 
 El rendiment s’acumula al teu nom, però no passa sol al teu saldo.
 
-1. A **Inici**, sota **La teva wallet**, busca **Rendiment per cobrar**.
+1. A **Inici**, al requadre **La teva wallet**, prem **Veure el detall** i busca **Rendiment per cobrar**.
 2. Prem **Cobrar**. Se signa en prémer, sense pas intermedi: una operació, amb la seva comissió, per cada node en què tinguis rendiment pendent.
 
 També es cobra sol cada vegada que aportes més, recuperes o mous aquest stake. Cobrar el rendiment és una operació i consumeix la seva comissió, de manera que no surt a compte fer-ho per quantitats diminutes.

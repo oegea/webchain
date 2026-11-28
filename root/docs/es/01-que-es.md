@@ -40,7 +40,7 @@ Imagina una red abierta donde publicar no costase nada. Se llenaría enseguida: 
 
 Un sistema con un dueño lo resolvería con permisos: «a ti te dejo publicar tanto». El programa de esta red no tiene un dueño que dé permisos. El límite es algo que cada persona puede **tener, gastar y pasar a otra sin pedir permiso a nadie**. Eso es el token: una unidad que mide cuánto puedes usar la red. Funciona como un bono de viajes: cada cosa que escribes gasta un poco.
 
-Al empezar, casi todos los tokens los tiene una persona, el autor. Los da gratis: quien quiera probar la red puede pedírselos.
+Al empezar, casi todos los tokens los tiene una persona, el autor. Se dan gratis: quien quiera probar la red los pide con el botón **Pedir tokens**.
 
 El token de esta red **no es dinero**. El autor no lo vende: para conseguirlo de él no pones euros. Lo que «vale» es lo que permite hacer: usar la red y pesar en sus decisiones.
 

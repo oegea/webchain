@@ -50,7 +50,8 @@ Para cada bloque:
 | Transferir | Envía tokens a otra dirección | Cualquier wallet con saldo |
 | Stake | Aportar, recuperar, recoger lo recuperado, mover a otro nodo, cobrar el rendimiento | Cualquier wallet |
 | Denuncia de doble firma | Presenta dos firmas contradictorias de un validador | Cualquiera; en la práctica lo hacen los nodos solos |
-| Cesiones con restricción | Ofrecer, aceptar, rechazar o anular una cesión; aportar como stake lo bloqueado; liberar lo vencido | Quien cede y quien recibe |
+| Cesiones con restricción | Enviar, aceptar, rechazar o anular una cesión; aportar como stake lo bloqueado; liberar lo vencido | Quien cede y quien recibe |
+| Pedir tokens | Dotar el fondo de entregas; pedir la entrega del intervalo | Dotar, cualquier wallet con saldo; pedir, cualquier wallet, también sin saldo |
 | Nombres | Alquilar por días un nombre, apuntarlo a una aplicación, activar la renovación | Cualquier wallet |
 | Dominios | Alquilar un dominio propio, apuntarlo, pedir que se compruebe | Cualquier wallet; la comprobación la anotan los validadores |
 | Publicar aplicaciones | Publicar una aplicación o una versión nueva; crear un almacén adicional | Cualquier wallet; una versión nueva, solo su titular |
@@ -63,7 +64,7 @@ Para cada bloque:
 
 ### La comisión
 
-Toda operación consume una comisión con dos partes (la única excepción, según el programa actual, es la denuncia válida de una doble firma, que es gratis):
+Toda operación consume una comisión con dos partes (hay dos excepciones, según el programa actual: la denuncia válida de una doble firma y la petición de tokens que prospera, que son gratis):
 
 ```
 comisión = comisión base + cómputo usado × precio del cómputo
@@ -89,12 +90,12 @@ Cada operación tiene un **tope de cómputo**: lo máximo que puede usar. Para l
 
 | Operaciones | Tope mínimo |
 | --- | --- |
-| Enviar, nombres, dominios, publicar, rechazar o anular una cesión | 25.000 unidades |
-| Las de stake; ofrecer o aceptar una cesión | 50.000 unidades |
+| Enviar, nombres, dominios, publicar, rechazar o anular una cesión, dotar el fondo de entregas | 25.000 unidades |
+| Las de stake; enviar o aceptar una cesión | 50.000 unidades |
 | Proponer, votar y cerrar una propuesta | 150.000 unidades |
 | Denunciar una doble firma | 400.000 unidades |
 
-Si el ajuste general fuese mayor que el tope de la fila, vale el ajuste.
+Si el ajuste general fuese mayor que el tope de la fila, vale el ajuste. Pedir tokens es aparte: su tope es fijo, de 5.000 unidades, y no depende de ningún ajuste, porque no paga comisión.
 
 **Qué saldo libre hace falta.** Para poder firmar una operación tienes que tener libre lo máximo que podría llegar a consumir (el «caso peor» de su comisión):
 
@@ -158,6 +159,28 @@ En los tres casos pasa lo mismo:
 
 Distinto es una operación **inválida**: mal firmada, sin saldo para el caso peor, o fuera de orden (las operaciones de una wallet van numeradas, y una que llega con un número que no toca se rechaza). Esa no entra en ningún bloque y no cobra nada.
 
+## Pedir tokens
+
+Para probar la red hacen falta unos pocos tokens. La red los entrega sola a quien los pide, desde un **fondo de entregas**. Son dos operaciones.
+
+**Dotar el fondo** (`handout_fund`). El fondo es un saldo que guardan las reglas, no la wallet de nadie. Cualquiera puede pasarle tokens de su saldo libre con una operación corriente, que paga su comisión. Según las reglas actuales no hay operación que saque lo dotado: solo sale entregándose.
+
+**Pedir** (`handout_claim`). Entrega a quien la firma la cantidad que fija un ajuste (`handoutAmount`; ahora mismo, {{tokens:handoutAmount}}) si se cumplen tres condiciones:
+
+- ese ajuste es mayor que 0;
+- han pasado, desde la última entrega, las horas que fija otro ajuste (`handoutHours`; ahora mismo, {{param:handoutHours}}), medidas con la hora de los bloques;
+- el fondo tiene al menos esa cantidad.
+
+**Una entrega por intervalo, en toda la red.** El límite no es por wallet, porque crear wallets no cuesta nada y un límite así no limitaría: es una entrega para toda la red en cada intervalo, y se la lleva la primera petición que llega. Del fondo no sale más que esa cantidad por intervalo, pida quien pida. Las reglas no miran quién pide.
+
+**Pedir es gratis, y una petición que no puede prosperar no existe.** Esto es parte del mecanismo (lo fija el programa, desde la versión 4 del protocolo). Una petición solo es válida si, en ese punto del bloque, prospera; entonces no paga comisión ni necesita saldo, de modo que puede firmarla una wallet recién creada. Si no prosperaría (el ajuste está a 0, no ha pasado el intervalo, el fondo no tiene bastante, la red está en parada de emergencia), no es una operación fallida: el nodo no la admite, no entra en ningún bloque y no deja nada anotado. Así nadie puede escribir en el libro sin coste. Además, en un bloque entra como mucho una petición, que no lleva argumentos, pago ni fichero, y su cómputo tiene un tope fijo.
+
+**Los ajustes.** Son los dos citados, y se votan como los demás. El programa admite una cantidad de 0 a 1.000 tokens y un intervalo de 1 a 8.760 horas. Con la cantidad a 0 no se puede pedir, y la web no muestra el botón **Pedir tokens**.
+
+**A la vista.** Cada dotación y cada entrega es un movimiento del libro. En la web, **Libro → Suministro** muestra lo que hay en el fondo, lo entregado en total, el número de entregas y la última, y tiene el botón **Dotar el fondo de entregas**.
+
+Antes de la versión 4 del protocolo estas dos operaciones no existen.
+
 ## El gobierno
 
 ### Quién puede proponer
@@ -201,7 +224,7 @@ Ante un fallo que se está explotando o un ataque en curso, la mitad o más del 
 
 ## Versiones de protocolo
 
-Las reglas del **núcleo** (cómo se calcula el cómputo, qué hace válido un bloque) no pueden cambiar de golpe: todos los nodos tienen que aplicar las mismas en cada bloque, y un bloque antiguo tiene que seguir dando el mismo resultado al volver a ejecutarlo. Por eso van numeradas. La versión que rige hoy, y hasta cuál entiende el programa del nodo por el que entras, se ven en la web, en **Red → Gobierno**.
+Las reglas del **núcleo** (cómo se calcula el cómputo, qué hace válido un bloque) no pueden cambiar de golpe: todos los nodos tienen que aplicar las mismas en cada bloque, y un bloque antiguo tiene que seguir dando el mismo resultado al volver a ejecutarlo. Por eso van numeradas. La versión que rige hoy, y hasta cuál entiende el programa del nodo por el que entras, se ven en la web, en **Red → Gobierno**. El programa actual entiende hasta la versión 4, que añadió la petición gratuita de tokens y exige que toda firma venga en una única forma exacta.
 
 Cambiar de versión funciona así:
 

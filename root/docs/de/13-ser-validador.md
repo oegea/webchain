@@ -27,7 +27,7 @@ Einen Knoten zu betreiben und das Netz zu regieren sind verschiedene Dinge. Die 
 
 **Stake.** Der Knoten validiert, wenn er das Minimum zusammenbringt: im Moment {{tokens:minStake}}. Einsetzen kann ihn der Betreiber, andere Personen oder eine Mischung. In diesem Netz setzt der Autor diesen Stake ein oder gibt ihn ab.
 
-**Freies Guthaben in der Wallet des Knotens.** Der Knoten unterschreibt von sich aus die Überprüfung von Domains, die eine Gebühr verbraucht (eine doppelte Unterschrift zu melden ist gratis). Mit den heutigen Einstellungen genügt sehr wenig: Für jede Überprüfung müssen {{maxfee:transfer}} frei sein.
+**Freies Guthaben in der Wallet des Knotens.** Der Knoten unterschreibt von sich aus die Überprüfung von Domains, die eine Gebühr verbraucht (eine doppelte Unterschrift zu melden ist gratis). Mit den heutigen Einstellungen genügt sehr wenig: Für jede Überprüfung müssen {{maxfee:transfer}} frei sein. Dieses Guthaben sendet an die Adresse des Knotens, wer ihn betreibt, oder irgendjemand sonst; dafür genügt, was das Netz mit **Tokens anfordern** ausgibt.
 
 **Zeit und Lust, ihn zu pflegen.** Es ist ein experimentelles Programm: Man wird aktualisieren, nachsehen, was der Knoten protokolliert, und reagieren müssen, wenn etwas ausfällt.
 

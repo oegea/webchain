@@ -10,7 +10,7 @@ O token desta rede chama-se hoje **{{token:name}}** ({{token:symbol}}). Não é 
 
 **1. Alguma coisa tem de limitar quanto cada um escreve.** Numa rede aberta onde publicar não custasse nada, bastaria um robô para a encher numa tarde e saturar os computadores que a sustentam.
 
-**2. O programa não tem um dono que dê permissões.** Um serviço corrente resolve isso com permissões e quotas: «a ti deixo-te publicar tanto». Aqui o limite é algo que cada pessoa pode ter, gastar e passar a outra sem pedir autorização. Isso é o token. No início, quase todos estão com uma pessoa, o autor, que os dá gratuitamente a quem lhos pede para experimentar a rede.
+**2. O programa não tem um dono que dê permissões.** Um serviço corrente resolve isso com permissões e quotas: «a ti deixo-te publicar tanto». Aqui o limite é algo que cada pessoa pode ter, gastar e passar a outra sem pedir autorização. Isso é o token. No início, quase todos estão com uma pessoa, o autor. Dão-se gratuitamente: quem quer experimentar a rede pede-os com o botão **Pedir tokens**.
 
 **3. Por isso usar a rede consome tokens.** Cada operação que se anota no livro consome a comissão que as definições fixam, e dela é destruída a parte que outra definição fixa. Publicar uma aplicação, ou alugar um nome para que seja fácil de encontrar, também consome tokens. Quem quiser inundar a rede fica sem eles.
 
@@ -38,11 +38,11 @@ O que vale é o que permite: **usar a rede** e **pesar nas suas decisões**. É 
 
 ## O token não se vende: dá-se gratuitamente
 
-**Não se vende.** Ninguém o oferece em troca de dinheiro nem de qualquer outra contrapartida, e não tem preço. Para o autor é um projeto pessoal, não profissional: os tokens que tem dá-os gratuitamente, com os mecanismos que esta página descreve (quantidades pequenas para experimentar; restrições técnicas nas cedências de stake).
+**Não se vende.** Ninguém o oferece em troca de dinheiro nem de qualquer outra contrapartida, e não tem preço. Para o autor é um projeto pessoal, não profissional: os tokens que tem dá-os gratuitamente, com os mecanismos que esta página descreve (quantidades pequenas para experimentar, que a rede entrega sozinha a quem as pede; restrições técnicas nas cedências de stake).
 
 **O que está à vista.** A quem o autor enviou tokens, quantos e com que restrição está no livro.
 
-**O token é de quem o tem.** Com as regras atuais, só quem tem um token pode movê-lo. Se um terceiro oferecesse o token por conta própria, fá-lo-ia sem relação com este projeto, e as obrigações que a norma impõe a quem o oferece seriam suas. Como se situa o token perante a norma europeia está em [O token e a lei](15-el-token-y-la-ley.md).
+**O token é de quem o tem.** Com as regras atuais, só quem tem um token pode movê-lo. Se um terceiro oferecesse o token por conta própria, fá-lo-ia sem relação com este projeto, e as obrigações que a norma impõe por o fazer seriam suas. Como se situa o token perante a norma europeia está em [O token e a lei](15-el-token-y-la-ley.md).
 
 **Se a governação se repartisse.** Se o stake se repartisse até o autor já não decidir sozinho, as decisões sobre a rede seriam de quem então governasse. Repartir a governação para que a rede seja mais robusta implica aceitar que outros decidam outra coisa. Enquanto o autor conservasse um terço ou mais do stake, também não se decidiria sem ele ([Repartição e governação](12-reparto-y-gobierno.md)).
 
@@ -97,7 +97,7 @@ Uma restrição não é uma forma de reter para sempre: cada parcela que vence d
 
 **Como funciona**, segundo as regras atuais:
 
-- **Ninguém te pode impor uma restrição.** Um envio com restrição fica pendente de que o aceites (o site chama-lhe «oferta»): os tokens saem de quem cede e ficam postos de parte até que tu a aceites (e então começa a contar o prazo), a recuses, ou quem a fez a anule. Aceitar é uma operação: precisas de saldo livre para a sua comissão.
+- **Ninguém te pode impor uma restrição.** Uma cedência com restrição fica pendente de que a aceites (o site mostra-a em **Cedências pendentes**): os tokens saem de quem cede e ficam postos de parte até que tu a aceites (e então começa a contar o prazo), a recuses, ou quem a fez a anule. Aceitar é uma operação: precisas de saldo livre para a sua comissão.
 - **Uma vez aceite, não existe nenhuma operação que a desfaça.** Nem quem cedeu nem ninguém pode recuperar os tokens, nem encurtar ou alongar o prazo. Mudar isso exigiria aprovar umas regras novas, com mais de dois terços do stake e à vista de todos.
 - **O que tem restrição não está no teu saldo.** Guarda-se à parte, de modo que nem uma comissão nem um pagamento lhe podem tocar.
 - **O rendimento é livre.** O que esses tokens renderem estando em stake vai para o teu saldo normal.
@@ -110,16 +110,15 @@ A garantia que isto dá aos outros é tão forte quanto for difícil mudar as re
 
 Isto **não é uma regra, nem um compromisso, nem um plano com datas**. É a orientação com que o autor começa a distribuir os tokens iniciais, e pode mudar conforme se for vendo. O que ele de facto fizer fica no livro.
 
-As percentagens são sempre **do total de tokens**: 5 % são 5 milhões. As verbas de stake para outras pessoas não são quotas nem algo que se ofereça: são para pessoas que o autor conhece pessoalmente, e fala-se com cada uma.
+As percentagens são sempre **do total de tokens**: 10 % são 10 milhões. O stake para outras pessoas não leva número: não é uma quota nem uma convocatória. É para pessoas que o autor conhece pessoalmente, e fala-se com cada uma.
 
 | Parte do total | Tokens | Para quê | Como |
 | --- | --- | --- | --- |
 | 60 % | 60.000.000 | O autor, em stake no primeiro nó | Com restrição «obrigado a stake», em vários envios que vencem em anos diferentes. |
-| 20 % | 20.000.000 | Stake para pessoas que o autor conhece e que mantêm um nó | Em stake; normalmente com uma restrição técnica e por parcelas. |
 | 10 % | 10.000.000 | Reserva | Numa carteira à parte do autor, «não pode ser transferido» durante anos. |
-| 5 % | 5.000.000 | Stake para outras pessoas que o autor conheça, mais tarde | Do mesmo modo. |
-| 3 % | 3.000.000 | Quem pedir tokens para experimentar a rede | Quantidades pequenas, livres, gratuitas. |
+| 3 % | 3.000.000 | Tokens para experimentar a rede | Quantidades pequenas, livres, gratuitas: vão para o fundo de entregas, de onde saem com o botão **Pedir tokens**. |
 | 2 % | 2.000.000 | O autor, livres | Comissões e o dia a dia. |
+| Sem número | — | Stake para pessoas que o autor conhece | Em stake; normalmente com uma restrição técnica e por parcelas. |
 
 **O stake que se cede a outras pessoas.** Cede-se a pessoas que o autor conhece pessoalmente e que fazem parte do projeto, falando com elas. Não há convocatória, nem condições nem quantidades publicadas. Quem o recebe não dá nada em troca e decide o que fazer com ele. O token cedido pode levar uma restrição técnica («não pode ser transferido», ou «obrigado a stake» durante um prazo): é uma propriedade desses tokens.
 
@@ -127,35 +126,41 @@ As percentagens são sempre **do total de tokens**: 5 % são 5 milhões. As verb
 
 ### Cuidado ao ler a tabela: são percentagens de tokens, não de votos
 
-É fácil ver «60 %», lembrar que são precisos mais de dois terços (66,7 %) para decidir, e concluir que com esta distribuição o autor deixa de decidir sozinho. **Não é assim.** Só votam os tokens que estão em stake. O cálculo, supondo que a distribuição fosse exatamente a da tabela:
+É fácil ver «60 %», lembrar que são precisos mais de dois terços (66,7 %) para decidir, e concluir que com esta distribuição o autor deixa de decidir sozinho. **Não é assim.** Só votam os tokens que estão em stake: a reserva (enquanto não for colocada em stake), o que se dá para experimentar a rede e o que o autor tem livre não votam. O que conta é que parte **do stake** tem cada um.
+
+A conta é simples. O autor decide sozinho enquanto tiver mais de dois terços do stake, ou seja, enquanto o stake de todas as outras pessoas juntas não chegar a metade do seu:
 
 ```
-Tokens no total:                       100.000.000
+Em stake, do autor:                               60.000.000
 
-Em stake, do autor:                     60.000.000
-Em stake, de outras pessoas:            20.000.000
-Em stake, no total:                     80.000.000   ← é sobre isto que se vota
-
-Não estão em stake e não votam:         20.000.000   (reserva, o de mais tarde,
-                                                      utilizadores, e o que o autor tem livre)
-
-Parte do voto do autor:     60 de 80 = 75 %   → mais de dois terços: continua a decidir sozinho
-Parte das outras pessoas:   20 de 80 = 25 %   → menos de um terço: juntas não o podem travar
+Stake das outras pessoas, juntas:
+  menos de 30.000.000   → o autor tem mais de dois terços: continua a decidir sozinho,
+                          e as outras, juntas, não o podem travar
+  30.000.000 ou mais    → 60 de 90 = 66,7 %: já não é «mais de dois terços».
+                          O autor deixa de decidir sozinho, e as outras, juntas, podem bloquear
 ```
 
-Se, além disso, se colocassem em stake os outros 5 %: 60 de 85, 70,6 %. Continua a ser mais de dois terços. E se o autor colocar a reserva: 70 de 90, 77,8 %.
+Se o autor colocar também a reserva em stake, vota com 70 milhões, e as outras pessoas teriam de reunir 35.
 
-**O que teria de acontecer para que deixasse de decidir sozinho?** Que a sua parte do stake desça para dois terços ou menos. Com 80 milhões em stake, teria de passar a outras pessoas, para que sejam elas a colocá-los, um pouco mais de 6,66 milhões (6.666.667 tokens) **dos seus próprios 60**. Não há data para isso, nem se promete.
+**O que teria de acontecer para que deixasse de decidir sozinho?** Que a sua parte do stake desça para dois terços ou menos: que o stake que ceder a outras pessoas, para que sejam elas a colocá-lo, chegue a metade do que ele conservar. Não há data para isso, nem se promete.
 
 O que acontece em cada passo está em [Repartição e governação](12-reparto-y-gobierno.md).
 
 ## Tokens para quem experimenta a rede
 
-Os tokens podem, sim, obter-se. Quem quiser experimentar a rede pode pedi-los ao autor: basta indicar-lhe um endereço de carteira. Recebe uma quantidade pequena, mais ou menos a mesma para todos, gratuitamente e sem condições: não se pede nem se guarda mais nada, não se pergunta para que se querem e não se espera nada em troca. O autor pode não atender um pedido.
+Os tokens podem, sim, obter-se, e sem falar com ninguém. Quem quiser experimentar a rede pede-os com o botão **Pedir tokens** do site, e a rede entrega-lhos de imediato: uma quantidade pequena, a mesma para qualquer pessoa que a peça. É gratuito e sem condições: pedir não custa comissão, não se pede nenhum dado, não se pergunta para que se querem e não se espera nada em troca.
 
 Não são um pagamento por um trabalho nem levam restrição. Servem para experimentar: publicar uma aplicação, alugar um nome, fazer umas quantas operações.
 
-**Como se pedem:** escreve ao autor (por e-mail para `imoriol@duck.com`, ou em `https://github.com/oegea/webchain`, que é público) indicando um endereço de carteira, o que começa por `w`. Como criá-lo está em [Primeiros passos](05-primeros-pasos.md).
+**Como funciona:**
+
+- **Saem de um fundo de entregas**, não da carteira de ninguém. Dota-o quem quiser, com uma operação corrente (no site, **Livro → Fornecimento → Dotar o fundo de entregas**). Segundo as regras atuais, o que foi dotado não se recupera.
+- **Quanto e de quanto em quanto tempo são duas definições** votadas pelo stake. Neste momento, a rede entrega {{tokens:handoutAmount}} a cada {{param:handoutHours}} horas. Se a quantidade for 0, a rede não entrega e o botão não aparece.
+- **É uma entrega por intervalo para toda a rede**, não uma por carteira: fica com ela o primeiro pedido que chega. Se a deste intervalo já tiver sido feita, ou se o fundo não tiver o suficiente, o botão fica desativado e o site diz porquê e, no primeiro caso, a partir de quando se pode voltar a pedir.
+- **A rede não olha a quem pede** nem escolhe a quem entrega.
+- **Fica à vista.** Cada dotação e cada entrega é um movimento do livro, e **Livro → Fornecimento** mostra quanto há no fundo, quanto foi entregue e em quantas vezes.
+
+**Como se pedem:** cria uma carteira (explica-o [Primeiros passos](05-primeros-pasos.md)) e carrega em **Pedir tokens** em **Início**. A quem cria a sua primeira carteira, o site propõe-lho no fim.
 
 Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre. O autor pode ceder stake a essas pessoas, normalmente com uma restrição técnica. O que é validar e o que implica está em [Ser validador](13-ser-validador.md).
 

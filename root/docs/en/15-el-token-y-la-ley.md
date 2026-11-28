@@ -6,7 +6,7 @@
 
 webchain is a personal, experimental project: a distributed network that hosts web applications, written by one person, with the software published as free software. This page explains how its token stands in relation to Regulation (EU) 2023/1114 (MiCA), with the citations in view. It describes facts; it holds as long as those facts remain the same, and at the end it says what would change them.
 
-A word before starting: what the web calls “offers” (**Pending offers**) are restricted transfers waiting to be accepted; they have nothing to do with the regulation’s “offer to the public”. And what this documentation calls the “yield” is what the regulation calls a “reward”.
+A word before starting: what this documentation calls the “yield” is what the regulation calls a “reward”.
 
 ## What the token is for the regulation
 
@@ -20,9 +20,9 @@ Nobody offers it in exchange for money or any other consideration. It has no pri
 
 ## How it is obtained: it is given for free
 
-Tokens can indeed be obtained. Anyone who wants to try out the network can ask the author for them: all that is needed is to tell him a wallet address. They receive a small amount, more or less the same for everyone. It is for free and with no conditions: nothing else is asked for or kept, nobody asks what they are wanted for and nothing is expected in return. The author may leave a request unattended.
+Tokens can indeed be obtained. Anyone who wants to try out the network asks for them with the web’s **Request tokens** button, and the network hands them over automatically: a small amount, the same for anyone who asks, which comes out of a fund contributed to voluntarily. It is for free and with no conditions: asking costs no fee, no data is asked for, nobody asks what they are wanted for and nothing is expected in return. Nobody chooses whom they are handed to: the rules serve the first request of each interval, without looking at whose it is. How much is handed out and how often are network settings; the mechanism is in [The token](02-el-token.md).
 
-MiCA regulates offers to the public of crypto-assets in its Title II, which requires, among other things, that the offeror be a legal person and publish a “crypto-asset white paper”. That title does not apply where “the crypto-asset is offered for free” (Article 4(3), point (a)). The regulation specifies when a handover is not for free: when whoever receives is required to provide personal data in exchange, or when whoever hands over receives from them fees, commissions or other benefits in exchange for the crypto-asset. Neither of the two happens here.
+MiCA regulates offers to the public of crypto-assets in its Title II, which requires, among other things, that the offeror be a legal person and publish a “crypto-asset white paper”. That title does not apply where “the crypto-asset is offered for free” (Article 4(3), point (a)). The regulation specifies when a handover is not for free: when whoever receives is required to provide personal data in exchange, or when whoever hands over receives from them fees, commissions or other benefits in exchange for the crypto-asset. Neither of the two happens here: to ask, a wallet is enough, which each person creates in their browser without giving a name, an email address or any other data, and nothing is paid, not even the fee for that operation.
 
 Using the network uses up a fee in tokens. Of it, the part set by a setting is destroyed, and the rest goes to the node that proposes the block, whoever it belongs to. It is what each operation uses up, the same for everyone, and not a condition for receiving tokens.
 

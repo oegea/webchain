@@ -7,9 +7,9 @@ por HTTP y sirve lo mismo: la web del servicio root (wallet, apps, libro y gobie
 publicadas y una API. Todo se gestiona desde la web.
 
 **Es un experimento técnico y personal, no un producto financiero.** Sus tokens no se venden: se dan gratis.
-Miden el uso para que nadie sature la red, y deciden quién valida y quién vota. Quien quiera probar la red puede
-pedir al autor una cantidad pequeña indicando una dirección de wallet; no se pide nada más ni se espera nada a
-cambio.
+Miden el uso para que nadie sature la red, y deciden quién valida y quién vota. Quien quiera probar la red los pide
+con el botón «Pedir tokens» de la web: la red entrega una cantidad pequeña desde un fondo dotado voluntariamente,
+sin pedir ningún dato ni esperar nada a cambio (cuánto y cada cuánto son ajustes que vota el stake).
 
 Ideada y desarrollada por [Oriol Egea](https://github.com/oegea). Repartir el gobierno de la red sigue siendo un
 objetivo, y se hace cediendo stake a personas que el autor conoce; si la red no crece, el autor podrá mantenerlo

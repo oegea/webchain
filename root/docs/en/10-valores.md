@@ -10,7 +10,7 @@ For a time anyone could set up a website of their own. Today publishing depends,
 
 This project starts from a conviction of its author: publishing without asking permission (a text, a tool, the work of a group) is valuable, and there ought to be a way of doing it that does not depend on the will of a company.
 
-At the start, that is an aim and not a fact. To publish you need tokens, and almost all of them are held by the author, who gives them for free to whoever asks him for them. As long as that is so, publishing here depends on one person. It would stop depending on that person to the extent that the tokens were in more hands.
+At the start, that is an aim and not a fact. To publish you need tokens, and almost all of them are held by the author; they are given for free to whoever asks for them. As long as that is so, publishing here depends on one person. It would stop depending on that person to the extent that the tokens were in more hands.
 
 It is meant for those who learn on their own, for those who teach, for a research group, an association or a small media outlet.
 

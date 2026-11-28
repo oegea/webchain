@@ -27,7 +27,7 @@ Running a node and governing the network are different things. The vote belongs 
 
 **Stake.** The node validates when it gathers the minimum: right now, {{tokens:minStake}}. It can be added by whoever runs it, by other people or a mixture. On this network, that stake is added or handed over by the author.
 
-**Free balance in the node’s wallet.** The node signs on its own account the checking of domains, which uses up a fee (reporting double-signing is free). With today’s settings very little is enough: each check needs {{maxfee:transfer}} free.
+**Free balance in the node’s wallet.** The node signs on its own account the checking of domains, which uses up a fee (reporting double-signing is free). With today’s settings very little is enough: each check needs {{maxfee:transfer}} free. That balance is sent to the node’s address by whoever runs it, or by anyone; what the network hands out with **Request tokens** will do for it.
 
 **Time and the will to maintain it.** It is experimental software: you will have to update, look at what the node is logging and react if something fails.
 

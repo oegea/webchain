@@ -28,20 +28,28 @@ Sare honetako zorro bat baduzu jada, lehen urratsean sakatu **Badaukat bat** eta
 
 ## 2. Zure lehen tokenak lortu
 
-Sortu berri den zorro bat hutsik dago. Webak esaten dizu (**Zure zorroa hutsik dago.**) eta **Ikusi nire helbidea** eskaintzen dizu.
+Sortu berri den zorro bat hutsik dago. Tokena ez da saltzen: doan ematen da. Bi modu daude lehenak lortzeko.
+
+**Sareari eskatzea.** Doan da, eta baldintzarik gabe: ez du komisiorik kostatzen, ez dago ezer bete beharrik, eta ez da trukean ezer espero.
+
+1. **Hasiera** atalean, bilatu **Tokenak eskatu** laukia. Sareak zenbat ematen duen eta zenbatean behin esaten du (oraintxe, {{tokens:handoutAmount}} {{param:handoutHours}} orduro, gehienez, zorro guztien artean). Zure lehen zorroa sortu berri baduzu, webak bertan proposatzen dizu, **Zure zorroa prest dago** pantailan.
+2. Sakatu **Tokenak eskatu**. Eskaera zure zorroak sinatzen du.
+3. Segundo gutxiren buruan ikusiko dituzu jaso duzunaren oharra, saldoa **Zure zorroa** laukian eta mugimendua **Zure jarduera** atalean.
+
+Sareak emate bat egiten du tarte bakoitzeko zorro guztientzat, eta iristen den lehen eskaerak eramaten du. Botoia itzalita badago, laukiak esaten du zergatik: tarte honetako ematea eginda dago jada (eta noiztik eska daitekeen berriro), edo emateen funtsak ez du token nahikorik. Sareak ematen duen kopurua 0 bada, laukia ez da agertzen: webak **Zure zorroa hutsik dago.** esaten dizu eta **Ikusi nire helbidea** proposatzen dizu. Nola funtzionatzen duen [Tokena](02-el-token.md) orrian dago.
+
+**Dagoeneko badituen norbaitek bidal diezazkizula.**
 
 1. **Hasiera** atalean, **Zure zorroa** laukian, sakatu **Jaso**.
 2. Kopiatu agertzen den helbidea. Publikoa da: ez du ezertarako sarbiderik ematen.
-3. Eman tokenak bidaliko dizkizunari.
+3. Eman tokenak bidaliko dizkizunari. Iristen direnean, saldoa **Zure zorroa** laukian ikusiko duzu, eta mugimendua **Zure jarduera** atalean.
 
-Tokena ez da saltzen: doan ematen da. Tokenak lor daitezke, bai. Sarea probatu nahi duenak egileari eska diezazkioke: zorro-helbide bat esatea besterik ez da behar. Kopuru txiki bat jasotzen du, gutxi gorabehera berdina denentzat, doan eta baldintzarik gabe: ez da beste ezer eskatzen ez gordetzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Gerta daiteke egileak eskaera bati ez erantzutea. Hari idazteko: `imoriol@duck.com`, edo `https://github.com/oegea/webchain` (azken hori publikoa da).
+Kontuan izan:
 
 - **Tokenak bidaltzen dizkizunak badaki helbide hori zurea dela**, eta helbide horrek egiten duen guztia publikoa da. Axola bazaizu, jaso zorro batekin eta erabili gero beste bat.
 - **Tokenik gabe**, haien beharrik ez duen guztia egin dezakezu: aplikazioak ireki eta **Liburua** eta **Sarea** kontsultatu.
 
-Iristen direnean, saldoa **Zure zorroa** laukian ikusiko duzu, eta mugimendua **Zure jarduera** atalean.
-
-**Tokenak murrizketa batekin bidaltzen badizkizute**, ez dira zure saldora iristen: **Zain dauden eskaintzak** atalean agertzen dira, eskaintzen dizutenarekin eta **Onartu** eta **Baztertu** botoiekin. Irakurri baldintza eta epea onartu aurretik. Onartzeko saldo libre pixka bat behar duzu, eragiketa bat delako eta komisioa ordaintzen duelako.
+**Tokenak murrizketa batekin bidaltzen badizkizute**, ez dira zure saldora iristen: **Zain dauden lagapenak** atalean agertzen dira, baldintzarekin, epearekin eta **Onartu** eta **Baztertu** botoiekin. Irakurri baldintza eta epea onartu aurretik. Onartzeko saldo libre pixka bat behar duzu, eragiketa bat delako eta komisioa ordaintzen duelako.
 
 ## 3. Aplikazio bat erabili
 
@@ -71,7 +79,8 @@ Eragiketa bakoitzak doikuntzek finkatzen duten komisioa kontsumitzen du. Baina s
 | Zertarako | Libre eduki behar duzuna | Kontsumitu ohi duena |
 | --- | --- | --- |
 | Tokenak bidali | {{maxfee:transfer}} | {{fee:1000}} inguru |
-| Stake-a jarri edo berreskuratu, etekina kobratu, eskaintza bat onartu | {{maxfee:stake}} | {{fee:1000}} inguru |
+| Stake-a jarri edo berreskuratu, etekina kobratu, lagapen bat onartu | {{maxfee:stake}} | {{fee:1000}} inguru |
+| Tokenak eskatu | ezer ez | ezer ez: ez du komisiorik ordaintzen |
 | Proposatu edo bozkatu | {{maxfee:vote}} | pixka bat gehiago |
 | Aplikazio baten eragiketa bat sinatu | {{maxfee:app}} | {{fee:300}} inguru |
 
@@ -85,7 +94,7 @@ Ez da beharrezkoa sarea erabiltzeko. Nodo bat babesteko eta bozkatzeko balio du;
 2. Aukeratu nodo bat. Hari stake-a jartzea hura mantentzen duenarengan fidatzea da: nodo horrek tranpa egiten badu, zati bat galtzen duzu (oraintxe bertan, % {{param:slashPct}}). Zer begiratu txartelean: **balidatzen du** (edo **stake-a falta zaio**), **ez da sinatzen ari** gisa agertzen den, eta **nork babesten duen**. **Legezko oharra** orriak erakusten du, argitaratu badu, sartzen zaren nodoa mantentzen duenaren adierazpena.
 3. Sakatu **Jarri stake-a**, idatzi kopurua (egungo arauen arabera, gutxienez token 1) eta berretsi.
 
-Une horretatik aurrera token horiek bozkatu egiten dute, eta etekina ematen dute nodoak balidatzen eta sinatzen duen bitartean. **Hasiera** atalean **Zure stake-a** sailean agertzen dira.
+Une horretatik aurrera token horiek bozkatu egiten dute, eta etekina ematen dute nodoak balidatzen eta sinatzen duen bitartean. **Hasiera** atalean, **Zure zorroa** laukiak lerro batean laburbiltzen ditu; xehetasuna, nodoz nodo, zorroen orrian dago (**Ikusi nire zorro guztiak** botoia), erabiltzen ari zaren zorroaren **Xehetasuna** atalean.
 
 **Zure stake-a berreskuratzeko**, nodoan sakatu **Atera** (hala du izena botoiak). Kopuruak berehala uzten dio zenbatzeari. Itxaronaldi bat dago, gaur {{param:unstakeDays}} egunekoa. Epe hori zero baino handiagoa bada, igaro denean **erabilgarri dagoeneko** gisa agertzen da **Ateratzeko zain dagoen zure stake-a** sailean, eta **Jaso erabilgarri dagoena** botoiarekin jasotzen duzu; zero bada, berehala itzultzen da zure saldora.
 
@@ -95,7 +104,7 @@ Une horretatik aurrera token horiek bozkatu egiten dute, eta etekina ematen dute
 
 Etekina zure izenean metatzen da, baina ez da bere kabuz zure saldora pasatzen.
 
-1. **Hasiera** atalean, **Zure zorroa** laukiaren azpian, bilatu **Kobratzeko dagoen etekina**.
+1. **Hasiera** atalean, **Zure zorroa** laukian, sakatu **Ikusi xehetasuna** eta bilatu **Kobratzeko dagoen etekina**.
 2. Sakatu **Kobratu**. Sakatzean sinatzen da, tarteko urratsik gabe: eragiketa bat, bere komisioarekin, etekina zain duzun nodo bakoitzeko.
 
 Bere kabuz ere kobratzen da stake hori gehitzen, berreskuratzen edo mugitzen duzun bakoitzean. Etekina kobratzea eragiketa bat da eta bere komisioa kontsumitzen du; beraz, ez du merezi kopuru oso txikiengatik egitea.

@@ -21,6 +21,8 @@ Segons les regles actuals, això és el que permet cada part de l’stake. En le
 
 Aquestes fraccions són part de les regles, no ajustos. Canviar-les exigeix aprovar unes regles noves, cosa que al seu torn demana més de dos terços.
 
+Entre els ajustos que decideix aquesta majoria hi ha els dos de **Demanar tokens**: quant lliura la xarxa a qui demana i cada quantes hores (ara mateix, {{tokens:handoutAmount}} cada {{param:handoutHours}} hores; amb la quantitat a 0, la xarxa no lliura). El que ja és al fons de lliuraments no es pot retirar: segons les regles actuals, només en surt lliurant-se. El mecanisme és a [Com funciona la xarxa](11-como-funciona.md).
+
 Hi ha un segon llindar, diferent: per confirmar blocs calen més de dos terços de l’stake **dels validadors**. Qui manté validadors que sumin un terç o més d’aquest stake pot aturar la confirmació de blocs deixant de signar. Aquest poder és de qui manté els nodes, no de qui va aportar l’stake.
 
 ## Què pot fer qui té més de dos terços
@@ -39,13 +41,13 @@ D’aquí endavant no hi ha un pla tancat. És un projecte personal. No es busqu
 
 ## El pressupost i el que suposaria per al control
 
-El pressupost és a [El token](02-el-token.md), amb la seva taula i amb el càlcul complet. És l’orientació de partida de l’autor: no és una regla, ni un compromís, ni un pla amb dates. Els percentatges són del total de tokens: 60 % per a l’autor en stake, 20 % d’stake per a persones que l’autor coneix i que mantenen un node, 10 % de reserva, 5 % d’stake per a altres persones que conegui més endavant, 3 % per a qui demani tokens per provar la xarxa i 2 % lliure per a l’autor.
+El pressupost és a [El token](02-el-token.md), amb la seva taula i amb el càlcul complet. És l’orientació de partida de l’autor: no és una regla, ni un compromís, ni un pla amb dates. Els percentatges són del total de tokens: 60 % per a l’autor en stake, 10 % de reserva, 3 % per al fons d’on surten els tokens per provar la xarxa i 2 % lliure per a l’autor. L’stake per a persones que l’autor coneix no porta xifra.
 
-En resum, si el repartiment fos exactament aquest: l’autor tindria 60 dels 80 milions en stake, el 75 %, i **continuaria decidint sol**. Deixaria de fer-ho en passar a altres persones, perquè els aportin elles, una mica més de 6,66 milions (6.666.667 tokens) dels seus propis 60.
+En resum: l’autor **continua decidint sol** mentre tingui més de dos terços de l’stake, és a dir, mentre l’stake de totes les altres persones juntes no arribi a la meitat del seu. Amb 60 milions seus en stake, les altres n’haurien de reunir 30 milions.
 
 Tres coses que pesen en aquest càlcul:
 
-- **La reserva és de l’autor i la gestiona ell.** Els seus tokens porten la restricció «no es pot transferir» durant anys: no els pot gastar ni enviar abans d’hora. Aquesta restricció no impedeix aportar-los com a stake, i aleshores voten amb ell: 70 de 90, el 77,8 %.
+- **La reserva és de l’autor i la gestiona ell.** Els seus tokens porten la restricció «no es pot transferir» durant anys: no els pot gastar ni enviar abans d’hora. Aquesta restricció no impedeix aportar-los com a stake, i aleshores voten amb ell: amb 70 milions en stake, les altres persones n’haurien de reunir 35.
 - **El rendiment.** L’stake en un node que valida produeix tokens nous per a qui l’aporta, en el percentatge que fixa un ajust (ara mateix, el {{pct:rewardBps}} % l’any), i aquest rendiment és lliure. Qui té més stake rep més. Si el torna a aportar, la seva part no baixa amb el temps.
 - **Les comissions.** Els blocs es proposen en proporció a l’stake de cada validador, de manera que el que no es destrueix de les comissions va, sobretot, als nodes amb més stake.
 

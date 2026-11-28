@@ -10,7 +10,7 @@ Eth token d’aguest hilat se cride aué **{{token:name}}** ({{token:symbol}}). 
 
 **1. Quauquarren a de limitar guaire escriu cadun.** En un hilat dubèrt a on publicar non costèsse arren, n’i aurie pro damb un robòt entà aumplir-lo en ua tarde e saturar es ordinadors que lo sostien.
 
-**2. Eth programa non a un patron que dongue permisi.** Un servici corrent ac resòlv damb permisi e quòtes: «a tu te dèishi publicar tant». Aciu eth limit ei quauquarren que cada persona pòt auer, despéner e passar a ua auta sense demanar permís. Aquerò ei eth token. En començar, lèu toti les a ua persona, er autor, que les da a gratis a qui les ac demane entà provar er hilat.
+**2. Eth programa non a un patron que dongue permisi.** Un servici corrent ac resòlv damb permisi e quòtes: «a tu te dèishi publicar tant». Aciu eth limit ei quauquarren que cada persona pòt auer, despéner e passar a ua auta sense demanar permís. Aquerò ei eth token. En començar, lèu toti les a ua persona, er autor. Se dan a gratis: qui vò provar er hilat les demane damb eth boton **Demanar tokens**.
 
 **3. Per aquerò utilizar er hilat consumís tokens.** Cada operacion que s’anòte en libre consumís era comission que fixen es ajustaments, e d’era se destruís era part que fixe un aute ajustament. Publicar ua aplicacion, o logar un nòm entà que sigue aisit de trobar, tanben consumís tokens. Qui volgue inondar er hilat se demore sense.
 
@@ -38,11 +38,11 @@ Atau que **repartir tokens ei repartir eth govèrn**. Dar a quauqu’un ua quant
 
 ## Eth token non se ven: se da a gratis
 
-**Non se ven.** Arrés l’aufrís a cambi de sòs ne de cap d’auta contraprestacion, e non a prètz. Entar autor ei un projècte personau, non professionau: es tokens qu’a les da a gratis, damb es mecanismes que descriu aguesta pagina (quantitats petites entà provar; restriccions tecniques enes cessions de stake).
+**Non se ven.** Arrés l’aufrís a cambi de sòs ne de cap d’auta contraprestacion, e non a prètz. Entar autor ei un projècte personau, non professionau: es tokens qu’a les da a gratis, damb es mecanismes que descriu aguesta pagina (quantitats petites entà provar, qu’er hilat liure solet a qui les demane; restriccions tecniques enes cessions de stake).
 
 **Çò qu’ei ara vista.** A qui a enviat tokens er autor, guairi e damb quina restriccion ei en libre.
 
-**Eth token ei de qui l’a.** Damb es règles actuaus, sonque qui a un token lo pòt mòir. Se un tèrç aufrisse eth token peth sòn compde, ac harie sense relacion damb aguest projècte, e es obligacions qu’era nòrma impause a qui l’aufrís serien sues. Com se place eth token dauant dera nòrma europèa ei en [Eth token e era lei](15-el-token-y-la-ley.md).
+**Eth token ei de qui l’a.** Damb es règles actuaus, sonque qui a un token lo pòt mòir. Se un tèrç aufrisse eth token peth sòn compde, ac harie sense relacion damb aguest projècte, e es obligacions qu’era nòrma impause per hèr-ac serien sues. Com se place eth token dauant dera nòrma europèa ei en [Eth token e era lei](15-el-token-y-la-ley.md).
 
 **S’eth govèrn se repartisse.** S’er stake se repartisse enquia qu’er autor ja non decidisse solet, es decisions sus er hilat serien des qu’alavetz governèssen. Repartir eth govèrn entà qu’er hilat sigue mès robust implique acceptar que d’auti decidisquen ua auta causa. Mentre er autor conservèsse un tèrç o mès der stake, tanpòc se decidirie sense eth ([Repartiment e govèrn](12-reparto-y-gobierno.md)).
 
@@ -97,7 +97,7 @@ Ua restriccion non ei ua manèra de retier entà tostemp: cada tròç que venç 
 
 **Com foncione**, segons es règles actuaus:
 
-- **Arrés te pòt impausar ua restriccion.** Un enviament damb restriccion demore pendent de que l’accèptes (era web lo nomente «aufèrta»): es tokens gessen de qui cedís e demoren separadi enquia que tu l’accèptes (e alavetz comence a compdar eth tèrme), la refuses, o qui la hec l’anulle. Acceptar ei ua operacion: te cau sòlde liure entara sua comission.
+- **Arrés te pòt impausar ua restriccion.** Ua cession damb restriccion demore pendenta de que l’accèptes (era web la mòstre en **Cessions pendentes**): es tokens gessen de qui cedís e demoren separadi enquia que tu l’accèptes (e alavetz comence a compdar eth tèrme), la refuses, o qui la hec l’anulle. Acceptar ei ua operacion: te cau sòlde liure entara sua comission.
 - **Un còp acceptada, non existís cap d’operacion que la des.hèsque.** Ne qui cedic ne arrés pòt recuperar es tokens, ne acuerçar o alongar eth tèrme. Cambiar aquerò exigirie aprovar ues règles naues, damb mès de dus tèrci der stake e ara vista de toti.
 - **Çò qu’a restriccion non ei en tòn sòlde.** Se sauve a part, de manèra que ne ua comission ne un pagament lo pòden tocar.
 - **Eth rendiment ei liure.** Çò que rendisquen aguesti tokens en tot èster en stake va entath tòn sòlde normau.
@@ -110,16 +110,15 @@ Era garantia qu’açò da as auti ei tan fòrta coma dificil sigue cambiar es r
 
 Açò **non ei ua règla, ne un compromís, ne un plan damb dates**. Ei era orientacion que damb era er autor comence a repartir es tokens iniciaus, e pòt cambiar segons se vage vedent. Çò que de hèt hèsque demore en libre.
 
-Es percentatges son tostemp **deth totau de tokens**: un 5 % son 5 milions. Es partides de stake entà d’autes persones non son quòtes ne quauquarren que s’aufrisque: son entà persones qu’er autor coneish personaument, e se parle damb cadua.
+Es percentatges son tostemp **deth totau de tokens**: un 10 % son 10 milions. Er stake entà d’autes persones non pòrte chifra: non ei ua quòta ne ua convocatòria. Ei entà persones qu’er autor coneish personaument, e se parle damb cadua.
 
 | Part deth totau | Tokens | Entà qué | Com |
 | --- | --- | --- | --- |
 | 60 % | 60.000.000 | Er autor, en stake sus eth prumèr nòde | Damb restriccion «obligat a stake», en diuèrsi enviaments que vencen en ans diferents. |
-| 20 % | 20.000.000 | Stake entà persones qu’er autor coneish e que mantien un nòde | En stake; normaument damb ua restriccion tecnica e per tròci. |
 | 10 % | 10.000.000 | Resèrva | En ua wallet a part der autor, «non se pòt transferir» pendent ans. |
-| 5 % | 5.000.000 | Stake entà d’autes persones qu’er autor coneishe, mès endauant | Dera madeisha manèra. |
-| 3 % | 3.000.000 | Qui demane tokens entà provar er hilat | Quantitats petites, liures, a gratis. |
+| 3 % | 3.000.000 | Tokens entà provar er hilat | Quantitats petites, liures, a gratis: van entath fons de liuraments, d’a on gessen damb eth boton **Demanar tokens**. |
 | 2 % | 2.000.000 | Er autor, liures | Comissions e eth dia a dia. |
+| Sense chifra | — | Stake entà persones qu’er autor coneish | En stake; normaument damb ua restriccion tecnica e per tròci. |
 
 **Er stake que se cedís a d’autes persones.** Se cedís a persones qu’er autor coneish personaument e que hèn part deth projècte, en tot parlar-ne damb eres. Non i a convocatòria, ne condicions ne quantitats publicades. Qui lo recep non da arren a cambi e decidís qué hèr-ne. Eth token cedit pòt portar ua restriccion tecnica («non se pòt transferir», o «obligat a stake» pendent un tèrme): ei ua proprietat d’aqueri tokens.
 
@@ -127,35 +126,41 @@ Es percentatges son tostemp **deth totau de tokens**: un 5 % son 5 milions. Es p
 
 ### Atencion en liéger eth tablèu: son percentatges de tokens, non de vòts
 
-Ei aisit de veir «60 %», rebrembar que calen mès de dus tèrci (66,7 %) entà decidir, e concludir que damb aguest repartiment er autor dèishe de decidir solet. **Non ei atau.** Sonque vòten es tokens que son en stake. Eth calcul, en tot supausar qu’eth repartiment siguesse exactament eth deth tablèu:
+Ei aisit de veir «60 %», rebrembar que calen mès de dus tèrci (66,7 %) entà decidir, e concludir que damb aguest repartiment er autor dèishe de decidir solet. **Non ei atau.** Sonque vòten es tokens que son en stake: era resèrva (mentre non se mete en stake), çò que se da entà provar er hilat e çò de liure der autor non vòten. Çò que compde ei quina part **der stake** a cadun.
+
+Eth compde ei simple. Er autor decidís solet mentre age mès de dus tèrci der stake, ei a díder, mentre er stake de totes es autes persones amassa non arribe ara mitat deth sòn:
 
 ```
-Tokens en totau:                       100.000.000
+En stake, der autor:                              60.000.000
 
-En stake, der autor:                    60.000.000
-En stake, d’autes persones:             20.000.000
-En stake, en totau:                     80.000.000   ← sus açò se vòte
-
-Non son en stake e non vòten:           20.000.000   (resèrva, çò de mès endauant,
-                                                      usuaris, e çò de liure der autor)
-
-Part deth vòt der autor:    60 de 80 = 75 %   → mès de dus tèrci: contunhe de decidir solet
-Part des autes persones:    20 de 80 = 25 %   → mens d’un tèrç: amassa non lo pòden frenar
+Stake des autes persones, amassa:
+  mens de 30.000.000    → er autor a mès de dus tèrci: contunhe de decidir solet,
+                          e es autes, amassa, non lo pòden frenar
+  30.000.000 o mès      → 60 de 90 = 66,7 %: ja non ei «mès de dus tèrci».
+                          Er autor dèishe de decidir solet, e es autes, amassa, pòden blocar
 ```
 
-Se ath delà se metesse en stake er aute 5 %: 60 de 85, eth 70,6 %. Contunhe d’èster mès de dus tèrci. E s’er autor met era resèrva: 70 de 90, eth 77,8 %.
+S’er autor met ath delà era resèrva en stake, vòte damb 70 milions, e es autes persones n’aurien d’amassar 35.
 
-**Qué aurie de passar entà que deishèsse de decidir solet?** Qu’era sua part der stake baishe a dus tèrci o mens. Damb 80 milions en stake, aurie de passar a d’autes persones, entà que les meten eres, quauquarren mès de 6,66 milions (6.666.667 tokens) **des sòns pròpris 60**. Non i a data entad aquerò, ne se promet.
+**Qué aurie de passar entà que deishèsse de decidir solet?** Qu’era sua part der stake baishe a dus tèrci o mens: qu’er stake que cedisque a d’autes persones, entà que lo meten eres, arribe ara mitat deth que eth consèrve. Non i a data entad aquerò, ne se promet.
 
 Qué passe en cada pas ei en [Repartiment e govèrn](12-reparto-y-gobierno.md).
 
 ## Tokens entà qui espròve er hilat
 
-Es tokens òc que se pòden artenher. Qui volgue provar er hilat les ac pòt demanar ar autor: sonque cau díder-li ua adreça de wallet. Recep ua quantitat petita, mès o mens era madeisha entà toti, a gratis e sense condicions: non se demane ne se sauve arren mès, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Er autor pòt non atier ua peticion.
+Es tokens òc que se pòden artenher, e sense parlar damb arrés. Qui volgue provar er hilat les demane damb eth boton **Demanar tokens** dera web, e er hilat les ac liure de seguit: ua quantitat petita, era madeisha entà quinsevolh que la demane. Ei a gratis e sense condicions: demanar non còste comission, non se demane cap de donada, non se pregunte entà qué se vòlen e non s’espère arren a cambi.
 
 Non son un pagament per un trabalh ne pòrten restriccion. Servissen entà provar: publicar ua aplicacion, logar un nòm, hèr quauques operacions.
 
-**Com se demanen:** escriu ar autor (per corrèu a `imoriol@duck.com`, o en `https://github.com/oegea/webchain`, qu’ei public) en tot indicar ua adreça de wallet, era que comence per `w`. Com crear-la ei en [Prumèrs passi](05-primeros-pasos.md).
+**Com foncione:**
+
+- **Gessen d’un fons de liuraments**, non dera wallet d’arrés. Lo dòte qui vò, damb ua operacion correnta (ena web, **Libre → Provediment → Dotar eth fons de liuraments**). Segons es règles actuaus, çò de dotat non se recupère.
+- **Guaire e cada guaire son dus ajustaments** que vòte er stake. Ara madeish, er hilat liure {{tokens:handoutAmount}} cada {{param:handoutHours}} ores. S’era quantitat ei 0, er hilat non liure e eth boton non apareish.
+- **Ei un liurament per intervau entà tot er hilat**, non un per wallet: se l’emporte era prumèra peticion qu’arribe. S’eth d’aguest intervau ja s’a hèt, o s’eth fons non n’a pro, eth boton demore amortat e era web ditz per qué e, en prumèr cas, des de quan se pòt tornar a demanar.
+- **Er hilat non guarde qui demane** ne escuelh a qui liure.
+- **Demore ara vista.** Cada dotacion e cada liurament ei un movement deth libre, e **Libre → Provediment** mòstre guaire i a en fons, guaire s’a liurat e en guairi còps.
+
+**Com se demanen:** crea ua wallet (ac explique [Prumèrs passi](05-primeros-pasos.md)) e clica **Demanar tokens** en **Inici**. A qui cree era sua prumèra wallet, era web l’ac prepause en acabar.
 
 Non se cèrquen validadors: non i a convocatòria ne condicions publicades. Es nòdes que validen son der autor e de persones qu’eth coneish personaument e que hèn part deth projècte, que damb eres n’a parlat. Eth protocòl ei dubèrt: quinsevolh pòt montar un nòde damb eth programa, qu’ei liure. Er autor pòt cedir stake ad aguestes persones, normaument damb ua restriccion tecnica. Qué ei validar e qué implique ei en [Èster validador](13-ser-validador.md).
 

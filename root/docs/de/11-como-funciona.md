@@ -50,7 +50,8 @@ Warum zwei Runden und nicht eine? Weil die zweite verhindert, dass zwei verschie
 | Überweisen | Sendet Token an eine andere Adresse | Jede Wallet mit Guthaben |
 | Stake | Einsetzen, zurückholen, Zurückgeholtes abholen, zu einem anderen Knoten verschieben, den Ertrag abholen | Jede Wallet |
 | Meldung einer doppelten Unterschrift | Legt zwei widersprüchliche Unterschriften eines Validators vor | Jeder; in der Praxis tun es die Knoten von selbst |
-| Abtretungen mit Einschränkung | Eine Abtretung anbieten, annehmen, ablehnen oder zurückziehen; Gesperrtes als Stake einsetzen; Abgelaufenes freigeben | Wer abgibt und wer empfängt |
+| Abtretungen mit Einschränkung | Eine Abtretung senden, annehmen, ablehnen oder zurückziehen; Gesperrtes als Stake einsetzen; Abgelaufenes freigeben | Wer abgibt und wer empfängt |
+| Tokens anfordern | In den Ausgabefonds einzahlen; die Ausgabe des Zeitraums anfordern | Einzahlen: jede Wallet mit Guthaben; anfordern: jede Wallet, auch ohne Guthaben |
 | Namen | Einen Namen tageweise mieten, ihn auf eine Anwendung zeigen lassen, die Verlängerung einschalten | Jede Wallet |
 | Domains | Eine eigene Domain mieten, sie zeigen lassen, ihre Überprüfung beantragen | Jede Wallet; die Überprüfung tragen die Validatoren ein |
 | Anwendungen veröffentlichen | Eine Anwendung oder eine neue Version veröffentlichen; einen zusätzlichen Datenspeicher anlegen | Jede Wallet; eine neue Version nur ihr Inhaber |
@@ -63,7 +64,7 @@ Warum zwei Runden und nicht eine? Weil die zweite verhindert, dass zwei verschie
 
 ### Die Gebühr
 
-Jeder Vorgang verbraucht eine Gebühr mit zwei Teilen (die einzige Ausnahme ist nach dem aktuellen Programm die gültige Meldung einer doppelten Unterschrift, die gratis ist):
+Jeder Vorgang verbraucht eine Gebühr mit zwei Teilen (nach dem aktuellen Programm gibt es zwei Ausnahmen: die gültige Meldung einer doppelten Unterschrift und die Anforderung von Token, die Erfolg hat; beide sind gratis):
 
 ```
 Gebühr = Grundgebühr + verbrauchter Rechenaufwand × Preis des Rechenaufwands
@@ -89,12 +90,12 @@ Jeder Vorgang hat ein **Rechenlimit**: das Maximum, das er verbrauchen darf. Fü
 
 | Vorgänge | Mindestlimit |
 | --- | --- |
-| Senden, Namen, Domains, Veröffentlichen, eine Abtretung ablehnen oder zurückziehen | 25.000 Einheiten |
-| Die des Stakes; eine Abtretung anbieten oder annehmen | 50.000 Einheiten |
+| Senden, Namen, Domains, Veröffentlichen, eine Abtretung ablehnen oder zurückziehen, in den Ausgabefonds einzahlen | 25.000 Einheiten |
+| Die des Stakes; eine Abtretung senden oder annehmen | 50.000 Einheiten |
 | Vorschlagen, abstimmen und einen Vorschlag schließen | 150.000 Einheiten |
 | Eine doppelte Unterschrift melden | 400.000 Einheiten |
 
-Wäre die allgemeine Einstellung größer als das Limit der Zeile, gilt die Einstellung.
+Wäre die allgemeine Einstellung größer als das Limit der Zeile, gilt die Einstellung. Das Anfordern von Token ist ein Fall für sich: Sein Limit ist fest, 5.000 Einheiten, und hängt von keiner Einstellung ab, weil es keine Gebühr kostet.
 
 **Wie viel freies Guthaben nötig ist.** Um einen Vorgang unterschreiben zu können, muss das Maximum frei sein, das er verbrauchen könnte (der „schlimmste Fall“ seiner Gebühr):
 
@@ -158,6 +159,28 @@ In allen drei Fällen geschieht dasselbe:
 
 Etwas anderes ist ein **ungültiger** Vorgang: falsch unterschrieben, ohne Guthaben für den schlimmsten Fall oder außer der Reihe (die Vorgänge einer Wallet sind nummeriert, und einer, der mit einer Nummer ankommt, die nicht dran ist, wird abgelehnt). Der kommt in keinen Block und kostet nichts.
 
+## Tokens anfordern
+
+Um das Netz auszuprobieren, braucht man ein paar Token. Das Netz gibt sie von selbst an alle aus, die sie anfordern, aus einem **Ausgabefonds**. Es sind zwei Vorgänge.
+
+**In den Fonds einzahlen** (`handout_fund`). Der Fonds ist ein Guthaben, das die Regeln verwahren, nicht jemandes Wallet. Jeder kann ihm mit einem gewöhnlichen Vorgang, der seine Gebühr kostet, Token aus seinem freien Guthaben übertragen. Nach den aktuellen Regeln gibt es keinen Vorgang, der Eingezahltes herausholt: Es verlässt den Fonds nur, indem es ausgegeben wird.
+
+**Anfordern** (`handout_claim`). Gibt an den, der unterschreibt, die Menge aus, die eine Einstellung festlegt (`handoutAmount`; im Moment {{tokens:handoutAmount}}), wenn drei Bedingungen erfüllt sind:
+
+- diese Einstellung ist größer als 0;
+- seit der letzten Ausgabe sind die Stunden vergangen, die eine andere Einstellung festlegt (`handoutHours`; im Moment {{param:handoutHours}}), gemessen an der Uhrzeit der Blöcke;
+- der Fonds enthält mindestens diese Menge.
+
+**Eine Ausgabe pro Zeitraum, im ganzen Netz.** Die Grenze gilt nicht pro Wallet, denn Wallets zu erstellen kostet nichts, und eine solche Grenze würde nichts begrenzen: Es ist eine Ausgabe für das ganze Netz in jedem Zeitraum, und die erste Anforderung, die eintrifft, erhält sie. Aus dem Fonds kommt pro Zeitraum nicht mehr als diese Menge, gleich, wer anfordert. Die Regeln schauen nicht, wer anfordert.
+
+**Anfordern ist gratis, und eine Anforderung, die keinen Erfolg haben kann, existiert nicht.** Das ist Teil des Mechanismus (das Programm legt es fest, ab Version 4 des Protokolls). Eine Anforderung ist nur gültig, wenn sie an dieser Stelle des Blocks Erfolg hat; dann kostet sie keine Gebühr und braucht kein Guthaben, sodass eine frisch erstellte Wallet sie unterschreiben kann. Hätte sie keinen Erfolg (die Einstellung steht auf 0, der Zeitraum ist nicht vergangen, der Fonds enthält nicht genug, das Netz ist im Notstopp), ist sie kein gescheiterter Vorgang: Der Knoten lässt sie nicht zu, sie kommt in keinen Block und hinterlässt keinen Eintrag. So kann niemand ohne Kosten ins Kontobuch schreiben. Außerdem kommt in einen Block höchstens eine Anforderung, die weder Argumente noch Zahlung noch Datei trägt, und ihr Rechenaufwand hat ein festes Limit.
+
+**Die Einstellungen.** Es sind die beiden genannten, und über sie wird abgestimmt wie über die anderen. Das Programm lässt eine Menge von 0 bis 1.000 Token und einen Zeitraum von 1 bis 8.760 Stunden zu. Steht die Menge auf 0, kann nichts angefordert werden, und die Website zeigt die Schaltfläche **Tokens anfordern** nicht.
+
+**Sichtbar.** Jede Einzahlung und jede Ausgabe ist eine Bewegung im Kontobuch. In der Website zeigt **Kontobuch → Bestand**, was im Fonds liegt, das insgesamt Ausgegebene, die Zahl der Ausgaben und die letzte, und dort ist die Schaltfläche **In den Ausgabefonds einzahlen**.
+
+Vor Version 4 des Protokolls gibt es diese beiden Vorgänge nicht.
+
 ## Die Governance
 
 ### Wer vorschlagen kann
@@ -201,7 +224,7 @@ Bei einem Fehler, der gerade ausgenutzt wird, oder einem laufenden Angriff kann 
 
 ## Protokollversionen
 
-Die Regeln des **Kerns** (wie der Rechenaufwand berechnet wird, was einen Block gültig macht) können sich nicht auf einen Schlag ändern: Alle Knoten müssen in jedem Block dieselben anwenden, und ein alter Block muss bei erneuter Ausführung weiterhin dasselbe Ergebnis liefern. Deshalb sind sie nummeriert. Welche Version heute gilt und bis zu welcher das Programm des Knotens reicht, über den du hereinkommst, siehst du in der Website unter **Netz → Governance**.
+Die Regeln des **Kerns** (wie der Rechenaufwand berechnet wird, was einen Block gültig macht) können sich nicht auf einen Schlag ändern: Alle Knoten müssen in jedem Block dieselben anwenden, und ein alter Block muss bei erneuter Ausführung weiterhin dasselbe Ergebnis liefern. Deshalb sind sie nummeriert. Welche Version heute gilt und bis zu welcher das Programm des Knotens reicht, über den du hereinkommst, siehst du in der Website unter **Netz → Governance**. Das aktuelle Programm reicht bis Version 4, die die gebührenfreie Anforderung von Token hinzugefügt hat und verlangt, dass jede Unterschrift in einer einzigen, exakten Form vorliegt.
 
 Ein Versionswechsel funktioniert so:
 

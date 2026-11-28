@@ -10,7 +10,7 @@ Durante un tempo calquera puido poñer en pé un sitio web propio. Hoxe publicar
 
 Este proxecto parte dunha convicción do seu autor: publicar sen pedir permiso —un texto, unha ferramenta, o traballo dun grupo— é valioso, e convén que exista unha forma de facelo que non dependa da vontade dunha empresa.
 
-Ao empezar, iso é un obxectivo e non un feito. Para publicar fan falta tokens, e case todos os ten o autor, que llos dá gratis a quen llos pide. Mentres sexa así, publicar aquí depende dunha persoa. Deixaría de depender dela na medida en que os tokens estivesen en máis mans.
+Ao empezar, iso é un obxectivo e non un feito. Para publicar fan falta tokens, e case todos os ten o autor; danse gratis a quen os pide. Mentres sexa así, publicar aquí depende dunha persoa. Deixaría de depender dela na medida en que os tokens estivesen en máis mans.
 
 Está pensado para quen aprende pola súa conta, para quen ensina, para un grupo de investigación, unha asociación ou un medio pequeno.
 

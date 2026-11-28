@@ -50,7 +50,7 @@ export const nodeList = (nodes, domain) => html`<div class="nodelist">${nodes.ma
 // Además del saldo libre, una wallet puede tener tokens con condiciones, ofertas a medias, stake repartido entre
 // nodos, rendimiento por cobrar y retiradas en espera. Todo eso es de la wallet, así que se muestra junto a su saldo
 // (y no en la página Red, que es de la red). Cada bloque sale solo si tiene algo. Las acciones son las de flows.js.
-async function holdings(me, acc) {
+export async function holdings(me, acc) {
   const p = st.S.params, now = Date.now();
   const [sv, queue, moves, locks, offered, offering, misses] = await Promise.all([
     node.api('stake?address=' + me), node.get('unbond:' + me, 'root'), node.get('moved:' + me, 'root'), node.get('locks:' + me, 'root'),
@@ -119,7 +119,15 @@ async function holdings(me, acc) {
   </section>`);
   // Total: lo libre, lo bloqueado sin aportar, todo el stake (libre o bloqueado) y lo que espera en la cola de retirada.
   const total = acc.balance + (locks?.bal ?? 0) + staked + leaving.reduce((sum, e) => sum + e.amount, 0);
-  return { total, card: parts.length ? html`<div class="card holdings" id="holdings">${parts}</div>` : '' };
+  // Resumen para el inicio: una línea por concepto, y cuántas cosas esperan una decisión (el desglose está en Wallets).
+  const brief = [];
+  if (locks?.bal > 0) brief.push([t('locks.bal'), locks.bal]); // lo bloqueado que está en stake o en retirada ya cuenta en su línea
+  if (staked > 0) brief.push([t('stake.yours'), staked]);
+  if (pending > 0) brief.push([t('acct.rewards'), pending]);
+  if (leaving.length) brief.push([t('validators.leaving'), leaving.reduce((sum, e) => sum + e.amount, 0)]);
+  if (moving.length) brief.push([t('hold.moving'), moving.reduce((sum, e) => sum + e.amount, 0)]);
+  const todo = offersIn.length + (pending > 0 ? 1 : 0) + (leaving.some((e) => e.at <= now) ? 1 : 0);
+  return { total, brief, todo, card: parts.length ? html`<div class="card holdings" id="holdings">${parts}</div>` : '' };
 }
 
 // Pedir tokens (docs/adr/0049): solo existe si la red entrega algo (ajuste mayor que 0). Dice cuánto, y si ahora no
@@ -196,11 +204,20 @@ export const views = {
           <h2>${t('home.your_wallet')}</h2>
           ${me ? html`<div class="card balance">
             <a class="person" href="#/wallets">${avatar(me.address)}<span>${me.label}</span>${hwTag(me.address)}</a>
-            ${mineToo.card ? html`<p class="hint" id="summary">${t('hold.summary', { total: money(mineToo.total), free: money(acc.balance) })}</p><small>${t('hold.free')}</small>` : ''}
+            ${mineToo.card ? html`<small>${t('hold.free')}</small>` : ''}
             <div class="big"><span data-count="${acc.balance}">${cred(acc.balance)}</span> <small>${sym()}</small></div>
             <div class="cta"><button class="primary" data-act="send">${icon('send')} ${t('common.send')}</button><button class="ghost" data-act="receive">${icon('receive')} ${t('common.receive')}</button></div>
+            ${mineToo.card ? html`<div class="brief" id="brief">
+              ${mineToo.brief.map(([label, amount]) => html`<div class="row"><span class="grow">${label}</span><b class="num">${money(amount)}</b></div>`)}
+              ${mineToo.brief.length ? html`<div class="row"><span class="grow">${t('home.total')}</span><b class="num">${money(mineToo.total)}</b></div>` : ''}
+              ${mineToo.todo ? html`<a class="todo" id="todo" href="#/wallets/detail">${t('home.todo', { n: mineToo.todo })}</a>` : ''}
+            </div>` : ''}
+            <div class="more">
+              ${mineToo.card ? html`<a class="btn ghost small" id="seedetail" href="#/wallets/detail">${t('home.detail')}</a>` : ''}
+              <a class="btn ghost small" id="allwallets" href="#/wallets">${icon('wallet')} ${t('home.all_wallets')}</a>
+            </div>
             <a class="hint" href="#/address/${me.address}">${t('home.see_moves')}</a>
-          </div>${mineToo.card}` : html`<div class="card balance locked">
+          </div>` : html`<div class="card balance locked">
             <span class="ic">${icon('lock')}</span><b>${t('home.locked.title')}</b><p class="hint">${t('home.locked.text')}</p>
             <button class="primary" data-act="use" data-address="${V.remembered() ?? V.wallets()[0].address}">${t('pw.unlock')}</button></div>`}
           ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps one">${mine.map(appCard)}</div>` : ''}

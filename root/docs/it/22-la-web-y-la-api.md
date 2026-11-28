@@ -219,7 +219,7 @@ Tutto ciò che il sito mostra viene da qui, in JSON e senza autenticazione. La b
 
 | Percorso | Restituisce |
 | --- | --- |
-| `status` | Lo stato della rete: identificatore (`chain`), token, altezza, validatori, versione di protocollo, offerta, **impostazioni in vigore (`params`)**, commissione massima (`maxFee`), l’ultimo fermo (`halt`; è in corso se `halt.until` è successivo all’ora attuale), software del nodo. |
+| `status` | Lo stato della rete: identificatore (`chain`), token, altezza, validatori, versione di protocollo, quantità esistente, **impostazioni in vigore (`params`)**, commissione massima (`maxFee`), l’ultimo fermo (`halt`; è in corso se `halt.until` è successivo all’ora attuale), software del nodo. |
 | `supply` | Quanto esiste, quanto è in stake, quanto è stato creato e quanto è stato distrutto. |
 | `account/<dirección>` | `{ address, balance, staked, nonce, next }`. `next` è il numero che deve portare la prossima operazione di quel wallet. Non convalida l’indirizzo: con qualsiasi testo risponde 200 con degli zeri. |
 | `stake?address=<dirección>` | Lo stake per nodo, chi lo ha messo e, per quell’indirizzo, il rendimento ancora da riscuotere. |

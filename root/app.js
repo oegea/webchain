@@ -213,8 +213,9 @@ function paintChrome(view = paintChrome.view) {
   // Bloqueada: un clic la desbloquea. Sin wallets: lleva a crearla.
   if (!me && list.length) { el.dataset.act = 'use'; el.dataset.address = V.remembered() && list.some((w) => w.address === V.remembered()) ? V.remembered() : list[0].address; } else { delete el.dataset.act; }
   if (me) {
-    el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}${hwTag(me.address)}</b></span>`);
-    node.account(me.address).then((acc) => { if (st.active === me) el.innerHTML = out(html`${avatar(me.address)}<span><b>${me.label}${hwTag(me.address)}</b><small>${cred(acc.balance)} ${sym()}</small></span>`); });
+    const name = html`<b><i class="lbl">${me.label}</i>${hwTag(me.address)}</b>`;
+    el.innerHTML = out(html`${avatar(me.address)}<span>${name}</span>`);
+    node.account(me.address).then((acc) => { if (st.active === me) el.innerHTML = out(html`${avatar(me.address)}<span>${name}<small>${cred(acc.balance)} ${sym()}</small></span>`); });
   } else {
     el.innerHTML = out(list.length ? html`${icon('lock')}<span>${t('chrome.unlock')}</span>` : html`${icon('wallet')}<span>${t('chrome.create')}</span>`);
   }

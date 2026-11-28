@@ -8,16 +8,16 @@ En aguesta pagina i a chifres que son **ajustaments der hilat**: qui a stake les
 
 ## 1. Com s’obtien
 
-Se non as cap de token, aué i a ua soleta manèra d’obtier es prumèrs: **que quauqu’un te les envie** (apartat 1.1). Quan ja n’as, i a dues manères de recéber-ne mès: **méter-les coma stake** en un nòde (1.2) o **mantier tu un nòde que valide** (1.3). Cap ei crompar-les.
+Se non as cap de token, i a dues manères d’obtier es prumèrs: **demanar-les ar hilat** damb eth boton **Demanar tokens**, o **que quauqu’un te les envie** (es dues, en apartat 1.1). Quan ja n’as, i a dues manères de recéber-ne mès: **méter-les coma stake** en un nòde (1.2) o **mantier tu un nòde que valide** (1.3). Cap ei crompar-les.
 
-### 1.1 Recéber-les d’ua auta persona
+### 1.1 Demanar-les ar hilat, o recéber-les d’ua auta persona
 
-Quinsevolh te pòt enviar tokens ara tua adreça. I a dues manères:
+**Demanar-les ar hilat.** Qui volgue provar er hilat clique **Demanar tokens** ena web e recep de seguit ua quantitat petita, era madeisha entà quinsevolh que la demane. Ara madeish, er hilat liure {{tokens:handoutAmount}}, e hè coma molt un liurament cada {{param:handoutHours}} ores entà tot er hilat; s’era quantitat ei 0, non liure e eth boton non apareish. Ei a gratis e sense condicions: demanar non còste comission, non se demane cap de donada e non s’espère arren a cambi. Gessen d’un fons de liuraments que dòte qui vò. Com foncione ei en [Eth token](02-el-token.md), apartat «Tokens entà qui espròve er hilat».
+
+**Recéber-les d’ua auta persona.** Quinsevolh te pòt enviar tokens ara tua adreça. I a dues manères:
 
 - **Un enviament normau.** Arribe ath tòn sòlde e lo pòs utilizar de seguit. Non as de hèr arren.
-- **Un enviament damb restriccion** («non se pòt transferir» o «obligat a stake», enquia ua data). Demore pendent d’acceptar (era web lo nomente **aufèrta**): non ei tòn enquia que l’accèptes. Lo veiràs ena web, en **Aufèrtes pendentes**, damb es botons **Acceptar** e **Refusar**. Ac explique [Eth token](02-el-token.md).
-
-Es tokens òc que se pòden artenher. Qui volgue provar er hilat les ac pòt demanar ar autor: sonque cau díder-li ua adreça de wallet. Recep ua quantitat petita, mès o mens era madeisha entà toti, a gratis e sense condicions: non se demane ne se sauve arren mès, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Er autor pòt non atier ua peticion. Com demanar-les ei en [Eth token](02-el-token.md), apartat «Tokens entà qui espròve er hilat».
+- **Un enviament damb restriccion** («non se pòt transferir» o «obligat a stake», enquia ua data). Demore pendent d’acceptar: non ei tòn enquia que l’accèptes. Lo veiràs ena web, en **Cessions pendentes**, damb es botons **Acceptar** e **Refusar**. Ac explique [Eth token](02-el-token.md).
 
 ### 1.2 Méter eth tòn stake en un nòde
 
@@ -94,7 +94,7 @@ Com foncione:
 - Depen deth temps, non deth nombre de blòcs: fabricar fòrça blòcs non da mès.
 - Quan non i a operacions non se produsissen blòcs. Se passe fòrça temps entre dus blòcs, sonque compde ua part d’aqueth temps: i a un maxim, qu’ara madeish ei de {{param:rewardMaxDays}} dies.
 
-Un cas a part, que non cree tokens: qui demane que se retire un contengut der hilat (ac explique [Per qué existís e qué defen](10-valores.md); non a arren a veir damb recuperar stake) dèishe un depòsit, e aguest depòsit se repartís entre es prumèrs que vòten era sua peticion (tanben qui la hec, s’a stake). Son tokens que ja existien e cambien de mans.
+Un cas a part, que non cree tokens: qui demane que se retire un contengut der hilat (ac explique [Per qué existís e qué defen](10-valores.md); non a arren a veir damb recuperar stake) dèishe un depòsit, e aguest depòsit se repartís entre es prumèrs que vòten era sua peticion (tanben qui la hec, s’a stake). Son tokens que ja existien e cambien de mans. Çò de madeish se passe damb **Demanar tokens**: non cree arren, liure tokens que quauqu’un metec abans en fons de liuraments.
 
 ## 3. Quan se destruïssen
 

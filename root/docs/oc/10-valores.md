@@ -10,7 +10,7 @@ Pendent un temps quinsevolh podec méter de pès un lòc web pròpri. Aué publi
 
 Aguest projècte partís d’ua conviccion deth sòn autor: publicar sense demanar permís —un tèxte, un utís, eth trabalh d’un grop— ei preciós, e conven qu’existisque ua manèra de hèr-ac que non depene dera volontat d’ua enterpresa.
 
-En començar, aquerò ei un objectiu e non un hèt. Entà publicar calen tokens, e lèu toti les a er autor, que les da a gratis a qui les ac demane. Mentre sigue atau, publicar aciu depen d’ua persona. Deisharie de depéner d’era ena mesura qu’es tokens siguessen en mès mans.
+En començar, aquerò ei un objectiu e non un hèt. Entà publicar calen tokens, e lèu toti les a er autor; se dan a gratis a qui les demane. Mentre sigue atau, publicar aciu depen d’ua persona. Deisharie de depéner d’era ena mesura qu’es tokens siguessen en mès mans.
 
 Ei pensat entà qui apren peth sòn compde, entà qui ensenhe, entà un grop de recèrca, ua associacion o un mejan petit.
 

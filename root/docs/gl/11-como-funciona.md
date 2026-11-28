@@ -50,7 +50,8 @@ Por que dúas roldas e non unha? Porque a segunda é a que impide que dous bloqu
 | Transferir | Envía tokens a outro enderezo | Calquera wallet con saldo |
 | Stake | Achegar, recuperar, recoller o recuperado, mover a outro nodo, cobrar o rendemento | Calquera wallet |
 | Denuncia de dobre sinatura | Presenta dúas sinaturas contraditorias dun validador | Calquera; na práctica fano os nodos sós |
-| Cesións con restrición | Ofrecer, aceptar, rexeitar ou anular unha cesión; achegar como stake o bloqueado; liberar o vencido | Quen cede e quen recibe |
+| Cesións con restrición | Enviar, aceptar, rexeitar ou anular unha cesión; achegar como stake o bloqueado; liberar o vencido | Quen cede e quen recibe |
+| Pedir tokens | Dotar o fondo de entregas; pedir a entrega do intervalo | Dotar, calquera wallet con saldo; pedir, calquera wallet, tamén sen saldo |
 | Nomes | Alugar por días un nome, apuntalo a unha aplicación, activar a renovación | Calquera wallet |
 | Dominios | Alugar un dominio propio, apuntalo, pedir que se comprobe | Calquera wallet; a comprobación anótana os validadores |
 | Publicar aplicacións | Publicar unha aplicación ou unha versión nova; crear un almacén adicional | Calquera wallet; unha versión nova, só o seu titular |
@@ -63,7 +64,7 @@ Por que dúas roldas e non unha? Porque a segunda é a que impide que dous bloqu
 
 ### A comisión
 
-Toda operación consome unha comisión con dúas partes (a única excepción, segundo o programa actual, é a denuncia válida dunha dobre sinatura, que é gratis):
+Toda operación consome unha comisión con dúas partes (hai dúas excepcións, segundo o programa actual: a denuncia válida dunha dobre sinatura e a petición de tokens que prospera, que son gratis):
 
 ```
 comisión = comisión base + cómputo usado × prezo do cómputo
@@ -89,12 +90,12 @@ Cada operación ten un **tope de cómputo**: o máximo que pode usar. Para as op
 
 | Operacións | Tope mínimo |
 | --- | --- |
-| Enviar, nomes, dominios, publicar, rexeitar ou anular unha cesión | 25.000 unidades |
-| As de stake; ofrecer ou aceptar unha cesión | 50.000 unidades |
+| Enviar, nomes, dominios, publicar, rexeitar ou anular unha cesión, dotar o fondo de entregas | 25.000 unidades |
+| As de stake; enviar ou aceptar unha cesión | 50.000 unidades |
 | Propoñer, votar e pechar unha proposta | 150.000 unidades |
 | Denunciar unha dobre sinatura | 400.000 unidades |
 
-Se o axuste xeral fose maior ca o tope da fila, vale o axuste.
+Se o axuste xeral fose maior ca o tope da fila, vale o axuste. Pedir tokens vai á parte: o seu tope é fixo, de 5.000 unidades, e non depende de ningún axuste, porque non paga comisión.
 
 **Que saldo libre fai falta.** Para poder asinar unha operación tes que ter libre o máximo que podería chegar a consumir (o «caso peor» da súa comisión):
 
@@ -158,6 +159,28 @@ Nos tres casos pasa o mesmo:
 
 Distinto é unha operación **inválida**: mal asinada, sen saldo para o caso peor, ou fóra de orde (as operacións dunha wallet van numeradas, e unha que chega cun número que non toca rexéitase). Esa non entra en ningún bloque e non cobra nada.
 
+## Pedir tokens
+
+Para probar a rede fan falta uns poucos tokens. A rede entrégaos soa a quen os pide, desde un **fondo de entregas**. Son dúas operacións.
+
+**Dotar o fondo** (`handout_fund`). O fondo é un saldo que gardan as regras, non a wallet de ninguén. Calquera pode pasarlle tokens do seu saldo libre cunha operación corrente, que paga a súa comisión. Segundo as regras actuais non hai operación que saque o dotado: só sae entregándose.
+
+**Pedir** (`handout_claim`). Entrégalle a quen a asina a cantidade que fixa un axuste (`handoutAmount`; agora mesmo, {{tokens:handoutAmount}}) se se cumpren tres condicións:
+
+- ese axuste é maior ca 0;
+- pasaron, desde a última entrega, as horas que fixa outro axuste (`handoutHours`; agora mesmo, {{param:handoutHours}}), medidas coa hora dos bloques;
+- o fondo ten polo menos esa cantidade.
+
+**Unha entrega por intervalo, en toda a rede.** O límite non é por wallet, porque crear wallets non custa nada e un límite así non limitaría: é unha entrega para toda a rede en cada intervalo, e lévaa a primeira petición que chega. Do fondo non sae máis ca esa cantidade por intervalo, pida quen pida. As regras non miran quen pide.
+
+**Pedir é gratis, e unha petición que non pode prosperar non existe.** Isto é parte do mecanismo (fíxao o programa, desde a versión 4 do protocolo). Unha petición só é válida se, nese punto do bloque, prospera; entón non paga comisión nin precisa saldo, de modo que pode asinala unha wallet acabada de crear. Se non prosperaría (o axuste está a 0, non pasou o intervalo, o fondo non ten abondo, a rede está en parada de emerxencia), non é unha operación fallida: o nodo non a admite, non entra en ningún bloque e non deixa nada anotado. Así ninguén pode escribir no libro sen custo. Ademais, nun bloque entra como moito unha petición, que non leva argumentos, pagamento nin ficheiro, e o seu cómputo ten un tope fixo.
+
+**Os axustes.** Son os dous citados, e vótanse coma os demais. O programa admite unha cantidade de 0 a 1.000 tokens e un intervalo de 1 a 8.760 horas. Coa cantidade a 0 non se pode pedir, e a web non mostra o botón **Pedir tokens**.
+
+**Á vista.** Cada dotación e cada entrega é un movemento do libro. Na web, **Libro → Subministración** mostra o que hai no fondo, o entregado en total, o número de entregas e a última, e ten o botón **Dotar o fondo de entregas**.
+
+Antes da versión 4 do protocolo estas dúas operacións non existen.
+
 ## O goberno
 
 ### Quen pode propoñer
@@ -201,7 +224,7 @@ Ante un fallo que se está a explotar ou un ataque en curso, a metade ou máis d
 
 ## Versións de protocolo
 
-As regras do **núcleo** (como se calcula o cómputo, que fai válido un bloque) non poden cambiar de golpe: todos os nodos teñen que aplicar as mesmas en cada bloque, e un bloque antigo ten que seguir dando o mesmo resultado ao volver executalo. Por iso van numeradas. A versión que rexe hoxe, e ata cal entende o programa do nodo polo que entras, vense na web, en **Rede → Goberno**.
+As regras do **núcleo** (como se calcula o cómputo, que fai válido un bloque) non poden cambiar de golpe: todos os nodos teñen que aplicar as mesmas en cada bloque, e un bloque antigo ten que seguir dando o mesmo resultado ao volver executalo. Por iso van numeradas. A versión que rexe hoxe, e ata cal entende o programa do nodo polo que entras, vense na web, en **Rede → Goberno**. O programa actual entende ata a versión 4, que engadiu a petición gratuíta de tokens e esixe que toda sinatura veña nunha única forma exacta.
 
 Cambiar de versión funciona así:
 

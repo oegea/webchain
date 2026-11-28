@@ -28,20 +28,28 @@ Se xa tes unha wallet desta rede, no primeiro paso preme **Xa teño unha** e esc
 
 ## 2. Conseguir os teus primeiros tokens
 
-Unha wallet acabada de crear está baleira. A web dicho (**A túa wallet está baleira.**) e ofréceche **Ver o meu enderezo**.
+Unha wallet acabada de crear está baleira. O token non se vende: dáse gratis. Hai dúas maneiras de conseguir os primeiros.
+
+**Pedilos á rede.** É gratis e sen condicións: non custa comisión, non hai nada que cubrir e non se agarda nada a cambio.
+
+1. En **Inicio**, busca o recadro **Pedir tokens**. Di canto entrega a rede e cada canto (agora mesmo, {{tokens:handoutAmount}} cada {{param:handoutHours}} horas, como moito, entre todas as wallets). Se acabas de crear a túa primeira wallet, a web proponcho alí mesmo, na pantalla **A túa wallet está lista**.
+2. Preme **Pedir tokens**. A petición asínaa a túa wallet.
+3. Nuns segundos verás o aviso do que recibiches, o saldo en **A túa wallet** e o movemento en **A túa actividade**.
+
+A rede fai unha entrega por intervalo para todas as wallets, e lévaa a primeira petición que chega. Se o botón está apagado, o recadro di por que: a entrega deste intervalo xa se fixo (e desde cando se pode volver pedir), ou o fondo de entregas non ten tokens abondos. Se a cantidade que entrega a rede é 0, o recadro non aparece: a web diche **A túa wallet está baleira.** e proponche **Ver o meu enderezo**. Como funciona está en [O token](02-el-token.md).
+
+**Que chos envíe alguén que xa teña.**
 
 1. En **Inicio**, no recadro **A túa wallet**, preme **Recibir**.
 2. Copia o enderezo que aparece. É público: non dá acceso a nada.
-3. Dállo a quen che vaia enviar tokens.
+3. Dállo a quen che vaia enviar tokens. Cando cheguen, verás o saldo en **A túa wallet** e o movemento en **A túa actividade**.
 
-O token non se vende: dáse gratis. Os tokens si se poden conseguir. Quen queira probar a rede pode pedirllos ao autor: só fai falta dicirlle un enderezo de wallet. Recibe unha cantidade pequena, máis ou menos a mesma para todos, gratis e sen condicións: non se pide nin se garda nada máis, non se pregunta para que se queren e non se agarda nada a cambio. O autor pode non atender unha petición. Para escribirlle: `imoriol@duck.com`, ou `https://github.com/oegea/webchain` (isto último é público).
+Ten en conta:
 
 - **Quen che envía tokens sabe que ese enderezo é teu**, e todo o que faga ese enderezo é público. Se che importa, recibe cunha wallet e usa despois outra.
 - **Sen tokens** podes facer todo o que non os precisa: abrir aplicacións e consultar o **Libro** e a **Rede**.
 
-Cando cheguen, verás o saldo en **A túa wallet** e o movemento en **A túa actividade**.
-
-**Se che envían tokens cunha restrición**, non chegan ao teu saldo: aparecen en **Ofertas pendentes**, co que che ofrecen e os botóns **Aceptar** e **Rexeitar**. Le a condición e o prazo antes de aceptar. Para aceptar precisas algo de saldo libre, porque é unha operación e paga comisión.
+**Se che envían tokens cunha restrición**, non chegan ao teu saldo: aparecen en **Cesións pendentes**, coa condición, o prazo e os botóns **Aceptar** e **Rexeitar**. Le a condición e o prazo antes de aceptar. Para aceptar precisas algo de saldo libre, porque é unha operación e paga comisión.
 
 ## 3. Usar unha aplicación
 
@@ -71,7 +79,8 @@ Cada operación consome a comisión que fixan os axustes. Pero para poder asinal
 | Para | Tes que ter libres | O que adoita consumir |
 | --- | --- | --- |
 | Enviar tokens | {{maxfee:transfer}} | da orde de {{fee:1000}} |
-| Achegar ou recuperar stake, cobrar o rendemento, aceptar unha oferta | {{maxfee:stake}} | da orde de {{fee:1000}} |
+| Achegar ou recuperar stake, cobrar o rendemento, aceptar unha cesión | {{maxfee:stake}} | da orde de {{fee:1000}} |
+| Pedir tokens | nada | nada: non paga comisión |
 | Propoñer ou votar | {{maxfee:vote}} | algo máis |
 | Asinar unha operación dunha aplicación | {{maxfee:app}} | da orde de {{fee:300}} |
 
@@ -85,7 +94,7 @@ Non fai falta para usar a rede. Serve para apoiar un nodo e para votar; mentres 
 2. Escolle un nodo. Achegarlle stake é fiarte de quen o mantén: se ese nodo fai trampa, perdes unha parte (agora mesmo, o {{param:slashPct}} %). Que mirar na tarxeta: se **valida** (ou **fáltalle stake**), se aparece como **non está a asinar**, e **quen o apoia**. A páxina **Legal** mostra, se a publicou, a declaración de quen mantén o nodo polo que entras.
 3. Preme **Achegar stake**, escribe a cantidade (segundo as regras actuais, 1 token como mínimo) e confirma.
 
-Desde ese momento eses tokens votan, e renden mentres o nodo valide e asine. En **Inicio** aparecen no apartado **O teu stake**.
+Desde ese momento eses tokens votan, e renden mentres o nodo valide e asine. En **Inicio**, o recadro **A túa wallet** resúmeos nunha liña; o desagregado, nodo a nodo, está na páxina de wallets (botón **Ver todas as miñas wallets**), no apartado **Detalle** da wallet en uso.
 
 **Para recuperar o teu stake**, no nodo preme **Retirar** (así se chama o botón). A cantidade deixa de contar no acto. Hai un prazo de espera, que hoxe é de {{param:unstakeDays}} días. Se ese prazo é maior ca cero, cando pasou aparece como **xa dispoñible** en **O teu stake en espera de retirada** e recóllela con **Recoller o dispoñible**; se é cero, volve ao teu saldo no acto.
 
@@ -95,7 +104,7 @@ Desde ese momento eses tokens votan, e renden mentres o nodo valide e asine. En 
 
 O rendemento acumúlase ao teu nome, pero non pasa só ao teu saldo.
 
-1. En **Inicio**, baixo **A túa wallet**, busca **Rendemento por cobrar**.
+1. En **Inicio**, no recadro **A túa wallet**, preme **Ver o detalle** e busca **Rendemento por cobrar**.
 2. Preme **Cobrar**. Asínase ao premer, sen paso intermedio: unha operación, coa súa comisión, por cada nodo en que teñas rendemento pendente.
 
 Tamén se cobra só cada vez que achegas máis, recuperas ou moves ese stake. Cobrar o rendemento é unha operación e consome a súa comisión, así que non compensa facelo por cantidades diminutas.

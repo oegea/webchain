@@ -10,7 +10,7 @@ Eine Zeit lang konnte jeder eine eigene Website auf die Beine stellen. Heute hä
 
 Dieses Projekt geht von einer Überzeugung seines Autors aus: Zu veröffentlichen, ohne um Erlaubnis zu fragen – einen Text, ein Werkzeug, die Arbeit einer Gruppe –, ist wertvoll, und es sollte einen Weg dafür geben, der nicht vom Willen einer Firma abhängt.
 
-Am Anfang ist das ein Ziel und keine Tatsache. Zum Veröffentlichen braucht man Token, und fast alle hat der Autor, der sie gratis an alle gibt, die ihn darum bitten. Solange das so ist, hängt Veröffentlichen hier von einer Person ab. Es hinge in dem Maß nicht mehr von ihr ab, in dem die Token in mehr Händen lägen.
+Am Anfang ist das ein Ziel und keine Tatsache. Zum Veröffentlichen braucht man Token, und fast alle hat der Autor; es gibt sie gratis für alle, die sie anfordern. Solange das so ist, hängt Veröffentlichen hier von einer Person ab. Es hinge in dem Maß nicht mehr von ihr ab, in dem die Token in mehr Händen lägen.
 
 Gedacht ist es für alle, die auf eigene Faust lernen, für alle, die unterrichten, für eine Forschungsgruppe, einen Verein oder ein kleines Medium.
 

@@ -50,7 +50,8 @@ Per què dues rondes i no una? Perquè la segona és la que impedeix que dos blo
 | Transferir | Envia tokens a una altra adreça | Qualsevol wallet amb saldo |
 | Stake | Aportar, recuperar, recollir el que s’ha recuperat, moure a un altre node, cobrar el rendiment | Qualsevol wallet |
 | Denúncia de doble signatura | Presenta dues signatures contradictòries d’un validador | Qualsevol; a la pràctica ho fan els nodes sols |
-| Cessions amb restricció | Oferir, acceptar, rebutjar o anul·lar una cessió; aportar com a stake el que està bloquejat; alliberar el que ha vençut | Qui cedeix i qui rep |
+| Cessions amb restricció | Enviar, acceptar, rebutjar o anul·lar una cessió; aportar com a stake el que està bloquejat; alliberar el que ha vençut | Qui cedeix i qui rep |
+| Demanar tokens | Dotar el fons de lliuraments; demanar el lliurament de l’interval | Dotar, qualsevol wallet amb saldo; demanar, qualsevol wallet, també sense saldo |
 | Noms | Llogar per dies un nom, apuntar-lo a una aplicació, activar-ne la renovació | Qualsevol wallet |
 | Dominis | Llogar un domini propi, apuntar-lo, demanar que es comprovi | Qualsevol wallet; la comprovació l’anoten els validadors |
 | Publicar aplicacions | Publicar una aplicació o una versió nova; crear un magatzem addicional | Qualsevol wallet; una versió nova, només el seu titular |
@@ -63,7 +64,7 @@ Per què dues rondes i no una? Perquè la segona és la que impedeix que dos blo
 
 ### La comissió
 
-Tota operació consumeix una comissió amb dues parts (l’única excepció, segons el programa actual, és la denúncia vàlida d’una doble signatura, que és gratis):
+Tota operació consumeix una comissió amb dues parts (hi ha dues excepcions, segons el programa actual: la denúncia vàlida d’una doble signatura i la petició de tokens que prospera, que són gratis):
 
 ```
 comissió = comissió base + còmput usat × preu del còmput
@@ -89,12 +90,12 @@ Cada operació té un **topall de còmput**: el màxim que pot fer servir. Per a
 
 | Operacions | Topall mínim |
 | --- | --- |
-| Enviar, noms, dominis, publicar, rebutjar o anul·lar una cessió | 25.000 unitats |
-| Les d’stake; oferir o acceptar una cessió | 50.000 unitats |
+| Enviar, noms, dominis, publicar, rebutjar o anul·lar una cessió, dotar el fons de lliuraments | 25.000 unitats |
+| Les d’stake; enviar o acceptar una cessió | 50.000 unitats |
 | Proposar, votar i tancar una proposta | 150.000 unitats |
 | Denunciar una doble signatura | 400.000 unitats |
 
-Si l’ajust general fos més gran que el topall de la fila, val l’ajust.
+Si l’ajust general fos més gran que el topall de la fila, val l’ajust. Demanar tokens va a part: el seu topall és fix, de 5.000 unitats, i no depèn de cap ajust, perquè no paga comissió.
 
 **Quin saldo lliure cal.** Per poder signar una operació has de tenir lliure el màxim que podria arribar a consumir (el «cas pitjor» de la seva comissió):
 
@@ -158,6 +159,28 @@ En tots tres casos passa el mateix:
 
 Una cosa diferent és una operació **invàlida**: mal signada, sense saldo per al cas pitjor, o fora d’ordre (les operacions d’una wallet van numerades, i una que arriba amb un número que no toca es rebutja). Aquesta no entra en cap bloc i no cobra res.
 
+## Demanar tokens
+
+Per provar la xarxa calen uns quants tokens. La xarxa els lliura sola a qui els demana, des d’un **fons de lliuraments**. Són dues operacions.
+
+**Dotar el fons** (`handout_fund`). El fons és un saldo que guarden les regles, no la wallet de ningú. Qualsevol li pot passar tokens del seu saldo lliure amb una operació corrent, que paga la seva comissió. Segons les regles actuals no hi ha cap operació que tregui el que s’ha dotat: només en surt lliurant-se.
+
+**Demanar** (`handout_claim`). Lliura a qui la signa la quantitat que fixa un ajust (`handoutAmount`; ara mateix, {{tokens:handoutAmount}}) si es compleixen tres condicions:
+
+- aquest ajust és més gran que 0;
+- han passat, des de l’últim lliurament, les hores que fixa un altre ajust (`handoutHours`; ara mateix, {{param:handoutHours}}), mesurades amb l’hora dels blocs;
+- el fons té almenys aquesta quantitat.
+
+**Un lliurament per interval, a tota la xarxa.** El límit no és per wallet, perquè crear wallets no costa res i un límit així no limitaria: és un lliurament per a tota la xarxa a cada interval, i se l’emporta la primera petició que arriba. Del fons no surt més que aquesta quantitat per interval, demani qui demani. Les regles no miren qui demana.
+
+**Demanar és gratis, i una petició que no pot prosperar no existeix.** Això és part del mecanisme (ho fixa el programa, des de la versió 4 del protocol). Una petició només és vàlida si, en aquell punt del bloc, prospera; aleshores no paga comissió ni necessita saldo, de manera que la pot signar una wallet acabada de crear. Si no prosperaria (l’ajust és a 0, no ha passat l’interval, el fons no en té prou, la xarxa és en aturada d’emergència), no és una operació fallida: el node no l’admet, no entra en cap bloc i no deixa res anotat. Així ningú no pot escriure al llibre sense cost. A més, en un bloc hi entra com a màxim una petició, que no porta arguments, pagament ni fitxer, i el seu còmput té un topall fix.
+
+**Els ajustos.** Són els dos esmentats, i es voten com els altres. El programa admet una quantitat de 0 a 1.000 tokens i un interval d’1 a 8.760 hores. Amb la quantitat a 0 no es pot demanar, i la web no mostra el botó **Demanar tokens**.
+
+**A la vista.** Cada dotació i cada lliurament és un moviment del llibre. A la web, **Llibre → Subministrament** mostra el que hi ha al fons, el que s’ha lliurat en total, el nombre de lliuraments i l’últim, i té el botó **Dotar el fons de lliuraments**.
+
+Abans de la versió 4 del protocol aquestes dues operacions no existeixen.
+
 ## El govern
 
 ### Qui pot proposar
@@ -201,7 +224,7 @@ Davant d’una fallada que s’està explotant o d’un atac en curs, la meitat 
 
 ## Versions de protocol
 
-Les regles del **nucli** (com es calcula el còmput, què fa vàlid un bloc) no poden canviar de cop: tots els nodes han d’aplicar les mateixes a cada bloc, i un bloc antic ha de continuar donant el mateix resultat en tornar-lo a executar. Per això van numerades. La versió que regeix avui, i fins a quina entén el programa del node pel qual entres, es veuen a la web, a **Xarxa → Govern**.
+Les regles del **nucli** (com es calcula el còmput, què fa vàlid un bloc) no poden canviar de cop: tots els nodes han d’aplicar les mateixes a cada bloc, i un bloc antic ha de continuar donant el mateix resultat en tornar-lo a executar. Per això van numerades. La versió que regeix avui, i fins a quina entén el programa del node pel qual entres, es veuen a la web, a **Xarxa → Govern**. El programa actual entén fins a la versió 4, que va afegir la petició gratuïta de tokens i exigeix que tota signatura vingui en una única forma exacta.
 
 Canviar de versió funciona així:
 

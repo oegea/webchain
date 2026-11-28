@@ -3,6 +3,7 @@ import * as V from './vault.js';
 import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
 import { rootOffer, protocolOffer, upgradeMatch } from './offers.js';
+import { holdings } from './views-home.js';
 import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
@@ -273,13 +274,15 @@ export const views = {
       <div class="card"><p class="hint">${t('validators.add.1')}</p><pre>webchain join ${location.origin}\nwebchain start</pre><p class="hint">${t('validators.add.2')}</p></div>`;
   },
 
-  async wallets() {
+  async wallets(part) {
     const list = V.wallets();
     if (!list.length) { location.hash = '#/'; return html``; }
     const S = st.S;
     const accounts = await Promise.all(list.map((w) => node.account(w.address)));
     const hasPhrase = list.some((w) => w.origin === 'frase');
     const hasLedger = list.some((w) => w.origin === 'ledger');
+    const on = st.active ? list.findIndex((w) => w.address === st.active.address) : -1;
+    const mine = on >= 0 ? await holdings(st.active.address, accounts[on]) : null; // el desglose de la wallet en uso
     return html`
       <div class="head"><div><h1>${t('wallets.title')}</h1><p class="lead">${t('wallets.lead')}</p></div>${st.active ? html`<button class="ghost" data-act="lock">${icon('lock')} ${t('wallets.lock')}</button>` : ''}</div>
       <div class="wallets">${list.map((w, i) => { const on = st.active?.address === w.address; return html`<div class="card wallet ${on ? 'on' : ''}" data-wallet="${w.address}">
@@ -296,6 +299,8 @@ export const views = {
               : html`<button class="ghost small icon" data-act="showKey" data-address="${w.address}" title="${t('wallets.see_key')}" aria-label="${t('wallets.see_key')}">${icon('key')}</button>`}
             <button class="ghost small icon" data-act="remove" data-address="${w.address}" title="${t('remove.ok')}" aria-label="${t('remove.ok')}">${icon('trash')}</button>
           </div></div></div>`; })}</div>
+      ${mine?.card ? html`<h2 id="detail" ${part === 'detail' ? raw('data-land') : ''}>${t('wallets.detail', { label: st.active.label })}</h2>
+      <p class="hint" id="summary">${t('hold.summary2', { total: money(mine.total), free: money(accounts[on].balance) })}</p>${mine.card}` : ''}
       ${help('help.wallets')}
       <h2>${t('wallets.add')}</h2>
       <div class="options">

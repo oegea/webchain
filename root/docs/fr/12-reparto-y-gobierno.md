@@ -21,6 +21,8 @@ Selon les règles actuelles, voici ce que permet chaque part du stake. Dans les 
 
 Ces fractions font partie des règles, ce ne sont pas des réglages. Les changer exige d’approuver de nouvelles règles, ce qui demande à son tour plus des deux tiers.
 
+Parmi les réglages que décide cette majorité figurent les deux de **Demander des tokens** : combien le réseau remet à qui demande et toutes les combien d’heures (en ce moment, {{tokens:handoutAmount}} toutes les {{param:handoutHours}} heures ; avec la quantité à 0, le réseau ne remet rien). Ce qui est déjà dans le fonds de remises ne peut pas être retiré : selon les règles actuelles, cela n’en sort qu’en étant remis. Le mécanisme est décrit dans [Comment fonctionne le réseau](11-como-funciona.md).
+
 Il y a un second seuil, différent : pour confirmer des blocs, il faut plus des deux tiers du stake **des validateurs**. Qui maintient des validateurs totalisant un tiers ou plus de ce stake peut arrêter la confirmation des blocs en cessant de signer. Ce pouvoir appartient à qui maintient les nœuds, non à qui a apporté le stake.
 
 ## Ce que peut faire qui détient plus des deux tiers
@@ -39,13 +41,13 @@ Un réseau naît avec tous ses jetons dans le portefeuille de celui qui le crée
 
 ## Le budget et ce qu’il supposerait pour le contrôle
 
-Le budget se trouve dans [Le jeton](02-el-token.md), avec son tableau et le calcul complet. C’est l’orientation de départ de l’auteur : ce n’est ni une règle, ni un engagement, ni un plan daté. Les pourcentages portent sur le total des jetons : 60 % pour l’auteur en stake, 20 % de stake pour des personnes que l’auteur connaît et qui maintiennent un nœud, 10 % de réserve, 5 % de stake pour d’autres personnes qu’il connaîtrait plus tard, 3 % pour qui demande des jetons pour essayer le réseau et 2 % libres pour l’auteur.
+Le budget se trouve dans [Le jeton](02-el-token.md), avec son tableau et le calcul complet. C’est l’orientation de départ de l’auteur : ce n’est ni une règle, ni un engagement, ni un plan daté. Les pourcentages portent sur le total des jetons : 60 % pour l’auteur en stake, 10 % de réserve, 3 % pour le fonds d’où sortent les jetons pour essayer le réseau et 2 % libres pour l’auteur. Le stake pour des personnes que l’auteur connaît n’est pas chiffré.
 
-En résumé, si la répartition était exactement celle-là : l’auteur aurait 60 des 80 millions en stake, soit 75 %, et **continuerait de décider seul**. Il cesserait de le faire en passant à d’autres personnes, pour qu’elles les apportent elles-mêmes, un peu plus de 6,66 millions (6 666 667 jetons) de ses propres 60.
+En résumé : l’auteur **continue de décider seul** tant qu’il détient plus des deux tiers du stake, c’est-à-dire tant que le stake de toutes les autres personnes réunies n’atteint pas la moitié du sien. Avec 60 millions à lui en stake, les autres devraient en réunir 30 millions.
 
 Trois choses qui pèsent dans ce calcul :
 
-- **La réserve appartient à l’auteur et c’est lui qui la gère.** Ses jetons portent la restriction « non transférable » pendant des années : il ne peut ni les dépenser ni les envoyer avant l’heure. Cette restriction n’empêche pas de les apporter en stake, et alors ils votent avec lui : 70 sur 90, soit 77,8 %.
+- **La réserve appartient à l’auteur et c’est lui qui la gère.** Ses jetons portent la restriction « non transférable » pendant des années : il ne peut ni les dépenser ni les envoyer avant l’heure. Cette restriction n’empêche pas de les apporter en stake, et alors ils votent avec lui : avec 70 millions en stake, les autres personnes devraient en réunir 35.
 - **Le rendement.** Le stake sur un nœud qui valide produit des jetons nouveaux pour qui l’apporte, au pourcentage fixé par un réglage (en ce moment, {{pct:rewardBps}} % par an), et ce rendement est libre. Qui a plus de stake reçoit plus. S’il le réapporte, sa part ne baisse pas avec le temps.
 - **Les frais.** Les blocs sont proposés en proportion du stake de chaque validateur, de sorte que ce qui n’est pas détruit des frais va surtout aux nœuds ayant le plus de stake.
 

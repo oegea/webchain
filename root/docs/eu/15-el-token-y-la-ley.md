@@ -6,7 +6,7 @@
 
 webchain proiektu pertsonal eta esperimentala da: web-aplikazioak ostatatzen dituen sare banatu bat, pertsona batek idatzia, programa software libre gisa argitaratuta duena. Orri honek azaltzen du haren tokena nola kokatzen den (EB) 2023/1114 Erregelamenduaren (MiCA) aurrean, aipuak bistan dituela. Egitateak deskribatzen ditu; egitate horiek bere horretan dirauten bitartean balio du, eta amaieran esaten du zerk aldatuko lituzkeen.
 
-Hitz bat hasi aurretik: webak «eskaintzak» deitzen dienak (**Zain dauden eskaintzak**) onartzeko zain dauden murrizketadun bidalketak dira; ez dute zerikusirik arauaren «jendeari egindako eskaintza»rekin (oferta pública). Eta dokumentazio honek «etekina» deitzen duena arauak «saria» deitzen duena da.
+Hitz bat hasi aurretik: dokumentazio honek «etekina» deitzen duena arauak «saria» deitzen duena da.
 
 ## Zer da tokena arauarentzat
 
@@ -20,9 +20,9 @@ Inork ez du diruaren truke eskaintzen, ezta beste inolako kontraprestazioren tru
 
 ## Nola lortzen den: doan ematen da
 
-Tokenak lor daitezke, bai. Sarea probatu nahi duenak egileari eska diezazkioke: zorro-helbide bat esatea besterik ez da behar. Kopuru txiki bat jasotzen du, gutxi gorabehera berdina denentzat. Doan da, eta baldintzarik gabe: ez da beste ezer eskatzen ez gordetzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Gerta daiteke egileak eskaera bati ez erantzutea.
+Tokenak lor daitezke, bai. Sarea probatu nahi duenak webeko **Tokenak eskatu** botoiarekin eskatzen ditu, eta sareak automatikoki ematen ditu: kopuru txiki bat, berdina eskatzen duen edonorentzat, borondatez hornitutako funts batetik ateratzen dena. Doan da, eta baldintzarik gabe: eskatzeak ez du komisiorik kostatzen, ez da inolako daturik eskatzen, ez da galdetzen zertarako nahi diren, eta ez da trukean ezer espero. Inork ez du aukeratzen nori ematen zaion: arauek tarte bakoitzeko lehen eskaerari erantzuten diote, norena den begiratu gabe. Zenbat ematen den eta zenbatean behin sarearen doikuntzak dira; mekanismoa [Tokena](02-el-token.md) orrian dago.
 
-MiCAk bere II. tituluan arautzen ditu kriptoaktiboen jendeari egindako eskaintzak, eta titulu horrek eskatzen du, besteak beste, eskaintza egiten duena pertsona juridiko bat izatea eta «kriptoaktiboen liburu zuri» bat (libro blanco de criptoactivos) argitaratzea. Titulu hori ez da aplikatzen «kriptoaktiboa doan eskaintzen denean» (4. artikulua, 3. apartatua, a letra). Arauak zehazten du noiz ez den emate bat doakoa: jasotzen duenak trukean datu pertsonalak (datos personales) eman behar dituenean, edo ematen duenak jasotzen duenarengandik ordainsariak, komisioak edo bestelako onurak jasotzen dituenean kriptoaktiboaren truke. Hemen ez da bietako bat ere gertatzen.
+MiCAk bere II. tituluan arautzen ditu kriptoaktiboen jendeari egindako eskaintzak (ofertas públicas), eta titulu horrek eskatzen du, besteak beste, eskaintza egiten duena pertsona juridiko bat izatea eta «kriptoaktiboen liburu zuri» bat (libro blanco de criptoactivos) argitaratzea. Titulu hori ez da aplikatzen «kriptoaktiboa doan eskaintzen denean» (4. artikulua, 3. apartatua, a letra). Arauak zehazten du noiz ez den emate bat doakoa: jasotzen duenak trukean datu pertsonalak (datos personales) eman behar dituenean, edo ematen duenak jasotzen duenarengandik ordainsariak, komisioak edo bestelako onurak jasotzen dituenean kriptoaktiboaren truke. Hemen ez da bietako bat ere gertatzen: eskatzeko zorro bat aski da, bakoitzak bere nabigatzailean sortzen duena izenik, posta elektronikorik edo beste inolako daturik eman gabe, eta ez da ezer ordaintzen, ezta eragiketa horren komisioa ere.
 
 Sarea erabiltzeak komisio bat kontsumitzen du tokenetan. Komisio horretatik doikuntza batek finkatzen duen zatia suntsitzen da, eta gainerakoa blokea proposatzen duen nodoarentzat da, edonorena dela ere. Eragiketa bakoitzak kontsumitzen duena da, berdina denentzat, eta ez tokenak jasotzeko baldintza bat.
 

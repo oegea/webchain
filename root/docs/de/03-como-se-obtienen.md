@@ -8,16 +8,16 @@ Auf dieser Seite stehen Zahlen, die **Einstellungen des Netzes** sind: Wer Stake
 
 ## 1. Wie man sie bekommt
 
-Wenn du keinen einzigen Token hast, gibt es heute nur einen Weg, an die ersten zu kommen: **dass jemand sie dir sendet** (Abschnitt 1.1). Wenn du schon welche hast, gibt es zwei Wege, mehr zu erhalten: **sie als Stake** bei einem Knoten **einsetzen** (1.2) oder **selbst einen Knoten betreiben, der validiert** (1.3). Keiner davon ist, sie zu kaufen.
+Wenn du keinen einzigen Token hast, gibt es zwei Wege, an die ersten zu kommen: **sie beim Netz anfordern**, mit der Schaltfläche **Tokens anfordern**, oder **dass jemand sie dir sendet** (beide in Abschnitt 1.1). Wenn du schon welche hast, gibt es zwei Wege, mehr zu erhalten: **sie als Stake** bei einem Knoten **einsetzen** (1.2) oder **selbst einen Knoten betreiben, der validiert** (1.3). Keiner davon ist, sie zu kaufen.
 
-### 1.1 Sie von einer anderen Person erhalten
+### 1.1 Sie beim Netz anfordern oder von einer anderen Person erhalten
 
-Jeder kann dir Token an deine Adresse senden. Es gibt zwei Formen:
+**Sie beim Netz anfordern.** Wer das Netz ausprobieren will, klickt in der Website auf **Tokens anfordern** und erhält sofort eine kleine Menge, dieselbe für jeden, der sie anfordert. Im Moment gibt das Netz {{tokens:handoutAmount}} aus, und zwar höchstens eine Ausgabe alle {{param:handoutHours}} Stunden für das ganze Netz; ist die Menge 0, gibt es nichts aus, und die Schaltfläche erscheint nicht. Das ist gratis und ohne Bedingungen: Anfordern kostet keine Gebühr, es werden keine Daten verlangt, und es wird keine Gegenleistung erwartet. Sie kommen aus einem Ausgabefonds, in den einzahlt, wer möchte. Wie das funktioniert, steht in [Der Token](02-el-token.md), Abschnitt „Token für alle, die das Netz ausprobieren“.
+
+**Sie von einer anderen Person erhalten.** Jeder kann dir Token an deine Adresse senden. Es gibt zwei Formen:
 
 - **Eine normale Sendung.** Sie kommt in deinem Guthaben an, und du kannst sie sofort verwenden. Du musst nichts tun.
-- **Eine Sendung mit Einschränkung** („nicht überweisbar“ oder „Pflicht-Stake“, bis zu einem Datum). Sie wartet auf ihre Annahme (die Website nennt sie **Angebot**): Sie gehört dir erst, wenn du sie annimmst. Du siehst sie auf der Website unter **Offene Angebote**, mit den Schaltflächen **Annehmen** und **Ablehnen**. Das erklärt [Der Token](02-el-token.md).
-
-Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe, gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen. Wie man darum bittet, steht in [Der Token](02-el-token.md), Abschnitt „Token für alle, die das Netz ausprobieren“.
+- **Eine Sendung mit Einschränkung** („nicht überweisbar“ oder „Pflicht-Stake“, bis zu einem Datum). Sie wartet auf ihre Annahme: Sie gehört dir erst, wenn du sie annimmst. Du siehst sie auf der Website unter **Offene Abtretungen**, mit den Schaltflächen **Annehmen** und **Ablehnen**. Das erklärt [Der Token](02-el-token.md).
 
 ### 1.2 Deinen Stake bei einem Knoten einsetzen
 
@@ -94,7 +94,7 @@ So funktioniert es:
 - Es hängt von der Zeit ab, nicht von der Zahl der Blöcke: Viele Blöcke zu produzieren bringt nicht mehr.
 - Wenn es keine Vorgänge gibt, entstehen keine Blöcke. Vergeht zwischen zwei Blöcken viel Zeit, zählt nur ein Teil dieser Zeit: Es gibt ein Maximum, das im Moment {{param:rewardMaxDays}} Tage beträgt.
 
-Ein Sonderfall, der keine Token erzeugt: Wer beantragt, dass ein Inhalt im Netz gesperrt wird (das erklärt [Warum es das gibt und wofür es steht](10-valores.md); mit dem Zurückholen von Stake hat es nichts zu tun), hinterlegt eine Kaution, und diese Kaution wird unter den Ersten aufgeteilt, die über seinen Antrag abstimmen (auch an den Antragsteller, wenn er Stake hat). Es sind Token, die es schon gab und die den Besitzer wechseln.
+Ein Sonderfall, der keine Token erzeugt: Wer beantragt, dass ein Inhalt im Netz gesperrt wird (das erklärt [Warum es das gibt und wofür es steht](10-valores.md); mit dem Zurückholen von Stake hat es nichts zu tun), hinterlegt eine Kaution, und diese Kaution wird unter den Ersten aufgeteilt, die über seinen Antrag abstimmen (auch an den Antragsteller, wenn er Stake hat). Es sind Token, die es schon gab und die den Besitzer wechseln. Dasselbe gilt für **Tokens anfordern**: Es erzeugt nichts, es gibt Token aus, die jemand vorher in den Ausgabefonds eingezahlt hat.
 
 ## 3. Wann sie vernichtet werden
 

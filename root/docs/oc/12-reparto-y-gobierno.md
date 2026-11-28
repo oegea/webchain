@@ -21,6 +21,8 @@ Segons es règles actuaus, açò ei çò que permet cada part der stake. Enes vo
 
 Aguestes fraccions son part des règles, non ajustaments. Cambiar-les exigís aprovar ues règles naues, causa qu’ath sòn torn demane mès de dus tèrci.
 
+Entre es ajustaments que decidís aguesta majoritat i a es dus de **Demanar tokens**: guaire liure er hilat a qui demane e cada guaires ores (ara madeish, {{tokens:handoutAmount}} cada {{param:handoutHours}} ores; damb era quantitat a 0, er hilat non liure). Çò que ja ei en fons de liuraments non se pòt retirar: segons es règles actuaus, sonque ges en tot liurar-se. Eth mecanisme ei en [Com foncione er hilat](11-como-funciona.md).
+
 I a un dusau lumedan, diferent: entà confirmar blòcs cau mès de dus tèrci der stake **des validadors**. Qui mantie validadors que somen un tèrç o mès d’aguest stake pòt arturar era confirmacion de blòcs en tot deishar de signar. Aguest poder ei de qui mantie es nòdes, non de qui metec er stake.
 
 ## Qué pòt hèr qui a mès de dus tèrci
@@ -39,13 +41,13 @@ D’aquiu endauant non i a un plan barrat. Ei un projècte personau. Non se cèr
 
 ## Eth pressupòst e çò que supausarie entath contròtle
 
-Eth pressupòst ei en [Eth token](02-el-token.md), damb eth sòn tablèu e damb eth calcul complet. Ei era orientacion de partida der autor: non ei ua règla, ne un compromís, ne un plan damb dates. Es percentatges son deth totau de tokens: 60 % entar autor en stake, 20 % de stake entà persones qu’er autor coneish e que mantien un nòde, 10 % de resèrva, 5 % de stake entà d’autes persones que coneishe mès endauant, 3 % entà qui demane tokens entà provar er hilat e 2 % liure entar autor.
+Eth pressupòst ei en [Eth token](02-el-token.md), damb eth sòn tablèu e damb eth calcul complet. Ei era orientacion de partida der autor: non ei ua règla, ne un compromís, ne un plan damb dates. Es percentatges son deth totau de tokens: 60 % entar autor en stake, 10 % de resèrva, 3 % entath fons d’a on gessen es tokens entà provar er hilat e 2 % liure entar autor. Er stake entà persones qu’er autor coneish non pòrte chifra.
 
-En resumit, s’eth repartiment siguesse exactament aguest: er autor aurie 60 des 80 milions en stake, eth 75 %, e **seguirie decidint solet**. Deisharie de hèr-ac en passar a d’autes persones, entà que les meten eres, quauquarren mès de 6,66 milions (6.666.667 tokens) des sòns pròpris 60.
+En resumit: er autor **contunhe de decidir solet** mentre age mès de dus tèrci der stake, ei a díder, mentre er stake de totes es autes persones amassa non arribe ara mitat deth sòn. Damb 60 milions sòns en stake, es autes n’aurien d’amassar 30.
 
 Tres causes que pesen en aguest calcul:
 
-- **Era resèrva ei der autor e la gestione eth.** Es sòns tokens pòrten era restriccion «non se pòt transferir» pendent ans: non les pòt despéner ne enviar abans d’ora. Aguesta restriccion non empedís de méter-les coma stake, e alavetz vòten damb eth: 70 de 90, eth 77,8 %.
+- **Era resèrva ei der autor e la gestione eth.** Es sòns tokens pòrten era restriccion «non se pòt transferir» pendent ans: non les pòt despéner ne enviar abans d’ora. Aguesta restriccion non empedís de méter-les coma stake, e alavetz vòten damb eth: damb 70 milions en stake, es autes persones n’aurien d’amassar 35.
 - **Eth rendiment.** Er stake en un nòde que valide produsís tokens naui entà qui lo met, en percentatge que fixe un ajustament (ara madeish, eth {{pct:rewardBps}} % ar an), e aguest rendiment ei liure. Qui a mès stake recep mès. Se lo torne a méter, era sua part non baishe damb eth temps.
 - **Es comissions.** Es blòcs se prepausen en proporcion ar stake de cada validador, atau que çò que non se destruís des comissions va, sustot, entàs nòdes damb mès stake.
 

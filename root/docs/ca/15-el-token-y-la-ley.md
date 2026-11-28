@@ -6,7 +6,7 @@
 
 webchain és un projecte personal i experimental: una xarxa distribuïda que allotja aplicacions web, escrita per una persona, amb el programa publicat com a programari lliure. Aquesta pàgina explica com se situa el seu token davant el Reglament (UE) 2023/1114 (MiCA), amb les citacions a la vista. Descriu fets; val mentre aquests fets es mantinguin, i al final diu què els canviaria.
 
-Una paraula abans de començar: el que la web anomena «ofertes» (**Ofertes pendents**) són enviaments amb restricció pendents d’acceptar; no tenen a veure amb l’«oferta pública» de la norma. I el que aquesta documentació anomena «rendiment» és el que la norma anomena «recompensa».
+Una paraula abans de començar: el que aquesta documentació anomena «rendiment» és el que la norma anomena «recompensa».
 
 ## Què és el token per a la norma
 
@@ -20,9 +20,9 @@ Ningú no l’ofereix a canvi de diners ni de cap altra contraprestació. No té
 
 ## Com s’aconsegueix: es dona gratis
 
-Els tokens sí que es poden aconseguir. Qui vulgui provar la xarxa els pot demanar a l’autor: només cal dir-li una adreça de wallet. Rep una quantitat petita, més o menys la mateixa per a tothom. És gratis i sense condicions: no es demana ni es desa res més, no es pregunta per a què es volen i no s’espera res a canvi. L’autor pot no atendre una petició.
+Els tokens sí que es poden aconseguir. Qui vulgui provar la xarxa els demana amb el botó **Demanar tokens** de la web, i la xarxa els lliura automàticament: una quantitat petita, la mateixa per a qualsevol que la demani, que surt d’un fons dotat voluntàriament. És gratis i sense condicions: demanar no costa comissió, no es demana cap dada, no es pregunta per a què es volen i no s’espera res a canvi. Ningú no tria a qui es lliura: les regles atenen la primera petició de cada interval, sense mirar de qui és. Quant es lliura i cada quant són ajustos de la xarxa; el mecanisme és a [El token](02-el-token.md).
 
-MiCA regula les ofertes públiques de criptoactius en el seu títol II, que exigeix, entre altres coses, que qui ofereix sigui una persona jurídica i publiqui un «llibre blanc de criptoactius» (*libro blanco de criptoactivos*). Aquest títol no s’aplica quan «el criptoactiu s’ofereixi gratuïtament» (article 4, apartat 3, lletra a). La norma precisa quan un lliurament no és gratuït: quan qui rep ha de facilitar dades personals (*datos personales*) a canvi, o quan qui lliura rep d’ell honoraris, comissions o altres beneficis a canvi del criptoactiu. Aquí no passa cap de les dues coses.
+MiCA regula les ofertes públiques de criptoactius en el seu títol II, que exigeix, entre altres coses, que qui ofereix sigui una persona jurídica i publiqui un «llibre blanc de criptoactius» (*libro blanco de criptoactivos*). Aquest títol no s’aplica quan «el criptoactiu s’ofereixi gratuïtament» (article 4, apartat 3, lletra a). La norma precisa quan un lliurament no és gratuït: quan qui rep ha de facilitar dades personals (*datos personales*) a canvi, o quan qui lliura rep d’ell honoraris, comissions o altres beneficis a canvi del criptoactiu. Aquí no passa cap de les dues coses: per demanar n’hi ha prou amb una wallet, que cadascú crea al seu navegador sense donar nom, correu ni cap altra dada, i no es paga res, ni tan sols la comissió d’aquesta operació.
 
 Fer servir la xarxa consumeix una comissió en tokens. D’aquesta se’n destrueix la part que fixa un ajust, i la resta va al node que proposa el bloc, sigui de qui sigui. És el que consumeix cada operació, igual per a tothom, i no una condició per rebre tokens.
 

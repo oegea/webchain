@@ -67,7 +67,10 @@ nav a.on { background: var(--soft); color: var(--accent); }
 .who:hover { text-decoration: none; border-color: var(--accent); transform: translateY(-1px); }
 .who.on { border-color: var(--accent); }
 .who span:not(.av) { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.who b, .who small { overflow: hidden; text-overflow: ellipsis; }
+.who small, .who .lbl { overflow: hidden; text-overflow: ellipsis; }
+.who b { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.who .lbl { font-style: normal; min-width: 0; }
+.who .hwtag { flex: none; }
 .who .i { margin-left: 6px; }
 
 /* ── Estructura ── */
@@ -152,6 +155,12 @@ a.person:hover { text-decoration: none; color: var(--accent); }
 .balance { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 13%, var(--card)), var(--card) 62%); display: flex; flex-direction: column; gap: 10px; }
 .balance.locked { align-items: flex-start; }
 .balance .hint { margin: 0; }
+.brief { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 14px; }
+.brief .row { gap: 8px; }
+.brief .num { font-variant-numeric: tabular-nums; }
+.brief .todo { color: var(--accent); font-weight: 600; }
+.balance .more { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.balance .more .btn { justify-content: center; }
 .ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--soft); color: var(--accent); flex: none; }
 .ic.bad { background: var(--bad-soft); color: var(--bad); }
 .wallets { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
@@ -764,7 +773,7 @@ dialog.hwwide { width: min(680px, calc(100vw - 28px)); }
 .hwmodel.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .hwmodel small { color: var(--muted); font-size: 12px; line-height: 1.3; }
 .hwmodel, .hwmodel small, .hwmodel b { white-space: normal; min-width: 0; }
-#who .hwtag { margin-left: 2px; }
+#who .hwtag { margin-left: 0; }
 .hwart { width: 100%; max-width: 120px; height: auto; color: var(--fg); }
 .hwart .scr { fill: var(--soft); stroke: var(--accent); }
 .card.tip > .hwart { flex: 0 0 96px; }

@@ -40,7 +40,7 @@ Imajinatu sare ireki bat, non argitaratzeak ezer kostatuko ez litzatekeen. Bereh
 
 Jabe bat duen sistema batek baimenekin konponduko luke: «zuri hainbeste argitaratzen uzten dizut». Sare honen programak ez du baimenak ematen dituen jaberik. Muga zerbait da, pertsona bakoitzak **eduki, gastatu eta beste bati pasa diezaiokeena, inori baimenik eskatu gabe**. Hori da tokena: sarea zenbat erabil dezakezun neurtzen duen unitate bat. Bidaia-bonu batek bezala funtzionatzen du: idazten duzun gauza bakoitzak pixka bat gastatzen du.
 
-Hasieran, ia token guztiak pertsona batek ditu, egileak. Doan ematen ditu: sarea probatu nahi duenak eska diezazkioke.
+Hasieran, ia token guztiak pertsona batek ditu, egileak. Doan ematen dira: sarea probatu nahi duenak **Tokenak eskatu** botoiarekin eskatzen ditu.
 
 Sare honen tokena **ez da dirua**. Egileak ez du saltzen: harengandik lortzeko ez duzu eurorik jartzen. «Balio» duena egiten uzten duena da: sarea erabiltzea eta haren erabakietan pisua izatea.
 

@@ -40,7 +40,7 @@ Stell dir ein offenes Netz vor, in dem Veröffentlichen nichts kostet. Es wäre 
 
 Ein System mit einem Eigentümer würde das mit Berechtigungen lösen: „Dir erlaube ich, so viel zu veröffentlichen.“ Das Programm dieses Netzes hat keinen Eigentümer, der Berechtigungen vergibt. Die Grenze ist etwas, das jede Person **besitzen, ausgeben und an eine andere weitergeben kann, ohne jemanden um Erlaubnis zu fragen**. Das ist der Token: eine Einheit, die misst, wie viel du das Netz nutzen kannst. Er funktioniert wie eine Mehrfahrtenkarte: Alles, was du schreibst, verbraucht ein wenig davon.
 
-Am Anfang hat fast alle Token eine Person, der Autor. Er gibt sie gratis: Wer das Netz ausprobieren will, kann ihn darum bitten.
+Am Anfang hat fast alle Token eine Person, der Autor. Es gibt sie gratis: Wer das Netz ausprobieren will, fordert sie mit der Schaltfläche **Tokens anfordern** an.
 
 Der Token dieses Netzes **ist kein Geld**. Der Autor verkauft ihn nicht: Um ihn von ihm zu bekommen, zahlst du keine Euro. Was er „wert“ ist, ist das, was er ermöglicht: das Netz zu nutzen und bei seinen Entscheidungen Gewicht zu haben.
 

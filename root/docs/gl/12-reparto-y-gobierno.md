@@ -21,6 +21,8 @@ Segundo as regras actuais, isto é o que permite cada parte do stake. Nas votaci
 
 Estas fraccións son parte das regras, non axustes. Cambialas esixe aprobar unhas regras novas, cousa que á súa vez pide máis de dous terzos.
 
+Entre os axustes que decide esa maioría están os dous de **Pedir tokens**: canto lle entrega a rede a quen pide e cada cantas horas (agora mesmo, {{tokens:handoutAmount}} cada {{param:handoutHours}} horas; coa cantidade a 0, a rede non entrega). O que xa está no fondo de entregas non se pode retirar: segundo as regras actuais, só sae entregándose. O mecanismo está en [Como funciona a rede](11-como-funciona.md).
+
 Hai un segundo limiar, distinto: para confirmar bloques fai falta máis de dous terzos do stake **dos validadores**. Quen mantén validadores que sumen un terzo ou máis dese stake pode deter a confirmación de bloques deixando de asinar. Ese poder é de quen mantén os nodos, non de quen achegou o stake.
 
 ## Que pode facer quen ten máis de dous terzos
@@ -39,13 +41,13 @@ De aí en diante non hai un plan pechado. É un proxecto persoal. Non se buscan 
 
 ## O orzamento e o que suporía para o control
 
-O orzamento está en [O token](02-el-token.md), coa súa táboa e co cálculo completo. É a orientación de partida do autor: non é unha regra, nin un compromiso, nin un plan con datas. As porcentaxes son do total de tokens: 60 % para o autor en stake, 20 % de stake para persoas que o autor coñece e que manteñen un nodo, 10 % de reserva, 5 % de stake para outras persoas que coñeza máis adiante, 3 % para quen pida tokens para probar a rede e 2 % libre para o autor.
+O orzamento está en [O token](02-el-token.md), coa súa táboa e co cálculo completo. É a orientación de partida do autor: non é unha regra, nin un compromiso, nin un plan con datas. As porcentaxes son do total de tokens: 60 % para o autor en stake, 10 % de reserva, 3 % para o fondo do que saen os tokens para probar a rede e 2 % libre para o autor. O stake para persoas que o autor coñece non leva cifra.
 
-En resumo, se o reparto fose exactamente ese: o autor tería 60 dos 80 millóns en stake, o 75 %, e **seguiría decidindo só**. Deixaría de facelo ao pasar a outras persoas, para que os acheguen elas, algo máis de 6,66 millóns (6.666.667 tokens) dos seus propios 60.
+En resumo: o autor **segue decidindo só** mentres teña máis de dous terzos do stake, é dicir, mentres o stake de todas as demais persoas xuntas non chegue á metade do seu. Con 60 millóns seus en stake, as demais terían que reunir 30 millóns.
 
 Tres cousas que pesan nese cálculo:
 
-- **A reserva é do autor e xestiónaa el.** Os seus tokens levan a restrición «non se pode transferir» durante anos: non pode gastalos nin envialos antes de tempo. Esa restrición non impide achegalos como stake, e entón votan con el: 70 de 90, o 77,8 %.
+- **A reserva é do autor e xestiónaa el.** Os seus tokens levan a restrición «non se pode transferir» durante anos: non pode gastalos nin envialos antes de tempo. Esa restrición non impide achegalos como stake, e entón votan con el: con 70 millóns en stake, as demais persoas terían que reunir 35.
 - **O rendemento.** O stake nun nodo que valida produce tokens novos para quen o achega, na porcentaxe que fixa un axuste (agora mesmo, o {{pct:rewardBps}} % ao ano), e ese rendemento é libre. Quen ten máis stake recibe máis. Se o volve achegar, a súa parte non baixa co tempo.
 - **As comisións.** Os bloques propóñense en proporción ao stake de cada validador, así que o que non se destrúe das comisións vai, sobre todo, aos nodos con máis stake.
 

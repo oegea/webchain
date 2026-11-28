@@ -21,6 +21,8 @@ Under the current rules, this is what each share of the stake allows. In votes i
 
 These fractions are part of the rules, not settings. Changing them requires approving new rules, which in turn calls for more than two thirds.
 
+Among the settings that majority decides are the two for **Request tokens**: how much the network hands to whoever asks and every how many hours (right now, {{tokens:handoutAmount}} every {{param:handoutHours}} hours; with the amount at 0, the network hands out nothing). What is already in the handout fund cannot be withdrawn: under the current rules, it only leaves by being handed out. The mechanism is in [How the network works](11-como-funciona.md).
+
 There is a second, different threshold: to confirm blocks, more than two thirds of the stake **of the validators** is needed. Whoever runs validators adding up to a third or more of that stake can stop the confirmation of blocks by ceasing to sign. That power belongs to whoever runs the nodes, not to whoever added the stake.
 
 ## What someone with more than two thirds can do
@@ -39,13 +41,13 @@ From there on there is no fixed plan. It is a personal project. Validators are n
 
 ## The budget and what it would mean for control
 
-The budget is in [The token](02-el-token.md), with its table and the full sum. It is the author’s starting guideline: it is not a rule, or a commitment, or a plan with dates. The percentages are of the total number of tokens: 60% for the author in stake, 20% of stake for people the author knows and who run a node, 10% reserve, 5% of stake for other people he may come to know later on, 3% for those who ask for tokens to try out the network and 2% free for the author.
+The budget is in [The token](02-el-token.md), with its table and the full sum. It is the author’s starting guideline: it is not a rule, or a commitment, or a plan with dates. The percentages are of the total number of tokens: 60% for the author in stake, 10% reserve, 3% for the fund from which the tokens for trying out the network come and 2% free for the author. The stake for people the author knows carries no figure.
 
-In short, if the distribution were exactly that: the author would hold 60 of the 80 million staked, 75%, and **would go on deciding alone**. He would stop doing so on passing to other people, for them to stake, a little over 6.66 million (6,666,667 tokens) of his own 60.
+In short: the author **goes on deciding alone** as long as he holds more than two thirds of the stake, that is, as long as the stake of all the other people together does not reach half of his. With 60 million of his own staked, the others would have to gather 30 million.
 
 Three things that weigh on that sum:
 
-- **The reserve is the author’s and he manages it.** Its tokens carry the “cannot be transferred” restriction for years: he cannot spend or send them ahead of time. That restriction does not prevent staking them, and then they vote with him: 70 of 90, 77.8%.
+- **The reserve is the author’s and he manages it.** Its tokens carry the “cannot be transferred” restriction for years: he cannot spend or send them ahead of time. That restriction does not prevent staking them, and then they vote with him: with 70 million staked, the other people would have to gather 35.
 - **The yield.** Stake on a node that validates produces new tokens for whoever adds it, at the percentage set by a setting (right now, {{pct:rewardBps}}% a year), and that yield is free. Whoever has more stake receives more. If they stake it again, their share does not fall over time.
 - **The fees.** Blocks are proposed in proportion to each validator’s stake, so what is not destroyed of the fees goes, above all, to the nodes with the most stake.
 

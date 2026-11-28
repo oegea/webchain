@@ -10,7 +10,7 @@ Pendant un temps, n’importe qui a pu mettre sur pied son propre site web. Aujo
 
 Ce projet part d’une conviction de son auteur : publier sans demander la permission — un texte, un outil, le travail d’un groupe — a de la valeur, et il est bon qu’existe une façon de le faire qui ne dépende pas de la volonté d’une entreprise.
 
-Au début, c’est un objectif et non un fait. Pour publier, il faut des jetons, et presque tous sont détenus par l’auteur, qui les donne gratuitement à qui les lui demande. Tant qu’il en est ainsi, publier ici dépend d’une personne. Cela cesserait de dépendre d’elle dans la mesure où les jetons seraient entre plus de mains.
+Au début, c’est un objectif et non un fait. Pour publier, il faut des jetons, et presque tous sont détenus par l’auteur ; ils sont donnés gratuitement à qui les demande. Tant qu’il en est ainsi, publier ici dépend d’une personne. Cela cesserait de dépendre d’elle dans la mesure où les jetons seraient entre plus de mains.
 
 Il est pensé pour qui apprend par lui-même, pour qui enseigne, pour un groupe de recherche, une association ou un petit média.
 

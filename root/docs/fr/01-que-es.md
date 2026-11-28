@@ -40,7 +40,7 @@ Imagine un réseau ouvert où publier ne coûterait rien. Il se remplirait aussi
 
 Un système avec un propriétaire résoudrait cela par des permissions : « toi, je te laisse publier tant ». Le programme de ce réseau n’a pas de propriétaire qui accorde des permissions. La limite est quelque chose que chaque personne peut **avoir, dépenser et passer à une autre sans demander la permission à personne**. C’est cela, le jeton : une unité qui mesure combien tu peux utiliser le réseau. Il fonctionne comme un carnet de tickets : chaque chose que tu écris en dépense un peu.
 
-Au début, presque tous les jetons sont détenus par une personne, l’auteur. Il les donne gratuitement : qui veut essayer le réseau peut les lui demander.
+Au début, presque tous les jetons sont détenus par une personne, l’auteur. Ils sont donnés gratuitement : qui veut essayer le réseau les demande avec le bouton **Demander des tokens**.
 
 Le jeton de ce réseau **n’est pas de l’argent**. L’auteur ne le vend pas : pour en obtenir de lui, tu ne verses pas d’euros. Ce qu’il « vaut », c’est ce qu’il permet de faire : utiliser le réseau et peser dans ses décisions.
 

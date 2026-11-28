@@ -6,7 +6,7 @@
 
 webchain é un proxecto persoal e experimental: unha rede distribuída que aloxa aplicacións web, escrita por unha persoa, co programa publicado como software libre. Esta páxina explica como se sitúa o seu token fronte ao Regulamento (UE) 2023/1114 (MiCA), coas citas á vista. Describe feitos; vale mentres eses feitos se manteñan, e ao final di que os cambiaría.
 
-Unha palabra antes de empezar: o que a web chama «ofertas» (**Ofertas pendentes**) son envíos con restrición pendentes de aceptar; non teñen que ver coa «oferta pública» da norma. E o que esta documentación chama «rendemento» é o que a norma chama «recompensa».
+Unha palabra antes de empezar: o que esta documentación chama «rendemento» é o que a norma chama «recompensa».
 
 ## Que é o token para a norma
 
@@ -20,9 +20,9 @@ Ninguén o ofrece a cambio de diñeiro nin de ningunha outra contraprestación. 
 
 ## Como se consegue: dáse gratis
 
-Os tokens si se poden conseguir. Quen queira probar a rede pode pedirllos ao autor: só fai falta dicirlle un enderezo de wallet. Recibe unha cantidade pequena, máis ou menos a mesma para todos. É gratis e sen condicións: non se pide nin se garda nada máis, non se pregunta para que se queren e non se agarda nada a cambio. O autor pode non atender unha petición.
+Os tokens si se poden conseguir. Quen queira probar a rede pídeos co botón **Pedir tokens** da web, e a rede entrégaos automaticamente: unha cantidade pequena, a mesma para calquera que a pida, que sae dun fondo dotado voluntariamente. É gratis e sen condicións: pedir non custa comisión, non se pide ningún dato, non se pregunta para que se queren e non se agarda nada a cambio. Ninguén escolle a quen se entrega: as regras atenden a primeira petición de cada intervalo, sen mirar de quen é. Canto se entrega e cada canto son axustes da rede; o mecanismo está en [O token](02-el-token.md).
 
-MiCA regula as ofertas públicas de criptoactivos no seu título II, que esixe, entre outras cousas, que quen oferta sexa unha persoa xurídica e publique un «libro branco de criptoactivos» (no texto oficial en castelán, «libro blanco de criptoactivos»). Ese título non se aplica cando «o criptoactivo se oferte gratuitamente» (artigo 4, apartado 3, letra a). A norma precisa cando unha entrega non é gratuíta: cando quen recibe debe facilitar datos persoais a cambio, ou cando quen entrega recibe del honorarios, comisións ou outros beneficios a cambio do criptoactivo. Aquí non ocorre ningunha das dúas cousas.
+MiCA regula as ofertas públicas de criptoactivos no seu título II, que esixe, entre outras cousas, que quen oferta sexa unha persoa xurídica e publique un «libro branco de criptoactivos» (no texto oficial en castelán, «libro blanco de criptoactivos»). Ese título non se aplica cando «o criptoactivo se oferte gratuitamente» (artigo 4, apartado 3, letra a). A norma precisa cando unha entrega non é gratuíta: cando quen recibe debe facilitar datos persoais a cambio, ou cando quen entrega recibe del honorarios, comisións ou outros beneficios a cambio do criptoactivo. Aquí non ocorre ningunha das dúas cousas: para pedir abonda unha wallet, que cada quen crea no seu navegador sen dar nome, correo nin ningún outro dato, e non se paga nada, nin sequera a comisión desa operación.
 
 Usar a rede consome unha comisión en tokens. Dela destrúese a parte que fixa un axuste, e o demais vai ao nodo que propón o bloque, sexa de quen sexa. É o que consome cada operación, igual para todos, e non unha condición para recibir tokens.
 

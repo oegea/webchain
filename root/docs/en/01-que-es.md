@@ -40,7 +40,7 @@ Imagine an open network where publishing cost nothing. It would fill up at once:
 
 A system with an owner would solve it with permissions: “I’ll let you publish this much”. The software of this network has no owner to hand out permissions. The limit is something each person can **hold, spend and pass on to someone else without asking anyone’s permission**. That is the token: a unit that measures how much you can use the network. It works like a multi-journey travel pass: everything you write uses up a little.
 
-At the start, almost all the tokens are held by one person, the author. He gives them away for free: anyone who wants to try out the network can ask him for some.
+At the start, almost all the tokens are held by one person, the author. They are given for free: anyone who wants to try out the network asks for them with the **Request tokens** button.
 
 This network’s token **is not money**. The author does not sell it: to get it from him you do not put in any euros. What it is “worth” is what it lets you do: use the network and carry weight in its decisions.
 

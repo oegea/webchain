@@ -6,7 +6,7 @@
 
 webchain ei un projècte personau e experimentau: un hilat distribuït qu’aubèrgue aplicacions web, escrit per ua persona, damb eth programa publicat coma logiciau liure. Aguesta pagina explique com se place eth sòn token dauant deth Reglament (UE) 2023/1114 (MiCA), damb es citacions ara vista. Descriu hèts; vau mentre aqueri hèts se mantenguen, e ara fin ditz qué les cambiarie.
 
-Ua paraula abans de començar: çò qu’era web nomente «aufèrtes» (**Aufèrtes pendentes**) son enviaments damb restriccion pendents d’acceptar; non an arren a veir damb era «aufèrta publica» (oferta pública) dera nòrma. E çò qu’aguesta documentacion nomente «rendiment» ei çò qu’era nòrma nomente «recompensa».
+Ua paraula abans de començar: çò qu’aguesta documentacion nomente «rendiment» ei çò qu’era nòrma nomente «recompensa».
 
 ## Qué ei eth token entara nòrma
 
@@ -20,9 +20,9 @@ Arrés l’aufrís a cambi de sòs ne de cap d’auta contraprestacion. Non a pr
 
 ## Com s’artenh: se da a gratis
 
-Es tokens òc que se pòden artenher. Qui volgue provar er hilat les ac pòt demanar ar autor: sonque cau díder-li ua adreça de wallet. Recep ua quantitat petita, mès o mens era madeisha entà toti. Ei a gratis e sense condicions: non se demane ne se sauve arren mès, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Er autor pòt non atier ua peticion.
+Es tokens òc que se pòden artenher. Qui volgue provar er hilat les demane damb eth boton **Demanar tokens** dera web, e er hilat les liure automaticament: ua quantitat petita, era madeisha entà quinsevolh que la demane, que ges d’un fons dotat volontàriament. Ei a gratis e sense condicions: demanar non còste comission, non se demane cap de donada, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Arrés escuelh a qui se liure: es règles atien era prumèra peticion de cada intervau, sense guardar de qui ei. Guaire se liure e cada guaire son ajustaments der hilat; eth mecanisme ei en [Eth token](02-el-token.md).
 
-MiCA regule es aufèrtes publiques de criptoactius en sòn títol II, qu’exigís, entre d’autes causes, que qui aufrís sigue ua persona juridica (persona jurídica) e publique un «libre blanc de criptoactius» (libro blanco de criptoactivos). Aqueth títol non s’aplique quan «eth criptoactiu s’aufrisque gratuïtament» (article 4, apartat 3, letra a). Era nòrma precise quan un liurament non ei gratuït: quan qui recep a de facilitar donades personaus a cambi, o quan qui liure recep d’eth aunoraris, comissions o d’auti beneficis a cambi deth criptoactiu. Aciu non se passe cap des dues causes.
+MiCA regule es aufèrtes publiques (ofertas públicas) de criptoactius en sòn títol II, qu’exigís, entre d’autes causes, que qui aufrís sigue ua persona juridica (persona jurídica) e publique un «libre blanc de criptoactius» (libro blanco de criptoactivos). Aqueth títol non s’aplique quan «eth criptoactiu s’aufrisque gratuïtament» (article 4, apartat 3, letra a). Era nòrma precise quan un liurament non ei gratuït: quan qui recep a de facilitar donades personaus a cambi, o quan qui liure recep d’eth aunoraris, comissions o d’auti beneficis a cambi deth criptoactiu. Aciu non se passe cap des dues causes: entà demanar n’i a pro damb ua wallet, que cadun cree en sòn navegador sense dar nòm, corrèu ne cap d’auta donada, e non se pague arren, ne tansevolhe era comission d’aguesta operacion.
 
 Utilizar er hilat consumís ua comission en tokens. D’era se destruís era part que fixe un ajustament, e çò d’aute va entath nòde que prepause eth blòc, sigue de qui sigue. Ei çò que consumís cada operacion, parièr entà toti, e non ua condicion entà recéber tokens.
 

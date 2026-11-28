@@ -6,7 +6,7 @@
 
 webchain ist ein persönliches und experimentelles Projekt: ein verteiltes Netz, das Webanwendungen beherbergt, geschrieben von einer Person, dessen Programm als freie Software veröffentlicht ist. Diese Seite erklärt, wie sein Token zur Verordnung (EU) 2023/1114 (MiCA) steht, mit offengelegten Fundstellen. Sie beschreibt Tatsachen; sie gilt, solange diese Tatsachen bestehen bleiben, und am Ende steht, was sie ändern würde.
 
-Ein Wort vorab: Was die Website „Angebote“ nennt (**Offene Angebote**), sind Sendungen mit Einschränkung, deren Annahme noch aussteht; mit dem „öffentlichen Angebot“ der Vorschrift haben sie nichts zu tun. Und was diese Dokumentation „Ertrag“ nennt, ist das, was die Vorschrift „Gegenleistung“ nennt.
+Ein Wort vorab: Was diese Dokumentation „Ertrag“ nennt, ist das, was die Vorschrift „Gegenleistung“ nennt.
 
 ## Was der Token für die Vorschrift ist
 
@@ -20,9 +20,9 @@ Niemand bietet ihn gegen Geld oder irgendeine andere Gegenleistung an. Er hat ke
 
 ## Wie man ihn bekommt: Es gibt ihn gratis
 
-Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, kann den Autor darum bitten: Es genügt, ihm eine Wallet-Adresse zu nennen. Er erhält eine kleine Menge, für alle ungefähr dieselbe. Das ist gratis und ohne Bedingungen: Es wird nichts weiter verlangt oder gespeichert, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Der Autor kann eine Bitte unbeantwortet lassen.
+Token kann man sehr wohl bekommen. Wer das Netz ausprobieren will, fordert sie mit der Schaltfläche **Tokens anfordern** der Website an, und das Netz gibt sie automatisch aus: eine kleine Menge, dieselbe für jeden, der sie anfordert, die aus einem Fonds kommt, in den freiwillig eingezahlt wird. Das ist gratis und ohne Bedingungen: Anfordern kostet keine Gebühr, es werden keine Daten verlangt, es wird nicht gefragt, wofür man sie will, und es wird keine Gegenleistung erwartet. Niemand wählt aus, an wen ausgegeben wird: Die Regeln bedienen die erste Anforderung jedes Zeitraums, ohne zu schauen, von wem sie stammt. Wie viel ausgegeben wird und wie oft, sind Einstellungen des Netzes; der Mechanismus steht in [Der Token](02-el-token.md).
 
-MiCA regelt die öffentlichen Angebote von Kryptowerten in ihrem Titel II, der unter anderem verlangt, dass der Anbieter eine juristische Person ist und ein „Kryptowerte-Whitepaper“ veröffentlicht. Dieser Titel findet keine Anwendung, wenn gilt: „der Kryptowert wird kostenlos angeboten“ (Artikel 4 Absatz 3 Buchstabe a). Die Vorschrift bestimmt genauer, wann eine Abgabe nicht kostenlos ist: wenn der Empfänger im Tausch personenbezogene Daten zur Verfügung stellen muss oder wenn der Abgebende von ihm im Tausch gegen den Kryptowert Gebühren, Provisionen oder andere Vorteile erhält. Hier trifft keines von beidem zu.
+MiCA regelt die öffentlichen Angebote von Kryptowerten in ihrem Titel II, der unter anderem verlangt, dass der Anbieter eine juristische Person ist und ein „Kryptowerte-Whitepaper“ veröffentlicht. Dieser Titel findet keine Anwendung, wenn gilt: „der Kryptowert wird kostenlos angeboten“ (Artikel 4 Absatz 3 Buchstabe a). Die Vorschrift bestimmt genauer, wann eine Abgabe nicht kostenlos ist: wenn der Empfänger im Tausch personenbezogene Daten zur Verfügung stellen muss oder wenn der Abgebende von ihm im Tausch gegen den Kryptowert Gebühren, Provisionen oder andere Vorteile erhält. Hier trifft keines von beidem zu: Zum Anfordern genügt eine Wallet, die jeder in seinem Browser erstellt, ohne Namen, E-Mail-Adresse oder irgendeine andere Angabe zu machen, und es wird nichts gezahlt, nicht einmal die Gebühr dieses Vorgangs.
 
 Das Netz zu nutzen verbraucht eine Gebühr in Token. Von ihr wird der Teil vernichtet, den eine Einstellung festlegt, und der Rest geht an den Knoten, der den Block vorschlägt, wem auch immer er gehört. Das ist, was jeder Vorgang verbraucht, für alle gleich, und keine Bedingung dafür, Token zu erhalten.
 

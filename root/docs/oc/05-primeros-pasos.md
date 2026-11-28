@@ -28,20 +28,28 @@ Se ja as ua wallet d’aguest hilat, en prumèr pas clica **Ja n’è ua** e esc
 
 ## 2. Obtier es tòns prumèrs tokens
 
-Ua wallet just creada ei ueda. Era web t’ac ditz (**Era tua wallet ei ueda.**) e t’aufrís **Veir era mia adreça**.
+Ua wallet just creada ei ueda. Eth token non se ven: se da a gratis. I a dues manères d’obtier es prumèrs.
+
+**Demanar-les ar hilat.** Ei a gratis e sense condicions: non còste comission, non i a arren a aumplir e non s’espère arren a cambi.
+
+1. En **Inici**, cèrca eth quadre **Demanar tokens**. Ditz guaire liure er hilat e cada guaire (ara madeish, {{tokens:handoutAmount}} cada {{param:handoutHours}} ores, coma molt, entre totes es wallets). S’as just creat era tua prumèra wallet, era web t’ac prepause aquiu madeish, ena pantalha **Era tua wallet ei prèsta**.
+2. Clica **Demanar tokens**. Era peticion la signe era tua wallet.
+3. En quauques segondes veiràs er avís de çò qu’as recebut, eth sòlde en **Era tua wallet** e eth movement en **Era tua activitat**.
+
+Er hilat hè un liurament per intervau entà totes es wallets, e se l’emporte era prumèra peticion qu’arribe. S’eth boton ei amortat, eth quadre ditz per qué: eth liurament d’aguest intervau ja s’a hèt (e des de quan se pòt tornar a demanar), o eth fons de liuraments non a pro tokens. S’era quantitat que liure er hilat ei 0, eth quadre non apareish: era web te ditz **Era tua wallet ei ueda.** e te prepause **Veir era mia adreça**. Com foncione ei en [Eth token](02-el-token.md).
+
+**Que te les envie quauqu’un que ja n’age.**
 
 1. En **Inici**, en quadre **Era tua wallet**, clica **Recéber**.
 2. Còpia era adreça qu’apareish. Ei publica: non da accès a arren.
-3. Da-la a qui te vage a enviar tokens.
+3. Da-la a qui te vage a enviar tokens. Quan arriben, veiràs eth sòlde en **Era tua wallet** e eth movement en **Era tua activitat**.
 
-Eth token non se ven: se da a gratis. Es tokens òc que se pòden artenher. Qui volgue provar er hilat les ac pòt demanar ar autor: sonque cau díder-li ua adreça de wallet. Recep ua quantitat petita, mès o mens era madeisha entà toti, a gratis e sense condicions: non se demane ne se sauve arren mès, non se pregunte entà qué se vòlen e non s’espère arren a cambi. Er autor pòt non atier ua peticion. Entà escríuer-li: `imoriol@duck.com`, o `https://github.com/oegea/webchain` (aquerò darrèr ei public).
+Tie en compde:
 
 - **Qui t’envie tokens sap qu’aguesta adreça ei tua**, e tot çò que hèsque aguesta adreça ei public. Se t’impòrte, recep damb ua wallet e utiliza-ne dempús ua auta.
 - **Sense tokens** pòs hèr tot çò que non n’a besonh: daurir aplicacions e consultar eth **Libre** e er **Hilat**.
 
-Quan arriben, veiràs eth sòlde en **Era tua wallet** e eth movement en **Era tua activitat**.
-
-**Se t’envien tokens damb ua restriccion**, non arriben ath tòn sòlde: apareishen en **Aufèrtes pendentes**, damb çò que t’aufrissen e es botons **Acceptar** e **Refusar**. Lieg era condicion e eth tèrme abans d’acceptar. Entà acceptar te cau un shinhau de sòlde liure, pr’amor qu’ei ua operacion e pague comission.
+**Se t’envien tokens damb ua restriccion**, non arriben ath tòn sòlde: apareishen en **Cessions pendentes**, damb era condicion, eth tèrme e es botons **Acceptar** e **Refusar**. Lieg era condicion e eth tèrme abans d’acceptar. Entà acceptar te cau un shinhau de sòlde liure, pr’amor qu’ei ua operacion e pague comission.
 
 ## 3. Utilizar ua aplicacion
 
@@ -71,7 +79,8 @@ Cada operacion consumís era comission que fixen es ajustaments. Mès entà pode
 | Entà | As d’auer liures | Çò que sòl consumir |
 | --- | --- | --- |
 | Enviar tokens | {{maxfee:transfer}} | der orde de {{fee:1000}} |
-| Méter o recuperar stake, cobrar eth rendiment, acceptar ua aufèrta | {{maxfee:stake}} | der orde de {{fee:1000}} |
+| Méter o recuperar stake, cobrar eth rendiment, acceptar ua cession | {{maxfee:stake}} | der orde de {{fee:1000}} |
+| Demanar tokens | arren | arren: non pague comission |
 | Prepausar o votar | {{maxfee:vote}} | quauquarren mès |
 | Signar ua operacion d’ua aplicacion | {{maxfee:app}} | der orde de {{fee:300}} |
 
@@ -85,7 +94,7 @@ Non cau entà utilizar er hilat. Servís entà dar supòrt a un nòde e entà vo
 2. Escuelh un nòde. Méter-li stake ei fidar-te de qui lo mantie: s’aqueth nòde hè trampa, ne pèrdes ua part (ara madeish, eth {{param:slashPct}} %). Qué guardar ena targeta: se **valide** (o **li manque stake**), s’apareish coma **non signe**, e **qui li da supòrt**. Era pagina **Legau** mòstre, se l’a publicada, era declaracion de qui mantie eth nòde que per eth entres.
 3. Clica **Méter stake**, escriu era quantitat (segons es règles actuaus, 1 token coma minim) e confirma.
 
-Des d’aqueth moment aguesti tokens vòten, e rendissen mentre eth nòde valide e signe. En **Inici** apareishen en apartat **Eth tòn stake**.
+Des d’aqueth moment aguesti tokens vòten, e rendissen mentre eth nòde valide e signe. En **Inici**, eth quadre **Era tua wallet** les resumís en ua linha; eth detalh, nòde a nòde, ei ena pagina de wallets (boton **Veir totes es mies wallets**), en apartat **Detalh** dera wallet en usatge.
 
 **Entà recuperar eth tòn stake**, en nòde clica **Retirar** (atau se cride eth boton). Era quantitat dèishe de compdar de seguit. I a un tèrme d’espèra, qu’aué ei de {{param:unstakeDays}} dies. S’aguest tèrme ei màger que zèro, quan a passat apareish coma **ja disponible** en **Eth tòn stake en espèra de retirada** e l’arremasses damb **Arremassar çò de disponible**; s’ei zèro, torne ath tòn sòlde de seguit.
 
@@ -95,7 +104,7 @@ Des d’aqueth moment aguesti tokens vòten, e rendissen mentre eth nòde valide
 
 Eth rendiment s’acumule ath tòn nòm, mès non passe solet ath tòn sòlde.
 
-1. En **Inici**, jos **Era tua wallet**, cèrca **Rendiment de cobrar**.
+1. En **Inici**, en quadre **Era tua wallet**, clica **Veir eth detalh** e cèrca **Rendiment de cobrar**.
 2. Clica **Cobrar**. Se signe en clicar, sense pas intermediari: ua operacion, damb era sua comission, per cada nòde qu’i ages rendiment pendent.
 
 Tanben se cobre solet cada còp que metes mès, recupères o mòs aqueth stake. Cobrar eth rendiment ei ua operacion e consumís era sua comission, atau que non compense de hèr-ac per quantitats minuscules.

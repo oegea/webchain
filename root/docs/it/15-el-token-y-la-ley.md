@@ -6,7 +6,7 @@
 
 webchain è un progetto personale e sperimentale: una rete distribuita che ospita applicazioni web, scritta da una persona, con il programma pubblicato come software libero. Questa pagina spiega come si colloca il suo token rispetto al Regolamento (UE) 2023/1114 (MiCA), con le citazioni in vista. Descrive dei fatti; vale finché quei fatti restano tali, e alla fine dice che cosa li cambierebbe.
 
-Una parola prima di cominciare: ciò che il sito chiama «offerte» (**Offerte in sospeso**) sono invii con restrizione in attesa di essere accettati; non hanno a che vedere con l’«offerta al pubblico» della norma. E ciò che questa documentazione chiama «rendimento» è ciò che la norma chiama «ricompensa».
+Una parola prima di cominciare: ciò che questa documentazione chiama «rendimento» è ciò che la norma chiama «ricompensa».
 
 ## Che cos’è il token per la norma
 
@@ -20,9 +20,9 @@ Nessuno lo offre in cambio di denaro né di alcun altro corrispettivo. Non ha pr
 
 ## Come si ottiene: viene dato gratis
 
-I token si possono ottenere. Chi vuole provare la rete può chiederli all’autore: basta dirgli un indirizzo di wallet. Riceve una piccola quantità, più o meno la stessa per tutti. È gratis e senza condizioni: non si chiede né si conserva nient’altro, non si domanda a che cosa servono e non ci si aspetta niente in cambio. L’autore può non dare seguito a una richiesta.
+I token si possono ottenere. Chi vuole provare la rete li chiede con il pulsante **Chiedi token** del sito, e la rete li consegna automaticamente: una piccola quantità, la stessa per chiunque la chieda, che esce da un fondo dotato volontariamente. È gratis e senza condizioni: chiedere non costa commissione, non si chiede alcun dato, non si domanda a che cosa servono e non ci si aspetta niente in cambio. Nessuno sceglie a chi si consegna: le regole evadono la prima richiesta di ogni intervallo, senza guardare di chi è. Quanto si consegna e ogni quanto sono impostazioni della rete; il meccanismo è spiegato in [Il token](02-el-token.md).
 
-MiCA disciplina le offerte al pubblico di cripto-attività nel suo titolo II, che richiede, tra l’altro, che chi offre sia una persona giuridica e pubblichi un «White Paper sulle cripto-attività». Quel titolo non si applica quando «la cripto-attività è offerta gratuitamente» (articolo 4, paragrafo 3, lettera a). La norma precisa quando una consegna non è gratuita: quando chi riceve è tenuto a fornire dati personali in cambio, o quando chi consegna riceve da lui onorari, commissioni o altri benefici in cambio della cripto-attività. Qui non si verifica nessuna delle due cose.
+MiCA disciplina le offerte al pubblico di cripto-attività nel suo titolo II, che richiede, tra l’altro, che chi offre sia una persona giuridica e pubblichi un «White Paper sulle cripto-attività». Quel titolo non si applica quando «la cripto-attività è offerta gratuitamente» (articolo 4, paragrafo 3, lettera a). La norma precisa quando una consegna non è gratuita: quando chi riceve è tenuto a fornire dati personali in cambio, o quando chi consegna riceve da lui onorari, commissioni o altri benefici in cambio della cripto-attività. Qui non si verifica nessuna delle due cose: per chiedere basta un wallet, che ciascuno crea nel proprio browser senza dare nome, email né alcun altro dato, e non si paga niente, nemmeno la commissione di quell’operazione.
 
 Usare la rete consuma una commissione in token. Di essa viene distrutta la parte fissata da un’impostazione, e il resto va al nodo che propone il blocco, di chiunque sia. È ciò che consuma ogni operazione, uguale per tutti, e non una condizione per ricevere token.
 

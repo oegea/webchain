@@ -10,7 +10,7 @@ Durant un temps qualsevol va poder posar en peu un lloc web propi. Avui publicar
 
 Aquest projecte parteix d’una convicció del seu autor: publicar sense demanar permís —un text, una eina, la feina d’un grup— és valuós, i convé que existeixi una manera de fer-ho que no depengui de la voluntat d’una empresa.
 
-En començar, això és un objectiu i no un fet. Per publicar calen tokens, i gairebé tots els té l’autor, que els dona gratis a qui els hi demana. Mentre sigui així, publicar aquí depèn d’una persona. Deixaria de dependre d’ella en la mesura que els tokens fossin en més mans.
+En començar, això és un objectiu i no un fet. Per publicar calen tokens, i gairebé tots els té l’autor; es donen gratis a qui els demana. Mentre sigui així, publicar aquí depèn d’una persona. Deixaria de dependre d’ella en la mesura que els tokens fossin en més mans.
 
 Està pensat per a qui aprèn pel seu compte, per a qui ensenya, per a un grup de recerca, una associació o un mitjà petit.
 

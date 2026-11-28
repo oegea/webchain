@@ -216,4 +216,58 @@ console.log('\n▸ Documentación: índice, páginas, enlaces e idiomas');
   assert.equal(slug('¿Qué es? Año 2026 — ñu'), 'que-es-ano-2026-nu');
   ok('llms.txt sin marcadores y anunciado en la página');
 }
+
+console.log('\n▸ Vocabulario: «oferta» solo aparece como término de la norma');
+{
+  // Una cesión con restricción pendiente de aceptar se llamaba «oferta» en la web, y lo que Gobierno propone con un
+  // botón, también. Chocaba con la «oferta pública» del Reglamento (UE) 2023/1114, que es otra cosa y de la que
+  // hablan la página Legal y «El token y la ley». Decisión del autor: la palabra solo queda en esos dos sitios, con
+  // el sentido de la norma. Esta prueba falla si vuelve a aparecer en cualquier otro texto.
+  //
+  // Una lista de términos por idioma: expresiones regulares (o textos literales, para las lenguas sin separación
+  // de palabras). En español: «oferta(s)», «ofertar» y sus formas, «oferente», y «ofrecer… una cesión» (el verbo y, cerca, la cesión). El verbo
+  // «ofrecer» en su uso corriente («el nodo no ofrece HTTPS») no está vetado.
+  //
+  // LOS OTROS 12 IDIOMAS ESTÁN PREPARADOS Y VACÍOS A PROPÓSITO: quien traduzca la pasada 7 pone aquí el término
+  // equivalente de su idioma (el que use la versión oficial del Reglamento en esa lengua para «oferta pública» y
+  // «oferente», y el que la web usaba para las cesiones pendientes), y la prueba empieza a vigilarlo. Mientras una
+  // lista esté vacía, ese idioma no se comprueba, y la prueba lo dice.
+  const VETADOS = {
+    es: [/(?<!\p{L})ofert\p{L}*/giu, /(?<!\p{L})oferente\p{L}*/giu, /(?<!\p{L})ofre[cz]\p{L}*[^.\n|]{0,45}?cesi(?:ón|ones)/giu],
+    ca: [/(?<!\p{L})ofert\p{L}*/giu, /(?<!\p{L})oferent\p{L}*/giu, /(?<!\p{L})ofer\p{L}*[^.\n|]{0,45}?cessi(?:ó|ons)/giu], gl: [/(?<!\p{L})ofert\p{L}*/giu, /(?<!\p{L})oferente\p{L}*/giu, /(?<!\p{L})ofr[eé][cz]\p{L}*[^.\n|]{0,45}?cesi(?:ón|óns)/giu], eu: [/(?<!\p{L})eskaintza\p{L}*/giu, /(?<!\p{L})lagapen\p{L}*[^.\n|]{0,45}?(?<!\p{L})eskain\p{L}*/giu], oc: [/(?<!\p{L})auf[èe]rt\p{L}*/giu, /(?<!\p{L})oferent\p{L}*/giu, /(?<!\p{L})aufr\p{L}*[^.\n|]{0,45}?cession\p{L}*/giu], en: [/(?<!\p{L})(?:an|the|this|your|pending|grant)\s+offer(?!\p{L})/giu, /(?<!\p{L})(?:the|your|pending|grant|no)\s+offers(?!\p{L})/giu, /(?<!\p{L})offers?\s+(?:sent|made|undone|declined|withdrawn|pending|for\s+\{)/giu, /(?<!\p{L})offer\p{L}*[^.\n|]{0,45}?(?<!\p{L})(?:grant|handover)s?(?!\p{L})/giu, /[“"*]offers?[”"*]/giu], fr: [/(?<!\p{L})offres?\s+(?:de\s+cession|en\s+attente|envoyées?|faites?|annulées?|refusées?|retirées?)/giu, /(?<!\p{L})(?:une|cette|ton|son|mon|aucune|chaque)\s+offre(?!\p{L})/giu, /(?<!\p{L})(?:retir|accept|refus|annul|envo)\p{L}*\s+(?:l[’']|les\s+)offres?(?!\p{L})/giu, /(?<!\p{L})(?:offr|offert)\p{L}*[^.\n|]{0,45}?(?<!\p{L})cessions?(?!\p{L})/giu, /«\s*offres?\s*»/giu, /\*\*offres?\*\*/gu], de:[/(?<!\p{L})Angebot\p{L}*/gu, /\p{L}+angebot\p{L}*/gu, /(?<!\p{L})(?:biete\p{L}*|bot|boten|anbiete\p{L}*|anböte\p{L}*|anbot\p{L}*|angeboten\p{L}*|anzubieten)(?!\p{L})[^.\n|]{0,45}?Abtretung/giu, /Abtretung\p{L}*[^.\n|]{0,45}?(?<!\p{L})(?:anbiete\p{L}*|anböte\p{L}*|anbot\p{L}*|angeboten\p{L}*|anzubieten)/giu], it: [/(?<!\p{L})offert[ae](?!\p{L})/giu, /(?<!\p{L})offerent\p{L}*/giu, /(?<!\p{L})off(?:r|ert)\p{L}*[^.\n|]{0,45}?cession[ei]/giu], pt: [/(?<!\p{L})ofert\p{L}*/giu, /(?<!\p{L})oferente\p{L}*/giu, /(?<!\p{L})oferec\p{L}*[^.\n|]{0,45}?ced[êe]ncia\p{L}*/giu], ru: [/(?<!\p{L})оферт\p{L}*/giu, /(?<!\p{L})оферент\p{L}*/giu, /(?<!\p{L})предл(?:ож|аг)\p{L}*[^.\n|]{0,45}?(?<!\p{L})передач\p{L}*/giu, /(?<!\p{L})передач\p{L}*[^.\n|]{0,45}?(?<!\p{L})предл(?:ож|аг)\p{L}*/giu, /(?<!\p{L})ожидающ\p{L}* предложени\p{L}*/giu, /(?<!\p{L})отоз\p{L}* (?:это )?предложени\p{L}*/giu], zh: ['要约', /(?:待处理的|撤回|授予|接受|拒绝)提议/gu, /提议(?:已发出|已撤销|方)/gu, /提出一[项笔]授予/gu], ja: ['オファー', '募集'],
+  };
+  // Dónde sí puede estar: las claves de la página Legal de la web y la página 15 de la documentación.
+  const CLAVE_LEGAL = /^legal\./;
+  const PAGINA_LEGAL = '15-el-token-y-la-ley.md';
+  // Textos en ese idioma que no están en root/i18n ni en root/docs (rutas desde la raíz del repositorio).
+  const ADEMAS = { es: ['README.es.md', 'bin/webchain.js'] };
+
+  const raiz = fileURLToPath(new URL('..', import.meta.url));
+  const hallazgos = (texto, terminos) => terminos.flatMap((term) => (typeof term === 'string' ? (texto.includes(term) ? [term] : []) : [...texto.matchAll(term)].map((m) => m[0])));
+  assert.deepEqual(Object.keys(VETADOS).sort(), Object.keys(LANGS).sort(), 'la lista de términos vetados tiene una entrada (aunque sea vacía) por cada idioma de la web');
+  // La propia lista tiene que morder: lo que se quitó se detecta, y el uso corriente del verbo no.
+  for (const malo of ['Ofertas pendientes', 'Retirar la oferta', 'la web lo llama «oferta»', 'quien lo oferta', 'se ofertase', 'como oferente', 'Ofrecer, aceptar, rechazar o anular una cesión', 'te ofrece una cesión', 'ofrecer o aceptar una cesión']) assert.ok(hallazgos(malo, VETADOS.es).length, `la lista española no detecta «${malo}»`);
+  for (const bueno of ['el nodo no lo ofrece para dominios', 'Se ofrece tal cual, sin garantías', 'Si alguien te ofrece comprarlos', 'Cesiones pendientes', 'profertas']) assert.deepEqual(hallazgos(bueno, VETADOS.es), [], `la lista española veta de más: «${bueno}»`);
+
+  const vigilados = [], vacios = [];
+  let textos = 0;
+  for (const lang of Object.keys(VETADOS).sort()) {
+    const terminos = VETADOS[lang];
+    if (!terminos.length) { vacios.push(lang); continue; }
+    vigilados.push(lang);
+    const fuera = [];
+    const mira = (donde, texto) => { textos += 1; for (const h of hallazgos(texto, terminos)) fuera.push(`${donde}: «${h}»`); };
+    const dicc = (await import(`../root/i18n/${lang}.js`)).default;
+    for (const [clave, texto] of Object.entries(dicc)) if (!CLAVE_LEGAL.test(clave)) mira(`root/i18n/${lang}.js ${clave}`, texto);
+    const dir = `${DOCS}${lang}/`;
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => x.endsWith('.md') && x !== PAGINA_LEGAL).sort() : []) {
+      fs.readFileSync(dir + f, 'utf8').split('\n').forEach((linea, i) => mira(`root/docs/${lang}/${f}:${i + 1}`, linea));
+    }
+    for (const f of ADEMAS[lang] ?? []) fs.readFileSync(raiz + f, 'utf8').split('\n').forEach((linea, i) => mira(`${f}:${i + 1}`, linea));
+    assert.deepEqual(fuera, [], `${lang}: el término solo puede aparecer en la página Legal (claves legal.*) y en ${PAGINA_LEGAL}`);
+  }
+  assert.ok(vigilados.includes('es'), 'el español se vigila siempre');
+  ok(`«oferta» y sus formas no aparecen fuera de la página Legal y de «El token y la ley» (${vigilados.join(', ')}: ${textos} textos y líneas)`);
+  if (vacios.length) console.log(`  · sin lista de términos todavía (no se comprueban): ${vacios.join(', ')}`);
+}
 console.log('');

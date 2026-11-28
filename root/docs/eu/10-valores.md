@@ -10,7 +10,7 @@ Garai batean, edonork jar zezakeen martxan bere webgunea. Gaur, argitaratzea, ia
 
 Proiektu hau egilearen uste sendo batetik abiatzen da: baimenik eskatu gabe argitaratzea —testu bat, tresna bat, talde baten lana— baliotsua da, eta komeni da hori egiteko modu bat egotea, enpresa baten borondatearen mende ez dagoena.
 
-Hasieran, hori helburu bat da, ez egitate bat. Argitaratzeko tokenak behar dira, eta ia guztiak egileak ditu, eta hark doan ematen dizkio eskatzen dizkionari. Hala den bitartean, hemen argitaratzea pertsona baten mende dago. Haren mende egoteari utziko lioke tokenak esku gehiagotan leudekeen neurrian.
+Hasieran, hori helburu bat da, ez egitate bat. Argitaratzeko tokenak behar dira, eta ia guztiak egileak ditu; doan ematen zaizkio eskatzen dituenari. Hala den bitartean, hemen argitaratzea pertsona baten mende dago. Haren mende egoteari utziko lioke tokenak esku gehiagotan leudekeen neurrian.
 
 Bere kabuz ikasten duenarentzat, irakasten duenarentzat, ikerketa-talde batentzat, elkarte batentzat edo hedabide txiki batentzat pentsatuta dago.
 
