@@ -85,6 +85,15 @@ Es la frontera que faltaba: todo lo que el motor pide a la máquina tiene que se
 El «código» de error de un recibo, que la primera versión de este documento daba por medido, no lo estaba (hasta
 700 KB por operación). Ahora sí: 64 caracteres como código, 300 como texto, y además se recorta en la salida.
 
+## Revisión (ronda 21, ADR 0051): la puerta medía una sola cosa
+
+«Todo JSON externo se lee con `parseJson`, que mide el anidamiento» cerró la familia de la pila, y se dio la frontera
+por hecha. Pero medir el anidamiento no acota lo que cuesta interpretar: 25 MB de claves cortas pasaban esa medida y
+ocupaban el hilo del consenso 4,4 s por petición sin firma. Desde el [ADR 0051](0051-la-frontera-mide-antes-de-interpretar.md)
+la frontera mide también **cuánto** se va a interpretar (bytes fuera del zip, piezas de un bloque), lo grande se
+autentica antes de interpretarlo, y las respuestas que el nodo pide tienen tope mientras llegan (`src/wire.js`).
+`parseJson` sigue siendo la lectura de los textos pequeños (un saludo, un manifiesto, el estado de un par).
+
 ## Límite conocido
 
 - Un bloque ya decidido se aplica sin reloj. Lo que puede haber dentro está acotado por lo que aceptaron quienes lo

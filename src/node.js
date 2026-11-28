@@ -18,6 +18,7 @@ import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import { createUpdater } from './update.js';
 import { softwareVersion } from './version.js';
+import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader } from './wire.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
 
@@ -100,18 +101,39 @@ async function fetchPublicJson(url, timeout = 3000, maxBytes = 256 * 1024) {
   });
 }
 
-async function fetchJson(url, body, timeout = 4000, maxBytes = 64 * 1024 * 1024) {
+// Lo que este nodo PIDE a otro también es una entrada: quien responde puede ser cualquiera que se haya presentado como
+// nodo. Toda respuesta tiene un tope de bytes que se aplica MIENTRAS llega (antes se leía entera a memoria y se medía
+// después, y sin tamaño declarado no había tope), y lo que no se va a usar no se lee.
+const tooLong = () => Object.assign(new Error('respuesta demasiado grande'), { junk: true });
+async function fetchBytes(url, { body, timeout = 4000, maxBytes, discard = false }) {
   const res = await fetch(url, {
     redirect: 'error', // un nodo no sigue redirecciones: no se le puede llevar a otro destino
     signal: AbortSignal.timeout(timeout),
-    ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    ...(body !== undefined ? { method: 'POST', headers: { 'content-type': 'application/json' }, body } : {}),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new Error('respuesta demasiado grande');
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > maxBytes) throw new Error('respuesta demasiado grande');
-  return parseJson(buf.toString('utf8'));
+  const drop = () => { res.body?.cancel().catch(() => {}); };
+  if (discard) { drop(); return null; }
+  if (!res.ok) { drop(); throw new Error(`HTTP ${res.status}`); }
+  if (Number(res.headers.get('content-length') ?? 0) > maxBytes) { drop(); throw tooLong(); }
+  const parts = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > maxBytes) throw tooLong(); // salir del bucle cancela la descarga
+    parts.push(chunk);
+  }
+  return Buffer.concat(parts);
 }
+// Una respuesta pequeña en JSON (un saludo, el estado de un nodo). El tope por defecto es el de la mayor de ellas.
+const SMALL_REPLY = 256 * 1024;
+async function fetchJson(url, body, timeout = 4000, maxBytes = SMALL_REPLY, maxDepth = 16) {
+  const buf = await fetchBytes(url, { body: body ? JSON.stringify(body) : undefined, timeout, maxBytes });
+  return parseJson(buf.toString('utf8'), maxDepth);
+}
+// La respuesta a «dame bloques desde tal altura»: hasta 8 MB de líneas, o una sola línea si pasa de eso (un bloque
+// con el zip mayor que admite el ajuste, 16 MB, que en base64 son 22).
+const SYNC_REPLY = 64 * 1024 * 1024;
+const SMALL_BODY = 256 * 1024; // un mensaje entre nodos sin zip: lo que cabe sin tamaño declarado
 
 // `supervised`: a este nodo lo ha arrancado el lanzador (src/launcher.js), que lo relanzará si termina pidiendo la
 // versión nueva. Solo entonces se actualiza solo: sin lanzador, terminar sería quedarse parado.
@@ -388,13 +410,20 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     tx = cleanTx(tx); // los campos que no son de la operación no van firmados: no se guardan ni se difunden
     if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
     if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
-    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx');
-    if ((kernel.slowApps.get(tx.service) ?? 0) > Date.now()) throw fail(429, 'too_slow'); // esa app acaba de resultar demasiado lenta en este nodo // este nodo no admite ni difunde operaciones anidadas sin medida
+    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx'); // este nodo no admite ni difunde operaciones anidadas sin medida
+    // El orden es: forma (arriba) → MEDIDA → huella → firma → lo demás. La medida va antes que cualquier trabajo que
+    // crezca con el tamaño: calcular la huella ordena todas las claves de la operación, y hacerlo antes de medirla
+    // eran segundos de CPU por una petición sin firma (ronda 21). Lo que llega de la red ya viene acotado por la
+    // frontera (src/wire.js: no se interpreta más que una operación); aquí se aplica la regla exacta, que pone el
+    // núcleo: bytes desde la versión 5, caracteres antes. A partir de aquí todo trabaja sobre 32 KB como mucho.
+    if (kernel.tooBig(tx)) throw fail(400, 'tx_too_big');
+    if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
+    if ((kernel.slowApps.get(tx.service) ?? 0) > Date.now()) throw fail(429, 'too_slow'); // esa app acaba de resultar demasiado lenta en este nodo
     if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
+    // La huella antes que la firma: incluye la firma, así que una operación con la misma huella que una ya admitida
+    // es esa misma operación, ya comprobada, y no hay que volver a verificarla (los nodos se reenvían lo pendiente).
     const hash = txHash(tx);
     if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
-    if (kernel.tooBig(tx)) throw fail(400, 'tx_too_big'); // la medida la pone el núcleo: bytes desde la versión 5, caracteres antes
-    if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
     // Pedir tokens (versión 4): la única operación que puede firmar una wallet sin saldo. Lo que no cuesta nada a
     // quien lo envía tiene su límite en la entrada: en la cola de este nodo cabe UNA petición, y solo si prosperaría
     // en el bloque siguiente. Lo barato se mira antes que la firma: si ya hay una esperando, o si este nodo ya sabe
@@ -464,11 +493,32 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   };
 
   // ── Red entre nodos (HTTP, mejor esfuerzo) ────────────────────────────────
-  const gossip = (msg) => { for (const p of peers) fetchJson(`${p}/_/p2p/msg`, msg).catch(() => {}); };
+  // El mensaje se escribe una vez para todos los pares, y su respuesta no se lee: no dice nada que haga falta.
+  const gossip = (msg) => {
+    if (!peers.size) return;
+    const body = JSON.stringify(msg);
+    for (const p of peers) fetchBytes(`${p}/_/p2p/msg`, { body, discard: true }).catch(() => {});
+  };
 
   let syncing = false;
   let vetted = 0; // hasta qué altura se ha comprobado ya, entera, una copia con huecos
-  const holes = ({ block, fx }) => block.txs.some((t) => t.erased || t.blobHash) || !!fx?.writes?.some(([, v]) => v && typeof v === 'object');
+  // ¿Le falta contenido borrado a esta línea? En sus operaciones (ya interpretadas) o en su acta (mirando sus bytes).
+  const holes = (block, line) => block.txs.some((t) => t?.erased || t?.blobHash) || line.holes();
+  const junk = (why) => Object.assign(new Error(why), { junk: true }); // datos que un nodo honrado no serviría
+  const askBlocks = async (peer, from) => blockReader(await fetchBytes(`${peer}/_/p2p/blocks?from=${from}`, { timeout: 15_000, maxBytes: SYNC_REPLY }));
+  // Autentica una línea ANTES de interpretar su bloque. De sus bytes ya se han leído la huella que dice tener y sus
+  // firmas (src/wire.js); aquí se exige que más de 2/3 del stake firmen esa huella y, solo entonces, se interpreta el
+  // bloque y se comprueba que su huella es esa. Quien no tiene esas firmas no consigue que se interprete nada.
+  function authentic(line, k, validators = k.validators) {
+    let cm, signed = false;
+    try { cm = line.commit(); signed = k.verifyCommit(line.hash, line.height, cm, validators); } catch { /* firmas mal formadas */ }
+    if (!signed) throw junk(`bloque ${line.height} sin firmas válidas`);
+    const block = line.block();
+    let same = false;
+    try { same = block.hash === line.hash && blockHash(block) === line.hash; } catch { /* bloque mal formado */ }
+    if (!same) throw junk(`bloque ${line.height} sin firmas válidas`);
+    return { block, commit: cm };
+  }
   // Descarga lo que ofrece un nodo a partir de una altura y lo comprueba SEGÚN LLEGA sobre un núcleo aparte: cada
   // bloque tiene que venir firmado por más de 2/3 del stake antes de guardar nada de él. (Antes se descargaba todo
   // a memoria y se comprobaba después: cualquiera, sin stake, podía presentarse como nodo, ofrecer bloques sin fin
@@ -481,23 +531,23 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       const kept = [];
       let bytes = 0, last = from - 1;
       for (let next = from, more = true; more;) {
-        const batch = (await fetchJson(`${peer}/_/p2p/blocks?from=${next}`, null, 15_000)).filter((r) => r?.block?.height >= next);
+        const lines = await askBlocks(peer, next);
         more = false;
-        for (const r of batch) {
-          const { block, commit: cm, fx } = r;
-          if (block.height !== next) break;
-          if (blockHash(block) !== block.hash || !k.verifyCommit(block.hash, block.height, cm, k.validators)) return { why: `bloque ${block.height} sin firmas válidas` };
-          k.commit(block, k.validate(block, { checkTime: false, fx }), cm);
-          if (holes(r)) {
+        for (let line; (line = lines.next());) {
+          if (line.height !== next) break;
+          const { block, commit: cm } = authentic(line, k);
+          k.commit(block, k.validate(block, { checkTime: false, fx: line.fx }), cm);
+          if (holes(block, line)) {
+            const fx = line.fx();
             // De un bloque con huecos se conserva solo lo que hace falta para buscar su orden de borrado (qué falta),
             // no su contenido: guardar la línea entera hacía imposible sincronizar una red con mucho borrado.
-            const line = JSON.stringify({
+            const summary = JSON.stringify({
               block: { height: block.height, txs: block.txs.map((t) => ({ ...(t.erased ? { erased: true } : {}), ...(t.blobHash ? { blobHash: t.blobHash } : {}) })) },
               fx: { writes: fx.writes.filter(([, v]) => v && typeof v === 'object').map(([key, v]) => [key, { h: v.h }]), receipts: fx.receipts.map((x, j) => (block.txs[j].erased || block.txs[j].blobHash ? { w: x.w, result: { service: x.result?.service } } : {})) },
             });
-            bytes += line.length;
+            bytes += summary.length;
             if (bytes > VET_BYTES) return { why: 'demasiados huecos para comprobarlos de una vez', keep: true };
-            kept.push(line);
+            kept.push(summary);
           }
           last = next;
           next += 1;
@@ -512,12 +562,19 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   async function considerRepair(peer) {
     const tip = kernel.height;
     if (tip < 1) return;
-    const recs = await fetchJson(`${peer}/_/p2p/blocks?from=${tip}`, null, 15_000);
-    const at = (h) => (Array.isArray(recs) ? recs.find((r) => r?.block?.height === h) : undefined);
+    const offered = await askBlocks(peer, tip);
     const mine = JSON.parse(lines.get(tip - 1)).block;
     // Quién validaba la altura del último bloque: el conjunto con que este nodo aceptó el suyo.
     const signed = (hash, height, cm) => { try { return kernel.verifyCommit(hash, height, cm, kernel.prevValidators); } catch { return false; } };
-    const why = repairVerdict({ mine, tip, floor: repair.floor, a: at(tip), b: at(tip + 1), hashOf: blockHash, signed });
+    // Lo que ofrece para esa altura y la siguiente, cada bloque autenticado antes de interpretarlo (igual que al
+    // sincronizar): sin las firmas de 2/3 de quienes validaban, no hay alternativa que mirar.
+    const take = (h) => { const line = offered.next(); return line && line.height === h ? authentic(line, kernel, kernel.prevValidators) : undefined; };
+    const a = take(tip);
+    // Dice tener, en la altura de este nodo, el mismo bloque que este nodo… y a continuación uno que no parte de él.
+    // Eso no es otra rama: es una respuesta que un nodo honrado no daría (y se trata como tal: ver syncFrom).
+    if (a && a.block.hash === mine.hash) throw junk(`su bloque ${tip + 1} no continúa su propio bloque ${tip}`);
+    const b = a && take(tip + 1);
+    const why = repairVerdict({ mine, tip, floor: repair.floor, a, b, hashOf: blockHash, signed });
     if (why) { log(`el nodo ${peer} va por otra rama y no se le sigue: ${why}`); return; }
     repair = { floor: tip, drop: tip, hash: mine.hash, at: Date.now() };
     writeRepair(dir, repair);
@@ -529,24 +586,27 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     syncing = true;
     try {
       for (;;) {
-        const ask = () => fetchJson(`${peer}/_/p2p/blocks?from=${kernel.height + 1}`, null, 15_000);
-        const batch = await ask().catch(() => ask()); // aplicar un lote lleva segundos y la conexión puede haber caducado
+        const asked = kernel.height + 1;
+        const ask = () => askBlocks(peer, asked);
+        const batch = await ask().catch((e) => { if (e.junk) throw e; return ask(); }); // aplicar un lote lleva segundos y la conexión puede haber caducado
         let progressed = false;
-        for (const rec of batch) {
-          const { block, commit: cm, fx } = rec;
-          if (block.height !== kernel.height + 1) continue;
-          if (block.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${block.height} no continúa el último de este nodo`); }
+        for (let line; (line = batch.next());) {
+          // Lo que se pidió es el bloque siguiente al último de este nodo. Si mientras llegaba la respuesta el consenso
+          // ha confirmado uno, se vuelve a pedir; en cualquier otro caso, una línea que no toca termina el lote. (No
+          // se salta: saltar una línea es recorrerla, y aún no se sabe de quién es.)
+          if (line.height !== kernel.height + 1) { progressed = kernel.height + 1 !== asked; break; }
+          if (line.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${line.height} no continúa el último de este nodo`); }
+          const { block, commit: cm } = authentic(line, kernel);
           // A un bloque le falta contenido. Solo es legítimo si más adelante hay una orden de borrado que lo ampare,
           // y eso no se sabe hasta ver el resto. Así que antes de guardar nada se descarga todo lo que ofrece ese
           // nodo y se comprueba entero sobre una copia aparte; si queda un hueco sin orden, se descarta y se deja de
           // sincronizar con él. (Sin esto, un nodo malicioso podía dejar a otro con una copia recortada.)
-          if (holes(rec) && vetted < block.height) {
+          if (holes(block, line) && vetted < block.height) {
             const { why, last, keep } = await vetFrom(peer, block.height);
             if (why) { if (!keep) peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
             vetted = last;
           }
-          if (blockHash(block) !== block.hash || !kernel.verifyCommit(block.hash, block.height, cm, kernel.validators)) throw new Error(`bloque ${block.height} sin firmas válidas`);
-          commit(block, kernel.validate(block, { checkTime: false, fx }), cm);
+          commit(block, kernel.validate(block, { checkTime: false, fx: line.fx }), cm);
           consensus.reset();
           progressed = true;
         }
@@ -555,10 +615,15 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
     } catch (e) {
       log(`sincronización con ${peer} fallida: ${e.message}`);
+      // Lo que sirvió no era un libro (mal formado, desmedido o sin las firmas que dice): a ese nodo no se le vuelve
+      // a pedir en un minuto. Medir su respuesta es poco trabajo, pero no hay por qué repetirlo en cada latido. Un
+      // corte de red o un nodo que va por otra rama no cuentan: eso le pasa también a un nodo honrado.
+      if (e.junk || e instanceof SyntaxError) { if (distrust.size > 256) distrust.clear(); distrust.set(peer, Date.now() + 60_000); }
     } finally {
       syncing = false;
     }
   }
+  const distrust = new Map(); // par → hasta cuándo no se sincroniza con él
 
   let localNet = false; // este nodo vive en una red local (pruebas): entonces sus pares también pueden
   // Un nodo es su servidor (protocolo, máquina y puerto), no una dirección completa: si no, un solo servidor ocupaba
@@ -626,10 +691,11 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   async function beat() {
     for (const p of [...peers]) {
       try {
-        const r = await fetchJson(`${p}/_/p2p/hello`, { url: myUrl });
-        for (const other of r.peers ?? []) verifyPeer(other);
+        // El saludo de otro nodo: su altura y los pares que conoce (64 como mucho). No cabe más que eso.
+        const r = await fetchJson(`${p}/_/p2p/hello`, { url: myUrl }, 4000, 16 * 1024, 8);
+        for (const other of (r.peers ?? []).slice(0, 65)) if (typeof other === 'string') verifyPeer(other);
         misses.delete(p);
-        if (r.height > kernel.height) await syncFrom(p);
+        if (Number.isSafeInteger(r.height) && r.height > kernel.height && !(distrust.get(p) > Date.now())) await syncFrom(p);
       } catch {
         // Par caído: se reintenta en el siguiente latido; si lleva muchos seguidos sin responder, deja su plaza (los
         // que el operador puso a mano en la configuración se conservan).
@@ -962,23 +1028,42 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
       if (a === 'msg' && req.method === 'POST') {
         // Un bloque propuesto puede llevar el zip de una app, así que el cuerpo puede ser grande; pero cada origen
         // tiene un cupo de bytes cada 10 s, y sin tamaño declarado solo se admite un mensaje pequeño.
+        // El cupo de bytes es para los cuerpos GRANDES (los que traen zips). Los mensajes pequeños —votos, propuestas
+        // corrientes, operaciones— no lo gastan ni dependen de él (tienen el cupo de peticiones): si no, quien
+        // comparte origen con un validador (otro proceso de la misma máquina, o todos en una red de pruebas) agotaba
+        // el cupo con cuatro cuerpos de 25 MB y los votos de ese validador dejaban de entrar hasta la ventana siguiente.
         const declared = Number(req.headers['content-length']);
-        const cap = Number.isFinite(declared) && declared > 0 ? Math.min(declared, 32 * 1024 * 1024) : 256 * 1024;
-        if (overBytes(req, cap)) return json(res, 429, { error: 'slow_down' });
+        const cap = Number.isFinite(declared) && declared > 0 ? Math.min(declared, 32 * 1024 * 1024) : SMALL_BODY;
+        if (cap > SMALL_BODY && overBytes(req, cap)) return json(res, 429, { error: 'slow_down' });
         // Quien envía muchas operaciones inválidas (comprobar cada firma cuesta) deja de ser atendido un rato.
         // Solo cuentan las mal formadas o mal firmadas (un nodo honrado nunca las reenvía; una que aquí no cabe por
         // saldo o por orden sí puede venir de uno honrado), y solo se dejan de atender sus operaciones: los mensajes
         // de consenso de ese origen siguen entrando, para que esto no sirva para aislar a un nodo.
         const strikes = sourceKey(req) + 'bad';
-        const msg = parseJson((await readBody(req, cap)).toString());
-        if (msg?.t === 'tx') {
-          if ((hits.get(strikes) ?? 0) > 200) return json(res, 429, { error: 'slow_down' });
-          try { if (admit(msg.tx).isNew) { gossip({ t: 'tx', tx: cleanTx(msg.tx) }); consensus.onTx(); } } catch (e) { if (['bad_tx', 'bad_signature', 'tx_too_big', 'blob_too_big'].includes(e?.code)) hits.set(strikes, (hits.get(strikes) ?? 0) + 1); }
+        const buf = await readBody(req, cap);
+        // Qué es el mensaje se decide por cómo empieza, sin interpretarlo, y cada clase tiene su medida (src/wire.js):
+        //  · una operación: se aparta su zip y lo demás tiene que caber en lo que ocupa una operación;
+        //  · una propuesta de bloque: primero su sobre, con la firma de quien tiene el turno; sin eso no se interpreta;
+        //  · cualquier otra cosa (un voto): es pequeña, o no es nada.
+        const kind = messageKind(buf);
+        if (kind === 'tx') {
+          if ((hits.get(strikes) ?? 0) > 200) return json(res, 429, { error: 'slow_down' }); // antes de interpretar nada
+          try { const tx = readTxBody(buf)?.tx; if (admit(tx).isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }); consensus.onTx(); } } catch (e) { if (e instanceof SyntaxError || ['bad_tx', 'bad_signature', 'tx_too_big', 'blob_too_big', 'body_too_big', 'bad_request', 'bad_json'].includes(e?.code)) hits.set(strikes, (hits.get(strikes) ?? 0) + 1); }
         } else {
+          let msg = null, height;
+          if (kind === 'proposal') {
+            const envelope = proposalEnvelope(buf);
+            height = envelope?.height;
+            try { if (envelope && consensus.expects(envelope)) msg = readProposal(buf); } catch { /* bloque mal formado o desmedido */ }
+          } else {
+            if (buf.length > WIRE.VOTE) throw fail(413, 'body_too_big');
+            msg = readMeasured(buf, WIRE.VOTE);
+            height = msg?.height;
+          }
           let fresh = false;
-          try { fresh = consensus.handle(msg); } catch { /* mensaje mal formado */ }
+          try { fresh = msg ? consensus.handle(msg) : false; } catch { /* mensaje mal formado */ }
           if (fresh) gossip(msg);
-          else if (Number.isSafeInteger(msg?.height) && msg.height > kernel.height + 1) heartbeat(true);
+          else if (Number.isSafeInteger(height) && height > kernel.height + 1) heartbeat(true);
         }
         return json(res, 200, { ok: true });
       }
@@ -1071,7 +1156,10 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
       return json(res, 200, { service, store: service ? kernel.get(K.ROOT, 'svc:' + service).stores[0] : null, ...(service && isHidden('service', service) ? { hidden: true } : {}) });
     }
     if (a === 'tx' && req.method === 'POST') {
-      const { tx } = parseJson((await readBody(req, 24 * 1024 * 1024)).toString()); // cabe una app de 16 MB, que es el máximo que admite el ajuste
+      // El cuerpo puede pesar megas porque una operación puede traer el zip de una app (16 MB como mucho, 22 en
+      // base64). El zip se aparta sin interpretarlo; lo demás tiene que caber en lo que ocupa una operación, o no se
+      // interpreta (src/wire.js).
+      const tx = readTxBody(await readBody(req, 24 * 1024 * 1024))?.tx;
       const { hash, isNew } = admit(tx);
       if (isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }); consensus.onTx(); }
       if (!index.txs.has(hash)) {

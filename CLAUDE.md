@@ -48,6 +48,9 @@ Patrones que ya han fallado aquí y no se repiten:
 - Dar por supuesta una propiedad de un componente ajeno (que aísla, que limita, que es determinista) sin una prueba
   escrita como ataque.
 - Guardar, reenviar o procesar algo antes de autenticarlo.
+- Comprobar un límite después de un trabajo que crece con lo que el límite acota (interpretar megas y luego decir
+  «demasiado grande»), o defenderse con un cupo sin haber medido lo que cuesta cada unidad que deja pasar. Lo que
+  cuesta **rechazar** se mide igual que lo que cuesta aceptar; y una **respuesta** que el nodo pide es una entrada.
 - Afirmar en un documento algo que no tiene una prueba con ese mismo enunciado.
 - Listas de cosas de varias personas dentro de un solo registro.
 - Pruebas de peor caso con el estado «lleno» pero no «vivo» (nodos que no firman, colas vacías).
@@ -60,6 +63,7 @@ Patrones que ya han fallado aquí y no se repiten:
 | Sandbox de la lógica y su alojamiento en un hilo | `src/vm.js`, `src/vmhost.js`, `src/vmworker.js` |
 | Consenso | `src/consensus.js` |
 | Nodo: HTTP, red entre nodos, sincronización, índices | `src/node.js` |
+| Frontera de red: lo que llega de fuera se mide sobre sus bytes antes de interpretarlo (ADR 0051) | `src/wire.js` |
 | Libro y zips en disco | `src/book.js`, `src/blobs.js` |
 | Versión del software, actualización automática, lanzador (`webchain start`) y empaquetado de versiones | `src/version.js`, `src/update.js`, `src/launcher.js`, `src/release.js`, `.github/workflows/publish.yml` |
 | Firma, huellas, lectura de JSON externo | `src/crypto.js` |
@@ -74,7 +78,7 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 
 ## Pruebas
 
-- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas y red real de 4 nodos. **Obligatoria antes de dar
+- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada y el ataque de la ronda 21 contra 3 nodos) y red real de 4 nodos. **Obligatoria antes de dar
   nada por hecho**: la validación es siempre con varios nodos.
 - `npm run test:web` — la web en navegador. No lanzarla a la vez que `npm test`.
 - Cada fallo corregido deja una prueba de regresión que reproduce el ataque, y el guion del atacante se vuelve a

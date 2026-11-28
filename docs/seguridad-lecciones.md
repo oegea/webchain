@@ -976,3 +976,61 @@ me llenen la red?». Al hacer la cuenta salió que un token compraba unos 310 MB
   antes de proponer la versión en ninguna red.
 - Una cifra en un documento vale lo que mide su prueba: si la prueba usa letras de tres bytes, el documento no puede
   hablar del peor caso.
+
+#### Lo grave de la ronda 21 no estaba en el cambio atacado: un cliente sin nada frenaba la red al 5 %
+
+La zona «nodo» del encargo era un trámite (¿se llena la cola?, ¿se envenena una caché?). Ahí estaba lo grave, y
+existía desde mucho antes del protocolo 5.
+
+- *Qué falló.* Con 16 peticiones por minuto a dos de tres validadores, la red pasaba de 20 bloques en 20 s a 3 en
+  55 s; la mitad de las operaciones de un usuario no se confirmaban y las demás tardaban 8 s. Sin stake, sin saldo y
+  sin firma válida: `POST /_/api/tx` (o el mensaje de operación entre nodos) con un cuerpo de 25 MB cuyas `args` eran
+  dos millones de claves cortas. El nodo respondía «demasiado grande»… después de 4,4 s de CPU en el hilo del consenso.
+- *Por qué se pudo abusar.* Las entradas admiten 24 y 32 MB porque una operación puede traer el zip de una app. Y el
+  nodo **interpretaba el cuerpo entero antes de aplicar la regla más barata que lo rechazaba**: leer el JSON, medir
+  su anidamiento, calcular su huella (que ordena todas las claves) y, solo entonces, mirar que una operación no pasa
+  de 32 KB. Interpretar JSON cuesta por pieza, no por byte: 24 MB de un texto son 13 ms; 25 MB de claves, segundos.
+  Es «procesar antes de autenticar» y «el control donde se vio el fallo, no en la frontera», los dos ya escritos aquí.
+- *Por qué no se vio.* Tres razones, y las tres son de método:
+  1. **El cupo contaba peticiones (y bytes), no trabajo.** 120 peticiones cada 10 s parecía una defensa; 16 por minuto
+     bastaban. Un cupo solo acota el daño si cada unidad que cuenta cuesta poco, y eso nadie lo había medido.
+  2. **Nadie midió nunca lo que cuesta RECHAZAR.** `test/gas.js` mide el peor caso de lo que se acepta y se ejecuta.
+     La ronda 8 envió «peticiones de 32 MB y lentas» y anotó que el nodo aguantaba: eran megas de texto, lo barato.
+     El peor caso de un rechazo no es el cuerpo más grande, es el más caro de interpretar por byte.
+  3. **La ronda 6 puso «una única puerta para todo JSON externo»** y la puerta medía una cosa (el anidamiento). Se
+     dio por cerrada la frontera porque existía, sin preguntar qué más había que medir en ella.
+- *Lo que apareció al recorrer TODAS las entradas con esa vara* (ninguna estaba en el informe):
+  - Las **propuestas de bloque** calculaban la huella del bloque (todas sus operaciones y sus zips) antes de mirar
+    quién firmaba: lo mismo, por otra puerta.
+  - Lo que el nodo **pide** a otro también es una entrada. La respuesta a «dame bloques» se interpretaba entera, hasta
+    64 MB, antes de mirar una firma; la de un saludo y la de un reenvío, igual; y sin tamaño declarado no había tope:
+    se leía a memoria lo que el otro quisiera mandar. «El otro» es cualquiera que se presente como nodo.
+  - El **cupo de bytes entre nodos** lo gastaban por igual un cuerpo de 25 MB y un voto: quien comparte origen con un
+    validador lo agotaba con cuatro peticiones y los votos de ese validador dejaban de entrar.
+- *Arreglo de raíz (ADR 0051).* No un tope más bajo ni un cupo más estricto (el tope de 24 MB y el cupo de 120 siguen
+  como estaban). Una regla: **ninguna entrada interpreta datos de forma libre mayores que lo que las reglas permiten a
+  ese dato, y lo grande se autentica antes de interpretarlo.** El zip de una operación se aparta de los bytes sin
+  leerlo y lo demás tiene que caber en una operación; de una propuesta se lee primero su sobre firmado, de forma
+  exacta; los bloques de otro nodo se recorren de uno en uno y se exigen sus firmas de 2/3 antes de interpretarlos; y
+  toda respuesta tiene su tope mientras llega. El formato de lo que se envía no cambia: la web, la CLI y los nodos
+  anteriores siguen hablando igual.
+- *Medido.* El cuerpo del ataque pasa de 4.400 ms a menos de 40; nada de lo que puede enviar cualquiera ocupa el hilo
+  más que eso. Con el guion del auditor en marcha la red mantiene el 100 % de su ritmo.
+- *Cómo puede repetirse.*
+  1. Cada vez que un límite se compruebe **después** de un trabajo que crece con lo que el límite acota. La pregunta:
+     *si esto se va a rechazar, ¿cuánto he trabajado ya?* Señales en el código: un `JSON.parse`, un `JSON.stringify`,
+     una huella o una ordenación por encima de la comprobación de tamaño.
+  2. Cada vez que una defensa sea un **cupo**: hay que medir cuánto cuesta, en el peor caso, cada unidad que el cupo
+     deja pasar. Un cupo sin esa medida es un número.
+  3. Cada vez que el nodo hable primero: una **respuesta** es una entrada, y su autor puede ser cualquiera.
+  4. Cada entrada nueva, o cada campo nuevo que pueda ser grande: va a la tabla del ADR 0051 y a `test/frontera.js`
+     con su peor caso medido, o no entra.
+
+Sobre el propio arreglo: la prueba nueva (`test/frontera.js`) no cubría sincronizar un libro con contenido borrado,
+y el camino nuevo tenía ahí un error de los tontos. Lo cazó la batería de siempre (`test/e2e.js`), en la primera
+pasada completa. Un arreglo que reescribe un camino entero se valida con todas las pruebas que ya lo recorrían, no
+solo con la que se escribe para él; por eso `npm test` entero es obligatorio antes de dar nada por hecho.
+
+**Lo que enseña.** El peor caso tiene dos mitades: lo que cuesta lo que se acepta y lo que cuesta lo que se rechaza.
+La segunda no la paga nadie, así que es la primera que busca un atacante. Y una ronda encuentra más donde menos se
+espera: la zona puesta en el encargo «para completar» fue la única con un hallazgo grave.

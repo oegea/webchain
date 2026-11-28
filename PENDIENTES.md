@@ -432,3 +432,65 @@ una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y
   falla. Solo afecta a su propio almacén.
 - **La limpieza de la cola estima con la comisión de app** operaciones del root que el bloque exige con más; no
   atasca (al proponer se rechazan y se descartan).
+
+## La frontera de red (ADR 0051) — lo que queda
+
+El arreglo del hallazgo grave de la ronda 21 (un cliente sin nada frenaba la red con cuerpos de megas que el nodo
+interpretaba antes de rechazarlos). **Pendiente de su propia ronda de ataque**: toca la entrada del nodo y el consenso.
+Las cifras son de `test/frontera.js` (tiempo seguido que queda ocupado el hilo del nodo, en la máquina de desarrollo).
+
+- **Un sobre auténtico con un cuerpo inventado cuesta interpretar un bloque (unos 90 ms).** De una propuesta se
+  comprueba primero su sobre firmado, y de un bloque servido por otro nodo, sus firmas de 2/3; pero lo firmado es la
+  huella del bloque, y para saber si el cuerpo tiene esa huella hay que interpretarlo. Quien copie el sobre de una
+  propuesta real (son públicos) y le ponga otro cuerpo consigue una interpretación acotada (un bloque del tamaño
+  máximo: 100 operaciones de 32 KB) por intento, y solo mientras este nodo no tenga aún esa propuesta; lo mismo con
+  las firmas de un bloque real que este nodo aún no tiene. Medido con las propuestas, en red real de 3 validadores:
+  un par falso que copia el sobre de cada propuesta según la recibe y lo reenvía a los tres con 3,2 MB inventados
+  (360 intentos en 40 s) no cambia nada: 40 bloques en 40 s, porque la propuesta buena llega siempre antes. La
+  variante de sincronización (firmas reales sobre un bloque inventado) no se ha podido provocar en red real: exige
+  un nodo que vaya por detrás justo entonces; su coste por intento está medido en `test/frontera.js` (unos 85 ms) y
+  al servidor que lo hace no se le vuelve a pedir en un minuto. No frena la red, pero no es «nada». *Arreglo de fondo:* que quien propone firme también una
+  huella de los BYTES del bloque, y que cada línea del libro lleve la suya: así el cuerpo se comprueba con una huella
+  nativa antes de interpretarlo. Cambia el formato de los mensajes de consenso (no el resultado de los bloques): hay
+  que convivir un tiempo con el formato anterior.
+- **Un validador puede hacer trabajar a los demás con propuestas inventadas para rondas futuras.** El consenso admite
+  propuestas hasta 100 rondas por delante; quien tenga el turno en alguna puede enviar para ella un bloque inventado
+  del tamaño máximo (90 ms de cada nodo por propuesta) o uno bien formado con zips, que se queda en memoria hasta que
+  cambie la altura. Es anterior a este cambio y exige ser validador (queda firmado). *Arreglo de fondo:* no admitir
+  propuestas de rondas a las que este nodo aún no ha llegado más que de una en una, o pedirlas al llegar.
+- **El acta de un bloque con contenido borrado se interpreta sin medida propia.** Al sincronizar, el acta (`fx`) de
+  otro nodo solo se interpreta si hace falta (a un bloque le falta contenido borrado, o lo lee), y solo después de
+  autenticar el bloque; pero entonces se interpreta entera, pese lo que pese (la respuesta tiene un tope de 64 MB).
+  Solo afecta a redes con contenido borrado y a un nodo que va por detrás. *Arreglo de fondo:* la misma huella de
+  bytes de arriba, o acotar el acta por lo que un bloque puede escribir (hoy no hay un tope sencillo: depende del
+  cómputo).
+- **El zip tiene que viajar escrito tal cual, sin escapes.** Un cliente que escriba el base64 del zip con escapes
+  (`\/` en lugar de `/`, que es lo que hace por defecto `json_encode` de PHP) recibe `body_too_big` si el zip pasa de
+  32 KB: decodificar megas de escapes es justo el trabajo que no se hace antes de autenticar. La web, la CLI y la
+  librería de las apps usan `JSON.stringify`, que no escapa. Falta decirlo en la documentación de la API.
+- **Una operación escrita con escapes por un cliente que no envía UTF-8** cabe en la frontera mientras no pase de
+  96 KB en bytes. Desde la versión 5 siempre cabe; en una red aún en la versión 4, una operación con más de 16.000
+  letras no latinas escrita así (`\uXXXX`) se rechaza en la entrada aunque la regla la admitiría.
+- **Lo caro que queda en la entrada exige firma y saldo.** Una operación bien firmada, de una wallet que puede pagar
+  su zip, cuyo zip no es el que firma: el nodo calcula la huella de hasta 16 MB para saberlo (12–19 ms con 10 MB) y no
+  cobra nada, porque la operación no entra. Y admitir y ejecutar una app legítima de 10 MB ocupa el hilo unos 250 ms
+  seguidos (huella, abrir el zip, guardarlo); esa sí paga (10 tokens con los valores de fábrica). *Arreglo de fondo:*
+  huella y apertura de zips en un hilo aparte (es la misma observación de «abrir los zips de un bloque no pasa por
+  ningún medidor de tiempo», más arriba).
+- **«No volver a pedir bloques durante un minuto» a quien sirvió algo que no era un libro es una mitigación**, no el
+  arreglo (el arreglo es que medir su respuesta cuesta poco: unos 20 ms como mucho). Evita repetir ese poco en cada
+  latido. Está etiquetada así en `src/node.js` (`distrust`). No se aplica a cortes de red ni a un nodo en otra rama.
+- **Los cupos siguen siendo por origen.** Quien comparte dirección con un validador (otro proceso de su máquina, o
+  todos en una red de pruebas en `localhost`) sigue pudiendo gastarle el cupo de peticiones y el de operaciones
+  inválidas; el de bytes ya solo afecta a los cuerpos grandes (los que traen zips), no a los votos. En una red real
+  cada nodo tiene su dirección. Ya estaba anotado en la tabla de mitigaciones.
+- **La memoria de las subidas grandes.** Un cuerpo de hasta 24 MB se lee entero antes de medirlo (medirlo son
+  milisegundos, pero ocupa memoria mientras llega). Muchas conexiones a la vez desde muchas direcciones siguen siendo
+  el límite ya anotado («se pueden abrir muchas conexiones…»). *Mejora posible:* rechazar en cuanto lo ya recibido,
+  sin zip, no cabe.
+- **No probado:** nada de esto con el atacante en otra máquina (aquí el ancho de banda no cuesta y el origen se
+  comparte); más de tres validadores bajo ataque; cuerpos grandes por HTTPS; una red mixta durante una actualización
+  automática real (probada a mano con nodos de las dos versiones, no con el lanzador sustituyendo el programa); un
+  libro antiguo con operaciones o firmas escritas por un validador malicioso antes de las versiones 3 y 4 (adjuntos
+  no canónicos, firmas con relleno): se leen como cadenas largas y no se rechazan, pero no hay un libro así con el
+  que probarlo.

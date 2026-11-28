@@ -7,6 +7,13 @@ export const K = {
   YEAR_MS: 365 * 86_400_000,
 
   MAX_TX_BYTES: 32 * 1024, // sin contar el zip. Bytes de lo que se guarda desde la versión 5; antes, caracteres
+  // Lo que puede ocupar EN LA RED una operación válida, sin su zip (docs/adr/0051). No es otro límite de la operación
+  // (ese es el de arriba, y lo aplica el núcleo): es hasta dónde lee un nodo antes de saber si lo que le envían es
+  // una operación. Tres veces el límite cubre las dos medidas que ha tenido: 32.768 caracteres, que en UTF-8 son
+  // como mucho el triple de bytes (antes de la versión 5), y 32.768 bytes, que escritos con escapes `\uXXXX` por un
+  // cliente que no envía UTF-8 son como mucho el triple (desde la 5).
+  MAX_TX_WIRE: 3 * 32 * 1024,
+  MAX_VOTE_WIRE: 1024, // un voto de consenso ocupa unos 350 bytes; un mensaje entre nodos que no es operación ni propuesta no pasa de esto
   MAX_BLOCK_TXS: 100,
   MAX_MEMPOOL: 2000,
   MAX_MEMPOOL_BLOB_BYTES: 48 * 1024 * 1024, // zips en espera en la cola de un nodo, entre todos

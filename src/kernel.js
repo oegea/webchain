@@ -780,7 +780,7 @@ export class Kernel {
         return exec;
       } catch (e) { if (!e.needRecord) throw e; }
     }
-    return this.#replay(block, fx);
+    return this.#replay(block, typeof fx === 'function' ? fx() : fx); // quien sincroniza trae el acta sin interpretar: solo se lee si hace falta
   }
 
   /** Aplica un bloque ya validado y firmado por más de 2/3 del stake. */

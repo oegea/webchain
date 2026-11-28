@@ -135,6 +135,22 @@ export class Consensus {
     }, ms));
   }
 
+  /**
+   * ¿Espera este nodo una propuesta con ese sobre? Es todo lo que se puede comprobar de una propuesta SIN mirar su
+   * bloque: que es para la altura en curso y una ronda razonable, que aún no hay propuesta en esa ronda, que la firma
+   * quien tiene el turno en ella, y que su firma cubre esa huella de bloque. El nodo lo pregunta con el sobre leído
+   * de los bytes del mensaje, antes de interpretar el bloque (src/wire.js); `handle` lo vuelve a exigir con el
+   * mensaje ya interpretado. Es la misma función: no hay dos criterios.
+   */
+  expects({ height, round, validRound, from, sig, hash }) {
+    if (height !== this.h) return false;
+    if (!Number.isInteger(round) || round < 0 || round > this.round + 100) return false;
+    if (!this.kernel.validators.has(from) || typeof sig !== 'string') return false;
+    if (this.proposals.has(round) || from !== this.kernel.proposer(round)) return false;
+    if (!Number.isInteger(validRound) || typeof hash !== 'string') return false;
+    return verify({ chain: this.kernel.chain, t: 'proposal', height, round, hash, validRound }, sig, from);
+  }
+
   /** Procesa un mensaje de consenso. Devuelve true si era nuevo y válido (para reenviarlo). */
   handle(msg) {
     // Firma tardía: un nodo confirma un bloque en cuanto reúne dos tercios y guarda las firmas que tenía en ese
@@ -155,11 +171,12 @@ export class Consensus {
     if (!this.kernel.validators.has(msg.from) || typeof msg.sig !== 'string') return false;
     const chain = this.kernel.chain;
     if (msg.t === 'proposal') {
-      if (this.proposals.has(msg.round) || msg.from !== this.kernel.proposer(msg.round)) return false;
       const b = msg.block;
-      if (!b || typeof b !== 'object' || !Array.isArray(b.txs) || !Number.isInteger(msg.validRound)) return false;
+      if (!b || typeof b !== 'object' || !Array.isArray(b.txs)) return false;
+      // Primero quién la firma (barato y sobre datos pequeños); después la huella del bloque, que recorre todas sus
+      // operaciones y sus zips. Al revés, cualquiera hacía calcular huellas de megas con una propuesta sin firma.
+      if (!this.expects({ height: msg.height, round: msg.round, validRound: msg.validRound, from: msg.from, sig: msg.sig, hash: b.hash })) return false;
       if (blockHash(b) !== b.hash) return false;
-      if (!verify({ chain, t: 'proposal', height: msg.height, round: msg.round, hash: b.hash, validRound: msg.validRound }, msg.sig, msg.from)) return false;
       this.proposals.set(msg.round, msg);
     } else if (msg.t === 'prevote' || msg.t === 'precommit') {
       if (msg.block !== null && typeof msg.block !== 'string') return false;
