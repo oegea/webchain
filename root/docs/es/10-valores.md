@@ -2,7 +2,7 @@
 
 **Para quién es:** para quien quiere entender el porqué del proyecto antes de usarlo, sostenerlo o criticarlo.
 
-**Qué conviene haber leído antes:** las páginas 01 a 05, sobre todo [Qué es webchain](01-que-es.md) y [El token](02-el-token.md).
+**Qué conviene haber leído antes:** las páginas de la primera parte, sobre todo [Qué es webchain](01-que-es.md) y [El token](02-el-token.md).
 
 ## De dónde parte
 
@@ -14,7 +14,7 @@ Al empezar, eso es un objetivo y no un hecho. Para publicar hacen falta tokens, 
 
 Está pensado para quien aprende por su cuenta, para quien enseña, para un grupo de investigación, una asociación o un medio pequeño.
 
-Por eso la red está construida para no tener una empresa que la controle, sus reglas son públicas y solo cambian por votación. Al principio esa votación la decide una persona, el autor: si no, la red no podría arrancar. El final de esta página vuelve sobre ello.
+Por eso la red está construida para no tener una empresa que la controle, sus reglas son públicas y solo cambian por votación. Al principio esa votación la decide una persona, el autor. El final de esta página vuelve sobre ello.
 
 ## Qué se intenta y qué no
 
@@ -56,15 +56,15 @@ Quienes tienen stake votan durante un plazo (ahora mismo, {{param:flagDays}} dí
 
 Tres precisiones:
 
-- **Retirar no es borrar.** El contenido deja de mostrarse y de entregarse, pero sigue en la copia del libro de cada nodo.
+- **Retirar no es borrar.** El contenido deja de mostrarse en la web y en las consultas normales, pero sigue en la copia del libro de cada nodo, y esa copia se entrega entera a quien la pide para ponerse al día. Quien descargue el libro lo sigue viendo. Vale igual para lo que alguien bloquea en su nodo.
 - **Una retirada se puede deshacer** con otra votación, que puede pedir cualquiera y también deja depósito. Hay una excepción: un nombre retirado se le quita a quien lo tenía, y deshacer la retirada lo deja libre para alquilarlo otra vez; no se lo devuelve.
 - **Retirar no toca el saldo de ninguna wallet.** Si se retira una operación que movió tokens, deja de verse su contenido; el movimiento se mantiene.
 
 ### Vía 3: la red borra un contenido
 
-Para lo que no debe seguir existiendo en ningún disco existe el borrado. A diferencia de la retirada, solo puede proponerlo quien tiene stake suficiente para proponer. Las reglas actuales exigen el 80 % de todo el stake a favor, con el motivo por escrito. Cuando se aprueba, cada nodo elimina ese contenido de su disco y conserva solo una marca que no permite reconstruirlo y que sirve para comprobar que el resto del libro no ha cambiado. Es irreversible, y por eso es lo más difícil de aprobar.
+Para lo que no debe seguir existiendo en ningún disco existe el borrado. A diferencia de la retirada, solo puede proponerlo quien tiene stake suficiente para proponer. Las reglas actuales exigen el 80 % de todo el stake a favor, con el motivo por escrito. Cuando se aprueba, cada nodo elimina ese contenido de su disco y conserva solo su huella, que sirve para comprobar que el resto del libro no ha cambiado. Queda además a la vista qué dirección lo escribió, en qué aplicación y cuándo. Y la huella, para un dato corto y adivinable como un teléfono, permite a quien lo sospeche comprobar cuál era ([Datos personales](16-datos-personales.md)). Es irreversible, y por eso es lo más difícil de aprobar.
 
-Solo alcanza a contenido de aplicaciones: su código, un dato o todos los datos que guarda. Y tiene un límite práctico: no puede eliminar las copias que alguien hiciera antes, ni garantizar lo que haga un nodo con un programa modificado.
+Solo alcanza a contenido de aplicaciones: su código, un dato o todos los datos que guarda. Un nombre, un dominio o el texto de una operación de la propia red solo pueden retirarse. Y tiene un límite práctico: no puede eliminar las copias que alguien hiciera antes, ni garantizar lo que haga un nodo con un programa modificado.
 
 ### Si no usas la red y algo en ella te perjudica
 
@@ -81,7 +81,7 @@ Hay un cuarto mecanismo que no actúa sobre contenidos: ante un fallo que se est
 
 ## Qué no alcanzan retirar ni borrar
 
-Retirar, borrar o parar no pueden crear tokens ni quitar a una wallet su saldo, su stake o su voto. Dos precisiones: si se borra una aplicación, los tokens que tuviera pasan a quien la publicó; y durante una parada nadie puede mover nada. Y ninguno puede reescribir el pasado: el programa de cada nodo rechaza una copia del libro a la que le falte un saldo, un voto o una operación de la propia red, o a la que le falte un contenido sin una orden de borrado anotada en el propio libro. Borrar tampoco es sustituir: un contenido puede desaparecer, pero nadie puede poner otro en su lugar.
+Retirar, borrar o parar no pueden crear tokens ni quitar a una wallet su saldo, su stake o su voto. Dos precisiones: si se borra una aplicación, los tokens que tuviera pasan a quien la publicó; y durante una parada nadie puede mover nada. Y ninguno puede reescribir el pasado. Cada nodo comprueba la copia del libro que recibe. La rechaza si le falta un saldo, un voto o una operación de la propia red. Y si le falta un contenido, solo la acepta cuando el libro mismo lleva la orden de borrarlo. Borrar tampoco es sustituir: un contenido puede desaparecer, pero nadie puede poner otro en su lugar.
 
 Otra cosa son las reglas mismas. **Quien reúne más de dos tercios del stake puede aprobar unas reglas nuevas, y unas reglas nuevas pueden cambiar cualquier cosa de ahí en adelante**, también cómo se crean o se mueven los tokens. No hay una imposibilidad técnica que lo impida. Lo que protege a los demás son dos cosas: que haga falta esa mayoría y que todo cambio quede escrito y a la vista. La protección que falta es que el stake esté repartido, y al empezar no lo está.
 
@@ -95,7 +95,7 @@ Es una consecuencia buscada. Protege a quien mantiene el nodo, que puede cumplir
 
 ## La posición sobre la censura
 
-Censurar es impedir que alguien publique porque a quien tiene el poder no le gusta lo que dice. El autor está en contra, y el diseño lo dificulta cuando el stake está repartido (al empezar no lo está; más abajo se dice qué supone): retirar algo de toda la red exige más de dos tercios del stake, cada medida exige más acuerdo cuanto más grave es, y todo queda a la vista.
+Censurar es impedir que alguien publique porque a quien tiene el poder no le gusta lo que dice. El autor está en contra. El diseño lo dificulta de tres maneras: retirar algo de toda la red exige más de dos tercios del stake; cuanto más grave es la medida, más acuerdo pide; y todo queda a la vista. Esas barreras valen cuando el stake está repartido. Al empezar no lo está: más abajo se dice qué supone.
 
 **El mecanismo no fija qué motivos valen.** Lo decide en cada caso quien vota, con el motivo por escrito. Dos tercios del stake pueden retirar cualquier contenido por cualquier motivo.
 

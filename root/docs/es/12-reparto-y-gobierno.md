@@ -4,7 +4,7 @@
 
 **Qué conviene haber leído antes:** [El token](02-el-token.md). La parada de emergencia y la wallet publicadora, que aquí se mencionan, están explicadas en [Cómo funciona la red](11-como-funciona.md).
 
-**Mientras el autor tenga más de dos tercios del stake, decide él.** Así empieza la red, porque si no no podría arrancar. Esta página explica qué permite cada parte del stake y qué cambiaría si se repartiera. No predice que vaya a ocurrir: no hay un plan con fechas.
+**Mientras el autor tenga más de dos tercios del stake, decide él.** Así empieza la red. Esta página explica qué permite cada parte del stake y qué cambiaría si se repartiera. No predice que vaya a ocurrir: no hay un plan con fechas.
 
 ## Lo que cuenta es el stake, no los tokens
 
@@ -33,13 +33,13 @@ Lo que protege a los demás son, por tanto, dos cosas: que haga falta esa mayor�
 
 ## Cómo empieza
 
-Una red nace con todos sus tokens en la wallet de quien la crea. El programa, si no se le indica otra cosa, pone en stake solo el mínimo para que el primer nodo valide y deja el resto libre.
+Una red nace con todos sus tokens en la wallet de quien la crea. El programa, si no se le indica otra cosa, pone en stake solo el mínimo para que el primer nodo valide y deja el resto libre. Mientras el stake sea tan poco, bastaría que otra persona aportase algo más del doble para decidir ella: por eso quien crea una red tiene que aportar lo suyo antes de repartir.
 
 De ahí en adelante no hay un plan cerrado. La red empieza con poco uso, casi de uso personal, abierta a conocidos. Puede quedarse así, o crecer si alguien quiere unirse voluntariamente como validador. O lo que se vaya viendo.
 
 ## El presupuesto y lo que supondría para el control
 
-El presupuesto está en [El token](02-el-token.md), con su tabla y con el cálculo completo. Es la orientación de partida del autor: no es una regla, ni un compromiso, ni un plan con fechas. Los porcentajes son del total de tokens: 60 % para el autor en stake, 20 % para validadores iniciales en stake, 10 % de reserva, 5 % para validadores posteriores, 3 % para quien quiera usar y probar la red y 2 % libre para el autor.
+El presupuesto está en [El token](02-el-token.md), con su tabla y con el cálculo completo. Es la orientación de partida del autor: no es una regla, ni un compromiso, ni un plan con fechas. Los porcentajes son del total de tokens: 60 % para el autor en stake, 20 % para validadores iniciales en stake, 10 % de reserva, 5 % para validadores posteriores, 3 % para quien pruebe la red y 2 % libre para el autor.
 
 En resumen, si el reparto fuese exactamente ese: el autor tendría 60 de los 80 millones en stake, el 75 %, y **seguiría decidiendo solo**. Dejaría de hacerlo al pasar a otras personas, para que los aporten ellas, algo más de 6,66 millones (6.666.667 tokens) de sus propios 60.
 
@@ -49,7 +49,7 @@ Tres cosas que pesan en ese cálculo:
 - **El rendimiento.** El stake en un nodo que valida produce tokens nuevos para quien lo aporta, en el porcentaje que fija un ajuste (ahora mismo, el {{pct:rewardBps}} % al año), y ese rendimiento es libre. Quien tiene más stake recibe más. Si lo vuelve a aportar, su parte no baja con el tiempo.
 - **Las comisiones.** Los bloques se proponen en proporción al stake de cada validador, así que lo que no se destruye de las comisiones va, sobre todo, a los nodos con más stake.
 
-**Lo que recibiría un validador.** Como mucho entre un 5 % y un 10 % del total, o lo que se vaya viendo; seguramente con restricción y por tramos, según el caso. Quien valida recibe mucho, pero con restricción; quien prueba la red recibe poco, y libre.
+**Lo que recibiría un validador.** No hay una cifra fijada: como mucho, del orden de un 5 % o un 10 % del total, y según se vaya viendo; seguramente con restricción y por tramos, según el caso. No es una oferta: se habla caso a caso.
 
 ## Cómo pasaría el gobierno a otras manos
 
@@ -61,8 +61,8 @@ No hay un acto de traspaso. El mecanismo es el de siempre:
 
 Dos propiedades de las reglas actuales dan peso a esto:
 
-- **No existe ninguna operación que deshaga una cesión aceptada.** Mientras alguien reúna más de dos tercios puede cambiar esas reglas; la garantía plena llega cuando nadie los tiene.
-- **El autor puede ponerse la misma restricción** sobre su propio stake, hasta una fecha. No pierde voto, pero ya no puede sacarlo del stake. Tiene un coste: lo que tiene restricción tampoco puede cederlo hasta que venza. Por eso el presupuesto habla de vencimientos anuales: cada año queda libre un tramo que puede cederse.
+- **No existe ninguna operación que deshaga una cesión aceptada.** Mientras alguien reúna más de dos tercios puede cambiar esas reglas; cuanto más repartido esté el stake, más acuerdo hará falta para hacerlo.
+- **El autor puede ponerse la misma restricción** sobre sus propios tokens libres, que entran así en stake hasta una fecha. (Lo que ya tiene en stake tendría que recuperarlo antes y esperar el plazo.) No pierde voto, pero ya no puede sacarlos del stake. Tiene un coste: lo que tiene restricción tampoco puede cederlo hasta que venza. Por eso el presupuesto habla de vencimientos anuales: cada año queda libre un tramo que puede cederse.
 
 Las restricciones no son una forma de retener el control para siempre: los tramos van dejando libres los tokens, y ceder stake es justo cómo pasa el gobierno a otros. Para qué más sirven está en [El token](02-el-token.md).
 
@@ -83,9 +83,9 @@ Hay por tanto un tramo intermedio, entre dos tercios y un tercio, en el que nadi
 - **La wallet publicadora.** Quien la controla publica el programa que instalan los nodos con actualización automática (ver [Cómo funciona](11-como-funciona.md)). La pone el autor. La autoriza, y puede quitarla cuando quiera, quien tenga el stake: mientras el autor decida solo, él; después, quien reúna más de dos tercios. Cada persona que mantiene un nodo puede desactivar la actualización automática en el suyo.
 - **El repositorio.** El código es abierto y cualquiera puede copiarlo, pero el repositorio de referencia lo mantiene el autor.
 
-**En la posición del autor.** La página **Legal** de la web (en el pie de todas las páginas) recoge que, desde el momento en que deja de reunir esa mayoría, declina la responsabilidad por las decisiones que adopte la red, con el argumento de que ya no puede imponerlas ni impedirlas. Conviene leer ese «ni impedirlas» junto a lo dicho arriba: mientras conserve un tercio o más sí puede impedirlas, y mientras controle la wallet publicadora conserva ese otro poder. Es su posición, expuesta para que se pueda contrastar; no es una regla.
+**En la posición del autor.** La página **Legal** de la web dice que, cuando el autor deje de tener más de dos tercios, no responderá de lo que decida la red, porque ya no podrá imponer ni impedir nada. Lo segundo no es exacto: con un tercio o más todavía puede impedir, y mientras controle la wallet publicadora conserva ese otro poder. Qué obligaciones legales tendría cada cual está en [El token y la ley](15-el-token-y-la-ley.md).
 
-**Y la red podría tomar otro rumbo.** Es una hipótesis lejana, no un plan: con el gobierno repartido, otros podrían decidir cosas que el autor no decidiría, incluido lo que se hace con el token. Está explicado en [El token](02-el-token.md), en «Precio, venta, y si esto es un negocio».
+**Y la red podría tomar otro rumbo.** Es una hipótesis, no un plan: con el gobierno repartido, otros podrían decidir cosas que el autor no decidiría, incluido lo que se hace con el token. Está explicado en [El token](02-el-token.md), en «Precio, venta, y si esto es un negocio».
 
 ## Lo que esta página no puede asegurar
 

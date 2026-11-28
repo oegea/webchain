@@ -2,7 +2,7 @@
 
 **Para quién es:** para quien quiere entender el mecanismo completo sin leer el código: cómo se decide un bloque, qué cuesta cada cosa, cómo se gobierna y dónde están los límites.
 
-**Qué conviene haber leído antes:** las páginas 01 a 05, y [Valores](10-valores.md).
+**Qué conviene haber leído antes:** las páginas de la primera parte, y [Por qué existe y qué defiende](10-valores.md).
 
 En esta página, cuando una cifra es un **ajuste** de la red (algo que una votación puede cambiar), aparece con su valor de hoy. Cuando algo es parte del **mecanismo** (lo fija el programa; cambiarlo exige aprobar un programa nuevo), se dice así.
 
@@ -39,8 +39,6 @@ Para cada bloque:
 
 **Si el proponente no aparece**, los demás esperan un tiempo y pasan al siguiente intento, con otro proponente. Los tiempos de espera crecen en cada intento.
 
-Aquí «operador» es quien mantiene un nodo.
-
 **Si cae un nodo**, la red sigue mientras quede en línea más de dos tercios del stake. Con menos, **se detiene**: no confirma nada, pero tampoco se parte en dos. Cuando vuelve el stake suficiente, continúa. De aquí sale una consecuencia: quien mantenga validadores que sumen un tercio o más del stake que valida puede detener la red, aunque no pueda falsear nada.
 
 **Si no hay operaciones**, no se producen bloques. El libro no crece en reposo.
@@ -58,7 +56,7 @@ Aquí «operador» es quien mantiene un nodo.
 | Publicar aplicaciones | Publicar una aplicación o una versión nueva; crear un almacén adicional | Cualquier wallet; una versión nueva, solo su titular |
 | Operaciones de una aplicación | Lo que la lógica de cada aplicación permita | Según decida esa lógica |
 | Gobierno | Proponer, votar, cerrar una propuesta caducada | Proponer y votar, quien tiene stake; pedir la retirada de un contenido, cualquiera |
-| Declaración del operador | Publicar el texto legal de un nodo | La wallet de un nodo que haya propuesto algún bloque |
+| Declaración del operador (el operador es quien mantiene un nodo) | Publicar el texto legal de un nodo | La wallet de un nodo que haya propuesto algún bloque |
 | Versión del programa | Señalar una versión nueva del programa del nodo | Solo la wallet publicadora autorizada (se explica más abajo) |
 
 ## Cómo se decide lo que cuesta una operación
@@ -87,9 +85,18 @@ Cómo se cuenta el cómputo es parte del mecanismo (lo fija el programa):
 
 Por eso **el tamaño importa**: guardar mucho cuesta mucho.
 
-Cada operación tiene un **tope de cómputo**: lo máximo que puede usar. Para las operaciones de las aplicaciones es un ajuste (ahora mismo, {{param:gasLimit}} unidades). Las de la propia red tienen, como mínimo, estos topes fijados por el programa (o el del ajuste, si fuese mayor): 25.000 unidades para enviar, nombres, dominios, publicar, y rechazar o anular una cesión; 50.000 para las de stake y para ofrecer o aceptar una cesión; 150.000 para proponer, votar y cerrar una propuesta; 400.000 para denunciar una doble firma.
+Cada operación tiene un **tope de cómputo**: lo máximo que puede usar. Para las operaciones de las aplicaciones es un ajuste (ahora mismo, {{param:gasLimit}} unidades). Las operaciones de la propia red tienen un tope mínimo fijado por el programa:
 
-**Qué saldo libre hace falta.** Para poder firmar una operación tienes que tener libre el **caso peor** de su comisión:
+| Operaciones | Tope mínimo |
+| --- | --- |
+| Enviar, nombres, dominios, publicar, rechazar o anular una cesión | 25.000 unidades |
+| Las de stake; ofrecer o aceptar una cesión | 50.000 unidades |
+| Proponer, votar y cerrar una propuesta | 150.000 unidades |
+| Denunciar una doble firma | 400.000 unidades |
+
+Si el ajuste general fuese mayor que el tope de la fila, vale el ajuste.
+
+**Qué saldo libre hace falta.** Para poder firmar una operación tienes que tener libre lo máximo que podría llegar a consumir (el «caso peor» de su comisión):
 
 ```
 caso peor = comisión base + tope de cómputo de esa operación × precio del cómputo
@@ -155,7 +162,7 @@ Distinto es una operación **inválida**: mal firmada, sin saldo para el caso pe
 
 ### Quién puede proponer
 
-Proponer un cambio de reglas exige tener stake, y un mínimo que depende de lo repartido que esté: un porcentaje (ahora mismo, el {{param:proposeShare}} %) de lo que tiene un participante «típico». «Típico» es aquí una media en la que cada participante cuenta en proporción a su propio stake: con el stake repartido a partes iguales entre N personas, es lo que tiene cada una; si una sola lo tiene casi todo, es casi todo. Así, con el stake muy repartido el mínimo es muy bajo, y si unos pocos concentran casi todo, sube: mientras una persona lo tenga casi todo, solo puede proponer cambios de reglas quien tenga una parte apreciable de lo que tiene ella. La web te dice en **Red → Gobierno** cuánto hace falta y cuánto tienes. Evita que alguien con una participación insignificante llene la red de propuestas.
+Proponer un cambio de reglas exige tener stake, y un mínimo. El mínimo sube cuanto más concentrado está el stake. Dos ejemplos: si diez personas tienen lo mismo, basta el {{param:proposeShare}} % de lo que tiene una; si una persona lo tiene casi todo, hace falta el {{param:proposeShare}} % de lo que tiene ella. La web te dice en **Red → Gobierno** cuánto hace falta y cuánto tienes.
 
 Pedir la retirada de un contenido no exige stake: lo puede hacer cualquiera, dejando un depósito.
 
@@ -186,7 +193,7 @@ Las mayorías se calculan sobre **todo el stake de la red**, no sobre los votos 
 - Si acaba el plazo sin decisión, la propuesta caduca.
 - Las reglas actuales limitan a 8 las propuestas abiertas en las que una wallet puede tener voto a la vez.
 
-Qué contenido se puede retirar o borrar, y por qué, está en [Valores](10-valores.md).
+Qué contenido se puede retirar o borrar, y por qué, está en [Por qué existe y qué defiende](10-valores.md).
 
 ### La parada de emergencia
 

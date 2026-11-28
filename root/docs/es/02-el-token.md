@@ -10,11 +10,11 @@ El token de esta red se llama hoy **{{token:name}}** ({{token:symbol}}). No es d
 
 **1. Algo tiene que limitar cuánto escribe cada uno.** En una red abierta donde publicar no costase nada, bastaría un robot para llenarla en una tarde y saturar los ordenadores que la sostienen.
 
-**2. Aquí no hay un dueño que reparta permisos.** Un servicio corriente lo resuelve con permisos y cuotas: «a ti te dejo publicar tanto». En esta red no hay nadie que pueda hacer eso. El límite tiene que ser algo que cada persona pueda tener, gastar y pasar a otra sin pedir permiso. Eso es el token.
+**2. El programa no tiene un dueño que dé permisos.** Un servicio corriente lo resuelve con permisos y cuotas: «a ti te dejo publicar tanto». Aquí el límite es algo que cada persona puede tener, gastar y pasar a otra sin pedir permiso. Eso es el token. Al empezar, casi todos los tiene una persona, el autor, y por eso hoy hay que pedírselos a él; a medida que los ceda, habrá más personas que puedan dar.
 
-**3. Por eso usar la red consume tokens.** Cada operación que se anota en el libro consume la comisión que fijan los ajustes, y una parte de ella se destruye. Publicar una aplicación, o alquilar un nombre para que sea fácil de encontrar, también consume tokens. Quien quiera inundar la red se queda sin ellos.
+**3. Por eso usar la red consume tokens.** Cada operación que se anota en el libro consume la comisión que fijan los ajustes, y de ella se destruye la parte que fija otro ajuste. Publicar una aplicación, o alquilar un nombre para que sea fácil de encontrar, también consume tokens. Quien quiera inundar la red se queda sin ellos.
 
-**4. Quien compromete sus tokens para sostener la red no debe perder peso por hacerlo.** Quien aporta stake no puede gastar esos tokens y carga con el riesgo de la penalización. Mientras el nodo que respalda valida, la red crea tokens nuevos en proporción a su stake. Y quien mantiene un nodo recibe una parte de las comisiones de los bloques que propone.
+**4. Quien sostiene la red recibe tokens por hacerlo.** Quien respalda con stake un nodo que firma recibe tokens nuevos, en el porcentaje que fija un ajuste: con ellos puede seguir usando la red y tiene de dónde dar a otros. Quien mantiene un nodo recibe lo que no se destruye de las comisiones de los bloques que propone. Quien no aporta stake ni mantiene un nodo no recibe nada de esto.
 
 De ahí sale el segundo trabajo del token, que es el importante: **decidir**. Los tokens aportados como stake determinan:
 
@@ -33,18 +33,18 @@ Lo que permite cada parte del stake, según las reglas actuales: un tercio o má
 Lo que vale es lo que permite: **usar la red** y **pesar en sus decisiones**. Con eso hay que leer todo lo demás:
 
 - Lo que **arriesga** quien aporta stake a un nodo que hace trampa no es dinero: es una parte de su capacidad de usar la red y de su voto.
-- Lo que **recibe** quien aporta stake, lo mismo: más voto, y margen de sobra para usar la red.
+- Lo que **recibe** quien aporta stake, lo mismo: más voto y, con los ajustes de hoy, margen holgado para usar la red.
 - Lo que **recibe** quien prueba la red es lo que necesita para poder usarla.
 
 ## Precio, venta, y si esto es un negocio
 
 Esta es la pregunta que se hace cualquiera que lea con atención, así que va entera.
 
-**Lo que el autor afirma de sí mismo.** Los tokens que tiene los da gratis, de buena fe y sin pedir nada a cambio. Los da con los mecanismos que describe esta página (cantidades pequeñas, restricciones, poco a poco) porque detrás hay ordenadores suyos, y hay que usarlos con responsabilidad. En el estado inicial de la red, él no vende tokens. Para él es un proyecto personal, no profesional, y no recibe nada a cambio. Lo que ha hecho desde el principio está en el libro y puede comprobarse.
+**Lo que el autor afirma de sí mismo.** Los tokens que tiene los da sin pedir nada a cambio. En el estado inicial de la red, él no vende tokens. Para él es un proyecto personal, no profesional, y no recibe nada a cambio. A quién ha enviado tokens, cuántos y con qué restricción está en el libro. Que no ha recibido nada a cambio es lo que él afirma: un pago hecho fuera de la red no deja rastro en ella.
 
-**Lo que el autor no controla.** El token es de quien lo tiene, y solo esa persona puede moverlo. Si alguien decide vender los suyos, es su decisión y su responsabilidad, y puede tener consecuencias legales para esa persona: según expone la página **Legal** de la web, quien ofreciera el token al público sería quien respondería de esa oferta. Por eso «el token no tiene precio» describe el presente y no es una promesa: no depende del autor. Si alguien te propone comprar o vender tokens de esta red, o te promete una rentabilidad, no actúa en nombre del autor.
+**Lo que el autor no controla.** Con las reglas actuales, solo quien tiene un token puede moverlo, y lo que acuerde con otra persona fuera de la red no lo ve ni lo puede deshacer nadie. Si alguien decide vender los suyos, es su decisión, y puede tener consecuencias legales para esa persona: quien ofrezca el token al público tiene que cumplir la ley que le toque ([El token y la ley](15-el-token-y-la-ley.md)). Por eso «el token no tiene precio» describe el presente y no es una promesa: no depende del autor. Si alguien te propone comprar o vender tokens de esta red, o te promete una rentabilidad, no actúa en nombre del autor.
 
-**Una hipótesis lejana.** No es un plan ni una declaración de intenciones; es lo que se sigue de repartir el gobierno. Si la red creciera y el stake se repartiera hasta que el autor ya no decidiera solo, la red podría tomar otro rumbo: que haya quien ofrezca el token a cambio de dinero, que los nodos ejecuten versiones del programa que no sean las del autor, que el mantenimiento pase a otra persona. Sería lícito. Repartir el gobierno para que la red sea más robusta implica aceptar que otros decidan otra cosa. No por eso dejaría de ser una red para publicar sin depender de una empresa; habría, simplemente, personas que ofrecen el token. En ese escenario, lo que quisiera el autor sería lo de menos.
+**Una hipótesis.** No es un plan ni una declaración de intenciones; es lo que se sigue de repartir el gobierno. Si la red creciera y el stake se repartiera hasta que el autor ya no decidiera solo, la red podría tomar otro rumbo: que haya quien ofrezca el token a cambio de dinero, que los nodos ejecuten versiones del programa que no sean las del autor, que el mantenimiento pase a otra persona. Sería una decisión de quienes entonces gobernaran, no del autor, y quien ofreciera el token tendría que cumplir la ley que le toque. Repartir el gobierno para que la red sea más robusta implica aceptar que otros decidan otra cosa. En ese escenario el autor ya no decidiría solo; mientras conservara un tercio o más del stake, tampoco se decidiría sin él ([Reparto y gobierno](12-reparto-y-gobierno.md)).
 
 ## Cuántos tokens nacieron y a quién fueron
 
@@ -58,7 +58,7 @@ Lo explica con detalle [Cómo se obtienen, se generan y se destruyen](03-como-se
 
 ## Quién decide
 
-**Mientras el autor tenga más de dos tercios del stake, decide él.** Puede cambiar cualquier regla sin preguntar a nadie, y sus propuestas se aplican en el momento en que las presenta. Al principio vota él. Si no fuera así, la red no podría arrancar: sin un primer validador no hay bloques.
+**Mientras el autor tenga más de dos tercios del stake, decide él.** Puede cambiar cualquier regla sin preguntar a nadie, y sus propuestas se aplican en el momento en que las presenta. Al principio vota él. Por qué empieza así está en [Qué es webchain](01-que-es.md).
 
 Dos consecuencias:
 
@@ -85,10 +85,10 @@ La red permite enviar tokens **con una restricción** que las propias reglas hac
 **Para qué sirve.** No hay un solo motivo; es un conjunto. Algunos:
 
 - **Ceder a un validador por tramos**: una parte vence cada año, en vez de todo de golpe.
-- **Apartar un fondo para el futuro** (la reserva) que nadie pueda gastar antes de tiempo, tampoco el autor.
+- **Apartar un fondo para el futuro** (la reserva) que, con las reglas actuales, nadie puede gastar antes de tiempo, tampoco el autor.
 - **Comprometerse uno mismo a la vista de todos**: cualquiera puede comprobar en el libro que esos tokens no pueden moverse hasta una fecha.
 - **Seguridad**: si te roban la clave, los tokens con restricción no pueden enviarse a otra wallet mientras dure el plazo.
-- **Mantener la red pequeña al principio**: que no cambie de manos más deprisa de lo que se puede acompañar. Dos casos que el autor tiene presentes. Uno: cede peso a personas de confianza y estas se lo pasan enseguida a desconocidos con otra idea de la red; sería legítimo, pero prematuro mientras el proyecto es pequeño. Otro: alguien con tokens libres empieza a venderlos, o publica una aplicación para venderlos, mientras el autor todavía decide solo; sería, como poco, delicado.
+- **Mantener la red pequeña al principio**: que no cambie de manos más deprisa de lo que se puede acompañar. Dos casos que el autor tiene presentes. Uno: cede peso a personas de confianza y estas se lo pasan enseguida a desconocidos con otra idea de la red; estarían en su derecho, pero sería prematuro mientras el proyecto es pequeño. Otro: alguien con tokens libres empieza a venderlos, o publica una aplicación para venderlos, mientras el autor todavía decide solo. Eso le afectaría a él: una venta hecha por otro podría atribuírsele, y pondría en duda la gratuidad en la que se apoya su posición legal ([El token y la ley](15-el-token-y-la-ley.md)).
 - **Que el token siga sirviendo para lo que sirve**: si de golpe circularan muchos tokens libres, dejarían de limitar el uso.
 
 Las cantidades pequeñas para usar y probar la red no llevan restricción.
@@ -118,12 +118,12 @@ Los porcentajes son siempre **del total de tokens**: un 5 % son 5 millones.
 | 20 % | 20.000.000 | Validadores iniciales | En stake en sus propios nodos; seguramente con restricción y por tramos, según el caso. |
 | 10 % | 10.000.000 | Reserva | En una wallet aparte del autor, «no se puede transferir» durante años. |
 | 5 % | 5.000.000 | Validadores que lleguen más tarde | Del mismo modo. |
-| 3 % | 3.000.000 | Quien quiera usar y probar la red | Cantidades pequeñas, libres, a cambio de nada. |
+| 3 % | 3.000.000 | Quien pruebe la red | Cantidades pequeñas, libres, a cambio de nada. |
 | 2 % | 2.000.000 | El autor, libres | Comisiones y el día a día. |
 
-**Lo que recibiría un validador.** Como mucho entre un 5 % y un 10 % del total, o lo que se vaya viendo; seguramente con restricción y por tramos. Solo con lo que rinde ese stake ya se puede usar la red de sobra.
+**Lo que recibiría un validador.** No hay una cifra fijada: como mucho, del orden de un 5 % o un 10 % del total, y según se vaya viendo; seguramente con restricción y por tramos. No es una oferta: se habla caso a caso. Con los ajustes de hoy, lo que rinde un stake así da para usar la red con holgura.
 
-**El equilibrio.** Quien valida recibe mucho, pero con restricción. Quien prueba recibe poco, y libre.
+**El equilibrio.** Lo que se cede a quien valida es una cantidad grande, con restricción. Lo que se da a quien prueba es poco, y libre.
 
 **La reserva es del autor y la gestiona él.** La restricción «no se puede transferir» le impide gastarla o enviarla antes de tiempo. No le impide aportarla como stake, y entonces vota con él.
 
@@ -153,12 +153,12 @@ Qué ocurre en cada paso está en [Reparto y gobierno](12-reparto-y-gobierno.md)
 
 ## Tokens para quien prueba la red
 
-Una parte del presupuesto es para dar cantidades pequeñas y libres a quien quiera probar la red: publicar una aplicación, alquilar un nombre, hacer unas cuantas operaciones.
+Una parte del presupuesto es para dar cantidades pequeñas y libres a quien pruebe la red: publicar una aplicación, alquilar un nombre, hacer unas cuantas operaciones. La red empieza con poco uso, casi personal, abierta a conocidos; quien quiera probarla puede escribir al autor, y él decide caso a caso.
 
 Se dan **a cambio de nada**: sin pedir dinero y sin prometer dinero. No son un pago por un trabajo. Para recibirlos solo hace falta una dirección: la red no pide correo, nombre ni ningún otro dato.
 
 **A quién pedirlos:** al autor, por correo a `imoriol@duck.com` o en `https://github.com/oegea/webchain`. Basta con enviar tu dirección, la que empieza por `w`. Cómo crearla, y qué tener en cuenta al pedirlos, está en [Primeros pasos](05-primeros-pasos.md).
 
-A quien le guste el proyecto y quiera mantener un nodo se le puede ofrecer participar como validador. Tampoco es un pago: es el stake que el nodo necesita para validar (ver [Ser validador](13-ser-validador.md)).
+A quien le guste el proyecto y quiera mantener un nodo se le puede ofrecer participar como validador. El autor tampoco lo plantea como un pago: es stake, que sirve para que el nodo valide (el mínimo es hoy de {{tokens:minStake}}) y, sobre todo, da voto en la red (ver [Ser validador](13-ser-validador.md)).
 
 **Siguiente:** [Cómo se obtienen, se generan y se destruyen](03-como-se-obtienen.md)

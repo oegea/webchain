@@ -18,7 +18,7 @@
         { "file": "12-reparto-y-gobierno", "title": { "es": "Reparto y gobierno: cómo pasaría la red a otras manos" } },
         { "file": "13-ser-validador", "title": { "es": "Ser validador" } },
         { "file": "14-seguridad-del-proyecto", "title": { "es": "Seguridad del proyecto: cómo se ha puesto a prueba y cómo avisar de un fallo" } },
-        { "file": "15-el-token-y-la-ley", "title": { "es": "El token y la ley: por qué, en esta fase, no se aplican las obligaciones de MiCA" } },
+        { "file": "15-el-token-y-la-ley", "title": { "es": "El token y la ley: por qué el autor entiende que, en esta fase, no le alcanzan las obligaciones de MiCA" } },
         { "file": "16-datos-personales", "title": { "es": "Datos personales: qué es público, qué no escribir y cómo pedir que algo se retire" } }
       ]
     },

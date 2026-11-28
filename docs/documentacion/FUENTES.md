@@ -348,3 +348,20 @@ Frases que siguen dependiendo de que un ajuste no sea 0, cubiertas por la advert
 | Quién decide, cómo empieza, lo que recibiría un validador, usos de la restricción, la reserva es del autor, la wallet publicadora la pone el autor, precio/venta/hipótesis | Criterios del autor, transmitidos por el coordinador (A–H) | c |
 | «Lo que sostiene la red al principio es que quienes validan son pocas personas que se conocen» | Redacción propia a partir del criterio B («abierta a conocidos»); **no dicho literalmente por el autor** | c |
 | No se avisa a quien publicó un contenido cuando se pide su retirada | `governance.js` `propose` (solo `emit('gov')`) | a |
+
+## Cuarta pasada (tras REVISION-FINAL)
+
+| Afirmación | Fuente | Clase |
+| --- | --- | --- |
+| Texto de MiCA (arts. 3.1.5, 3.1.9 «ficha de consumo», 3.1.12, 4.1, 4.2, 4.3, 4.4, considerando 22) | Citas de `REVISION-FINAL.md`, tomadas por el revisor de la copia del BOE. **No contrastado por mí con el texto oficial.** | norma |
+| La lectura legal de la página 15 y el compromiso del autor | Directrices del autor transmitidas por el coordinador | c |
+| Retirar no quita el contenido del libro: `/_/p2p/blocks` entrega las líneas crudas, sin filtro | `src/node.js`, ruta `p2p/blocks` (l. 866-878 en mi lectura; 869-879 según el revisor) | a |
+| Borrar solo alcanza a `service`, `record` y `store` | `root/logic/governance.js` l. 175 (`ERASABLE`); `src/kernel.js` l. 37 (`protectedKey`) | a |
+| De lo borrado queda: quién firmó, servicio, método, nonce, huella de la operación; del valor, su sha256 sin sal | `src/kernel.js` l. 40-51 (`redactTx`, `redactReceipt`, `resultsOf`) | a |
+| La retirada se pide desde la ficha del contenido; «Pedir una retirada» lleva al buscador; el motivo queda público | `root/views-home.js` l. 243, 332, 357; `root/views-ledger.js` l. 130; `root/views-network.js` l. 190; `es.js` `mod.ask.help`, `mod.report.*`, `mod.reason.hint` | a |
+| El plazo de 15 min: se comprueba cada 20 s y al usar la wallet; lo renuevan una operación confirmada y recargar | `root/app.js` l. 365; `root/flows.js` l. 60-69, 100-102. `vault.js` l. 168-173 no releída | a |
+| IP: en memoria mientras dura la conexión; resumen con clave que rota para los cupos | Cupos: `src/node.js` l. 1087-1092 (leído). Tope de conexiones (l. 1124-1135): **del revisor, no releído** | a |
+| El visor de la documentación está pendiente de ronda | `PENDIENTES.md` l. 129-132 | estado |
+| La autorrestricción sale del saldo libre | `root/logic/locks.js` l. 67-78, 86 | a |
+| Con poco stake inicial, quien aporte más del doble decide | Aritmética sobre `governance.js` l. 336 | a |
+| Al empezar valida un nodo, el del autor | `bin/webchain.js` `init` (un validador); estado de la red no comprobado | a / estado |

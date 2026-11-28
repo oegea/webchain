@@ -17,7 +17,7 @@ Cualquiera puede enviarte tokens a tu dirección. Hay dos formas:
 - **Un envío normal.** Llega a tu saldo y puedes usarlo en el acto. No tienes que hacer nada.
 - **Un envío con restricción** («no se puede transferir» u «obligado a stake», hasta una fecha). Es una **oferta**: no es tuya hasta que la aceptas. La verás en la web, en **Ofertas pendientes**, con los botones **Aceptar** y **Rechazar**. Lo explica [El token](02-el-token.md).
 
-El autor se propone ceder cantidades pequeñas a quien quiera probar la red, a cambio de nada. A quién y cómo pedirlas está en [El token](02-el-token.md), apartado «Tokens para quien prueba la red».
+La red empieza con poco uso, abierta a conocidos. Quien quiera probarla puede escribir al autor, que decide caso a caso si le da una cantidad pequeña, sin pedir nada a cambio. A quién y cómo pedirlas está en [El token](02-el-token.md), apartado «Tokens para quien prueba la red».
 
 ### 1.2 Aportar tu stake a un nodo
 
@@ -28,9 +28,9 @@ Puedes aportar tus tokens como stake al nodo de otra persona.
 - **Siguen siendo tuyos.** Quien mantiene el nodo no puede gastarlos, moverlos ni recuperarlos por ti. Tampoco vota por ti: el voto de ese stake es tuyo.
 - **Mientras están ahí no puedes gastarlos.** Para volver a usarlos tienes que recuperarlos, y eso lleva un plazo.
 
-**Por qué la red crea un rendimiento.** Mientras el nodo que respaldas valida y firma, la red crea tokens nuevos para ti. No hace falta para poder usar la red: con lo que rinde un stake modesto se hacen muchas más operaciones de las que nadie necesita (el ejemplo del final lo calcula). Existe por otros dos motivos. Uno: quien deja sus tokens comprometidos, sin poder gastarlos y expuestos a la penalización, no debe perder peso frente a quien los tiene sueltos. Otro: quien sostiene la red tiene así de dónde dar a otros sin deshacer su stake, porque el rendimiento es libre.
+**Por qué la red crea un rendimiento.** Mientras el nodo que respaldas valida y firma, la red crea tokens nuevos para ti. Es la forma en que quien sostiene la red (manteniendo un nodo que firma, o respaldando a quien lo hace) recibe tokens con los que seguir usándola y de los que poder dar a otros. Con los ajustes de hoy da con holgura para usarla (el ejemplo del final lo calcula). Quien no aporta stake no lo recibe.
 
-**No es un interés.** Nadie te lo paga con sus ganancias: son tokens que antes no existían, y se crean para todos los que tienen stake en nodos que firman, en el mismo porcentaje. Piensa en el caso extremo: si todo el mundo tuviera todos sus tokens en stake, todos recibirían lo mismo en proporción y nadie habría ganado nada frente a nadie. Lo que el rendimiento cambia es el reparto entre quien aporta y quien no: quien deja sus tokens sueltos pesa cada año un poco menos. Y como rinde en proporción a lo que cada cual tiene, **quien tiene más stake recibe más**. Mientras casi todo el stake sea del autor, casi todo el rendimiento va a él, y casi todas las comisiones al nodo que reúne ese stake, que mantiene él; cómo está en cada momento se ve en **Red**.
+**No es un interés.** Nadie te lo paga con sus ganancias: son tokens que antes no existían, y se crean para todos los que tienen stake en nodos que firman, en el mismo porcentaje. Piensa en el caso extremo: si todo el mundo tuviera todos sus tokens en stake, todos recibirían lo mismo en proporción y nadie habría ganado nada frente a nadie. Lo que el rendimiento cambia es el reparto entre quien aporta y quien no: quien deja sus tokens sueltos tiene cada año una parte un poco menor del total. Y como rinde en proporción a lo que cada cual tiene, **quien tiene más stake recibe más**. Mientras casi todo el stake sea del autor, casi todo el rendimiento va a él, y casi todas las comisiones al nodo que reúne ese stake, que mantiene él; cómo está en cada momento se ve en **Red**.
 
 **Una comparación, y dónde deja de valer.** Se parece a dejar una fianza para avalar a quien lleva las cuentas de la comunidad. Mientras lo hace bien, tu fianza está intacta y la comunidad te reconoce algo por haberla puesto. Si hace trampa, pierdes la parte que fije la penalización: por eso te conviene elegir a quién avalas. Deja de valer en dos puntos:
 
@@ -50,7 +50,7 @@ Puedes aportar tus tokens como stake al nodo de otra persona.
 
 El plazo existe para que quien haga trampa no pueda sacar su stake antes de que se le penalice. El que cuenta es el vigente en el momento en que pides recuperar: una votación posterior no alarga una espera ya empezada.
 
-Puedes recuperar o mover tu stake aunque ese nodo esté apagado: la operación la atienden los demás. Hay dos excepciones: si sin ese nodo la red no puede confirmar bloques, tu operación espera a que pueda; y las reglas no dejan recuperar o mover el stake que dejaría a la red sin ningún validador.
+Puedes recuperar o mover tu stake aunque ese nodo esté apagado: la operación la atienden los demás. Hay dos excepciones. Si ese nodo pesa tanto que sin él la red se detiene, tu operación espera a que vuelva. Y no puedes sacar el stake del último validador que quede: la red no se deja sin ninguno.
 
 **Mover el stake a otro nodo.** Puedes llevar tu stake de un nodo a otro sin sacarlo: sigue votando y, si el nodo nuevo valida, rindiendo. Lo que mueves queda «en tránsito» durante el mismo plazo: en ese tiempo no puedes recuperarlo ni volver a moverlo, y sigue respondiendo de una posible trampa del nodo que dejaste.
 
@@ -70,7 +70,7 @@ Una doble firma puede venir de mala fe o de un error de quien mantiene el nodo (
 
 La red penaliza la doble firma porque es lo único que se puede demostrar con una prueba que cualquiera comprueba. Para todo lo demás (un nodo lento, apagado o descuidado) no penaliza: avisa, y tú decides.
 
-**Para qué sirve la penalización, si no hay dinero.** Para que la trampa quede probada en el libro y le cueste a quien la hace, y a quien le respaldó, justo aquello con lo que se decide: su peso. No es un freno tan fuerte como en una red cuyo token se compra y se vende. Al principio, lo que más sostiene la red es que quienes validan son pocas personas que se conocen.
+**Para qué sirve la penalización, si no hay dinero.** Para que la trampa quede probada en el libro y le cueste a quien la hace, y a quien le respaldó, justo aquello con lo que se decide: su peso. No es un freno tan fuerte como en una red cuyo token se compra y se vende. Al empezar valida un solo nodo, el del autor, y la red se sostiene en que quien la usa se fía de él.
 
 ### 1.3 Mantener un nodo que valida
 
@@ -94,7 +94,7 @@ Cómo funciona:
 - Depende del tiempo, no del número de bloques: fabricar muchos bloques no da más.
 - Cuando no hay operaciones no se producen bloques. Si pasa mucho tiempo entre dos bloques, solo cuenta una parte de ese tiempo: hay un máximo, que ahora mismo es de {{param:rewardMaxDays}} días.
 
-Un caso aparte, que no crea tokens: quien pide que se retire un contenido de la red (lo explica [Valores](10-valores.md); no tiene que ver con recuperar stake) deja un depósito, y ese depósito se reparte entre los primeros que votan su petición (también quien la hizo, si tiene stake). Son tokens que ya existían y cambian de manos.
+Un caso aparte, que no crea tokens: quien pide que se retire un contenido de la red (lo explica [Por qué existe y qué defiende](10-valores.md); no tiene que ver con recuperar stake) deja un depósito, y ese depósito se reparte entre los primeros que votan su petición (también quien la hizo, si tiene stake). Son tokens que ya existían y cambian de manos.
 
 ## 3. Cuándo se destruyen
 
@@ -130,9 +130,9 @@ Al cabo del año tendrías acumulados unos 40 tokens, que pasan a tu saldo cuand
 0,001 − 0,0004      = 0,0006 van al validador que propuso el bloque
 ```
 
-Para hacerse una idea de la escala: con esa comisión, los 40 tokens del año dan para unas 40.000 operaciones. Es mucho más de lo que hace falta para usar la red. Por eso el rendimiento no es «lo que necesitas para seguir usándola»: es lo que mantiene tu peso, y de donde puedes dar a otros.
+Para hacerse una idea de la escala: con esa comisión, los 40 tokens del año dan para unas 40.000 operaciones. Con esas cifras da con holgura para usar la red y para dar a otros.
 
-**La penalización.** El nodo donde tienes tus 1.000 tokens firma dos bloques a la vez y alguien presenta la prueba.
+**La penalización.** El nodo donde tienes tus 1.000 tokens firma dos versiones del mismo bloque en el mismo intento, y alguien presenta la prueba.
 
 ```
 1.000 tokens × 10 % = 100 tokens que pierdes

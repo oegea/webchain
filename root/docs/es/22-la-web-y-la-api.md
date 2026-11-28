@@ -318,4 +318,4 @@ Y estos llegan en el recibo, con `ok: false` (la operación entró en un bloque 
 | `halted` | La red está en una parada de emergencia y de momento no admite operaciones. |
 | `erased` | La aplicación fue borrada por votación. |
 
-**Siguiente:** [Un ejemplo completo y lista de comprobación](23-ejemplo-y-buenas-practicas.md)
+**Siguiente:** [Un ejemplo completo, errores frecuentes y lista de comprobación](23-ejemplo-y-buenas-practicas.md)

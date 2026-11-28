@@ -151,7 +151,7 @@ Una web tradicional decide quién puede hacer qué a partir de una sesión. Aqu�
   db.set(key(ctx.sender, id), { text: text.trim(), updated: ctx.time });
   ```
 
-- **Nada secreto.** El almacén es público. No guardes contraseñas, claves ni datos personales.
+- **Nada secreto.** El almacén es público. No guardes contraseñas, claves ni datos personales. Sobre los datos personales, ver [Datos personales](16-datos-personales.md).
 
 La página puede preguntar al visitante qué wallet usa (`wc.account()`), pero eso es lo que la persona dice, no algo que haya demostrado. Sirve para personalizar la vista, no para proteger nada. Los permisos de verdad se comprueban en la lógica.
 

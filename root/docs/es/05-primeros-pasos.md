@@ -10,7 +10,7 @@ Los nombres en **negrita** son los que aparecen en la web en español cuando se 
 
 La web de la red está en **{{site:url}}**. Si estás leyendo esto dentro de esa web, ya estás ahí: es la dirección web que ves en la barra del navegador.
 
-Esa es la dirección web de un nodo. Hay otros, y cualquiera de ellos enseña la misma web y los mismos datos.
+Esa es la dirección web de un nodo. Hay otros, y cualquiera de ellos enseña la misma web y los mismos datos (salvo lo que cada uno haya decidido no mostrar en el suyo).
 
 No hay que instalar nada. Arriba verás el menú **Inicio · Apps · Nombres · Libro · Red**.
 
@@ -34,10 +34,10 @@ Una wallet recién creada está vacía. La web te lo dice (**Tu wallet está vac
 2. Copia la dirección que aparece. Es pública: no da acceso a nada.
 3. Envíasela a alguien que tenga tokens y quiera cederte algunos. Al empezar la red, en la práctica, es el autor.
 
-Los tokens no se compran. El autor da cantidades pequeñas y libres, a cambio de nada, a quien quiera probar la red. Para pedírselas, escribe a `imoriol@duck.com` o en `https://github.com/oegea/webchain` con tu dirección. No hace falta más. Ten en cuenta tres cosas:
+El autor no vende tokens. La red empieza con poco uso, abierta a conocidos; quien quiera probarla puede escribirle, y él decide caso a caso si le da una cantidad pequeña y libre, sin pedir nada a cambio. Para pedírsela, escribe a `imoriol@duck.com` o en `https://github.com/oegea/webchain` con tu dirección. No hace falta más. Ten en cuenta tres cosas:
 
 - **Es una persona, no un servicio.** No hay un plazo de respuesta ni una cantidad fija. Con muy pocos tokens se hacen muchas operaciones; conviene decir para qué los quieres (probar, publicar una aplicación).
-- **Al pedirlos unes tu identidad a tu dirección.** Quien recibe tu correo sabrá que esa dirección es tuya; si escribes en GitHub, lo sabrá cualquiera. Y todo lo que haga esa dirección es público. Si te importa, pide con una wallet y usa después otra.
+- **Al pedirlos unes tu identidad a tu dirección.** Quien recibe tu correo sabrá que esa dirección es tuya; si escribes en GitHub, lo sabrá cualquiera. Y todo lo que haga esa dirección es público. Si te importa, escribe desde un contacto que no te identifique, o pide con una wallet y usa después otra.
 - **Mientras esperas** puedes hacer todo lo que no necesita tokens: abrir aplicaciones y consultar el **Libro** y la **Red**.
 
 Cuando lleguen, verás el saldo en **Tu wallet** y el movimiento en **Tu actividad**.
@@ -118,10 +118,10 @@ Las peticiones para retirar un contenido de la red se votan igual, en **Red → 
 
 - **Ver tus wallets, guardar una copia o usar un Ledger:** pulsa tu wallet, arriba, para abrir la página **Tus wallets**. Ahí están **Copia de seguridad → Exportar copia cifrada** y **Usar un Ledger**.
 - **Publicar una aplicación:** [Guía para desarrolladores](20-desarrolladores.md).
-- **Entender qué hay detrás:** [Valores](10-valores.md) y [Cómo funciona](11-como-funciona.md).
+- **Entender qué hay detrás:** [Por qué existe y qué defiende](10-valores.md) y [Cómo funciona](11-como-funciona.md).
 
 ## Contacto
 
 El autor es Oriol Egea. Correo: `imoriol@duck.com`. Repositorio: `https://github.com/oegea/webchain`.
 
-**Siguiente:** [Valores](10-valores.md)
+**Siguiente:** [Por qué existe y qué defiende](10-valores.md)

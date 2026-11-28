@@ -48,7 +48,7 @@ Cuando creas tu wallet en la web, lo primero que ves son 24 palabras corrientes 
 
 Además de las palabras, la web te pide una **contraseña maestra**. Hace un trabajo distinto y más modesto.
 
-**Qué protege.** Las claves de tus wallets se guardan en tu navegador cifradas (ilegibles sin la contraseña). Si alguien copia los datos de tu navegador, sin la contraseña no puede leer tus claves; sí ve qué direcciones tienes, y tu sello. La web la pide para entrar en una wallet. Una vez dentro, las operaciones que hagas en la web de la red se firman **sin volver a pedirla** hasta que la bloquees, cierres la pestaña o pasen 15 minutos sin usarla: entonces se bloquea sola y la siguiente operación vuelve a pedir la contraseña. Cada operación que firmas reinicia ese plazo. Mientras está desbloqueada no hay protección: la clave en uso está abierta en esa pestaña. Si te apartas del ordenador, no esperes al plazo: bloquéala. (La ventana que abren las aplicaciones para pedirte una firma sí pide la contraseña cada vez. Las wallets de un Ledger no usan contraseña: se confirman en el aparato.)
+**Qué protege.** Las claves de tus wallets se guardan en tu navegador cifradas (ilegibles sin la contraseña). Si alguien copia los datos de tu navegador, sin la contraseña no puede leer tus claves; sí ve qué direcciones tienes, y tu sello. La web la pide para entrar en una wallet. Una vez dentro, las operaciones que hagas en la web de la red se firman **sin volver a pedirla** hasta que la bloquees, cierres la pestaña o pasen 15 minutos sin firmar nada: entonces se bloquea sola (puede tardar unos segundos más) y la siguiente operación vuelve a pedir la contraseña. Cada operación que se confirma, y cada recarga de la página, reinician ese plazo; moverte por la web sin firmar, no. Mientras está desbloqueada no hay protección: la clave en uso está abierta en esa pestaña. Si te apartas del ordenador, no esperes al plazo: bloquéala. (La ventana que abren las aplicaciones para pedirte una firma sí pide la contraseña cada vez. Las wallets de un Ledger no usan contraseña: se confirman en el aparato.)
 
 **Qué no protege.**
 
@@ -85,7 +85,7 @@ Un Ledger es un aparato pequeño que guarda las claves fuera del ordenador. Con 
 - **La app no es oficial.** No está en el catálogo de Ledger ni la ha revisado Ledger. Se instala desde la propia web, por USB, y el aparato avisa de ello. Nada se instala sin que lo aceptes en el aparato.
 - **Compara el identificador.** Antes de instalar, el aparato muestra el identificador de la app. El asistente enseña el que espera, y está publicado también en el repositorio del proyecto (`ledger/README.md`): míralo ahí si no quieres depender del nodo por el que entras.
 - **Solo funciona con el Ledger Nano S Plus**, en un ordenador con Chrome, Edge, Brave u Opera, y con la web servida por HTTPS.
-- **Está poco probada en aparatos reales.** Se ha probado en el emulador de Ledger, con un aparato simulado y en un único aparato físico: el Nano S Plus del autor, el 27 de noviembre de 2026 (instalación desde la web con el botón, alta de una wallet y un envío firmado). El resto de casos y otras versiones del aparato no se han probado en hardware.
+- **Está poco probada en aparatos reales.** Se ha probado en el emulador de Ledger, con un aparato simulado y en un único aparato físico: el Nano S Plus del autor, el 27 de noviembre de 2026 (instalación desde la web con el botón, alta de una wallet y un envío firmado). El resto de casos y otras versiones del aparato no se han probado en un aparato físico.
 - **No se la recomendamos a quien no quiera instalar en su aparato algo que Ledger no ha revisado.** Es una decisión tuya.
 
 Por diseño, si tu Ledger usa las mismas 24 palabras que una wallet de la web, las direcciones deberían ser las mismas; no se ha comprobado en un aparato real.
@@ -114,7 +114,7 @@ Lo que sí pueden:
 
 El nombre que muestra una aplicación lo pone quien la publicó y puede decir cualquier cosa. Lo que la identifica sin engaño es el identificador que aparece junto a él en la ventana de firma (un texto que empieza por `s`). Es el mismo que muestra la ficha de esa aplicación en **Apps**: si vas a pagar, compáralos.
 
-**Lo que guardas en una aplicación es público.** No escribas nada que no publicarías.
+**Lo que guardas en una aplicación es público.** No escribas nada que no publicarías, y menos datos personales: lo que se puede hacer después con ellos es limitado ([Datos personales](16-datos-personales.md)).
 
 ## Qué significa fiarse del nodo por el que entras
 

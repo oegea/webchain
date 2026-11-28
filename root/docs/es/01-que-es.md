@@ -24,13 +24,13 @@ Eso es, en esencia, lo que hace esta red. Está pensada para quien quiere public
 
 ## Adónde ir y cómo está organizada esta documentación
 
-**La red se usa desde un navegador normal, en una dirección web: {{site:url}}.** Esa es la dirección web del ordenador de la red desde el que estás leyendo esto. Hay otros, cada uno con su propia dirección web, y todos enseñan la misma web y los mismos datos.
+**La red se usa desde un navegador normal, en una dirección web: {{site:url}}.** Esa es la dirección web del ordenador de la red desde el que estás leyendo esto. Hay otros, cada uno con su propia dirección web, y todos enseñan la misma web y los mismos datos (salvo lo que cada uno haya decidido no mostrar en el suyo).
 
 Esta documentación tiene tres partes:
 
-- **Para empezar** (01 a 05): qué es, el token, cómo se consiguen tokens, cómo cuidar tu wallet y los primeros pasos.
-- **El proyecto por dentro** (10 a 14): valores, funcionamiento, reparto del gobierno, ser validador y seguridad.
-- **Para programadores** (20 a 23).
+- **Para quien llega de nuevas**: qué es, el token, cómo se consiguen tokens, cómo cuidar tu wallet y los primeros pasos.
+- **Para quien quiere entender o sostener el proyecto**: valores, funcionamiento, reparto del gobierno, ser validador, seguridad, [el token y la ley](15-el-token-y-la-ley.md) y [datos personales](16-datos-personales.md).
+- **Para desarrolladores**.
 
 Si solo vas a leer una más, que sea [El token](02-el-token.md).
 
@@ -38,9 +38,11 @@ Si solo vas a leer una más, que sea [El token](02-el-token.md).
 
 Imagina una red abierta donde publicar no costase nada. Se llenaría enseguida: robots publicando basura sin parar, y los ordenadores que la sostienen, saturados. Algo tiene que limitar cuánto puede escribir cada uno.
 
-Un sistema con un dueño lo resolvería con permisos: «a ti te dejo publicar tanto». Aquí no hay un dueño que reparta permisos. El límite tiene que ser algo que cada persona pueda **tener, gastar y pasar a otra sin pedir permiso a nadie**. Eso es el token: una unidad que mide cuánto puedes usar la red. Funciona como un bono de viajes: cada cosa que escribes gasta un poco.
+Un sistema con un dueño lo resolvería con permisos: «a ti te dejo publicar tanto». El programa de esta red no tiene un dueño que dé permisos. El límite es algo que cada persona puede **tener, gastar y pasar a otra sin pedir permiso a nadie**. Eso es el token: una unidad que mide cuánto puedes usar la red. Funciona como un bono de viajes: cada cosa que escribes gasta un poco.
 
-El token de esta red **no es dinero**. En ningún momento pones euros. Lo que «vale» es lo que permite hacer: usar la red y pesar en sus decisiones.
+Al empezar, casi todos los tokens los tiene una persona, el autor, y por eso hoy hay que pedírselos a él. A medida que los ceda, habrá más personas que puedan dar.
+
+El token de esta red **no es dinero**. El autor no lo vende: para conseguirlo de él no pones euros. Lo que «vale» es lo que permite hacer: usar la red y pesar en sus decisiones.
 
 ## Los conceptos, de uno en uno
 
@@ -52,7 +54,7 @@ Un conjunto de ordenadores conectados entre sí que ejecutan el mismo programa y
 
 ### Nodo
 
-Cada uno de esos ordenadores. Un nodo lo mantiene una persona (o una organización) que ha decidido instalar el programa de la red y dejarlo encendido. Todos los nodos guardan lo mismo y enseñan lo mismo, salvo lo que quien mantiene un nodo haya decidido no mostrar en el suyo (ver [Valores](10-valores.md)).
+Cada uno de esos ordenadores. Un nodo lo mantiene una persona (o una organización) que ha decidido instalar el programa de la red y dejarlo encendido. Todos los nodos guardan lo mismo y enseñan lo mismo, salvo lo que quien mantiene un nodo haya decidido no mostrar en el suyo (ver [Por qué existe y qué defiende](10-valores.md)).
 
 *Ejemplo:* si el nodo de Ana se apaga, entras por la dirección web del nodo de Luis y encuentras la misma red, con los mismos datos y los mismos saldos. (Tu wallet, que se explica enseguida, se guarda en tu navegador para cada dirección web: en el nodo de Luis tendrás que traerla. Lo cuenta [Seguridad práctica](04-seguridad-practica.md).)
 
@@ -96,7 +98,7 @@ Usar tu clave para marcar una operación de forma que cualquiera pueda comprobar
 
 ¿Para qué? En esta red hay que decidir cosas: qué anotaciones valen y con qué reglas se funciona. Para eso hace falta saber cuánto pesa cada participante, y la red no puede contar personas (una persona puede crear mil direcciones en un minuto). Cuenta stake. **El stake es el coeficiente** de la comunidad de vecinos.
 
-Mientras el nodo que respaldas hace su trabajo, la red crea tokens nuevos para ti, en el porcentaje anual que fija un ajuste (puede ser cero). A eso se le llama **rendimiento**. No te lo paga nadie: son tokens que antes no existían. Existe para que quien deja sus tokens comprometidos sosteniendo la red no pierda peso frente a quien los tiene sueltos. No es el «interés» de una inversión; la diferencia se explica despacio en [Cómo se obtienen](03-como-se-obtienen.md).
+Mientras el nodo que respaldas hace su trabajo, la red crea tokens nuevos para ti, en el porcentaje anual que fija un ajuste (puede ser cero). A eso se le llama **rendimiento**. No te lo paga nadie: son tokens que antes no existían. Es la forma en que quien sostiene la red (manteniendo un nodo que firma, o respaldando a quien lo hace) recibe tokens con los que seguir usándola y de los que poder dar a otros. Quien no aporta stake no lo recibe. No es el «interés» de una inversión; la diferencia se explica despacio en [Cómo se obtienen](03-como-se-obtienen.md).
 
 ### Validar
 
@@ -106,11 +108,11 @@ No todos los nodos validan: validan los que reúnen suficiente stake como respal
 
 ¿Por qué dos tercios y no la mitad? Imagina nueve vecinos con el mismo coeficiente: un bloque vale con siete firmas. Para que valieran dos versiones distintas del bloque 57 harían falta siete firmas en cada una, catorce en total, y solo hay nueve vecinos: al menos cinco tendrían que haber firmado las dos. Esas firmas dobles quedan a la vista de todos. Si bastase la mitad más uno (cinco de nueve), con que un solo vecino firmase las dos ya habría dos bloques 57 válidos.
 
-Firmar dos versiones distintas del mismo bloque en el mismo intento es **la trampa** que la red penaliza: las dos firmas son la prueba, y se destruye la parte que fija un ajuste del stake del nodo que lo hace, también de la que le aportaron otras personas.
+Firmar dos versiones distintas del mismo bloque en el mismo intento es **la trampa** que la red penaliza. Las dos firmas son la prueba. Al nodo que lo hace se le destruye una parte de su stake, también de lo que le aportaron otras personas. Cuánto, lo fija un ajuste. («Intento» es cada vez que a un validador le toca proponer ese bloque; si falla, le toca a otro.)
 
 A esta forma de decidir quién valida se la llama «prueba de participación» (en inglés, *proof of stake*).
 
-**¿Y qué se pierde, si el token no tiene precio?** Lo que el token da aquí: margen para usar la red y peso en sus decisiones. No se arriesga dinero. Conviene decir lo que eso significa. En una red cuyo token se compra y se vende, perder stake es perder dinero, y ese miedo es lo que frena a quien valida. Aquí ese freno es débil. La penalización sirve para otra cosa: para que la trampa quede probada en el libro y le cueste a quien la hace justo aquello con lo que podría repetirla, su peso. Lo que sostiene la red en su comienzo es, sobre todo, que quienes validan son pocas personas que se conocen. El stake sirve hoy para saber cuánto pesa cada uno.
+**¿Y qué se pierde, si el token no tiene precio?** Lo que el token da aquí: margen para usar la red y peso en sus decisiones. No se arriesga dinero. Conviene decir lo que eso significa. En una red cuyo token se compra y se vende, perder stake es perder dinero, y ese miedo es lo que frena a quien valida. Aquí ese freno es débil. La penalización sirve para otra cosa: para que la trampa quede probada en el libro y le cueste a quien la hace justo aquello con lo que podría repetirla, su peso. Al empezar valida un solo nodo, el del autor, y la red se sostiene en que quien la usa se fía de él. Si se suman otros validadores, serán al principio pocas personas que se conocen. El stake sirve hoy para saber cuánto pesa cada uno.
 
 **Si conoces otras redes de este tipo:** esto es una cadena de bloques con prueba de participación. No hay minería: los bloques los escriben por turnos los nodos que tienen stake. «Aportar stake» es lo que en otras redes se llama *staking* o delegar, y el «rendimiento», lo que allí llaman recompensa. La diferencia no está en el mecanismo, sino en lo que el token es.
 
@@ -124,7 +126,7 @@ Esta red puede cambiar. Conviene saber qué puede cambiar, quién lo cambia y c�
 
 - **Los ajustes.** Números: cuánto es una comisión, cuántos días dura un plazo, qué parte de cada comisión se destruye. Los cambia una votación, con más de dos tercios de todo el stake, cualquier día. Por eso en estas páginas esos números no están escritos a mano: la web pone el valor vigente cuando lees, y el texto dice «ahora mismo» o «hoy». Algunos pueden valer cero: si las comisiones fuesen cero, por ejemplo, dejaría de valer lo dicho sobre el límite al uso.
 - **Las reglas.** Cómo funciona el stake, qué mayorías hacen falta, cómo es la propia web. Están guardadas en la red, como una aplicación más, y se sustituyen enteras por votación, con más de dos tercios. Cuando esta documentación dice «las reglas actuales», habla de esta capa.
-- **El programa del nodo.** Lo que cada persona instala en su ordenador: comprueba las firmas, ejecuta los bloques y rechaza lo que no cuadra. Este no se vota versión a versión. Lo instala quien mantiene cada nodo; lo que se vota es desde qué bloque rigen sus novedades cuando cambian el resultado de un bloque.
+- **El programa del nodo.** Lo que cada persona instala en su ordenador: comprueba las firmas, ejecuta los bloques y rechaza lo que no cuadra. Este no se vota versión a versión. Lo instala quien mantiene cada nodo. Solo se vota una cosa: cuando una versión nueva cambia cómo se calcula un bloque, a partir de qué bloque empiezan todos a aplicarla.
 
 Y una pieza más, que conviene conocer desde el principio: **la wallet publicadora**. Para que los nodos no tengan que actualizarse a mano, pueden instalar solos el programa que publique una wallet concreta, si una votación la ha autorizado. Quien controla esa wallet decide qué programa ejecutan los nodos que se actualizan solos, sin una votación por cada versión. Es un poder grande, distinto del que da el stake. Existe porque en una red pequeña es la forma práctica de mantener los nodos al día. En esta red la pone el autor; puede quitarla una votación de quien tenga el stake, y cada persona que mantiene un nodo puede desactivar en el suyo la actualización automática. Lo explica [Cómo funciona](11-como-funciona.md).
 
@@ -136,7 +138,7 @@ Hay una cuarta clase de frase en esta documentación, que no es de ninguna capa:
 
 ## Quién decide
 
-**Mientras el autor tenga más de dos tercios del stake, decide él.** Una propuesta suya se aprueba y se aplica en el mismo instante en que la presenta. Es así al principio porque, si no, la red no podría arrancar: alguien tiene que poner el primer nodo y tomar las primeras decisiones.
+**Mientras el autor tenga más de dos tercios del stake, decide él.** Una propuesta suya se aprueba y se aplica en el mismo instante en que la presenta. Empieza así porque hace falta un primer validador y alguien que tome las primeras decisiones, porque así crea la red el programa si no se le indica otra cosa, y porque así lo eligió el autor. Es un hecho de cómo empieza.
 
 Cómo está en cada momento no hace falta creérselo: en la web, la sección **Red** enseña cada nodo, quién le ha aportado stake y cuánto.
 
@@ -149,11 +151,11 @@ No hay un plan cerrado sobre cómo seguirá. Lo que se puede decir es cómo empi
 - **Leer es libre.** Puedes abrir cualquier aplicación sin wallet y sin tokens. Los necesitas solo para lo que haya que anotar: enviar, escribir en una aplicación, publicar, votar una propuesta.
 - **No hay nada que comprar.** Los primeros tokens se piden: lo explica [Cómo se obtienen](03-como-se-obtienen.md).
 - **La red aloja la web entera**, no solo los saldos: las páginas de las aplicaciones también están en el libro.
-- **Se puede dejar de mostrar un contenido**, por decisión de quienes sostienen la red. El porqué está en [Valores](10-valores.md).
+- **Se puede dejar de mostrar un contenido**, por decisión de quienes sostienen la red. El porqué está en [Por qué existe y qué defiende](10-valores.md).
 
 ## Qué no es
 
-**No es una inversión ni un negocio.** Para el autor es un proyecto personal, no profesional. Los tokens que tiene los da gratis, de buena fe y sin pedir nada a cambio; él no los vende. Lo que no controla es lo que haga cada cual con los suyos: el token es de quien lo tiene. Que «no tenga precio» describe el presente y no es una promesa, porque no depende de él. [El token](02-el-token.md) lo explica entero.
+**No es una inversión ni un negocio.** Para el autor es un proyecto personal, no profesional. Los tokens que tiene los da sin pedir nada a cambio; él no los vende. Lo que no controla es lo que haga cada cual con los suyos: el token es de quien lo tiene. Que «no tenga precio» describe el presente y no es una promesa, porque no depende de él. [El token](02-el-token.md) lo explica entero.
 
 **No es una empresa ni un servicio con garantías.** Es un experimento técnico cuyo programa puede leer y copiar cualquiera, ideado y desarrollado por una persona, Oriol Egea. Puede fallar, cambiar o empezar de cero, y lo guardado en ella, también los tokens, puede perderse.
 

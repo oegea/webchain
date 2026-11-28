@@ -33,21 +33,29 @@ Cuando se escribió esta página (noviembre de 2026), el repositorio documentaba
 - **La ronda 14 cerró la primera versión** sin fallos graves. No encontró forma de que alguien sin stake cree o robe tokens, pare la red o escriba en el libro sin pagar.
 - **Las rondas 15 a 18 cubrieron lo añadido después**: las claves cifradas del nodo, las órdenes para operarlo, la app del Ledger y la actualización automática. La 15 encontró tres problemas graves (dos en las herramientas de quien mantiene un nodo y uno en la instalación de la app del Ledger, que afectaba al ordenador del usuario) y ninguno en lo que firma el aparato. La 16 encontró que el arreglo de la 15 abría la puerta a una doble firma, y otro fallo grave en las herramientas del nodo. La 17 encontró dos fallos graves más en arreglos recientes: el bloqueo que impide arrancar dos veces el mismo nodo seguía teniendo un hueco, y el Ledger podía firmar una propuesta enseñando distinto un dato con efecto. Los dos se corrigieron. En la actualización automática la 17 no encontró nada grave, aunque trabajó en buena parte leyendo el código, lo que no equivale a confirmarlo. La 18, ya ejecutando, tampoco encontró nada grave en ella.
 
-Los fallos se agrupan en siete familias, que el proyecto usa ahora como lista de comprobación: fiarse de un dato que elige el adversario; imponer algo a un tercero sin su consentimiento; usar el cómputo como arma (hacer que la operación de otro agote su tope de cómputo); arreglar una cosa y abrir otra; corregir un dato derivado al leerlo, después de haber cambiado aquello de lo que depende; avisar de un problema en vez de impedirlo; y aceptar un dato de un tipo distinto del esperado.
+Los fallos se agrupan en siete familias, que el proyecto usa ahora como lista de comprobación:
+
+1. Fiarse de un dato que elige el adversario.
+2. Imponer algo a un tercero sin su consentimiento.
+3. Usar el cómputo como arma: hacer que la operación de otro agote su tope.
+4. Arreglar una cosa y abrir otra.
+5. Corregir un dato derivado al leerlo, después de haber cambiado aquello de lo que depende.
+6. Avisar de un problema en vez de impedirlo.
+7. Aceptar un dato de un tipo distinto del esperado.
 
 El detalle de cada ronda está en `docs/seguridad-lecciones.md`, el método en `COMO_PROBAR_SEGURIDAD.md` y lo que queda sin resolver en `PENDIENTES.md`, los tres en el repositorio.
 
 ## Qué no garantiza todo esto
 
-- **No demuestra que no queden fallos.** Dieciocho rondas en las que casi cada una encontró algo dicen sobre todo que la siguiente puede encontrar más. El criterio con que se cerró la primera versión no fue «cero fallos», que no se alcanza nunca, sino este: una ronda en la que nadie sin stake consigue robar, crear tokens, parar la red ni escribir sin pagar. Desde entonces se hace una ronda cuando cambia el código.
+- **No demuestra que no queden fallos.** Dieciocho rondas en las que casi cada una encontró algo dicen sobre todo que la siguiente puede encontrar más. El criterio con que se cerró la primera versión no fue «cero fallos», que no se alcanza nunca, sino este: una ronda en la que nadie sin stake consigue robar, crear tokens, parar la red ni escribir sin pagar. Desde entonces, la regla es hacer una ronda cuando cambia el núcleo, el nodo, el intérprete que ejecuta las aplicaciones o las reglas. No todo lo añadido la ha tenido ya.
 - **No dicen nada de lo que puede hacer quien tiene mayoría de stake.** Las rondas buscan lo que puede hacer alguien **sin** esa mayoría. Lo que puede hacer quien la tiene (cambiar las reglas) no es un fallo: es el diseño, y está explicado en [Reparto y gobierno](12-reparto-y-gobierno.md).
 - **No es una auditoría externa.** Nadie ajeno al proyecto ha revisado el código de forma profesional.
 - **Casi todo se ha probado en una sola máquina.** No se ha visto cómo se comportan máquinas de distinto tipo ejecutando el mismo libro.
 - **No hay uso real.** Una red con pocas personas no enseña lo que enseña una con muchas.
-- **Hay piezas menos probadas que otras.** La actualización automática es la más reciente y la más delicada; la app del Ledger se ha probado en un único aparato físico.
+- **Hay piezas menos probadas que otras.** La actualización automática es la más delicada; la app del Ledger se ha probado en un único aparato físico; y el visor que enseña esta documentación (el conversor que la pasa a página web) y los últimos cambios de la web están pendientes de su ronda.
 - **Hay límites conocidos sin resolver**, resumidos en [Cómo funciona](11-como-funciona.md).
 
-La conclusión del propio proyecto es esta: software experimental, razonable para una red pequeña cuyos tokens no tienen valor monetario, y no para dinero de verdad.
+La conclusión del propio proyecto es esta: software experimental, razonable para una red pequeña cuyos tokens hoy no tienen valor monetario, y no para dinero de verdad.
 
 ## Cómo avisar de un fallo de seguridad
 
@@ -74,6 +82,6 @@ No incluyas datos personales de terceros ni claves reales.
 
 Ten presente que el proyecto lo mantiene una persona: no hay un equipo de guardia ni un programa de recompensas, y la respuesta puede tardar.
 
-Si lo que quieres avisar no es un fallo del programa sino **un contenido** que no debería estar en la red, el camino es otro: la petición de retirada, explicada en [Valores](10-valores.md).
+Si lo que quieres avisar no es un fallo del programa sino **un contenido** que no debería estar en la red, el camino es otro: la petición de retirada, explicada en [Por qué existe y qué defiende](10-valores.md).
 
 **Siguiente:** [El token y la ley](15-el-token-y-la-ley.md)

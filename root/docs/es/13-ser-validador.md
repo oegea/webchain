@@ -37,11 +37,11 @@ Mantener un nodo y gobernar la red son cosas distintas. El voto lo tiene quien *
 - **El rendimiento del stake que tú mismo hayas aportado**, en el porcentaje que fija un ajuste (ahora mismo, el {{pct:rewardBps}} % al año), mientras tu nodo valide y firme. El rendimiento del stake que te aporten otros es de ellos.
 - **Voto**, en proporción a tu propio stake.
 
-Lo que se recibe aquí es peso en la red y margen para usarla, no dinero. Solo con lo que rinde el stake de un validador ya se puede usar la red de sobra.
+Lo que se recibe aquí es peso en la red y margen para usarla, no dinero. Con los ajustes de hoy, lo que rinde el stake de un validador da para usar la red con holgura.
 
 ## Qué arriesgas y a qué te comprometes
 
-**El compromiso.** El stake que necesitas te lo cede alguien: como orientación, hasta un 5 % o un 10 % del total de tokens, o lo que se vaya viendo, seguramente como «obligado a stake» y por tramos, según el caso. Al aceptarlo, esos tokens son tuyos y no puedes sacarlos del stake hasta esa fecha. Si antes dejas de mantener el nodo no los pierdes: puedes mover ese stake a otro nodo (lo movido queda un plazo «en tránsito» antes de poder moverse otra vez). Pero mientras siga en un nodo apagado, cuenta para los dos tercios y no firma, y no rinde.
+**El compromiso.** El stake que necesitas te lo cede alguien. No hay una cifra fijada (como mucho, del orden de un 5 % o un 10 % del total de tokens, y según se vaya viendo); seguramente como «obligado a stake» y por tramos, según el caso. Al aceptarlo, esos tokens son tuyos y no puedes sacarlos del stake hasta esa fecha. Si antes dejas de mantener el nodo no los pierdes: puedes mover ese stake a otro nodo (lo movido queda un plazo «en tránsito» antes de poder moverse otra vez). Pero mientras siga en un nodo apagado, cuenta para los dos tercios y no firma, y no rinde.
 
 **La doble firma.** Si tu nodo firma, en el mismo intento, dos versiones distintas del mismo bloque, cualquiera puede presentar las dos firmas como prueba, y se destruye una parte del stake del nodo (ahora mismo, el {{param:slashPct}} %): del tuyo **y del de quienes te lo aportaron**. No hace falta mala fe. Las causas habituales son descuidos:
 
@@ -90,7 +90,7 @@ Para un nodo estable, deja que lo arranque el sistema (el `README.md` trae un ej
 
 ## La fase actual
 
-La red empieza pequeña, y lo que se busca es ponerla a prueba a pequeña escala. En esta fase el autor da tokens a quien quiera probarla y suma, sobre todo, nodos de personas de confianza cercana. No hay un plan cerrado sobre lo que vendrá después.
+La red empieza pequeña, y lo que se busca es ponerla a prueba a pequeña escala. Empieza con un nodo, el del autor. En esta fase el autor decide caso a caso a quién da tokens para probarla, y suma, sobre todo, nodos de personas de confianza cercana. No hay un plan cerrado sobre lo que vendrá después.
 
 El autor está abierto a cualquier mensaje. Si quieres colaborar o ser validador, escríbele: por correo a `imoriol@duck.com`, o en `https://github.com/oegea/webchain` (esto último es público). Ayuda que cuentes quién eres, dónde estaría la máquina y cuánto tiempo puedes mantenerla.
 
