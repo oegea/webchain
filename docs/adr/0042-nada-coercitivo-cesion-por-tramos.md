@@ -107,3 +107,10 @@ Antes de publicarse, dos revisiones atacaron lo anterior. Lo que cambió:
 - El orden de proponentes es público: un ataque de saturación puede apuntar al siguiente.
 - Un proponente puede dejar fuera firmas ajenas; con el turno rotatorio no puede hacerlo de forma sostenida.
 - En la web, «1.000» se lee como 1 (el punto es decimal). La pantalla de revisión muestra la cifra antes de firmar.
+
+## Revisión (ADR 0053, protocolo 6)
+
+La versión urgente se conserva (80 % del stake), pero su hora fija pasa a ser un ajuste votable,
+`protocolUrgentHours` (de fábrica 1, puede valer 0), igual que el día de la normal (`protocolHours`). Como más de
+2/3 pueden bajar el plazo normal, el 80 % deja de ser la única vía rápida: ver «Un cambio que relaja» en
+[0053](0053-el-paso-de-protocolo-depende-solo-de-la-hora.md).

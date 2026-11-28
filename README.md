@@ -592,15 +592,25 @@ With automatic updates, steps 2 and 3 are also offered as buttons in *Network â†
 `webchain status` shows the version in force and the one the software supports.
 
 ```sh
-webchain propose protocol 4 12000      # version 4 applies from block 12000 onwards
+webchain propose protocol 7            # from protocol 6 on: no block; it applies once the delay has passed
+webchain propose protocol 6 12000      # up to protocol 5: version 6 applies from block 12000 onwards
 webchain vote <id> yes                 # other stakers vote, from the CLI or the web
 ```
 
-Choose a block far enough ahead for every operator to update. Once approved, the version activates at the first
-block at or after that height **and** at least one day after approval. Versions go one at a time. An approved
-version that is not yet in force can be cancelled with `webchain propose protocol cancel`.
+From protocol 6 on, an approved version activates by time alone: at the first block whose time is at least the
+approval time plus a delay. The delay is a network setting, `protocolHours` (24 by default); the network does not
+need to be busy for it to pass. Versions go one at a time. An approved version that is not yet in force can be
+cancelled with `webchain propose protocol cancel`.
 
-For security fixes that cannot wait, `--urgent` shortens the delay to one hour and requires 80 % of the stake.
+For security fixes that cannot wait, `--urgent` requires 80 % of the stake and uses its own delay,
+`protocolUrgentHours` (1 by default). Both delays are changed by vote (`webchain propose params
+'{"protocolHours":0}'`) and may be 0: the version then applies from the block after the one that approves it, with
+no time to cancel it, and a node that has not been updated stops at once. Changing a delay does not move a version
+that is already approved.
+
+Up to protocol 5 (so, for the step from 5 to 6) the proposal also names a block, at least 20 ahead; the version
+activates at the first block at or after that height **and** at least one day after approval (one hour if urgent).
+An idle network produces no blocks, so that block only arrives when someone sends operations.
 
 ### Step 3 â€” Upgrade the network rules and the web
 

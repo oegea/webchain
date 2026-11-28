@@ -59,6 +59,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0049](0049-pedir-tokens.md) | Pedir tokens: un fondo de entregas dotado voluntariamente, una entrega por intervalo en toda la red, y una petición gratuita que solo existe si prospera (protocolo 4) | Vigente; pendiente de su ronda de ataque |
 | [0050](0050-el-tamano-de-una-operacion-se-paga.md) | Lo que ocupa una operación en el libro se paga: un cargo fijo por KB, al precio del zip, que no sale del cómputo; la denuncia gratuita, en su forma exacta (protocolo 5) | Vigente; pendiente de su ronda de ataque |
 | [0051](0051-la-frontera-mide-antes-de-interpretar.md) | La frontera de red mide antes de interpretar: el zip de una operación se aparta sin leerlo, una propuesta y un bloque ajeno se autentican antes de interpretarse, y toda respuesta tiene su tope | Vigente; pendiente de su ronda de ataque |
+| [0053](0053-el-paso-de-protocolo-depende-solo-de-la-hora.md) | El paso a una versión de protocolo depende solo de la hora: sin margen en bloques, con dos plazos votables (normal y urgente) que pueden valer 0 (protocolo 6) | Vigente; pendiente de su ronda de ataque |
 
 ## Cómo añadir uno
 
