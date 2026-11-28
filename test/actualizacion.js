@@ -414,7 +414,9 @@ try {
     const { unzipSync } = await import('fflate');
     const names = Object.keys(unzipSync(new Uint8Array(rel1.zip)));
     assert.ok(names.includes('package-lock.json') && names.includes('bin/webchain.js') && names.includes('src/update.js') && names.includes('root/logic/apps.js') && names.includes('index.html'));
-    assert.deepEqual(names.filter((f) => /^(ledger|docs|test|node_modules)\/|^\.|\/\.|\.md$|(^|\/)node\.json$|(^|\/)wallets\//.test(f)), []);
+    assert.deepEqual(names.filter((f) => !f.startsWith('root/') && /^(ledger|docs|test|node_modules)\/|^\.|\/\.|\.md$|(^|\/)node\.json$|(^|\/)wallets\//.test(f)), []);
+    // La carpeta de la web viaja entera: también su documentación en Markdown (antes se quedaba fuera por llamarse .md).
+    assert.ok(names.includes('root/docs/index.json') && names.some((f) => /^root\/docs\/es\/.+\.md$/.test(f)), 'la versión no lleva la documentación de la web');
     assert.equal(JSON.parse(Buffer.from(unzipSync(new Uint8Array(rel1.zip))['package.json']).toString()).version, V1);
     assert.ok(rel1.files <= K.MAX_FILES && rel1.zip.length <= DEFAULT_PARAMS.maxZipKb * 1024);
     ok('lleva el programa, package.json con la versión sellada y package-lock.json; no lleva pruebas, documentación, la app del Ledger, ficheros con punto ni claves; y cabe en una app');

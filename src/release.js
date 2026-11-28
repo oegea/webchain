@@ -18,6 +18,11 @@ const problem = (key, vars = {}) => Object.assign(new Error(key), { key, vars })
 export function excluded(file) {
   const parts = file.split('/');
   const name = parts.at(-1);
+  // La carpeta `root/` es la web y las reglas de la red: viaja ENTERA, tal como está en el commit (es además lo que
+  // se empaqueta como `root.zip`). Las exclusiones por nombre de abajo son para el resto del repositorio: aplicadas
+  // aquí dejaban fuera la documentación de la web (`root/docs/*.md`), y la versión publicada llevaba una web distinta
+  // de la que anunciaba.
+  if (parts[0] === 'root') return parts.some((s) => s.startsWith('.'));
   return parts.some((s) => s.startsWith('.')) // .github, .gitignore, .env, .webchain…
     || ['ledger', 'docs', 'test', 'node_modules'].includes(parts[0])
     || /\.md$/i.test(name)
