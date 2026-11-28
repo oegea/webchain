@@ -79,4 +79,4 @@ Reglamento (UE) 2023/1114 del Parlamento Europeo y del Consejo, de 31 de mayo de
 - artículo 4, apartado 4 (pérdida de las exenciones al comunicar la intención de solicitar la admisión a negociación);
 - título V (servicios de criptoactivos).
 
-**Siguiente:** [Guía para desarrolladores](20-desarrolladores.md)
+**Siguiente:** [Datos personales](16-datos-personales.md)
