@@ -93,3 +93,11 @@ validador nuevo empieza al final de la cola. El orden es público.
 Otras dos correcciones de la misma revisión: un bloque propuesto no puede llevar una hora más de dos minutos
 atrasada (fechándolo justo tras el anterior, después de días sin actividad, se dejaba sin rendimiento a quienes
 firmaron antes del hueco); y las firmas tardías solo se admiten durante diez segundos tras confirmar el bloque.
+
+## Revisión (ADR 0053, protocolo 6)
+
+«Una versión entra en vigor en el primer bloque que alcanza su altura **y** una hora mínima» sigue siendo lo que
+comprueba el núcleo, pero desde la versión 6 las reglas anotan como altura la del bloque siguiente al que aprueba:
+manda solo la hora, y el día fijo pasa a ser un ajuste votable (`protocolHours`). «Si el voto decisivo llega cuando
+el bloque previsto ya está encima, la propuesta no se aplica» deja de tener objeto desde la 6 (no hay bloque
+previsto); antes de la 6 sigue igual. Ver [0053](0053-el-paso-de-protocolo-depende-solo-de-la-hora.md).

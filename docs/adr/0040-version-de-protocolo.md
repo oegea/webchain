@@ -43,3 +43,13 @@ veces por cambios así. Con personas dentro, eso sería inaceptable.
 - **Recrear la red en cada cambio.** Lo que se hacía.
 - **Activar por fecha.** La hora no es igual en todos los nodos; la altura sí.
 - **Que el nodo siga con las reglas viejas.** Produce una bifurcación silenciosa.
+
+## Revisión (ADR 0053, protocolo 6)
+
+Dos cosas de este documento ya no valen desde la versión 6: la propuesta no lleva bloque (`{ version }`), y la
+activación deja de ser «por altura». Lo que aquí se anotaba como límite («con poca actividad, el bloque acordado
+puede tardar en llegar») resultó ser un fallo en uso real: en una red en reposo no llegaba nunca. La alternativa
+descartada «activar por fecha» se descartó con una razón que no aplica a lo que se hace ahora: la hora que cuenta
+no es la del reloj de cada nodo sino **la del bloque**, que es la misma para todos y que cada validador comprueba
+antes de firmar. Ver [0053](0053-el-paso-de-protocolo-depende-solo-de-la-hora.md). El uso queda: publicar el
+software, actualizar los nodos, votar `webchain propose protocol N`, y la versión rige pasado el plazo.

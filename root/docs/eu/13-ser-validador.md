@@ -83,7 +83,7 @@ Nodo egonkor baterako, utzi sistemak abiaraz dezan (`README.md` fitxategiak adib
 ## Nola mantentzen den
 
 - **Eguneratzea.** Berez, nodoa bere kabuz eguneratzen da baimendutako zorroak argitaratzen duenarekin. `webchain autoupdate status`, `off` eta `on` aginduekin ikus eta alda dezakezu. Eskuz: `git pull && npm ci` eta `webchain restart`.
-- **Protokolo-bertsioek data dute.** Bat onartzen denean, zure nodoak eguneratuta egon behar du bertsioa indarrean sartzen den blokea baino lehen. Bestela, bere kabuz gelditzen da eguneratzen duzun arte.
+- **Protokolo-bertsioek data dute.** Bat onartzen denean, zure nodoak eguneratuta egon behar du bertsioa indarrean sartzen den ordua baino lehen: oraintxe bertan, onartu eta {{param:protocolHours}} ordura (epe hori 0 bada, berehala). Bestela, bere kabuz gelditzen da eguneratzen duzun arte.
 - **Kopiak.** Gorde nodoaren direktorioaren kopia, baina **ez leheneratu inoiz sinadura-fitxategi zahar bat** martxan dagoen balidatzaile batean: dagoeneko sinatu zuen zerbait berriro sina lezake.
 - **Begiratzea.** `webchain status` aginduak azken blokearen zenbakia eta zenbat balidatzaile eta nodo ezagun dauden erakusten du; `webchain logs` aginduak, nodoak idazten joaten dena. Webean, **Sarea** atalak erakusten du zure nodoa sinatzen ari den.
 - **Arriskua banatzea.** Ez jarri hainbat balidatzaile makina berean, ezta hornitzaile berean ere.

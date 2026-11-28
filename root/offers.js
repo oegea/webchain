@@ -89,3 +89,31 @@ export async function releaseRootBytes(offer, fetchBytes, sha256) {
   if (bytes.length !== offer.size || (await sha256(bytes)) !== offer.codeHash) throw coded('mismatch');
   return bytes;
 }
+
+/**
+ * ¿Con qué regla se propone hoy un cambio de protocolo? Desde la versión 6, con las reglas que la conocen (las que
+ * traen el ajuste `protocolHours`), solo cuenta la hora y la propuesta no lleva altura: 'time'. Antes, o con unas
+ * reglas anteriores, la propuesta fija un bloque: 'height'. `meta` es el registro `params_meta` de la red.
+ */
+export function protocolRule(S, meta) {
+  return (S?.protocol?.version ?? 1) >= 6 && !!meta && typeof meta === 'object' && !!meta.protocolHours ? 'time' : 'height';
+}
+
+/**
+ * La versión de protocolo aprobada que aún no consta como vigente en el libro, y qué le falta EXACTAMENTE para regir.
+ * El núcleo la aplica en el primer bloque que alcanza su altura Y su hora (`protocol_next`: height, notBefore).
+ *   → null                       no hay ninguna pendiente
+ *   → { version, height, notBefore, blocksLeft, timeLeft, ready }
+ * `blocksLeft`: bloques que faltan para que el SIGUIENTE bloque alcance la altura (0 con la regla de la versión 6, que
+ * anota el bloque siguiente; con la anterior, la red tiene que producirlos, y en reposo no produce ninguno).
+ * `timeLeft`: milisegundos hasta su hora (0 si ya ha pasado). `ready`: no falta nada; el próximo bloque ya la aplica
+ * (y el nodo ya la da por vigente en `protocol.version`), aunque no quede anotada hasta que ese bloque exista.
+ */
+export function protocolPending(S, now = Date.now()) {
+  const next = S?.protocol?.next;
+  if (!next || !Number.isSafeInteger(next.version) || !Number.isSafeInteger(next.height) || !Number.isSafeInteger(S.height)) return null;
+  const notBefore = Number.isSafeInteger(next.notBefore) ? next.notBefore : 0;
+  const blocksLeft = Math.max(0, next.height - (S.height + 1));
+  const timeLeft = Math.max(0, notBefore - now);
+  return { version: next.version, height: next.height, notBefore, blocksLeft, timeLeft, ready: blocksLeft === 0 && timeLeft === 0 };
+}

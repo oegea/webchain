@@ -363,6 +363,100 @@ console.log('\n▸ Lo que ocupa una operación se mide en bytes, y la web hace l
   ok(`bytes reales (UTF-8) de lo guardado; en ${n} casos (versiones 4 y 5, tres juegos de ajustes, operaciones de todo tipo y en la frontera de 1 KB) la web calcula lo mismo que exige el núcleo`);
 }
 
+console.log('\n▸ El desglose de una comisión que enseña la web suma lo que cobra el núcleo');
+{
+  const { sha256 } = await import('../src/crypto.js');
+  const F = await import('../root/fees.js');
+  const { zipSync, strToU8 } = await import('fflate');
+  const ROOT = zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64');
+  const zip = Buffer.from(zipSync({ 'index.html': strToU8('<h1>hola</h1>'.repeat(300)) }, { level: 0 }));
+  assert.ok(zip.length > 3 * 1024, 'un zip de varios KB');
+  let n = 0;
+  for (const protocol of [4, 5, 6]) for (const params of [DEFAULT_PARAMS, { ...DEFAULT_PARAMS, baseFee: 7, gasPrice: 3, gasLimit: 40_000, storagePerKb: 123_456 }, { ...DEFAULT_PARAMS, gasPrice: 0 }]) {
+    const founder = newWallet(), node = newWallet(), poor = newWallet();
+    const k = new Kernel({ chain: 'fees', time: 1_800_000_000_000, founder: founder.address, protocol, params, alloc: { [founder.address]: 1e12 }, validators: { [node.address]: 1e11 }, rootBlob: ROOT });
+    const state = () => JSON.parse(JSON.stringify({ params: k.params(), maxFee: k.maxFee(), fees: k.fees(undefined, k.protocolAt(undefined, undefined, k.time)) })); // como llega por HTTP
+    const nonces = new Map();
+    let now = k.time;
+    // Ejecuta una operación en un bloque y devuelve lo que la web tendría delante: el estado ANTES (para el
+    // presupuesto), la operación como la sirve el nodo (sin el zip, con `blobBytes`) y su recibo.
+    const run = (w, op) => {
+      const nonce = (nonces.get(w.address) ?? 0) + 1;
+      const before = state();
+      const tx = signTx('fees', { ...op, nonce }, w);
+      const due = k.due(tx, undefined, k.protocolAt(undefined, undefined, k.time));
+      now += 1000;
+      const { block, exec } = k.build([tx], node.address, now);
+      assert.equal(exec.receipts.length, 1, `${op.method}: entra en el bloque`);
+      nonces.set(w.address, nonce);
+      k.commit(block, exec, { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('fees', { t: 'precommit', height: block.height, round: 0, block: block.hash }), node) }] });
+      const { blob, ...slim } = JSON.parse(JSON.stringify(tx));
+      if (blob) slim.blobBytes = Math.floor((blob.length * 3) / 4);
+      return { before, tx: slim, receipt: exec.receipts[0], due, web: { ...op, blob: undefined, from: w.address, nonce }, zipBytes: blob ? Buffer.from(blob, 'base64').length : 0 };
+    };
+    const app = { codeHash: sha256(zip), size: zip.length };
+    const cases = [
+      ['envío', founder, { service: 'root', method: 'transfer', args: { to: poor.address, amount: 5_000_000 } }],
+      ['envío rechazado', poor, { service: 'root', method: 'transfer', args: { to: founder.address, amount: 9e11 } }],
+      ['aportar stake', founder, { service: 'root', method: 'stake', args: { node: node.address, amount: 5e6 } }],
+      ['operación de 30 KB que no existe', founder, { service: 'root', method: 'no_existe', args: { relleno: 'ñ'.repeat(14_000) } }],
+      ['propuesta', founder, { service: 'root', method: 'propose', args: { kind: 'params', data: { voteDays: 8 } } }],
+      ['publicar una app', founder, { service: 'root', method: 'deploy', args: app, blob: zip.toString('base64') }],
+      ['publicar sobre una app ajena (falla, y el zip se cobra con la comisión)', founder, { service: 'root', method: 'deploy', args: { ...app, service: 's' + '0'.repeat(24) }, blob: zip.toString('base64') }],
+    ];
+    for (const [what, w, op] of cases) {
+      const x = run(w, op);
+      const label = `${what} (versión ${protocol})`;
+      // Antes de firmar: las partes suman lo que el núcleo exige tener, y lo fijo más el tope de cómputo es el total.
+      const q = F.quote(x.before, x.web, x.zipBytes);
+      assert.equal(q.base + q.gasMax + q.size + q.zip, q.total, `${label}: el presupuesto suma su total`);
+      assert.equal(q.fixed, q.base + q.size + q.zip);
+      assert.equal(q.total, x.due, `${label}: el total del presupuesto es lo que exige el núcleo`);
+      assert.deepEqual([q.size > 0, q.kb], [protocol >= 5 && params.storagePerKb > 0, Math.ceil(F.opBytes(x.web) / 1024)], `${label}: el tamaño solo desde la versión 5`);
+      assert.equal(q.gasUnits, params.gasPrice > 0 ? k.gasLimit(op.service, undefined, op.method, protocol) : null, `${label}: las unidades de cómputo máximas son las del núcleo`);
+      // Después: base + cómputo + tamaño + zip = comisión del recibo, exactamente.
+      const f = F.paid(x.before, x.tx, x.receipt);
+      assert.equal(f.exact, true, `${label}: se puede desglosar`);
+      assert.equal(f.base + f.gasCost + f.size + f.zip, x.receipt.fee, `${label}: base + cómputo + tamaño + zip = comisión del recibo`);
+      assert.deepEqual([f.base, f.gas, f.gasCost, f.burned + f.tip], [params.baseFee, x.receipt.gas, x.receipt.gas * params.gasPrice, x.receipt.fee]);
+      assert.equal(f.size, protocol >= 5 ? Math.ceil(F.txBytes(x.tx) / 1024) * params.storagePerKb : 0, `${label}: antes de la versión 5 no hay parte de tamaño`);
+      assert.equal(f.size, q.size, `${label}: el tamaño cobrado es el presupuestado`);
+      assert.equal(f.zip, what.startsWith('publicar sobre') ? Math.ceil(zip.length / 1024) * params.storagePerKb : 0, `${label}: el zip va en la comisión solo si la operación falla`);
+      assert.ok(x.receipt.fee <= q.total, `${label}: lo cobrado no pasa del máximo`);
+      // Con otros ajustes (han cambiado desde entonces) no se inventa un desglose: se dice que no es exacto.
+      const later = { ...x.before, params: { ...x.before.params, baseFee: x.before.params.baseFee + 13 } };
+      const g = F.paid(later, x.tx, x.receipt);
+      assert.deepEqual([g.exact, g.total, g.gas, g.burned + g.tip, 'base' in g], [false, x.receipt.fee, x.receipt.gas, x.receipt.fee, false], `${label}: si los ajustes han cambiado, solo lo cierto`);
+      n += 1;
+    }
+    assert.deepEqual(F.paid(state(), { service: 'root', method: 'handout_claim', args: {}, from: poor.address, nonce: 9, sig: 'f'.repeat(128) }, { fee: 0, gas: 400, burned: 0, tip: 0 }), { free: true, total: 0 });
+  }
+  ok(`${n} operaciones reales en las versiones 4, 5 y 6 (envío, rechazada, stake, 30 KB, propuesta, publicar, publicar fallido con zip), con tres juegos de ajustes: el presupuesto suma lo que exige el núcleo y base + cómputo + tamaño + zip = comisión del recibo; antes de la 5 no hay tamaño; si los ajustes cambiaron, no se inventa`);
+}
+
+console.log('\n▸ Qué le falta a una versión de protocolo aprobada (lo que enseña Gobierno)');
+{
+  const { protocolPending, protocolRule, protocolOffer } = await import('../root/offers.js');
+  const now = 1_800_000_000_000, H = 3_600_000;
+  const S = (protocol, height = 100) => ({ height, protocol });
+  assert.equal(protocolPending(S({ version: 6, supported: 6, next: null }), now), null);
+  for (const next of [undefined, {}, { version: 7 }, { version: '7', height: 5 }, { version: 7, height: 5.5 }]) assert.equal(protocolPending(S({ version: 6, supported: 6, next }), now), null, JSON.stringify(next));
+  // Regla de la versión 6: altura = bloque siguiente; solo falta la hora.
+  assert.deepEqual(protocolPending(S({ version: 6, supported: 7, next: { version: 7, height: 101, notBefore: now + 24 * H, case: 3 } }), now), { version: 7, height: 101, notBefore: now + 24 * H, blocksLeft: 0, timeLeft: 24 * H, ready: false });
+  assert.deepEqual(protocolPending(S({ version: 7, supported: 7, next: { version: 7, height: 101, notBefore: now, case: 3 } }), now), { version: 7, height: 101, notBefore: now, blocksLeft: 0, timeLeft: 0, ready: true }, 'plazo 0: no falta nada, el próximo bloque la aplica');
+  // Regla anterior: faltan bloques (la red en reposo no los produce) aunque la hora haya pasado.
+  assert.deepEqual(protocolPending(S({ version: 5, supported: 6, next: { version: 6, height: 131, notBefore: now - H, case: 3 } }), now), { version: 6, height: 131, notBefore: now - H, blocksLeft: 30, timeLeft: 0, ready: false }, 'la hora pasó y faltan 30 bloques: es el caso visto en uso real');
+  assert.equal(protocolPending(S({ version: 5, supported: 6, next: { version: 6, height: 101, notBefore: now + 1, case: 3 } }), now).ready, false);
+  assert.equal(protocolPending(S({ version: 2, supported: 6, next: { version: 3, height: 90 } }), now).ready, true, 'una pendiente de la versión 1 no lleva hora');
+  // Con qué forma se propone: sin altura solo si rige la 6 Y las reglas traen el ajuste.
+  const meta = { protocolHours: { def: 24, min: 0, max: 720 } };
+  assert.deepEqual([protocolRule(S({ version: 6 }), meta), protocolRule(S({ version: 7 }), meta), protocolRule(S({ version: 5 }), meta), protocolRule(S({ version: 6 }), {}), protocolRule(S({ version: 6 }), null), protocolRule({}, meta), protocolRule(null, meta)],
+    ['time', 'time', 'height', 'height', 'height', 'height', 'height']);
+  // Con una aprobada pendiente no se propone otra.
+  assert.equal(protocolOffer({ protocol: { version: 5, supported: 6, next: { version: 6, height: 131, notBefore: now } } }, [], now), null);
+  ok('lo que falta, exacto: nada (pendiente lista), solo la hora (regla de la versión 6) o bloques además de la hora (regla anterior); la propuesta va sin altura solo con la versión 6 y unas reglas que traen el ajuste');
+}
+
 console.log('\n▸ Claves cifradas en disco');
 {
   const { seal, unseal, isSealed } = await import('../src/keystore.js');

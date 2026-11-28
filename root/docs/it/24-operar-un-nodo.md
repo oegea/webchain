@@ -282,7 +282,7 @@ Se gestisci più nodi, aggiornali uno alla volta. Il launcher è l’unico pezzo
 
 ### Le versioni di protocollo hanno una data
 
-Quando la rete approva una nuova versione di protocollo, questa entra in vigore in un blocco preciso. Il tuo nodo deve essere aggiornato prima. Altrimenti, smette di proporre e di firmare finché non lo aggiorni, e lo annota nel suo log.
+Quando la rete approva una nuova versione di protocollo, questa entra in vigore trascorso un termine dall’approvazione: in questo momento, {{param:protocolHours}} ore, o {{param:protocolUrgentHours}} se è stata approvata come urgente. Sono impostazioni della rete e possono valere 0; in tal caso vale dal blocco successivo. La data esatta si vede in **Rete → Governance**. Il tuo nodo deve essere aggiornato prima. Altrimenti, smette di proporre e di firmare finché non lo aggiorni, e lo annota nel suo log.
 
 ## La tua dichiarazione
 

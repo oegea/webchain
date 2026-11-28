@@ -175,7 +175,7 @@ console.log(`  ✓ lo que cada una deja en su recibo (hasta ${Math.max(...Object
   const p = k.params();
   for (const m of [...all, 'transfer', 'cualquiera']) assert.equal(k.gasLimit('root', p, m, 5), k.gasLimit('root', p, m, 4), `el límite de cómputo de ${m} es el mismo en la versión 4 y en la 5`);
   assert.equal(k.gasLimit('s' + '0'.repeat(24), p, 'x', 5), k.gasLimit('s' + '0'.repeat(24), p, 'x', 4));
-  assert.equal(k.protocolAt(), 5);
+  assert.equal(k.protocolAt(), K.PROTOCOL);
   const pad = 'x'.repeat(31 * 1024);
   const pairs = [
     ['transfer', () => ({ to: newWallet().address, amount: 1 })],

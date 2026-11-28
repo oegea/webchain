@@ -282,7 +282,7 @@ Si mantens diversos nodes, actualitza’ls d’un en un. El llançador és l’�
 
 ### Les versions de protocol tenen data
 
-Quan la xarxa aprova una versió de protocol nova, entra en vigor en un bloc concret. El teu node ha d’estar actualitzat abans. Si no, deixa de proposar i de signar fins que l’actualitzis, i ho anota al seu registre.
+Quan la xarxa aprova una versió de protocol nova, entra en vigor passat un termini des de l’aprovació: ara mateix, {{param:protocolHours}} hores, o {{param:protocolUrgentHours}} si es va aprovar com a urgent. Són ajustos de la xarxa i poden valer 0; aleshores regeix des del bloc següent. La data exacta es veu a **Xarxa → Govern**. El teu node ha d’estar actualitzat abans. Si no, deixa de proposar i de signar fins que l’actualitzis, i ho anota al seu registre.
 
 ## La teva declaració
 

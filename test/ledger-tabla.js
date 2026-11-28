@@ -210,6 +210,8 @@ console.log('Lo que construye la web encaja en la tabla');
     ['propose', { kind: 'unhide', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'entrada/año' }], category: 'other', reason } }],
     ['propose', { kind: 'upgrade', data: { codeHash: 'ab'.repeat(32), size: 2048 } }],
     ['propose', { kind: 'protocol', data: { version: 2, height: 1000, urgent: true } }], ['propose', { kind: 'protocol', data: { cancel: true } }],
+    ['propose', { kind: 'protocol', data: { version: 7 } }], ['propose', { kind: 'protocol', data: { version: 7, urgent: true } }], // la forma de la versión 6: sin bloque
+    ['propose', { kind: 'params', data: { protocolHours: 0, protocolUrgentHours: 0 } }],
     ['propose', { kind: 'publisher', data: { wallet: w, delayHours: 24 } }], ['propose', { kind: 'publisher', data: { wallet: null, delayHours: 0 } }],
     ['propose', { kind: 'halt', data: { category: 'other', reason } }], ['propose', { kind: 'halt_extend', data: { reason } }],
     ['propose', { kind: 'erase', data: { targets: [{ kind: 'record', id: 'd' + '0'.repeat(24), key: 'entrada-1' }], category: 'illegal', reason } }],

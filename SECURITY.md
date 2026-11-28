@@ -74,6 +74,9 @@ que ocupa.** No es «cero hallazgos».
 - **Acceso de escritura al directorio del nodo** queda fuera: varias observaciones de `PENDIENTES.md` §3 lo exigen.
 - **Una app puede dibujar una pantalla falsa de la wallet**; el sello lo mitiga, no lo resuelve (ADR 0018 punto 5).
 - **Versiones antiguas del protocolo:** los adjuntos se rigen desde la 3, la firma exacta desde la 4, el tamaño desde la 5.
+- **Plazo 0 en un cambio de protocolo** (ADR 0053, desde la versión 6): con más de 2/3 del stake se puede votar que
+  una versión rija desde el bloque siguiente, sin tiempo para anularla; un nodo sin actualizar se detiene en el acto.
+  Es un riesgo asumido en fase de red pequeña, como el plazo 0 de la actualización automática (ADR 0047).
 
 ## 3. Dónde han aparecido los fallos
 

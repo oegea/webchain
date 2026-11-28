@@ -83,7 +83,7 @@ Entà un nòde estable, dèisha que l’avie eth sistèma (eth `README.md` pòrt
 ## Com se mantie
 
 - **Actualizar.** Per defècte eth nòde s’actualize solet damb çò que publique era wallet autorizada. Ac pòs veir e cambiar damb `webchain autoupdate status`, `off` e `on`. A man: `git pull && npm ci` e `webchain restart`.
-- **Es versions de protocòl an data.** Quan se n’apròve ua, eth tòn nòde a d’èster actualizat abans deth blòc que i entre en vigor. Se non, s’arture solet enquia que l’actualizes.
+- **Es versions de protocòl an data.** Quan se n’apròve ua, eth tòn nòde a d’èster actualizat abans dera ora que i entre en vigor: ara madeish, {{param:protocolHours}} ores dempús d’aprovar-se (s’aguest tèrme ei 0, de seguit). Se non, s’arture solet enquia que l’actualizes.
 - **Còpies.** Sauva còpia deth directòri deth nòde, mès **non restaures jamès un fichèr de signatures antic** en un validador en marcha: poirie tornar a signar quauquarren que ja signèc.
 - **Guardar.** `webchain status` mòstre eth numèro deth darrèr blòc e guairi validadors e nòdes coneishudi i a; `webchain logs`, çò qu’eth nòde va anotant. Ena web, **Hilat** mòstre s’eth tòn nòde ei en tot signar.
 - **Repartir eth risc.** Non metes diuèrsi validadors ena madeisha maquina ne en madeish provedidor.

@@ -83,7 +83,7 @@ Pour un nœud stable, laisse le système le démarrer (le `README.md` fournit un
 ## Comment on le maintient
 
 - **Mettre à jour.** Par défaut, le nœud se met à jour tout seul avec ce que publie le portefeuille autorisé. Tu peux le voir et le changer avec `webchain autoupdate status`, `off` et `on`. À la main : `git pull && npm ci` et `webchain restart`.
-- **Les versions de protocole ont une date.** Quand l’une est approuvée, ton nœud doit être à jour avant le bloc où elle entre en vigueur. Sinon, il s’arrête tout seul jusqu’à ce que tu le mettes à jour.
+- **Les versions de protocole ont une date.** Quand l’une est approuvée, ton nœud doit être à jour avant l’heure où elle entre en vigueur : en ce moment, {{param:protocolHours}} heures après son approbation (si ce délai est 0, sur-le-champ). Sinon, il s’arrête tout seul jusqu’à ce que tu le mettes à jour.
 - **Sauvegardes.** Garde une copie du répertoire du nœud, mais **ne restaure jamais un ancien fichier de signatures** sur un validateur en marche : il pourrait signer de nouveau quelque chose qu’il a déjà signé.
 - **Regarder.** `webchain status` montre le numéro du dernier bloc et combien de validateurs et de nœuds connus il y a ; `webchain logs`, ce que le nœud consigne. Sur le site, **Réseau** montre si ton nœud signe.
 - **Répartir le risque.** Ne mets pas plusieurs validateurs sur la même machine ni chez le même fournisseur.

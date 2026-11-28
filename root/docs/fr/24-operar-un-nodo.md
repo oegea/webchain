@@ -282,7 +282,7 @@ Si tu maintiens plusieurs nœuds, mets-les à jour un par un. Le lanceur est la 
 
 ### Les versions de protocole ont une date
 
-Quand le réseau approuve une nouvelle version de protocole, elle entre en vigueur à un bloc précis. Ton nœud doit être à jour avant. Sinon, il cesse de proposer et de signer jusqu’à ce que tu le mettes à jour, et il le note dans son journal.
+Quand le réseau approuve une nouvelle version de protocole, elle entre en vigueur passé un délai depuis l’approbation : en ce moment, {{param:protocolHours}} heures, ou {{param:protocolUrgentHours}} si elle a été approuvée comme urgente. Ce sont des réglages du réseau et ils peuvent valoir 0 ; elle s’applique alors dès le bloc suivant. La date exacte se voit dans **Réseau → Gouvernance**. Ton nœud doit être à jour avant. Sinon, il cesse de proposer et de signer jusqu’à ce que tu le mettes à jour, et il le note dans son journal.
 
 ## Ta déclaration
 

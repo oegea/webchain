@@ -83,7 +83,7 @@ Para un nodo estable, deixa que o arrinque o sistema (o `README.md` trae un exem
 ## Como se mantén
 
 - **Actualizar.** Por defecto o nodo actualízase só co que publique a wallet autorizada. Podes velo e cambialo con `webchain autoupdate status`, `off` e `on`. Á man: `git pull && npm ci` e `webchain restart`.
-- **As versións de protocolo teñen data.** Cando se aproba unha, o teu nodo ten que estar actualizado antes do bloque en que entra en vigor. Se non, detense só ata que o actualices.
+- **As versións de protocolo teñen data.** Cando se aproba unha, o teu nodo ten que estar actualizado antes da hora en que entra en vigor: agora mesmo, {{param:protocolHours}} horas despois de aprobarse (se ese prazo é 0, no acto). Se non, detense só ata que o actualices.
 - **Copias.** Garda copia do directorio do nodo, pero **nunca restaures un ficheiro de sinaturas antigo** nun validador en marcha: podería volver asinar algo que xa asinou.
 - **Mirar.** `webchain status` mostra o número do último bloque e cantos validadores e nodos coñecidos hai; `webchain logs`, o que o nodo vai anotando. Na web, **Rede** mostra se o teu nodo está a asinar.
 - **Repartir o risco.** Non poñas varios validadores na mesma máquina nin no mesmo provedor.

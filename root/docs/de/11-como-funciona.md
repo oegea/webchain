@@ -14,7 +14,7 @@ In [Was webchain ist](01-que-es.md) wurden drei Schichten vorgestellt, die sich 
 | --- | --- | --- |
 | **Einstellungen** | Die Zahlen des Netzes (Gebühren, Fristen, Preise). | Eine Abstimmung mit mehr als 2/3. Sie gelten sofort. |
 | **Regeln und Website** (der Dienst **root**) | Wer wie viel hat, der Stake, die Namen, die Governance und die Website selbst. Sie sind im Netz gespeichert wie eine weitere Anwendung, ohne Eigentümer. | Eine Abstimmung mit mehr als 2/3 ersetzt sie als Ganzes. Sie gelten sofort. |
-| **Programm des Knotens** (der **Kern**) | Das, was auf jeder Maschine installiert ist: Es prüft Unterschriften, baut und validiert Blöcke, einigt sich mit den anderen, führt die Regeln und die Logik der Anwendungen aus und erhebt die Gebühren. | Jeder Knoten installiert das neue Programm, und eine Abstimmung legt fest, ab welchem Block seine neuen Regeln gelten (die „Protokollversion“). |
+| **Programm des Knotens** (der **Kern**) | Das, was auf jeder Maschine installiert ist: Es prüft Unterschriften, baut und validiert Blöcke, einigt sich mit den anderen, führt die Regeln und die Logik der Anwendungen aus und erhebt die Gebühren. | Jeder Knoten installiert das neue Programm, und eine Abstimmung beschließt, dass seine neuen Regeln gelten (die „Protokollversion“), nach Ablauf einer Frist. |
 
 Darüber liegen **die Anwendungen**, die die Leute veröffentlichen.
 
@@ -204,7 +204,7 @@ Die Mehrheiten werden auf **den gesamten Stake des Netzes** berechnet, nicht auf
 | Einstellungen | Ändert eine oder mehrere Einstellungen des Netzes | Mehr als 2/3 | {{param:voteDays}} Tage |
 | Name des Tokens | Ändert den Namen und das Symbol | Mehr als 2/3 | {{param:voteDays}} Tage |
 | Regeln und Website | Ersetzt den Dienst root durch eine neue Version | Mehr als 2/3 | {{param:voteDays}} Tage |
-| Protokollversion | Legt fest, ab welchem Block die nächste Version der Regeln des Kerns gilt | Mehr als 2/3 (80 %, wenn dringend) | {{param:voteDays}} Tage |
+| Protokollversion | Beschließt den Wechsel zur nächsten Version der Regeln des Kerns, die nach Ablauf einer Frist in Kraft tritt | Mehr als 2/3 (80 %, wenn dringend) | {{param:voteDays}} Tage |
 | Veröffentlichende Wallet | Ermächtigt die Wallet, die das Programm des Knotens veröffentlicht, oder entzieht ihr die Ermächtigung | Mehr als 2/3 | {{param:voteDays}} Tage |
 | Einen Inhalt sperren / wieder anzeigen | Die Knoten liefern ihn nicht mehr aus oder tun es wieder | Mehr als 2/3 | {{param:flagDays}} Tage |
 | Einen Inhalt löschen | Die Knoten entfernen ihn von ihrer Festplatte | 80 % | {{param:flagDays}} Tage |
@@ -214,7 +214,7 @@ Die Mehrheiten werden auf **den gesamten Stake des Netzes** berechnet, nicht auf
 ### Wie eine Abstimmung abläuft
 
 - **Vorschlagen heißt dafür stimmen.** Wer mit Stake vorschlägt, stimmt im selben Vorgang dafür.
-- **Es gilt sofort.** Sobald die Ja-Stimmen die Mehrheit erreichen, tritt die Änderung in demselben Block in Kraft, auf allen Knoten (außer bei einer Protokollversion, die auf ihren Block wartet). Auf das Ende der Frist wird nicht gewartet.
+- **Es gilt sofort.** Sobald die Ja-Stimmen die Mehrheit erreichen, tritt die Änderung in demselben Block in Kraft, auf allen Knoten (außer bei einer Protokollversion, die auf ihre Frist wartet). Auf das Ende der Frist wird nicht gewartet.
 - Aus beidem zusammen ergibt sich eine wichtige Folge: **Hat der Vorschlagende allein die nötige Mehrheit, wird der Vorschlag in dem Augenblick angenommen und angewandt, in dem er ihn einreicht**, ohne dass sonst jemand abstimmt. Solange der Autor diese Mehrheit hat, geschieht genau das mit seinen Vorschlägen; wie es zu jedem Zeitpunkt steht, sieht man unter **Netz**.
 - **Er wird sofort abgelehnt**, wenn die Nein-Stimmen es unmöglich machen, die Mehrheit zu erreichen (ein Drittel oder mehr dagegen, im allgemeinen Fall).
 - **Die Stimme lässt sich ändern**, solange der Vorschlag offen ist.
@@ -230,17 +230,23 @@ Bei einem Fehler, der gerade ausgenutzt wird, oder einem laufenden Angriff kann 
 
 ## Protokollversionen
 
-Die Regeln des **Kerns** (wie der Rechenaufwand berechnet wird, was einen Block gültig macht) können sich nicht auf einen Schlag ändern: Alle Knoten müssen in jedem Block dieselben anwenden, und ein alter Block muss bei erneuter Ausführung weiterhin dasselbe Ergebnis liefern. Deshalb sind sie nummeriert. Welche Version heute gilt und bis zu welcher das Programm des Knotens reicht, über den du hereinkommst, siehst du in der Website unter **Netz → Governance**. Das aktuelle Programm reicht bis Version 5. Version 4 hat die gebührenfreie Anforderung von Token hinzugefügt und verlangt, dass jede Unterschrift in einer einzigen, exakten Form vorliegt; Version 5 berechnet jedem Vorgang den Platz, den er im Kontobuch belegt, und das, was er in seinem Beleg hinterlässt, und misst seine maximale Größe in Bytes.
+Die Regeln des **Kerns** (wie der Rechenaufwand berechnet wird, was einen Block gültig macht) können sich nicht auf einen Schlag ändern: Alle Knoten müssen in jedem Block dieselben anwenden, und ein alter Block muss bei erneuter Ausführung weiterhin dasselbe Ergebnis liefern. Deshalb sind sie nummeriert. Welche Version heute gilt und bis zu welcher das Programm des Knotens reicht, über den du hereinkommst, siehst du in der Website unter **Netz → Governance**. Das aktuelle Programm reicht bis Version 6. Version 4 hat die gebührenfreie Anforderung von Token hinzugefügt und verlangt, dass jede Unterschrift in einer einzigen, exakten Form vorliegt; Version 5 berechnet jedem Vorgang den Platz, den er im Kontobuch belegt, und das, was er in seinem Beleg hinterlässt, und misst seine maximale Größe in Bytes; Version 6 macht den Wechsel zu einer neuen Version allein von der Uhrzeit abhängig, mit einer Frist, die eine Einstellung des Netzes ist.
 
 Ein Versionswechsel funktioniert so:
 
 1. Es wird ein neues Programm veröffentlicht, das die neuen Regeln mitbringt, aber weiter die bisherigen anwendet.
 2. Die Betreiber aktualisieren ihre Knoten.
-3. Wer Stake hat, stimmt darüber ab, ab welchem Block die neuen gelten. Die Versionen folgen eine nach der anderen.
-4. Ist sie angenommen, tritt sie mit dem ersten Block in Kraft, der diese Nummer erreicht (die „Höhe“ eines Blocks ist seine laufende Nummer im Kontobuch), **und** wenn seit der Annahme mindestens ein Tag vergangen ist: Es bleibt Spielraum, zu reagieren und sie mit einer weiteren Abstimmung aufzuheben.
+3. Wer Stake hat, stimmt über den Wechsel zur nächsten Version ab. Die Versionen folgen eine nach der anderen.
+4. Ist sie angenommen, tritt sie in Kraft, wenn seit der Annahme eine Frist vergangen ist (im Moment {{param:protocolHours}} Stunden): mit dem ersten Block, dessen Uhrzeit diese Frist erfüllt. Bis dahin bleibt Spielraum, zu reagieren und sie mit einer weiteren Abstimmung aufzuheben. Das Netz braucht dafür keine Aktivität: Ist es im Ruhezustand, wird die neue Version auf den ersten Block angewandt, den es ab diesem Zeitpunkt gibt.
 5. Ab diesem Block wenden alle Knoten die neuen Regeln gleichzeitig an. **Ein Knoten, der nicht aktualisiert wurde, hält von selbst an**, statt mit den alten Regeln weiterzumachen und unbemerkt in einem anderen Kontobuch zu landen.
 
-Für eine Korrektur, die nicht warten kann, gibt es die **dringende** Variante: Es genügt eine Stunde statt eines Tages, aber sie verlangt 80 % des Stakes.
+Für eine Korrektur, die nicht warten kann, gibt es die **dringende** Variante: Sie hat eine eigene Frist (im Moment {{param:protocolUrgentHours}} Stunden), aber sie verlangt 80 % des Stakes.
+
+Beide Fristen sind Einstellungen des Netzes und werden per Abstimmung geändert. Eine Änderung wirkt sich nicht auf eine bereits angenommene Version aus: Ihr Zeitpunkt wurde bei der Annahme festgelegt.
+
+**Beide Fristen können 0 betragen.** Dann gilt die Version ab dem Block, der auf den Block ihrer Annahme folgt: Es bleibt keine Zeit, sie aufzuheben, und ein Knoten, der das neue Programm nicht schon hat, hält sofort an. Dieses Risiko einzugehen ist nur sinnvoll, solange das Netz klein ist und seine Knoten gleichzeitig aktualisiert werden.
+
+**Bis Version 5** war es anders. Der Vorschlag legte zusätzlich einen Block fest, mit mindestens 20 Blöcken Abstand, und die Frist war fest: ein Tag oder, wenn dringend, eine Stunde. Die Version trat in Kraft, sobald beide Bedingungen erfüllt waren; da das Netz im Ruhezustand keine Blöcke erzeugt, konnte es sein, dass dieser Block erst kam, wenn jemand Vorgänge sendete. Der Wechsel von Version 5 zu Version 6 läuft noch so ab.
 
 ## Automatische Aktualisierung des Programms
 

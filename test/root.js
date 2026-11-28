@@ -1,5 +1,6 @@
 // Pruebas de la lógica del servicio root (root/logic/), sin red: se ejecuta sobre el núcleo directamente.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Kernel, voteBody, blockHash, txBytes } from '../src/kernel.js';
 import { newWallet, sign, signTx, sha256, jsonBytes } from '../src/crypto.js';
@@ -480,8 +481,11 @@ console.log('\n▸ Versión de protocolo: cambiar las reglas del núcleo sin rom
     for (let i = 0; i < 30; i++) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }).ok, true);
     assert.equal(k.protocolAt(undefined, undefined, k.time), v, `la ${v} también`);
   }
-  const at3 = k.height + 25;
-  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: K.PROTOCOL + 1, height: at3 } }).result.status, 'passed');
+  // (Desde la 6 la propuesta no lleva altura: la versión entra por hora, en el primer bloque que cumple el plazo.)
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: K.PROTOCOL + 1, height: k.height + 25 } }).error, 'bad_protocol', 'desde la 6, una propuesta con altura no vale');
+  assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: K.PROTOCOL + 1 } }).result.status, 'passed');
+  for (let i = 0; i < 5; i++) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }).ok, true, 'antes de su hora, la red sigue');
+  const at3 = k.height + 1;
   let stopped = null;
   for (let i = 0; i < 40 && !stopped; i++) {
     try { const r = call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }); assert.equal(r.ok, true); } catch (e) { stopped = e; }
@@ -1885,9 +1889,9 @@ console.log('\n▸ Token configurable');
 
 // Una red de bolsillo con bloques de varias operaciones, un segundo núcleo que valida cada bloque como lo haría
 // otro nodo (el camino de votar), y el libro guardado para recargarlo desde cero (el camino de recargar).
-function pocket({ protocol = K.PROTOCOL, params = {}, rootZip = ROOT_ZIP } = {}) {
+function pocket({ protocol = K.PROTOCOL, params = {}, rootZip = ROOT_ZIP, meta, only, time = 1_800_000_000_000 } = {}) {
   const founder = newWallet(), node = newWallet();
-  const genesis = { chain: 'test', time: 1_800_000_000_000, founder: founder.address, protocol, params: { ...PARAMS, ...params }, alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: rootZip.toString('base64') };
+  const genesis = { chain: 'test', time, founder: founder.address, protocol, params: only ?? { ...PARAMS, ...params }, ...(meta ? { meta } : {}), alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: rootZip.toString('base64') };
   const k = new Kernel(genesis), twin = new Kernel(genesis);
   const book = [];
   const nonces = new Map();
@@ -2691,6 +2695,168 @@ export function small() { return { ok: true, n: 7 }; }`;
     g.audit('denuncia sin castigo');
     assert.deepEqual([g.reload().results, g4.reload().results], [g.k.results, g4.k.results]);
     ok('la denuncia de doble firma solo es gratuita si penaliza: con slashPct a 0 es una operación corriente (en la versión 4 era gratis sin castigo)');
+  }
+}
+console.log('\n▸ Versión 6: el paso de protocolo depende solo de la hora, con plazos votables (docs/adr/0053)');
+{
+  const H = 3_600_000, D = 24 * H;
+  const SRC = fileURLToPath(new URL('../root', import.meta.url));
+  // Las reglas tal como regían en la versión 5 (las que tiene una red anterior hasta que vota las nuevas).
+  const RULES5 = (() => { const e = dirEntries(SRC); for (const f of ['governance.js', 'system.js']) e['logic/' + f] = fs.readFileSync(fileURLToPath(new URL('./fixtures/reglas-protocolo-5/' + f, import.meta.url))); return zipFiles(e, false); })();
+  const NEW = ['protocolHours', 'protocolUrgentHours'];
+  const drop = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !NEW.includes(key)));
+  const propose = (g, data, w = g.founder) => g.call(w, 'propose', { kind: 'protocol', data });
+  const upgrade = (g) => assert.equal(g.call(g.founder, 'propose', { kind: 'upgrade', data: { codeHash: sha256(ROOT_ZIP), size: ROOT_ZIP.length } }, { blob: ROOT_ZIP.toString('base64') }).result?.status, 'passed');
+  // Simular que este software conoce una versión más (la 7 no existe: no cambia nada en el núcleo).
+  const knowing = (version, f) => { const was = K.PROTOCOL; K.PROTOCOL = version; try { return f(); } finally { K.PROTOCOL = was; } };
+  assert.deepEqual([K.PROTOCOL, PARAMS_META.protocolHours, PARAMS_META.protocolUrgentHours], [6, { def: 24, min: 0, max: 720, group: 'gov', kind: 'int' }, { def: 1, min: 0, max: 720, group: 'gov', kind: 'int' }]);
+
+  // 1) Una red en la versión 5, con sus reglas de entonces y sin los ajustes nuevos, seguida por este software: el
+  //    paso a la 6 se hace todavía con la regla anterior (altura votada con margen, y un día).
+  {
+    const g = pocket({ protocol: 5, rootZip: RULES5, only: drop(PARAMS), meta: drop(PARAMS_META) });
+    const { k, founder } = g;
+    const w = newWallet();
+    g.call(founder, 'transfer', { to: w.address, amount: 100 * U });
+    assert.deepEqual([k.protocolAt(), k.get('root', 'params_meta').protocolHours, k.get('root', 'params').protocolHours], [5, undefined, undefined]);
+    assert.equal(g.call(founder, 'propose', { kind: 'params', data: { protocolHours: 0 } }).error, 'unknown_param', 'en la 5 el ajuste no existe');
+    assert.equal(propose(g, { version: 6 }).error, 'bad_protocol', 'en la 5 la propuesta lleva altura');
+    assert.equal(propose(g, { version: 6, height: k.height + 5 }).error, 'protocol_too_soon');
+    const at = k.height + 25;
+    assert.equal(propose(g, { version: 6, height: at }).result.status, 'passed');
+    const approved = k.time;
+    assert.deepEqual(k.get('root', 'protocol_next'), { version: 6, height: at, notBefore: approved + D, case: k.get('root', 'protocol_next').case });
+    // El fallo visto en uso real, fijado como lo que era la regla anterior: con la red en reposo la hora pasa, la
+    // altura no, y la versión no entra por mucho que se espere.
+    assert.deepEqual([k.nextProtocol(approved + 2 * D), k.nextProtocol(approved + 400 * D)], [5, 5], 'regla anterior: sin bloques, no entra nunca');
+    for (let i = 0; k.height < at - 1; i++) assert.equal(g.call(w, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 25 * H : 1000 }).ok, true);
+    assert.deepEqual([k.height, k.get('root', 'protocol')?.version], [at - 1, 5]);
+    assert.equal(g.call(w, 'transfer', { to: founder.address, amount: 1 }).ok, true);
+    assert.deepEqual([k.height, k.get('root', 'protocol'), k.get('root', 'protocol_next')], [at, { version: 6, since: at }, undefined], 'la 6 entra en su bloque, con la regla anterior');
+    // En la 6 con las reglas de antes nada ha cambiado todavía: ni ajustes nuevos ni propuestas sin altura.
+    g.call(w, 'transfer', { to: founder.address, amount: 1 });
+    assert.deepEqual([k.get('root', 'params_meta').protocolHours, propose(g, { version: 7 }).error, g.call(founder, 'propose', { kind: 'params', data: { protocolHours: 0 } }).error], [undefined, 'bad_protocol', 'unknown_param']);
+    // Llegan las reglas nuevas por votación: en su primer bloque incorporan los dos ajustes, con los valores de fábrica.
+    upgrade(g);
+    assert.equal(k.get('root', 'params_meta').protocolHours, undefined, 'en el bloque que las aprueba aún no ha habido mantenimiento');
+    g.call(w, 'transfer', { to: founder.address, amount: 1 });
+    assert.deepEqual([k.get('root', 'params_meta').protocolHours, k.get('root', 'params_meta').protocolUrgentHours, k.get('root', 'params').protocolHours, k.get('root', 'params').protocolUrgentHours], [PARAMS_META.protocolHours, PARAMS_META.protocolUrgentHours, 24, 1]);
+
+    // 2) Desde la 6, con las reglas nuevas: la propuesta se exige en su forma exacta, sin altura.
+    const bad = [{ version: 7, height: k.height + 25 }, { version: 7, height: k.height + 1 }, { version: 7, urgent: false }, { version: 7, urgent: 1 }, { version: 7, urgent: 'true' }, { version: 7, urgent: true, height: 9 }, { version: 7, x: 1 }, { version: '7' }, { version: 7.5 },
+      { version: 8 }, { version: 6 }, { version: 5 }, {}, null, [], [7], 'x', 7, { cancel: true, version: 7 }, { cancel: false }, { cancel: 1 }, { urgent: true }];
+    for (const data of bad) assert.equal(propose(g, data).error, 'bad_protocol', JSON.stringify(data));
+    assert.equal(propose(g, { cancel: true }).error, 'bad_protocol', 'no hay nada que anular');
+    let r = propose(g, { version: 7 });
+    assert.equal(r.result.status, 'passed');
+    let t0 = k.time, h0 = k.height;
+    assert.deepEqual([k.get('root', 'protocol_next'), k.get('root', 'prop:' + r.result.id).data], [{ version: 7, height: h0 + 1, notBefore: t0 + 24 * H, case: r.result.id }, { version: 7 }], 'se anota el bloque siguiente y la hora del bloque que aprueba más el plazo');
+    // Red en reposo: sin un solo bloque más, la versión que regiría en el siguiente cambia al cumplirse la hora, ni antes ni después.
+    assert.deepEqual([k.nextProtocol(t0 + 24 * H - 1), k.nextProtocol(t0 + 24 * H), k.height], [6, 7, h0], 'en reposo basta la hora: no hace falta fabricar bloques');
+    // Con bloques por medio, lo mismo: muchos bloques no la adelantan.
+    for (let i = 0; i < 40; i++) assert.equal(g.call(w, 'transfer', { to: founder.address, amount: 1 }).ok, true);
+    assert.deepEqual([k.protocolAt(undefined, undefined, k.time), k.get('root', 'protocol').version], [6, 6], 'cuarenta bloques después, antes de su hora, sigue la 6');
+    // Votar otro plazo con una versión pendiente no la adelanta ni la retrasa: su hora ya está anotada.
+    g.set({ protocolHours: 0 });
+    assert.equal(k.get('root', 'protocol_next').notBefore, t0 + 24 * H, 'el plazo votado después no toca la versión ya aprobada');
+    g.set({ protocolHours: 720 });
+    assert.equal(k.get('root', 'protocol_next').notBefore, t0 + 24 * H);
+    assert.equal(g.call(founder, 'propose', { kind: 'params', data: { protocolHours: 721 } }).error, 'param_out_of_range');
+    assert.equal(g.call(founder, 'propose', { kind: 'params', data: { protocolUrgentHours: -1 } }).error, 'param_out_of_range');
+    // Anularla y aprobarla de nuevo sí aplica el plazo vigente: hace falta la misma mayoría que para aprobarla.
+    assert.equal(propose(g, { cancel: true }).result.status, 'passed');
+    assert.equal(k.get('root', 'protocol_next'), undefined);
+
+    // 3) Plazo 0: rige desde el bloque siguiente al que la aprueba, nunca en el mismo. Un nodo cuyo software no la
+    //    conoce se detiene en el acto; no hay tiempo para anularla.
+    g.set({ protocolHours: 0 });
+    r = propose(g, { version: 7 });
+    t0 = k.time; h0 = k.height;
+    assert.deepEqual([r.result.status, k.get('root', 'protocol_next'), k.get('root', 'protocol').version], ['passed', { version: 7, height: h0 + 1, notBefore: t0, case: r.result.id }, 6], 'en el bloque que la aprueba sigue rigiendo la 6');
+    assert.equal(k.nextProtocol(t0 + 1), 7);
+    let stopped = null;
+    try { g.call(w, 'transfer', { to: founder.address, amount: 1 }, { after: 1 }); } catch (e) { stopped = e; }
+    assert.ok(stopped?.unsupportedProtocol && k.height === h0, 'un nodo que no conoce la 7 se detiene antes del bloque siguiente');
+    assert.throws(() => propose(g, { cancel: true }), (e) => e.unsupportedProtocol === true, 'tampoco puede meter una anulación: el bloque siguiente ya es de la 7');
+    knowing(7, () => {
+      // La anulación llega tarde por definición: el primer bloque posterior ya ejecuta con la 7.
+      const c = propose(g, { cancel: true });
+      assert.deepEqual([c.ok, c.error, k.height, k.get('root', 'protocol'), k.get('root', 'protocol_next')], [false, 'bad_protocol', h0 + 1, { version: 7, since: h0 + 1 }, undefined], 'con plazo 0, entra en el bloque h+1 y ya no se puede anular');
+      // Urgente y normal, cada una con su ajuste; no se exige que el urgente sea menor.
+      g.set({ protocolHours: 2, protocolUrgentHours: 100 });
+      r = propose(g, { version: 8, urgent: true });
+      assert.deepEqual([r.result.status, k.get('root', 'protocol_next').notBefore - k.time, k.get('root', 'prop:' + r.result.id).data], ['passed', 100 * H, { version: 8, urgent: true }]);
+      assert.equal(propose(g, { cancel: true }).result.status, 'passed');
+      r = propose(g, { version: 8 });
+      assert.equal(k.get('root', 'protocol_next').notBefore - k.time, 2 * H);
+      assert.equal(propose(g, { version: 8 }).error, 'bad_protocol', 'de una en una');
+      assert.equal(propose(g, { cancel: true }).result.status, 'passed');
+      g.audit('cambios de versión por hora');
+      const again = g.reload();
+      assert.deepEqual([again.results, again.height, again.protocolAt(undefined, undefined, again.time), g.twin.results], [k.results, k.height, 7, k.results], 'el libro con el paso 5→6 (regla anterior) y 6→7 (regla nueva, plazo 0) se recarga idéntico');
+    });
+    assert.throws(() => g.reload(), (e) => e.unsupportedProtocol === true && /actualizar el software/.test(e.message), 'y un nodo sin actualizar tampoco recarga ese libro más allá del cambio: se detiene, no bifurca');
+    ok(`una red en la 5 pasa a la 6 con la regla anterior (altura y un día; en reposo no entraba nunca); con las reglas nuevas recibe los dos ajustes; desde entonces la propuesta no lleva altura (${bad.length} formas rechazadas), en reposo basta la hora, votar otro plazo no toca la versión ya aprobada y, con plazo 0, rige en el bloque siguiente; el libro se recarga idéntico`);
+  }
+
+  // 4) Reglas nuevas antes que la versión: en la 5 se comportan como las de antes, y los ajustes no aparecen hasta
+  //    el bloque en que entra la 6.
+  {
+    const g = pocket({ protocol: 5, only: drop(PARAMS), meta: drop(PARAMS_META) });
+    const old = pocket({ protocol: 5, rootZip: RULES5, only: drop(PARAMS), meta: drop(PARAMS_META) });
+    const { k, founder } = g;
+    for (const x of [g, old]) {
+      x.call(x.founder, 'transfer', { to: x.node.address, amount: 1 });
+      assert.deepEqual([x.k.get('root', 'params_meta').protocolHours, x.k.get('root', 'params_meta').protocolUrgentHours], [undefined, undefined]);
+      assert.equal(x.call(x.founder, 'propose', { kind: 'params', data: { protocolUrgentHours: 0 } }).error, 'unknown_param');
+      assert.deepEqual([propose(x, { version: 6 }).error, propose(x, { version: 6, urgent: true }).error, propose(x, { version: 6, height: x.k.height + 3 }).error], ['bad_protocol', 'bad_protocol', 'protocol_too_soon']);
+      const at = x.k.height + 25;
+      assert.equal(propose(x, { version: 6, height: at, urgent: true, de_mas: 1 }).result.status, 'passed', 'la forma laxa de antes se sigue aceptando antes de la 6');
+      assert.deepEqual([x.k.get('root', 'protocol_next').height, x.k.get('root', 'protocol_next').notBefore - x.k.time], [at, H], 'urgente, regla anterior: una hora fija');
+    }
+    // Las dos redes, operación a operación, dejan lo mismo en el estado de gobierno hasta el bloque del cambio.
+    const view = (x) => ['protocol', 'protocol_next', 'params', 'params_meta', 'gov:next'].map((key) => JSON.stringify(x.k.get('root', key)));
+    const at = k.get('root', 'protocol_next').height;
+    for (let i = 0; k.height < at - 1; i++) { for (const x of [g, old]) x.call(x.founder, 'transfer', { to: x.node.address, amount: 1 }, { after: i === 0 ? 2 * H : 1000 }); assert.deepEqual(view(g), view(old)); }
+    g.call(founder, 'transfer', { to: g.node.address, amount: 1 });
+    assert.deepEqual([k.get('root', 'protocol'), k.get('root', 'params').protocolHours, k.get('root', 'params').protocolUrgentHours, k.get('root', 'params_meta').protocolUrgentHours], [{ version: 6, since: at }, 24, 1, PARAMS_META.protocolUrgentHours], 'los ajustes aparecen en el mismo bloque en que entra la 6');
+    assert.equal(g.reload().results, k.results);
+    ok('reglas nuevas con la versión 5: mismo estado de gobierno que con las reglas de antes, bloque a bloque (ajustes desconocidos, altura con margen, un día o una hora fijos); los ajustes aparecen en el bloque en que entra la 6');
+  }
+
+  // 5) Quién puede mover la entrada en vigor: solo más de 2/3 (el 80 % si es urgente), y quien propone un bloque
+  //    no puede fecharlo más allá del margen de reloj.
+  {
+    const g = pocket({ time: Date.now() - 60_000, params: { protocolHours: 1, protocolUrgentHours: 0 } });
+    const { k, founder, node } = g;
+    const mid = newWallet();
+    g.call(founder, 'transfer', { to: mid.address, amount: 1600 * U }, { after: 50_000 });
+    assert.equal(g.call(mid, 'stake', { node: node.address, amount: 1500 * U }, { after: 1 }).ok, true); // fundador 5.000 (77 %) · mid 23 %
+    let r = propose(g, { version: 7, urgent: true }, founder);
+    assert.equal(r.result.status, 'open', 'con el 77 % la urgente no pasa');
+    assert.equal(k.get('root', 'protocol_next'), undefined);
+    assert.equal(g.call(mid, 'vote', { id: r.result.id, yes: false }, { after: 1 }).result.status, 'rejected');
+    r = g.call(mid, 'propose', { kind: 'protocol', data: { version: 7 } }, { after: 1 });
+    assert.deepEqual([r.result.status, k.get('root', 'protocol_next')], ['open', undefined], 'con el 23 % no se aprueba nada');
+    assert.equal(g.call(founder, 'vote', { id: r.result.id, yes: true }, { after: 1 }).result.status, 'passed');
+    const next = k.get('root', 'protocol_next');
+    assert.equal(next.notBefore, k.time + H);
+    // Con el 23 %: ni anular, ni cambiar el plazo.
+    for (const [kind, data] of [['protocol', { cancel: true }], ['params', { protocolHours: 0 }], ['params', { protocolHours: 720 }]]) {
+      const x = g.call(mid, 'propose', { kind, data }, { after: 1 });
+      assert.equal(x.result.status, 'open', kind);
+    }
+    assert.deepEqual([k.get('root', 'protocol_next'), k.params().protocolHours], [next, 1], 'sin 2/3 nada se mueve');
+    // Quien propone el bloque siguiente lo fecha en la hora de entrada (dentro de una hora): nadie lo vota.
+    const forge = (time) => { const b = { chain: 'test', height: k.height + 1, prev: k.lastHash, time, proposer: node.address, lastCommit: k.lastCommit, txs: [], results: 'f'.repeat(64) }; b.hash = blockHash(b); return b; };
+    assert.throws(() => g.twin.validate(forge(next.notBefore)), /bloque con hora futura/, 'un bloque fechado en la hora de entrada, antes de tiempo, no es válido');
+    assert.throws(() => g.twin.validate(forge(Date.now() + K.MAX_CLOCK_DRIFT + 5000)), /bloque con hora futura/);
+    // Lo más que puede adelantar es el margen de reloj: un bloque fechado dentro de ese margen se ejecuta con la 6.
+    const { block: near } = k.build([g.tx(founder, 'transfer', { to: mid.address, amount: 1 })], node.address, Date.now() + K.MAX_CLOCK_DRIFT - 2000);
+    assert.equal(k.protocolAt(near.height, undefined, near.time), 6);
+    g.twin.validate(near);
+    assert.deepEqual([K.MAX_CLOCK_DRIFT, K.MAX_BLOCK_AGE], [10_000, 120_000], 'los márgenes que acotan lo que puede mover quien propone');
+    ok('con el 23 % del stake no se aprueba, no se anula y no se cambia el plazo (la urgente exige el 80 %); quien propone un bloque no puede fecharlo en la hora de entrada: lo más que adelanta es el margen de reloj (10 s)');
   }
 }
 console.log('');

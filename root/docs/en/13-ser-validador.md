@@ -83,7 +83,7 @@ For a stable node, let the system start it (the `README.md` has an example). Bea
 ## How it is maintained
 
 - **Updating.** By default the node updates itself with what the authorised wallet publishes. You can see and change this with `webchain autoupdate status`, `off` and `on`. By hand: `git pull && npm ci` and `webchain restart`.
-- **Protocol versions have a date.** When one is approved, your node has to be updated before the block at which it comes into force. If not, it stops by itself until you update it.
+- **Protocol versions have a date.** When one is approved, your node has to be updated before the time at which it comes into force: right now, {{param:protocolHours}} hours after it is approved (if that period is 0, at once). If not, it stops by itself until you update it.
 - **Backups.** Keep a backup of the node’s directory, but **never restore an old signature file** on a running validator: it could sign again something it already signed.
 - **Watching.** `webchain status` shows the number of the last block and how many validators and known nodes there are; `webchain logs`, what the node is logging. On the web, **Network** shows whether your node is signing.
 - **Spreading the risk.** Do not put several validators on the same machine or with the same provider.

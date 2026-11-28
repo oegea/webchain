@@ -282,7 +282,7 @@ Se mantés varios nodos, actualízaos dun en un. O lanzador é a única peza que
 
 ### As versións de protocolo teñen data
 
-Cando a rede aproba unha versión de protocolo nova, entra en vigor nun bloque concreto. O teu nodo ten que estar actualizado antes. Se non, deixa de propoñer e de asinar ata que o actualices, e anótao no seu rexistro.
+Cando a rede aproba unha versión de protocolo nova, entra en vigor pasado un prazo desde a aprobación: agora mesmo, {{param:protocolHours}} horas, ou {{param:protocolUrgentHours}} se se aprobou como urxente. Son axustes da rede e poden valer 0; entón rexe desde o bloque seguinte. A data exacta vese en **Rede → Goberno**. O teu nodo ten que estar actualizado antes. Se non, deixa de propoñer e de asinar ata que o actualices, e anótao no seu rexistro.
 
 ## A túa declaración
 

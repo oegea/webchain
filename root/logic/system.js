@@ -34,11 +34,18 @@ const ADDED_PARAMS = {
   // Pedir tokens (handout.js). De fábrica, desactivado.
   handoutAmount: { def: 0, min: 0, max: 1000000000, group: 'handout', kind: 'token' },
   handoutHours: { def: 24, min: 1, max: 8760, group: 'handout', kind: 'int' },
+  // Plazo de entrada en vigor de una versión de protocolo, normal y urgente (governance.js; docs/adr/0053).
+  protocolHours: { def: 24, min: 0, max: 720, group: 'gov', kind: 'int' },
+  protocolUrgentHours: { def: 1, min: 0, max: 720, group: 'gov', kind: 'int' },
 };
+// Ajustes que solo existen desde una versión de protocolo: antes de ella no se incorporan (son desconocidos, y
+// proponer cambiarlos da `unknown_param`), para que una red anterior siga dando exactamente lo mismo aunque adopte
+// estas reglas antes que la versión.
+const PARAM_SINCE = { protocolHours: 6, protocolUrgentHours: 6 };
 const REMOVED_PARAMS = ['haltCooldownHours', 'inactiveBlocks', 'inactiveHours', 'inactiveMaxPct']; // sustituido por haltCooldownFactor
 function migrate() {
   const meta = db.get('params_meta');
-  const missing = Object.keys(ADDED_PARAMS).filter((k) => !meta[k]);
+  const missing = Object.keys(ADDED_PARAMS).filter((k) => !meta[k] && protocolNow() >= (PARAM_SINCE[k] ?? 1));
   const gone = REMOVED_PARAMS.filter((k) => meta[k]);
   if (!missing.length && !gone.length) return;
   const p = { ...params() };
@@ -89,7 +96,8 @@ function migrateData() {
 
 // Mantenimiento al inicio de cada bloque.
 export function _tick({ signers, validators } = {}) {
-  // Llegado su bloque, la versión de protocolo aprobada pasa a ser la vigente.
+  // Llegado su bloque, la versión de protocolo aprobada pasa a ser la vigente. Es la misma condición, letra por
+  // letra, que aplica el núcleo (protocolAt, en src/kernel.js) para decidir con qué versión ejecuta este bloque.
   const next = db.get('protocol_next');
   if (next && ctx.height >= next.height && ctx.time >= (next.notBefore ?? 0)) { db.set('protocol', { version: next.version, since: ctx.height }); db.del('protocol_next'); }
   // Constancia de quién ha sido nodo: la wallet que propone un bloque queda anotada, una sola vez y para siempre.

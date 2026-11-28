@@ -12,8 +12,9 @@ app from it without reading anything else and without guessing. Where something 
 says so. Section 14 lists exactly what was executed to write it.
 
 Written and executed against protocol version 3, node software 0.1.102, and the network rules (`root/`
-folder) shipped with that software; then revised from the code for protocol versions 4 and 5 (5 is the one
-current software supports). What protocol 4 adds is marked "protocol 4" and what protocol 5 changes is marked
+folder) shipped with that software; then revised from the code for protocol versions 4, 5 and 6 (6 is the one
+current software supports; it changes nothing an app can observe: it only makes a protocol change take effect
+by time alone, after a delay set by the `protocolHours` / `protocolUrgentHours` settings, see 6.2). What protocol 4 adds is marked "protocol 4" and what protocol 5 changes is marked
 "protocol 5"; neither was re-executed for this file (section 14). Protocol 5 in one line: every operation
 also pays for the bytes it occupies in the ledger (8.1), and what it returns, or the error it fails with,
 costs compute (4.9). So on a protocol-5 network every `gas` and `fee` figure captured in this file is
@@ -63,7 +64,7 @@ Settings an app developer meets (all integers; token amounts in units):
 | `nameShort`, `nameMid`, `nameLong` | units per day for a name of 3–4, 5–7, 8+ characters |
 | `domainDay`, `domainCheckFee` | units per day for a custom domain; units per DNS check |
 
-`status.params` holds 27 keys; the rest concern validators and governance.
+`status.params` holds 31 keys in current software; the rest concern validators and governance.
 
 Units and identifiers [program]:
 
@@ -853,7 +854,13 @@ anything out.)
   operation (= `maxFee`). `root`: worst-case fee of a `root` operation without a cap of its own. `methods`:
   worst-case fee of each `root` operation that has its own cap. None of the three includes the size charge.
 - `protocol.version`: in force now; `supported`: highest this node's software knows; `next`: a scheduled
-  change `{ version, height, notBefore, case }` or null.
+  change `{ version, height, notBefore, case }` or null. The change takes effect in the first block whose
+  height is at least `height` AND whose time is at least `notBefore` (ms). From protocol 6 only the time
+  matters: the rules write `height` = the block after the approving one and `notBefore` = approval time +
+  `protocolHours` (default 24; `protocolUrgentHours`, default 1, for an urgent proposal; both may be 0). The
+  network produces no blocks while idle, so `version` already reports the new version once `notBefore` has
+  passed even if `next` is still listed: the next block, whenever it comes, runs with it. A node whose
+  software does not know that version stops (it neither proposes nor signs) until it is updated.
 - `halt`: the current OR LAST emergency halt `{ since, until, case, extended }`, or null. A halt is in force
   only while `halt.until > Date.now()`; during it every app operation fails with `halted`.
 - `handout`: the state of "Request tokens" (8.4). `amount`: units handed out per request, the [setting]

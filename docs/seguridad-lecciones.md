@@ -1130,3 +1130,21 @@ había tocado: la que decide si a una copia del libro le falta contenido «con p
 **Lo que enseña.** La ronda puesta para confirmar un arreglo encontró lo grave en lo que el arreglo daba por bueno.
 Y la regla que faltaba en la lista: **lo que se comprueba tiene que ser exactamente lo que se usa; dos lecturas de
 algo ajeno son dos cosas distintas.**
+
+### Fuera de ronda · un cambio de protocolo aprobado no entraba nunca en una red en reposo (ADR 0053)
+
+No lo encontró un ataque: lo vio el autor usando la red.
+
+- *Qué falló.* Una versión aprobada entraba en vigor al cumplirse una altura **y** una hora. La red no produce
+  bloques en reposo: pasaba el día, la altura no llegaba, y la versión no regía hasta que alguien fabricaba unas
+  treinta operaciones. La web apagaba el botón de reglas y web sin decir qué faltaba.
+- *Por qué no se vio.* **Nunca se probó un cambio de protocolo en una red en reposo.** Las pruebas de reglas
+  avanzaban la altura con un bucle de transferencias (el estado «vivo» que la red real no tenía), y la de red real
+  aprobaba la versión para «un bloque lejano» y la anulaba: ninguna hacía el cambio entero. Es la familia «peor caso
+  con el estado lleno pero no vivo», al revés: aquí el caso que faltaba era el más aburrido, que no pase nada.
+- *Cómo puede repetirse.* Cualquier condición que dependa del número de bloques (una altura, «N bloques después»,
+  un contador por bloque) es una condición sobre la actividad, no sobre el tiempo. Antes de usar una, preguntarse qué
+  pasa si la red no recibe una sola operación en una semana. Y toda decisión que «entra en vigor más tarde» necesita
+  una prueba que la deje entrar sin ayudarla.
+- *Arreglo.* De diseño, no de número: desde la versión 6 manda solo la hora del bloque (ADR 0053). Queda una prueba
+  con nodos reales que aprueba la versión y no envía nada más (`test/protocolo.js`).

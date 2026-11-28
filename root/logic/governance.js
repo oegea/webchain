@@ -28,13 +28,14 @@
 // Borrado. Retirar un contenido impide que se sirva, pero sigue en el disco de los nodos. Para lo más grave
 // existe el borrado: los nodos eliminan el contenido de su copia y solo conservan su huella.
 //              "protocol" { version, height }  — pasar a la siguiente versión de las reglas del núcleo
+//                         (desde la versión 6: { version }, sin altura; con `urgent: true`, la variante urgente)
 //
 // Versión de protocolo. Las reglas que aplica el núcleo de cada nodo (no las de este servicio, que se cambian con
 // "upgrade") no pueden cambiar de golpe: el libro dejaría de poder recalcularse. Se cambian así: el software nuevo
 // trae las reglas nuevas pero sigue aplicando las de siempre; los stakers votan a partir de qué bloque rigen; y
 // desde ese bloque todos los nodos las aplican a la vez. Quien no haya actualizado su nodo para entonces, se para.
 //   protocol        { version, since }     la versión vigente (si falta, la 1)
-//   protocol_next   { version, height }    la aprobada, pendiente de que llegue su bloque
+//   protocol_next   { version, height, notBefore, case }   la aprobada, pendiente de su bloque y de su hora
 //              "erase"  { targets, category, reason }
 //   · se propone y se vota como una retirada, en cualquier momento, para poder actuar deprisa;
 //   · necesita el 80 % del stake a favor;
@@ -213,13 +214,32 @@ function checkPublisher(d) {
 }
 
 const protocolNow = () => (db.get('protocol') ?? { version: 1 }).version;
-const PROTOCOL_MARGIN = 20; // bloques de margen, como mínimo, entre la propuesta y la entrada en vigor
+// Cuándo entra en vigor una versión aprobada. El núcleo la aplica en el primer bloque que alcanza la altura Y la hora
+// anotadas en `protocol_next` (src/kernel.js, protocolAt; y _tick, en system.js). Qué se anota depende de la versión
+// que rige al aprobarla:
+//
+//   · Hasta la 5: la altura que dice la propuesta, con un margen mínimo de 20 bloques, y un día desde la aprobación
+//     (una hora si es urgente). Como la red no produce bloques en reposo, esa altura podía no llegar nunca.
+//   · Desde la 6 (docs/adr/0053): solo cuenta la hora. La propuesta no lleva altura; se anota la del bloque siguiente
+//     al que la aprueba (que se cumple siempre: una versión nunca rige en el mismo bloque que la aprueba, porque la
+//     versión de un bloque se decide antes de ejecutar su primera operación) y, como hora, la de ese bloque más el
+//     plazo de su ajuste: `protocolHours` (de fábrica 24) o, si es urgente, `protocolUrgentHours` (de fábrica 1).
+//     Con el plazo a 0, rige desde el bloque siguiente. El plazo se lee AL APROBAR y queda anotado: votar después
+//     otro plazo no adelanta ni retrasa una versión ya aprobada.
+const PROTOCOL_MARGIN = 20; // hasta la versión 5: bloques de margen, como mínimo, entre la propuesta y la entrada en vigor
+const byTime = () => protocolNow() >= 6;
+// ¿Tiene el dato exactamente esos campos, ni uno más ni uno menos?
+const hasOnly = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
 function checkProtocol(d) {
+  // Desde la 6 la propuesta se exige en su forma exacta: { cancel: true }, { version } o { version, urgent: true }.
+  // Una altura, o cualquier otro campo, no se ignora: se rechaza, para que nadie crea haber fijado algo que no rige.
+  if (byTime() && !(hasOnly(d, ['cancel']) || hasOnly(d, ['version']) || (hasOnly(d, ['version', 'urgent']) && d.urgent === true))) fail('bad_protocol');
   // Anular la versión aprobada que aún no ha entrado en vigor (por si se aprobó por error, o los nodos no llegan).
   // Se anula esa aprobación en concreto (case), no «la versión N»: una anulación antigua no puede tumbar otra posterior.
   if (d && d.cancel === true) { const next = db.get('protocol_next'); if (next === undefined) fail('bad_protocol'); return { cancel: true, version: next.version, case: next.case }; }
-  if (!d || !Number.isSafeInteger(d.version) || !Number.isSafeInteger(d.height)) fail('bad_protocol');
+  if (!d || !Number.isSafeInteger(d.version) || (!byTime() && !Number.isSafeInteger(d.height))) fail('bad_protocol');
   if (d.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol'); // de una en una
+  if (byTime()) return { version: d.version, ...(d.urgent === true ? { urgent: true } : {}) };
   if (d.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
   return { version: d.version, height: d.height, ...(d.urgent === true ? { urgent: true } : {}) };
 }
@@ -230,12 +250,19 @@ function apply(p) {
     if (next && next.case === p.data.case) db.del('protocol_next'); // mientras siga pendiente; si ya rige, no hay nada que anular
   } else if (p.kind === 'protocol') {
     if (p.data.version !== protocolNow() + 1 || db.get('protocol_next') !== undefined) fail('bad_protocol');
-    // Si la votación se decide cuando el bloque previsto ya está encima, la propuesta no vale: hay que presentar
-    // otra. (Antes se aplicaba dos bloques después del voto decisivo, sin margen para reaccionar.)
-    if (p.data.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
-    // Margen para reaccionar (y anular) entre la aprobación y la entrada en vigor: un día. Una actualización de
-    // emergencia puede pedirse como urgente: entonces basta una hora, pero exige el 80 % del stake en vez de 2/3.
-    db.set('protocol_next', { version: p.data.version, height: p.data.height, notBefore: ctx.time + (p.data.urgent ? HOUR : DAY), case: p.id });
+    if (byTime()) {
+      // Desde la 6: solo la hora. Las horas salen del ajuste vigente en ESTE bloque, el que aprueba; si el ajuste
+      // todavía no existe (reglas recién adoptadas, antes de su primer mantenimiento), valen las de fábrica.
+      const hours = p.data.urgent ? (params().protocolUrgentHours ?? 1) : (params().protocolHours ?? 24);
+      db.set('protocol_next', { version: p.data.version, height: ctx.height + 1, notBefore: ctx.time + hours * HOUR, case: p.id });
+    } else {
+      // Si la votación se decide cuando el bloque previsto ya está encima, la propuesta no vale: hay que presentar
+      // otra. (Antes se aplicaba dos bloques después del voto decisivo, sin margen para reaccionar.)
+      if (p.data.height < ctx.height + PROTOCOL_MARGIN) fail('protocol_too_soon', { min: ctx.height + PROTOCOL_MARGIN });
+      // Margen para reaccionar (y anular) entre la aprobación y la entrada en vigor: un día. Una actualización de
+      // emergencia puede pedirse como urgente: entonces basta una hora, pero exige el 80 % del stake en vez de 2/3.
+      db.set('protocol_next', { version: p.data.version, height: p.data.height, notBefore: ctx.time + (p.data.urgent ? HOUR : DAY), case: p.id });
+    }
   }
   if (p.kind === 'erase') {
     for (const t of p.data.targets) {

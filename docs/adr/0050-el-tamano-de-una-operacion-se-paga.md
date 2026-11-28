@@ -273,3 +273,19 @@ La ronda de ataque de este cambio no encontró nada grave en él. Dos correccion
 - La vía más barata que queda (escrituras, borrados y avisos, que pagan por carácter) no es de 4,6 MB por token sino
   de unos 8,2, con claves hechas de caracteres de control. Sigue acotada por el límite de cómputo y sigue anotada en
   `PENDIENTES.md` con su arreglo de fondo.
+
+## Revisión: el desglose a la vista (con el ADR 0053)
+
+La web enseña la comisión por partes, antes de firmar y después de pagar (`root/fees.js`: `quote` y `paid`; se
+pintan en `root/state.js`). Antes: base fija, cómputo máximo, lo que ocupa la operación y el zip, diciendo qué se
+cobra entero (base, tamaño, zip) y qué es un tope (cómputo). Después: base, cómputo consumido, tamaño, zip, y cuánto
+se destruyó y cuánto fue a quien propuso el bloque.
+
+El recibo guarda el total, el cómputo, lo destruido y lo que fue al proponente; **no** guarda las partes de tamaño
+y de zip, ni los ajustes vigentes en aquel bloque. No se añaden al recibo (cambiaría lo que firma cada bloque: versión
+de protocolo, y no lo justifica una pantalla). La web las calcula con los ajustes de hoy y **solo las enseña si
+suman exactamente la comisión del recibo**; si no (los ajustes han cambiado desde entonces), lo dice y enseña solo
+lo cierto. Una operación anterior a la versión 5 cuadra sin parte de tamaño, y no se le enseña. Límite conocido: una
+coincidencia numérica entre dos repartos distintos (p. ej. tras cambiar dos ajustes de forma que se compensen) daría
+por bueno un desglose que no fue; no afecta a ningún saldo. `test/unit.js` comprueba, con operaciones reales en las
+versiones 4, 5 y 6, que el presupuesto suma lo que exige el núcleo y que base + cómputo + tamaño + zip = comisión.

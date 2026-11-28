@@ -63,7 +63,13 @@ export const K = {
   //       Lo que sale del sandbox al recibo (resultado, error y su detalle) consume cómputo por sus bytes, y borrar
   //       un dato paga su clave. La denuncia gratuita de una doble firma se exige en su forma exacta y solo si hay
   //       penalización (docs/adr/0050).
-  PROTOCOL: 5,
+  //   6 · el paso a una versión nueva depende solo de la hora: desaparece el margen en bloques (la red no produce
+  //       bloques en reposo, y la altura acordada podía no llegar nunca) y el plazo deja de ser fijo: lo dan dos
+  //       ajustes votables, `protocolHours` (24) y `protocolUrgentHours` (1). El núcleo no calcula nada distinto: la
+  //       regla está en root/logic/governance.js, que desde la 6 anota como altura la del bloque siguiente. El número
+  //       sirve para que el cambio de régimen sea un paso votado y a la vez en todos los nodos, y para que un nodo
+  //       cuyo software no conoce esos ajustes se detenga en vez de seguir (docs/adr/0053).
+  PROTOCOL: 6,
   MAX_DEPTH: 32, // niveles de anidamiento admitidos en los argumentos y el resultado de una operación (versión 3)
   ACC_SCALE: 10n ** 18n, // precisión del rendimiento acumulado por unidad de stake (igual que SCALE en root/logic/stake.js)
   MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)
@@ -127,6 +133,11 @@ const META = {
   haltExtendHours: [24, 1, 72, 'gov', 'int'],
   haltCooldownFactor: [3, 1, 10, 'gov', 'int'],
   flagDays: [3, 1, 30, 'gov', 'int'],
+  // Horas entre que se aprueba una versión de protocolo y su entrada en vigor (desde la versión 6; docs/adr/0053):
+  // la normal y la urgente (que exige el 80 % del stake). Con 0 rige desde el bloque siguiente al que la aprueba.
+  // No se exige que la urgente sea menor que la normal: cada una toma su ajuste tal cual.
+  protocolHours: [24, 0, 720, 'gov', 'int'],
+  protocolUrgentHours: [1, 0, 720, 'gov', 'int'],
   maxZipKb: [10_240, 16, 16_384, 'apps', 'int'],
   storagePerKb: [1_000, 0, 1000 * T, 'apps', 'token'],
   storeCreate: [50_000, 0, 1000 * T, 'apps', 'token'],

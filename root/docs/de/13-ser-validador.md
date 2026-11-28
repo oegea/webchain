@@ -83,7 +83,7 @@ Für einen stabilen Knoten lass ihn vom System starten (die `README.md` bringt e
 ## Wie man ihn pflegt
 
 - **Aktualisieren.** Standardmäßig aktualisiert sich der Knoten selbst mit dem, was die ermächtigte Wallet veröffentlicht. Ansehen und ändern kannst du das mit `webchain autoupdate status`, `off` und `on`. Von Hand: `git pull && npm ci` und `webchain restart`.
-- **Protokollversionen haben einen Termin.** Wird eine angenommen, muss dein Knoten vor dem Block aktualisiert sein, mit dem sie in Kraft tritt. Sonst hält er von selbst an, bis du ihn aktualisierst.
+- **Protokollversionen haben einen Termin.** Wird eine angenommen, muss dein Knoten vor dem Zeitpunkt aktualisiert sein, zu dem sie in Kraft tritt: im Moment {{param:protocolHours}} Stunden nach der Annahme (beträgt diese Frist 0, sofort). Sonst hält er von selbst an, bis du ihn aktualisierst.
 - **Kopien.** Bewahr eine Kopie des Verzeichnisses des Knotens auf, aber **stell auf einem laufenden Validator niemals eine alte Unterschriftendatei wieder her**: Er könnte etwas erneut unterschreiben, das er schon unterschrieben hat.
 - **Nachsehen.** `webchain status` zeigt die Nummer des letzten Blocks und wie viele Validatoren und bekannte Knoten es gibt; `webchain logs`, was der Knoten protokolliert. In der Website zeigt **Netz**, ob dein Knoten unterschreibt.
 - **Das Risiko verteilen.** Stell nicht mehrere Validatoren auf dieselbe Maschine oder zum selben Anbieter.

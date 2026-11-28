@@ -306,6 +306,34 @@ protocolo** y las de la red por actualización del root, con migración de datos
   frase debe tener 24 palabras (se admiten de 12 a 24). También el ADR 0022 (recompensa al denunciante) y el 0034 y
   un comentario de la CLI (60 millones en stake al nacer) describen lo anterior.
 
+## El paso de protocolo por hora (ADR 0053, protocolo 6) — lo que falta
+
+- **Pendiente de su ronda de ataque.** Toca reglas de gobierno (`governance.js`, `system.js`) y sube `K.PROTOCOL`.
+- **Riesgo asumido (fase de red pequeña): los plazos pueden valer 0.** Entonces no hay tiempo para anular una versión
+  aprobada por error, un nodo sin actualizar se detiene en el acto y, si la versión aprobada no la conoce ningún
+  programa, se detiene la red entera hasta publicar uno que la declare. *Fondo, si deja de ser aceptable:* un mínimo
+  mayor que 0 por versión de protocolo, o que cada validador anuncie en sus firmas qué versión entiende y las reglas
+  no aprueben una que no entienda más de 2/3 del stake (mecanismo nuevo: ADR y ronda propios).
+- **El 80 % de la versión urgente ya no es la única vía rápida:** más de 2/3 pueden votar el plazo normal a 0. No es
+  una barrera perdida (2/3 ya podían cambiar las reglas enteras), pero «urgente = 80 %» no debe leerse como garantía.
+- **El paso de la 5 a la 6 se hace con la regla anterior** (bloque votado, 20 de margen, un día): en una red en
+  reposo hay que enviar operaciones hasta alcanzar el bloque. Es la última vez; no tiene arreglo sin reglas nuevas, y
+  las reglas nuevas no cambian nada hasta que rige la 6 (a propósito: por debajo de la 6 todo da lo mismo).
+- **`status.params` enseña 24 y 1** para los dos plazos en una red donde los ajustes aún no existen (valor de fábrica
+  del núcleo para lo que no está en el estado). Coincide con lo que rige; la pestaña de ajustes no los lista.
+- **Con la versión cumplida y la red en reposo**, `protocol_next` sigue en el estado hasta el próximo bloque: una
+  anulación enviada entonces falla pagando su comisión. La web deja de ofrecerla; la línea de órdenes no avisa.
+- **Sin probar:** el paso real de una red viva de la 5 a la 6 (necesita un día; probado en el núcleo con las reglas
+  de la 5 guardadas en `test/fixtures/reglas-protocolo-5/`); un cambio de versión con un proponente que fecha sus
+  bloques al límite de los márgenes en red real (probado en el núcleo); `--urgent` por la línea de órdenes en red real.
+- **Desglose de la comisión en la web:** se calcula con los ajustes de hoy y solo se enseña si suma el total del
+  recibo (ADR 0050, revisión). Si los ajustes cambiaron, se dice que no se puede desglosar. *Fondo:* que el recibo
+  lleve sus partes (versión de protocolo). El diálogo de proponer reglas (`upgrade`) y el de crear un almacén aún no
+  llevan desglose previo: enseñan solo el coste aproximado.
+- **Vocabulario dispar que señalaron los traductores:** en japonés y chino «reglas del núcleo» tiene dos
+  traducciones según la zona de la web; en alemán los nombres sueltos del aviso tras pagar van con mayúscula (son
+  sustantivos). Nadie con esas lenguas como materna ha revisado los textos nuevos.
+
 ## 4. No probado todavía
 
 - Máquinas de distinto tipo y sistema ejecutando el mismo libro (todo se ha probado en una sola máquina).

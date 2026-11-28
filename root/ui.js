@@ -56,7 +56,7 @@ export function note(kind, msg) {
   clearTimeout(noteTimer);
   if (!kind) { el.className = ''; return; }
   el.innerHTML = out(html`${kind === 'busy' ? raw('<span class="spin"></span>') : kind === 'ok' ? raw('<svg class="tick" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>') : raw('<span class="bang">!</span>')}<span>${msg}</span>`);
-  el.className = `show ${kind}`;
+  el.className = `show ${kind}${String(msg).length > 64 ? ' long' : ''}`;
   if (kind !== 'busy') noteTimer = setTimeout(() => { el.className = ''; }, kind === 'bad' ? 7000 : 3800);
 }
 

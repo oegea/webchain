@@ -14,7 +14,7 @@ In [Che cos’è webchain](01-que-es.md) sono stati presentati tre livelli che c
 | --- | --- | --- |
 | **Impostazioni** | I numeri della rete (commissioni, periodi, prezzi). | Una votazione con più di 2/3. Si applicano subito. |
 | **Regole e sito** (il servizio **root**) | Chi ha quanto, lo stake, i nomi, la governance, e il sito stesso. Sono conservate nella rete come un’applicazione qualsiasi, senza proprietario. | Una votazione con più di 2/3 le sostituisce per intero. Si applicano subito. |
-| **Programma del nodo** (il **nucleo**) | Ciò che è installato su ogni macchina: verifica le firme, compone e valida i blocchi, si mette d’accordo con gli altri, esegue le regole e la logica delle applicazioni, e addebita le commissioni. | Ogni nodo installa il programma nuovo, e una votazione fissa da quale blocco valgono le sue regole nuove (la «versione di protocollo»). |
+| **Programma del nodo** (il **nucleo**) | Ciò che è installato su ogni macchina: verifica le firme, compone e valida i blocchi, si mette d’accordo con gli altri, esegue le regole e la logica delle applicazioni, e addebita le commissioni. | Ogni nodo installa il programma nuovo, e una votazione approva che valgano le sue regole nuove (la «versione di protocollo»), trascorso un termine. |
 
 Sopra ci sono **le applicazioni** che le persone pubblicano.
 
@@ -204,7 +204,7 @@ Le maggioranze si calcolano su **tutto lo stake della rete**, non sui voti espre
 | Impostazioni | Cambia una o più impostazioni della rete | Più di 2/3 | {{param:voteDays}} giorni |
 | Nome del token | Cambia il nome e il simbolo | Più di 2/3 | {{param:voteDays}} giorni |
 | Regole e sito | Sostituisce il servizio root con una nuova versione | Più di 2/3 | {{param:voteDays}} giorni |
-| Versione di protocollo | Fissa da quale blocco vale la versione successiva delle regole del nucleo | Più di 2/3 (80 % se è urgente) | {{param:voteDays}} giorni |
+| Versione di protocollo | Approva il passaggio alla versione successiva delle regole del nucleo, che entra in vigore trascorso un termine | Più di 2/3 (80 % se è urgente) | {{param:voteDays}} giorni |
 | Wallet che pubblica | Autorizza, o smette di autorizzare, il wallet che pubblica il programma del nodo | Più di 2/3 | {{param:voteDays}} giorni |
 | Rimuovere un contenuto / tornare a mostrarlo | I nodi smettono di servirlo, o riprendono a farlo | Più di 2/3 | {{param:flagDays}} giorni |
 | Cancellare un contenuto | I nodi lo eliminano dal proprio disco | 80 % | {{param:flagDays}} giorni |
@@ -214,7 +214,7 @@ Le maggioranze si calcolano su **tutto lo stake della rete**, non sui voti espre
 ### Come si svolge una votazione
 
 - **Proporre è votare a favore.** Chi propone avendo stake vota a favore nella stessa operazione.
-- **Si applica subito.** Non appena i voti a favore raggiungono la maggioranza, il cambiamento entra in vigore in quello stesso blocco, su tutti i nodi (tranne una versione di protocollo, che aspetta il suo blocco). Non si attende la fine del periodo.
+- **Si applica subito.** Non appena i voti a favore raggiungono la maggioranza, il cambiamento entra in vigore in quello stesso blocco, su tutti i nodi (tranne una versione di protocollo, che aspetta il suo termine). Non si attende la fine del periodo.
 - Dalle due cose insieme deriva una conseguenza importante: **se chi propone ha da solo la maggioranza necessaria, la proposta viene approvata e applicata nell’istante in cui la presenta**, senza che nessun altro voti. Finché l’autore ha quella maggioranza, è ciò che succede con le sue proposte; come stanno le cose in ogni momento si vede in **Rete**.
 - **Viene respinta subito** quando i voti contrari rendono impossibile raggiungere la maggioranza (un terzo o più contrari, nel caso generale).
 - **Si può cambiare il voto** finché la proposta è aperta.
@@ -230,17 +230,23 @@ Di fronte a un difetto che viene sfruttato o a un attacco in corso, la metà o p
 
 ## Versioni di protocollo
 
-Le regole del **nucleo** (come si calcola il calcolo usato, che cosa rende valido un blocco) non possono cambiare di colpo: tutti i nodi devono applicare le stesse a ogni blocco, e un blocco vecchio deve continuare a dare lo stesso risultato quando viene rieseguito. Per questo sono numerate. La versione in vigore oggi, e fino a quale arriva a capire il programma del nodo da cui entri, si vedono nel sito, in **Rete → Governance**. Il programma attuale capisce fino alla versione 5. La 4 ha aggiunto la richiesta gratuita di token ed esige che ogni firma arrivi in un’unica forma esatta; la 5 addebita a ogni operazione lo spazio che occupa nel registro e ciò che lascia nella sua ricevuta, e misura in byte la sua dimensione massima.
+Le regole del **nucleo** (come si calcola il calcolo usato, che cosa rende valido un blocco) non possono cambiare di colpo: tutti i nodi devono applicare le stesse a ogni blocco, e un blocco vecchio deve continuare a dare lo stesso risultato quando viene rieseguito. Per questo sono numerate. La versione in vigore oggi, e fino a quale arriva a capire il programma del nodo da cui entri, si vedono nel sito, in **Rete → Governance**. Il programma attuale capisce fino alla versione 6. La 4 ha aggiunto la richiesta gratuita di token ed esige che ogni firma arrivi in un’unica forma esatta; la 5 addebita a ogni operazione lo spazio che occupa nel registro e ciò che lascia nella sua ricevuta, e misura in byte la sua dimensione massima; la 6 fa sì che il passaggio a una versione nuova dipenda solo dall’ora, con un termine che è un’impostazione della rete.
 
 Cambiare versione funziona così:
 
 1. Viene pubblicato un programma nuovo, che porta le regole nuove ma continua ad applicare quelle di sempre.
 2. Gli operatori aggiornano i propri nodi.
-3. Chi ha stake vota a partire da quale blocco valgono quelle nuove. Le versioni procedono una alla volta.
-4. Una volta approvata, entra in vigore al primo blocco che raggiunge quel numero (l’«altezza» di un blocco è il suo numero d’ordine nel registro) **e** quando è passato almeno un giorno dall’approvazione: c’è margine per reagire, e per annullarla con un’altra votazione.
+3. Chi ha stake vota il passaggio alla versione successiva. Le versioni procedono una alla volta.
+4. Una volta approvata, entra in vigore quando è trascorso un termine dall’approvazione (in questo momento, {{param:protocolHours}} ore): al primo blocco la cui ora rispetta quel termine. Nel frattempo c’è margine per reagire, e per annullarla con un’altra votazione. Non serve che la rete abbia attività: se è a riposo, la versione nuova si applica al primo blocco che ci sarà a partire da quell’ora.
 5. Da quel blocco, tutti i nodi applicano le regole nuove contemporaneamente. **Un nodo che non si è aggiornato si ferma da solo**, invece di proseguire con le regole vecchie e ritrovarsi su un registro diverso senza saperlo.
 
-Per una correzione che non può aspettare esiste la variante **urgente**: basta un’ora invece di un giorno, ma richiede l’80 % dello stake.
+Per una correzione che non può aspettare esiste la variante **urgente**: ha un termine proprio (in questo momento, {{param:protocolUrgentHours}} ore), ma richiede l’80 % dello stake.
+
+I due termini sono impostazioni della rete e si cambiano con una votazione. Cambiarli non incide su una versione già approvata: la sua ora è stata fissata al momento dell’approvazione.
+
+**I due termini possono valere 0.** In tal caso la versione vale dal blocco successivo a quello che la approva: non c’è tempo per annullarla, e un nodo che non ha già il programma nuovo si ferma subito. È un rischio che ha senso correre solo finché la rete è piccola e i suoi nodi si aggiornano insieme.
+
+**Fino alla versione 5** era diverso. La proposta fissava inoltre un blocco, con almeno 20 di margine, e il termine era fisso: un giorno, o un’ora se era urgente. La versione entrava in vigore quando si verificavano le due condizioni; poiché la rete non produce blocchi mentre è a riposo, quel blocco poteva non arrivare finché qualcuno non inviava operazioni. Il passaggio dalla versione 5 alla 6 si fa ancora così.
 
 ## Aggiornamento automatico del programma
 

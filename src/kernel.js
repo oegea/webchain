@@ -158,8 +158,11 @@ export class Kernel {
     const j = (k) => { const v = read(k); try { return v === undefined || isTomb(v) ? null : JSON.parse(v); } catch { return null; } };
     const cur = j(`${ROOT}/protocol`)?.version ?? 1;
     const next = j(`${ROOT}/protocol_next`);
-    // Entra en vigor en el primer bloque que alcanza su altura Y su hora (un día, al menos, desde que se aprobó):
-    // así queda tiempo para anularla aunque la red produzca bloques muy deprisa.
+    // Entra en vigor en el primer bloque que alcanza su altura Y su hora. Las dos las anotan las reglas al aprobarla
+    // (root/logic/governance.js). Hasta la versión 5: una altura votada, con 20 bloques de margen, y un día (o una
+    // hora, si es urgente). Desde la 6 manda solo la hora: las reglas anotan como altura la del bloque siguiente al
+    // que la aprueba, que se cumple siempre, y como hora la del bloque que la aprueba más el plazo de su ajuste
+    // (docs/adr/0053). Esta comprobación es la misma para todas las versiones: un libro anterior da lo mismo.
     return next && Number.isSafeInteger(next.version) && height >= next.height && time >= (next.notBefore ?? 0) ? Math.max(cur, next.version) : cur;
   }
   token() { return this.get(ROOT, 'token') ?? { ...DEFAULT_TOKEN, decimals: K.DECIMALS }; }

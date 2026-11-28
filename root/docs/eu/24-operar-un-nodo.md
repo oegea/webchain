@@ -282,7 +282,7 @@ Nodo bat baino gehiago mantentzen badituzu, eguneratu banan-banan. Abiarazlea da
 
 ### Protokolo-bertsioek data dute
 
-Sareak protokolo-bertsio berri bat onartzen duenean, bloke jakin batean sartzen da indarrean. Zure nodoak lehenago egon behar du eguneratuta. Bestela, proposatzeari eta sinatzeari uzten dio eguneratzen duzun arte, eta bere erregistroan jasotzen du.
+Sareak protokolo-bertsio berri bat onartzen duenean, onarpenetik epe bat igarota sartzen da indarrean: oraintxe bertan, {{param:protocolHours}} ordu, edo {{param:protocolUrgentHours}} premiazko gisa onartu bazen. Sarearen doikuntzak dira eta 0 izan daitezke; orduan hurrengo bloketik aurrera dago indarrean. Data zehatza **Sarea → Gobernua** atalean ikusten da. Zure nodoak lehenago egon behar du eguneratuta. Bestela, proposatzeari eta sinatzeari uzten dio eguneratzen duzun arte, eta bere erregistroan jasotzen du.
 
 ## Zure adierazpena
 

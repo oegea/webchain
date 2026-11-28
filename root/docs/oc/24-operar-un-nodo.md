@@ -282,7 +282,7 @@ Se mantiès diuèrsi nòdes, actualiza-les d’un en un. Eth lançador ei era so
 
 ### Es versions de protocòl an data
 
-Quan er hilat apròve ua version de protocòl naua, entre en vigor en un blòc concrèt. Eth tòn nòde a d’èster actualizat abans. Se non, dèishe de prepausar e de signar enquia que l’actualizes, e ac anote en sòn registre.
+Quan er hilat apròve ua version de protocòl naua, entre en vigor passat un tèrme des dera aprovacion: ara madeish, {{param:protocolHours}} ores, o {{param:protocolUrgentHours}} se s’aprovèc coma urgenta. Son ajustaments der hilat e pòden valer 0; alavetz regís des deth blòc següent. Era data exacta se ve en **Hilat → Govèrn**. Eth tòn nòde a d’èster actualizat abans. Se non, dèishe de prepausar e de signar enquia que l’actualizes, e ac anote en sòn registre.
 
 ## Era tua declaracion
 

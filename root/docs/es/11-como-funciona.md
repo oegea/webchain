@@ -14,7 +14,7 @@ En [Qué es webchain](01-que-es.md) se presentaron tres capas que cambian de for
 | --- | --- | --- |
 | **Ajustes** | Los números de la red (comisiones, plazos, precios). | Una votación con más de 2/3. Se aplican en el acto. |
 | **Reglas y web** (el servicio **root**) | Quién tiene cuánto, el stake, los nombres, el gobierno, y la propia web. Están guardadas en la red como una aplicación más, sin dueño. | Una votación con más de 2/3 las sustituye enteras. Se aplican en el acto. |
-| **Programa del nodo** (el **núcleo**) | Lo que está instalado en cada máquina: comprueba firmas, arma y valida bloques, se pone de acuerdo con los demás, ejecuta las reglas y la lógica de las aplicaciones, y cobra las comisiones. | Cada nodo instala el programa nuevo, y una votación fija desde qué bloque rigen sus reglas nuevas (la «versión de protocolo»). |
+| **Programa del nodo** (el **núcleo**) | Lo que está instalado en cada máquina: comprueba firmas, arma y valida bloques, se pone de acuerdo con los demás, ejecuta las reglas y la lógica de las aplicaciones, y cobra las comisiones. | Cada nodo instala el programa nuevo, y una votación aprueba que rijan sus reglas nuevas (la «versión de protocolo»), pasado un plazo. |
 
 Encima están **las aplicaciones** que publica la gente.
 
@@ -204,7 +204,7 @@ Las mayorías se calculan sobre **todo el stake de la red**, no sobre los votos 
 | Ajustes | Cambia uno o varios ajustes de la red | Más de 2/3 | {{param:voteDays}} días |
 | Nombre del token | Cambia el nombre y el símbolo | Más de 2/3 | {{param:voteDays}} días |
 | Reglas y web | Sustituye el servicio root por una versión nueva | Más de 2/3 | {{param:voteDays}} días |
-| Versión de protocolo | Fija desde qué bloque rige la siguiente versión de las reglas del núcleo | Más de 2/3 (80 % si es urgente) | {{param:voteDays}} días |
+| Versión de protocolo | Aprueba el paso a la siguiente versión de las reglas del núcleo, que entra en vigor pasado un plazo | Más de 2/3 (80 % si es urgente) | {{param:voteDays}} días |
 | Wallet publicadora | Autoriza, o deja de autorizar, la wallet que publica el programa del nodo | Más de 2/3 | {{param:voteDays}} días |
 | Retirar un contenido / volver a mostrarlo | Los nodos dejan de servirlo, o vuelven a hacerlo | Más de 2/3 | {{param:flagDays}} días |
 | Borrar un contenido | Los nodos lo eliminan de su disco | 80 % | {{param:flagDays}} días |
@@ -214,7 +214,7 @@ Las mayorías se calculan sobre **todo el stake de la red**, no sobre los votos 
 ### Cómo transcurre una votación
 
 - **Proponer es votar a favor.** Quien propone con stake vota a favor en la misma operación.
-- **Se aplica en el acto.** En cuanto los votos a favor alcanzan la mayoría, el cambio entra en vigor en ese mismo bloque, en todos los nodos (salvo una versión de protocolo, que espera a su bloque). No se espera al final del plazo.
+- **Se aplica en el acto.** En cuanto los votos a favor alcanzan la mayoría, el cambio entra en vigor en ese mismo bloque, en todos los nodos (salvo una versión de protocolo, que espera a su plazo). No se espera al final del plazo.
 - De las dos cosas juntas sale una consecuencia importante: **si quien propone tiene por sí solo la mayoría necesaria, la propuesta se aprueba y se aplica en el instante en que la presenta**, sin que nadie más vote. Mientras el autor tenga esa mayoría, eso es lo que ocurre con sus propuestas; cómo está en cada momento se ve en **Red**.
 - **Se rechaza en el acto** cuando los votos en contra hacen imposible alcanzar la mayoría (un tercio o más en contra, en el caso general).
 - **Se puede cambiar el voto** mientras la propuesta siga abierta.
@@ -230,17 +230,23 @@ Ante un fallo que se está explotando o un ataque en curso, la mitad o más del 
 
 ## Versiones de protocolo
 
-Las reglas del **núcleo** (cómo se calcula el cómputo, qué hace válido un bloque) no pueden cambiar de golpe: todos los nodos tienen que aplicar las mismas en cada bloque, y un bloque antiguo tiene que seguir dando el mismo resultado al volver a ejecutarlo. Por eso van numeradas. La versión que rige hoy, y hasta cuál entiende el programa del nodo por el que entras, se ven en la web, en **Red → Gobierno**. El programa actual entiende hasta la versión 5. La 4 añadió la petición gratuita de tokens y exige que toda firma venga en una única forma exacta; la 5 cobra a cada operación lo que ocupa en el libro y lo que deja en su recibo, y mide en bytes su tamaño máximo.
+Las reglas del **núcleo** (cómo se calcula el cómputo, qué hace válido un bloque) no pueden cambiar de golpe: todos los nodos tienen que aplicar las mismas en cada bloque, y un bloque antiguo tiene que seguir dando el mismo resultado al volver a ejecutarlo. Por eso van numeradas. La versión que rige hoy, y hasta cuál entiende el programa del nodo por el que entras, se ven en la web, en **Red → Gobierno**. El programa actual entiende hasta la versión 6. La 4 añadió la petición gratuita de tokens y exige que toda firma venga en una única forma exacta; la 5 cobra a cada operación lo que ocupa en el libro y lo que deja en su recibo, y mide en bytes su tamaño máximo; la 6 hace que el paso a una versión nueva dependa solo de la hora, con un plazo que es un ajuste de la red.
 
 Cambiar de versión funciona así:
 
 1. Se publica un programa nuevo, que trae las reglas nuevas pero sigue aplicando las de siempre.
 2. Los operadores actualizan sus nodos.
-3. Quien tiene stake vota a partir de qué bloque rigen las nuevas. Las versiones van de una en una.
-4. Aprobada, entra en vigor en el primer bloque que alcanza ese número (la «altura» de un bloque es su número de orden en el libro) **y** cuando ha pasado al menos un día desde la aprobación: hay margen para reaccionar, y para anularla con otra votación.
+3. Quien tiene stake vota el paso a la versión siguiente. Las versiones van de una en una.
+4. Aprobada, entra en vigor cuando pasa un plazo desde la aprobación (ahora mismo, {{param:protocolHours}} horas): en el primer bloque cuya hora cumple ese plazo. Mientras tanto hay margen para reaccionar, y para anularla con otra votación. No hace falta que la red tenga actividad: si está en reposo, la versión nueva se aplica al primer bloque que haya a partir de esa hora.
 5. Desde ese bloque, todos los nodos aplican las reglas nuevas a la vez. **Un nodo que no se haya actualizado se detiene solo**, en vez de seguir con las reglas viejas y quedarse en un libro distinto sin saberlo.
 
-Para un arreglo que no puede esperar existe la variante **urgente**: basta una hora en vez de un día, pero exige el 80 % del stake.
+Para un arreglo que no puede esperar existe la variante **urgente**: tiene un plazo propio (ahora mismo, {{param:protocolUrgentHours}} horas), pero exige el 80 % del stake.
+
+Los dos plazos son ajustes de la red y se cambian por votación. Cambiarlos no afecta a una versión ya aprobada: su hora quedó fijada al aprobarse.
+
+**Los dos plazos pueden valer 0.** Entonces la versión rige desde el bloque siguiente al que la aprueba: no hay tiempo para anularla, y un nodo que no tenga ya el programa nuevo se detiene en el acto. Es un riesgo que solo tiene sentido asumir mientras la red es pequeña y sus nodos se actualizan a la vez.
+
+**Hasta la versión 5** era distinto. La propuesta fijaba además un bloque, con 20 de margen como mínimo, y el plazo era fijo: un día, o una hora si era urgente. La versión entraba en vigor al cumplirse las dos condiciones; como la red no produce bloques mientras está en reposo, ese bloque podía no llegar hasta que alguien enviara operaciones. El paso de la versión 5 a la 6 se hace todavía así.
 
 ## Actualización automática del programa
 

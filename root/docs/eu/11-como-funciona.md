@@ -14,7 +14,7 @@ Orri honetan, zifra bat sarearen **doikuntza** bat denean (bozketa batek alda de
 | --- | --- | --- |
 | **Doikuntzak** | Sarearen zenbakiak (komisioak, epeak, prezioak). | 2/3 baino gehiagoko bozketa bat. Berehala aplikatzen dira. |
 | **Arauak eta weba** (**root** zerbitzua) | Nork zenbat duen, stake-a, izenak, gobernua, eta weba bera. Sarean gordeta daude, beste aplikazio bat bezala, jaberik gabe. | 2/3 baino gehiagoko bozketa batek osorik ordezkatzen ditu. Berehala aplikatzen dira. |
-| **Nodoaren programa** (**nukleoa**) | Makina bakoitzean instalatuta dagoena: sinadurak egiaztatzen ditu, blokeak osatzen eta balidatzen ditu, gainerakoekin ados jartzen da, arauak eta aplikazioen logika exekutatzen ditu, eta komisioak kobratzen ditu. | Nodo bakoitzak programa berria instalatzen du, eta bozketa batek finkatzen du zein bloketatik aurrera dauden indarrean haren arau berriak («protokolo-bertsioa»). |
+| **Nodoaren programa** (**nukleoa**) | Makina bakoitzean instalatuta dagoena: sinadurak egiaztatzen ditu, blokeak osatzen eta balidatzen ditu, gainerakoekin ados jartzen da, arauak eta aplikazioen logika exekutatzen ditu, eta komisioak kobratzen ditu. | Nodo bakoitzak programa berria instalatzen du, eta bozketa batek onartzen du haren arau berriak indarrean egotea («protokolo-bertsioa»), epe bat igarota. |
 
 Gainean daude jendeak argitaratzen dituen **aplikazioak**.
 
@@ -204,7 +204,7 @@ Gehiengoak **sareko stake osoaren** gainean kalkulatzen dira, ez emandako botoen
 | Doikuntzak | Sarearen doikuntza bat edo batzuk aldatzen ditu | 2/3 baino gehiago | {{param:voteDays}} egun |
 | Tokenaren izena | Izena eta sinboloa aldatzen ditu | 2/3 baino gehiago | {{param:voteDays}} egun |
 | Arauak eta weba | root zerbitzua bertsio berri batekin ordezkatzen du | 2/3 baino gehiago | {{param:voteDays}} egun |
-| Protokolo-bertsioa | Nukleoaren arauen hurrengo bertsioa zein bloketatik aurrera dagoen indarrean finkatzen du | 2/3 baino gehiago (% 80 premiazkoa bada) | {{param:voteDays}} egun |
+| Protokolo-bertsioa | Nukleoaren arauen hurrengo bertsiora igarotzea onartzen du; bertsio hori epe bat igarota sartzen da indarrean | 2/3 baino gehiago (% 80 premiazkoa bada) | {{param:voteDays}} egun |
 | Zorro argitaratzailea | Nodoaren programa argitaratzen duen zorroa baimentzen du, edo baimentzeari uzten dio | 2/3 baino gehiago | {{param:voteDays}} egun |
 | Eduki bat kendu / berriro erakutsi | Nodoek zerbitzatzeari uzten diote, edo berriro egiten dute | 2/3 baino gehiago | {{param:flagDays}} egun |
 | Eduki bat ezabatu | Nodoek beren diskotik kentzen dute | % 80 | {{param:flagDays}} egun |
@@ -214,7 +214,7 @@ Gehiengoak **sareko stake osoaren** gainean kalkulatzen dira, ez emandako botoen
 ### Nola doan bozketa bat
 
 - **Proposatzea alde bozkatzea da.** Stake-arekin proposatzen duenak alde bozkatzen du eragiketa berean.
-- **Berehala aplikatzen da.** Aldeko botoak gehiengora iristen diren bezain laster, aldaketa indarrean sartzen da bloke horretan bertan, nodo guztietan (protokolo-bertsio bat izan ezik, bere blokearen zain egoten baita). Ez da epearen amaierara arte itxaroten.
+- **Berehala aplikatzen da.** Aldeko botoak gehiengora iristen diren bezain laster, aldaketa indarrean sartzen da bloke horretan bertan, nodo guztietan (protokolo-bertsio bat izan ezik, bere epearen zain egoten baita). Ez da epearen amaierara arte itxaroten.
 - Bi gauzetatik batera ondorio garrantzitsu bat ateratzen da: **proposatzen duenak bere kabuz behar den gehiengoa badu, proposamena aurkezten duen unean bertan onartzen eta aplikatzen da**, beste inork bozkatu gabe. Egileak gehiengo hori duen bitartean, hori gertatzen da haren proposamenekin; une bakoitzean nola dagoen **Sarea** atalean ikusten da.
 - **Berehala baztertzen da** aurkako botoek gehiengora iristea ezinezko egiten dutenean (heren bat edo gehiago aurka, kasu orokorrean).
 - **Botoa alda daiteke** proposamena irekita dagoen bitartean.
@@ -230,17 +230,23 @@ Ustiatzen ari den akats baten edo abian den eraso baten aurrean, stake-aren erdi
 
 ## Protokolo-bertsioak
 
-**Nukleoaren** arauak (konputazioa nola kalkulatzen den, zerk egiten duen bloke bat baliozko) ezin dira kolpetik aldatu: nodo guztiek berak aplikatu behar dituzte bloke bakoitzean, eta bloke zahar batek emaitza bera ematen jarraitu behar du berriro exekutatzean. Horregatik zenbakituta doaz. Gaur indarrean dagoen bertsioa, eta sartzen zaren nodoaren programak zeinera arte ulertzen duen, webean ikusten dira, **Sarea → Gobernua** atalean. Egungo programak 5. bertsiora arte ulertzen du. 4.ak doako token-eskaera erantsi zuen, eta sinadura oro forma zehatz bakar batean etortzea eskatzen du; 5.ak eragiketa bakoitzari liburuan hartzen duen lekua eta bere ordezkagirian uzten duena kobratzen dizkio, eta haren gehieneko tamaina bytetan neurtzen du.
+**Nukleoaren** arauak (konputazioa nola kalkulatzen den, zerk egiten duen bloke bat baliozko) ezin dira kolpetik aldatu: nodo guztiek berak aplikatu behar dituzte bloke bakoitzean, eta bloke zahar batek emaitza bera ematen jarraitu behar du berriro exekutatzean. Horregatik zenbakituta doaz. Gaur indarrean dagoen bertsioa, eta sartzen zaren nodoaren programak zeinera arte ulertzen duen, webean ikusten dira, **Sarea → Gobernua** atalean. Egungo programak 6. bertsiora arte ulertzen du. 4.ak doako token-eskaera erantsi zuen, eta sinadura oro forma zehatz bakar batean etortzea eskatzen du; 5.ak eragiketa bakoitzari liburuan hartzen duen lekua eta bere ordezkagirian uzten duena kobratzen dizkio, eta haren gehieneko tamaina bytetan neurtzen du; 6.ak bertsio berri baterako urratsa orduaren mende bakarrik jartzen du, sarearen doikuntza bat den epe batekin.
 
 Bertsioz aldatzeak honela funtzionatzen du:
 
 1. Programa berri bat argitaratzen da, arau berriak dakartzana baina betikoak aplikatzen jarraitzen duena.
 2. Operadoreek beren nodoak eguneratzen dituzte.
-3. Stake-a duenak bozkatzen du zein bloketatik aurrera dauden indarrean berriak. Bertsioak banan-banan doaz.
-4. Onartuta, indarrean sartzen da zenbaki horretara iristen den lehen blokean (bloke baten «altuera» liburuan duen ordena-zenbakia da) **eta** onarpenetik gutxienez egun bat igaro denean: bada tartea erreakzionatzeko, eta beste bozketa batekin baliogabetzeko.
+3. Stake-a duenak hurrengo bertsiorako urratsa bozkatzen du. Bertsioak banan-banan doaz.
+4. Onartuta, indarrean sartzen da onarpenetik epe bat igarotzean (oraintxe bertan, {{param:protocolHours}} ordu): epe hori betetzen duen ordua daukan lehen blokean. Bitartean bada tartea erreakzionatzeko, eta beste bozketa batekin baliogabetzeko. Ez da beharrezkoa sareak jarduera izatea: geldirik badago, bertsio berria ordu horretatik aurrera dagoen lehen blokeari aplikatzen zaio.
 5. Bloke horretatik aurrera, nodo guztiek arau berriak aplikatzen dituzte aldi berean. **Eguneratu ez den nodo bat bere kabuz gelditzen da**, arau zaharrekin jarraitu eta jakin gabe beste liburu batean geratu beharrean.
 
-Itxaron ezin duen konponketa baterako **premiazko** aldaera dago: ordubete nahikoa da egun baten ordez, baina stake-aren % 80 eskatzen du.
+Itxaron ezin duen konponketa baterako **premiazko** aldaera dago: epe propioa du (oraintxe bertan, {{param:protocolUrgentHours}} ordu), baina stake-aren % 80 eskatzen du.
+
+Bi epeak sarearen doikuntzak dira eta bozketa bidez aldatzen dira. Aldatzeak ez dio eragiten dagoeneko onartutako bertsio bati: haren ordua onartzean geratu zen finkatuta.
+
+**Bi epeak 0 izan daitezke.** Orduan bertsioa onartzen duen blokearen hurrengotik aurrera dago indarrean: ez dago baliogabetzeko astirik, eta programa berria dagoeneko ez duen nodoa berehala gelditzen da. Arrisku hori hartzeak sarea txikia den eta bere nodoak aldi berean eguneratzen diren bitartean bakarrik du zentzua.
+
+**5. bertsiora arte** desberdina zen. Proposamenak bloke bat ere finkatzen zuen, gutxienez 20ko tartearekin, eta epea finkoa zen: egun bat, edo ordubete premiazkoa bazen. Bertsioa bi baldintzak betetzean sartzen zen indarrean; sareak geldirik dagoen bitartean blokerik sortzen ez duenez, gerta zitekeen bloke hori ez iristea norbaitek eragiketak bidali arte. 5. bertsiotik 6.erako urratsa oraindik horrela egiten da.
 
 ## Programaren eguneratze automatikoa
 
