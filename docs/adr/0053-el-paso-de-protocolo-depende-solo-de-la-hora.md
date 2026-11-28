@@ -198,3 +198,10 @@ como asumidos por el autor para la fase de red pequeña, no como resueltos:
 - Fuera de la batería, una vez: un mismo libro determinista de 166 bloques (versiones 1→5, con una urgente y una
   anulada) ejecutado con el núcleo anterior a este cambio y con el actual da la misma huella de resultados y de
   estado.
+
+## Revisión (ronda 24)
+
+La ronda de ataque de este cambio no encontró nada grave. Corrige una cifra de este documento: quien propone un
+bloque no adelanta la entrada en vigor «como mucho 10 segundos» sino unos 130, porque puede fechar hasta dos minutos
+atrás (`MAX_BLOCK_AGE`) el bloque que aprueba, y el plazo se cuenta desde esa hora. Con plazos de horas no cambia
+nada; con plazo 0 no hay nada que adelantar.

@@ -587,3 +587,26 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   lanzador sustituyendo el programa) de la versión publicada a esta en mitad de una sincronización; más de un
   servidor falso a la vez combinados con pares honrados (un nodo con varios pares pide a cada uno por separado, y
   cada tramo sale de un solo par).
+
+## Lo que dejó la ronda 24 (no grave; anotado)
+
+- **Un génesis sin el campo `meta` toma la tabla de ajustes del programa que lo lee**, así que dos programas
+  distintos podrían discrepar sobre si un ajuste existe. `webchain init` siempre escribe `meta`, y las redes creadas
+  con él no están afectadas. Arreglo: exigir el campo en el génesis.
+- **Ajustes con nombre heredado** (`constructor`, `toString`, `__proto__`…) no dan `unknown_param` al proponerlos.
+  Anterior a estos cambios; sin comprobar qué queda escrito si se aprueban.
+- **Ventana de firma de una app:** sin tope de altura (con argumentos enormes el botón queda muy abajo; el importe
+  sigue arriba), y un método con caracteres que invierten el orden del texto se lee engañoso en su caja. Arreglo:
+  tope con desplazamiento, aislar la dirección del texto y exigir en la puerta la forma de un identificador.
+- **El desglose de una propuesta de reglas** toma el tamaño del zip de un campo que quien firma puede duplicar: cambia
+  la etiqueta del desglose de su propia operación, no el total.
+- **La web calcula con el estado leído al abrir el diálogo:** si el nonce gana un dígito justo en una frontera de
+  1 KB, dirá 1 KB de menos. Sin reproducir.
+- **`webchain init --stake` por debajo del mínimo para validar** crea una red cuyo nodo no arranca, con un error que
+  no lo explica; y **`start --detach` dice «Nodo en marcha» aunque el nodo muera justo después.**
+- **Un validador con mucho stake parado frena la red sin pararla** (uno de cada tres bloques espera a la ronda
+  siguiente). El día de un cambio de versión, la red irá así hasta que cada validador actualice.
+- **`tramo.json` manipulado en disco** puede hacer que el arranque descarte bloques ya guardados (se recuperan de la
+  red). Exige escribir en el directorio del nodo.
+- **No probado:** disco lleno durante la reescritura del libro; apagón instalando una versión; el paso real 5→6 con
+  nodos.

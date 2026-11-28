@@ -1148,3 +1148,37 @@ No lo encontró un ataque: lo vio el autor usando la red.
   una prueba que la deje entrar sin ayudarla.
 - *Arreglo.* De diseño, no de número: desde la versión 6 manda solo la hora del bloque (ADR 0053). Queda una prueba
   con nodos reales que aprueba la versión y no envía nada más (`test/protocolo.js`).
+
+### Ronda 24 · el paquete entero, en cuatro frentes a la vez: limpia
+
+Ronda sobre tres cambios juntos: la sincronización que comprueba lo que guarda (ADR 0052), el paso de protocolo
+solo por la hora con dos plazos votables (ADR 0053, versión 6) y el desglose de la comisión en la web. **Ningún
+frente encontró nada grave.**
+
+Se hizo distinta de las anteriores, y por eso se anota el método: **cuatro auditores a la vez, cada uno con un
+frente estrecho** (sincronización; gobierno y protocolo; disco, red mixta y uso normal; web y comisiones), en lugar
+de uno solo con ocho zonas. En las rondas 22 y 23 un único auditor halló algo en su segunda zona, gastó ahí el
+tiempo y dejó tres sin probar; esas tres han quedado cubiertas ahora por primera vez por alguien que no las escribió.
+
+- *Sincronización.* El servidor de dos caras de la ronda 23 no consigue que se guarde nada sin comprobar, en ninguna
+  variante. La sospecha de que la comprobación de huecos no mira la altura de la orden de borrado es cierta en el
+  código y no es aprovechable: un hueco que la red sí sirve deja una marca en el estado que nada limpia, y se rechaza.
+- *Gobierno.* Nadie sin la mayoría exigida adelanta, retrasa ni anula un cambio de versión; proponer = validar =
+  recargar alrededor del instante exacto del cambio, también con relojes desviados entre nodos; los libros de las
+  versiones 1 a 5 se recargan idénticos; un nodo con el programa anterior se detiene, no bifurca; aprobar una versión
+  que ningún programa conoce para la red entera y es recuperable (riesgo asumido con plazo 0).
+- *Disco y red mixta.* 56 apagones bruscos en momentos delicados: el nodo arranca siempre con el libro entero y sin
+  firmar dos veces. Una red de la versión publicada pasa nodo a nodo a la nueva con el libro intacto.
+- *Web.* 8.820 comparaciones entre lo que la web dice que se va a pagar y lo que el núcleo retiene: ninguna
+  diferencia. Ningún dato de un tercero inyecta nada en la página en los 13 idiomas.
+
+**Lo que corrige de los documentos** (afirmaciones sin su prueba): el ADR 0053 decía que quien propone puede
+adelantar la entrada en vigor 10 segundos; son unos 130, porque puede fechar hasta dos minutos atrás el bloque que
+aprueba. Irrelevante con plazos de horas, pero el número estaba mal.
+
+**No probado en esta ronda:** el paso real de la versión 5 a la 6 con nodos (sí en el núcleo, y con nodos el 6→7);
+disco lleno; apagón instalando una versión; un tramo de sincronización de 100 MB medido por el auditor.
+
+**Lo que enseña.** Un auditor con muchas zonas encuentra una cosa y deja el resto; varios con una zona cada uno
+tardan lo mismo que el más lento y no dejan huecos. Y la batería completa no se puede pasar a la vez que los
+auditores: una prueba que se calibra por tiempo falla con la máquina cargada.
