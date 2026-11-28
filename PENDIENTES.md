@@ -17,11 +17,11 @@ sin recrear la red. Mientras tanto, quien funda la red decide a quién da tokens
 ## Actualización automática del software (ADR 0047) — lo que falta
 
 Hecho: propuesta `publisher`, operación `release`, instalación en `<dir>/software/<huella>/`, lanzador con vuelta
-atrás, `webchain release`, la acción de publicación y la web (`test/actualizacion.js`). **No ha pasado su ronda de
-ataque**: es la pieza más sensible del proyecto y la necesita antes de usarse en una red con más operadores que el
-autor (regla 5 de `CLAUDE.md`). Los riesgos que el autor asume están en el ADR; esto es lo detectado además:
+atrás, `webchain release`, la acción de publicación y la web (`test/actualizacion.js`). Ha pasado dos rondas de ataque: la 17 (sin
+hallazgos graves, pero en buena parte por lectura) y la 18 (con procesos reales, sin hallazgos graves). Sigue siendo
+la pieza más sensible del proyecto. Los riesgos que el autor asume están en el ADR; esto es lo detectado además:
 
-- **Reglas y web de la versión publicada, y aviso de protocolo (añadido después de la ronda 17; sin ronda de ataque).**
+- **Reglas y web de la versión publicada, y aviso de protocolo (añadido después de la ronda 17; la ronda 18 lo atacó con procesos reales sin hallazgos graves).**
   `release` anota `tree` (huella del contenido) y `root: { codeHash, size }`; el zip de reglas y web viaja dentro del
   zip de la versión (`root.zip`); la web ofrece proponerlo a quien tiene stake (`root/offers.js`). Proponer sigue
   exigiendo stake a todos. Lo que queda:
@@ -248,6 +248,19 @@ protocolo** y las de la red por actualización del root, con migración de datos
     niega (ventana corta).
 - `webchain stop` no para un nodo que está arrancando y aún no atiende su canal de control (recargando el libro):
   lo dice y hay que repetir.
+
+- **Una app con sintaxis que el motor no admite se publica sin error y luego todas sus operaciones fallan.** Basta
+  un `export async function`, `export const`, `export default`, un `import` o un `export function` con sangría: la
+  publicación se acepta y cada llamada posterior da `unsupported keyword: export`. *Arreglo de fondo:* comprobar al
+  publicar que la lógica carga en el motor (es una regla de validez de la operación `deploy`: por versión de
+  protocolo). Mientras tanto lo advierte la documentación para desarrolladores. (Hallado al revisar la documentación.)
+- **Textos de la web que ya no dicen lo que hace el código** (hallados al escribir la documentación nueva; se
+  corrigen cuando la sustituya): el rendimiento «se abona con cada bloque» (hoy se acumula y se cobra); costes de
+  cómputo y de almacenamiento y límite de memoria de la guía de desarrolladores; elección del proponente «por
+  sorteo» (es un turno); textos de «apartar nodos» (mecanismo retirado, ADR 0042); «lo guardado no puede borrarse»
+  frente al borrado por el 80 %; «cualquier wallet con stake puede proponer» (hay un mínimo); el aviso de que la
+  frase debe tener 24 palabras (se admiten de 12 a 24). También el ADR 0022 (recompensa al denunciante) y el 0034 y
+  un comentario de la CLI (60 millones en stake al nacer) describen lo anterior.
 
 ## 4. No probado todavía
 

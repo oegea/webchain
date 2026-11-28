@@ -5,9 +5,9 @@ showing them on its screen.
 
 > **This app is not official.** It is not published, reviewed or audited by Ledger, and it has
 > had no independent security audit. It can only be installed by sideloading, the device will
-> warn that it is not genuine, and you use it at your own risk. So far it has been tested only on
-> Ledger's emulator (Speculos), **never on a physical device** (see "What has and has not been
-> verified").
+> warn that it is not genuine, and you use it at your own risk. It is tested on Ledger's emulator
+> (Speculos) and has been used on **one physical Nano S Plus** for the basic path only (see "What
+> has and has not been verified").
 
 * With the same 24-word recovery phrase, the device gives exactly the same addresses as the
   webchain web wallet: account `n` is the SLIP-0010 Ed25519 key at `m/44'/7765'/n'/0'`.
@@ -140,7 +140,7 @@ The end-to-end tests press the emulator's buttons, read every screen and check, 
 
 These steps follow Ledger's current tooling (`cargo ledger` no longer produces a `ledgerctl`
 manifest; it produces an `.apdu` script that is replayed with `ledgerblue` through the device's
-secure channel). **They have not been run by the authors of this app on a physical device.**
+secure channel). **These manual steps have not been run on a physical device; the installation from the web has (see below).**
 
 1. Build (`./build.sh`) on any machine with Docker.
 2. On the computer the device is plugged into, install Python 3 and ledgerblue. Loading cannot be
@@ -289,9 +289,12 @@ listed under "Test".
 
 Not verified:
 
-* **Nothing has been run on a physical device.** Installation steps, the device's prompts while
-  installing, real button timing and USB transport are taken from Ledger's documentation and
-  tools, not from experience with this app.
+* **On a physical device, only the basic path has been run** (the author's Nano S Plus,
+  27 November 2026, app 0.1.3): installing from the web with one button, adding an account and
+  signing a transfer the network accepted. Not run on hardware: the manual steps above, removing
+  or reinstalling the app, rejecting on the device, the "Simplified" and "Escaped" screens, blind
+  signing, and any firmware other than that device's. What this README says about those comes
+  from Ledger's documentation, tools and emulator, not from experience on a device.
 * The emulator implements the cryptography and key derivation in software. That the secure
   element of a real Nano S Plus derives the same keys is expected (SLIP-0010 is a standard
   derivation mode of the OS, used by other Ed25519 apps) but must be checked on the device:
