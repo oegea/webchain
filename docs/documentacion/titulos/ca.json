@@ -1,0 +1,18 @@
+{
+  "01-que-es": "Què és webchain",
+  "02-el-token": "El token",
+  "03-como-se-obtienen": "Com s’obtenen, es generen i es destrueixen els tokens",
+  "04-seguridad-practica": "Seguretat pràctica: com tenir cura de la teva wallet",
+  "05-primeros-pasos": "Primers passos",
+  "10-valores": "Per què existeix i què defensa",
+  "11-como-funciona": "Com funciona la xarxa",
+  "12-reparto-y-gobierno": "Repartiment i govern: com passaria la xarxa a altres mans",
+  "13-ser-validador": "Ser validador",
+  "14-seguridad-del-proyecto": "Seguretat del projecte: com s’ha posat a prova i com avisar d’una fallada",
+  "15-el-token-y-la-ley": "El token i la llei",
+  "16-datos-personales": "Dades personals: què és públic, què no s’ha d’escriure i com demanar que alguna cosa es retiri",
+  "20-desarrolladores": "Guia per a desenvolupadors: el model",
+  "21-la-logica": "La lògica: el codi que executen els validadors",
+  "22-la-web-y-la-api": "La web, la signatura i l’API",
+  "23-ejemplo-y-buenas-practicas": "Un exemple complet, errors freqüents i llista de comprovació"
+}

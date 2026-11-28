@@ -1,0 +1,18 @@
+{
+  "01-que-es": "什么是 webchain",
+  "02-el-token": "代币",
+  "03-como-se-obtienen": "代币如何获得、产生和销毁",
+  "04-seguridad-practica": "实用安全：如何保管好你的钱包",
+  "05-primeros-pasos": "入门",
+  "10-valores": "它为什么存在，又坚持什么",
+  "11-como-funciona": "网络如何运作",
+  "12-reparto-y-gobierno": "分配与治理：网络如何转到他人手中",
+  "13-ser-validador": "成为验证者",
+  "14-seguridad-del-proyecto": "项目安全：它经受过怎样的检验，以及如何报告漏洞",
+  "15-el-token-y-la-ley": "代币与法律",
+  "16-datos-personales": "个人数据：哪些是公开的、哪些不该写，以及如何请求下架",
+  "20-desarrolladores": "开发者指南：模型",
+  "21-la-logica": "逻辑：验证者执行的代码",
+  "22-la-web-y-la-api": "网页、签名与 API",
+  "23-ejemplo-y-buenas-practicas": "完整示例、常见错误与检查清单"
+}

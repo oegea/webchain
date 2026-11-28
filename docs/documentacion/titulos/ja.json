@@ -1,0 +1,18 @@
+{
+  "01-que-es": "webchain とは",
+  "02-el-token": "トークン",
+  "03-como-se-obtienen": "トークンの入手、生成、バーンのしくみ",
+  "04-seguridad-practica": "実践的なセキュリティ: ウォレットの守り方",
+  "05-primeros-pasos": "はじめの一歩",
+  "10-valores": "なぜ存在し、何を守るのか",
+  "11-como-funciona": "ネットワークのしくみ",
+  "12-reparto-y-gobierno": "配分とガバナンス: ネットワークはどのように他の人の手に渡るか",
+  "13-ser-validador": "バリデーターになる",
+  "14-seguridad-del-proyecto": "プロジェクトのセキュリティ: どのように検証してきたか、不具合の知らせ方",
+  "15-el-token-y-la-ley": "トークンと法律",
+  "16-datos-personales": "個人データ: 何が公開され、何を書くべきでなく、配信停止をどう求めるか",
+  "20-desarrolladores": "開発者ガイド: モデル",
+  "21-la-logica": "ロジック: バリデーターが実行するコード",
+  "22-la-web-y-la-api": "ウェブ、署名、API",
+  "23-ejemplo-y-buenas-practicas": "完全な例、よくあるエラー、チェックリスト"
+}
