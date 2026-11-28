@@ -203,6 +203,5 @@ In der Reihenfolge, in der sie eingeführt wurden. Hat ein Wort zwei Verwendunge
 | **Programm des Knotens** | Das, was der Betreiber eines Knotens installiert. |
 | **Veröffentlichende Wallet** | Die Wallet, die per Abstimmung ermächtigt ist, das Programm zu veröffentlichen, das die Knoten von selbst installieren. |
 | **Einen Inhalt sperren** | Dass die Knoten ihn nicht mehr anzeigen. In dieser Dokumentation wird „sperren“ nur dafür verwendet; die Schaltfläche, mit der du in der Website Stake zurückholst, heißt dagegen **Abziehen**. |
-| **Budget** | Die anfängliche Orientierung des Autors, wie die Token verteilt werden sollen. Es ist weder eine Regel noch ein Plan mit Terminen. |
 
 **Weiter:** [Der Token](02-el-token.md)

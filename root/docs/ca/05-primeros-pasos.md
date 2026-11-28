@@ -104,7 +104,7 @@ Des d’aquell moment aquests tokens voten, i rendeixen mentre el node validi i 
 
 El rendiment s’acumula al teu nom, però no passa sol al teu saldo.
 
-1. A **Inici**, al requadre **La teva wallet**, prem **Veure el detall** i busca **Rendiment per cobrar**.
+1. A **Inici**, al requadre **La teva wallet**, prem **Veure totes les meves wallets** i busca **Rendiment per cobrar**.
 2. Prem **Cobrar**. Se signa en prémer, sense pas intermedi: una operació, amb la seva comissió, per cada node en què tinguis rendiment pendent.
 
 També es cobra sol cada vegada que aportes més, recuperes o mous aquest stake. Cobrar el rendiment és una operació i consumeix la seva comissió, de manera que no surt a compte fer-ho per quantitats diminutes.

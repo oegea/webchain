@@ -203,6 +203,5 @@ Dans l’ordre où les mots ont été présentés. Quand un mot a deux usages, l
 | **Programme du nœud** | Ce qu’installe la personne qui maintient un nœud. |
 | **Portefeuille de publication** | Le portefeuille autorisé, par vote, à publier le programme que les nœuds installent tout seuls. |
 | **Retirer un contenu** | Faire que les nœuds cessent de le montrer. Dans cette documentation, « retirer » ne s’emploie que pour cela, bien que sur le site le bouton pour récupérer du stake s’appelle **Retirer**. |
-| **Budget** | L’orientation de départ de l’auteur sur la façon de répartir les jetons. Ce n’est ni une règle ni un plan daté. |
 
 **Suivant :** [Le jeton](02-el-token.md)

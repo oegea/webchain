@@ -203,6 +203,5 @@ En l’ordre en què s’han presentat. Quan una paraula té dos usos, es diuen 
 | **Programa del node** | El que instal·la qui manté un node. |
 | **Wallet publicadora** | La wallet autoritzada, per votació, a publicar el programa que instal·len sols els nodes. |
 | **Retirar un contingut** | Que els nodes deixin de mostrar-lo. En aquesta documentació «retirar» es fa servir només per a això, encara que a la web el botó per recuperar stake es diu **Retira**. |
-| **Pressupost** | L’orientació de partida de l’autor sobre com repartir els tokens. No és una regla ni un pla amb dates. |
 
 **Següent:** [El token](02-el-token.md)

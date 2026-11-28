@@ -203,6 +203,5 @@ Na orde en que se presentaron. Cando unha palabra ten dous usos, dinse os dous.
 | **Programa do nodo** | O que instala quen mantén un nodo. |
 | **Wallet publicadora** | A wallet autorizada, por votación, a publicar o programa que instalan sós os nodos. |
 | **Retirar un contido** | Que os nodos deixen de mostralo. Nesta documentación «retirar» úsase só para isto, aínda que na web o botón para recuperar stake se chama **Retirar**. |
-| **Orzamento** | A orientación de partida do autor sobre como repartir os tokens. Non é unha regra nin un plan con datas. |
 
 **Seguinte:** [O token](02-el-token.md)

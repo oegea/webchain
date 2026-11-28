@@ -39,15 +39,12 @@ Una red nace con todos sus tokens en la wallet de quien la crea. El programa, si
 
 De ahí en adelante no hay un plan cerrado. Es un proyecto personal. No se buscan validadores: no hay convocatoria ni condiciones publicadas. Los nodos que validan son del autor y de personas que él conoce personalmente y que forman parte del proyecto, con quienes lo ha hablado. El protocolo es abierto: cualquiera puede montar un nodo con el programa, que es libre. Repartir el gobierno de la red sigue siendo un objetivo, y se hace por esa vía: cediendo stake a personas que el autor conoce.
 
-## El presupuesto y lo que supondría para el control
+## Lo que pesa en el control
 
-El presupuesto está en [El token](02-el-token.md), con su tabla y con el cálculo completo. Es la orientación de partida del autor: no es una regla, ni un compromiso, ni un plan con fechas. Los porcentajes son del total de tokens: 60 % para el autor en stake, 10 % de reserva, 3 % para el fondo del que salen los tokens para probar la red y 2 % libre para el autor. El stake para personas que el autor conoce no lleva cifra.
+El autor **sigue decidiendo solo** mientras tenga más de dos tercios del stake, es decir, mientras el stake de todas las demás personas juntas no llegue a la mitad del suyo.
 
-En resumen: el autor **sigue decidiendo solo** mientras tenga más de dos tercios del stake, es decir, mientras el stake de todas las demás personas juntas no llegue a la mitad del suyo. Con 60 millones suyos en stake, las demás tendrían que reunir 30 millones.
+Dos cosas que pesan en ese cálculo:
 
-Tres cosas que pesan en ese cálculo:
-
-- **La reserva es del autor y la gestiona él.** Sus tokens llevan la restricción «no se puede transferir» durante años: no puede gastarlos ni enviarlos antes de tiempo. Esa restricción no impide aportarlos como stake, y entonces votan con él: con 70 millones en stake, las demás personas tendrían que reunir 35.
 - **El rendimiento.** El stake en un nodo que valida produce tokens nuevos para quien lo aporta, en el porcentaje que fija un ajuste (ahora mismo, el {{pct:rewardBps}} % al año), y ese rendimiento es libre. Quien tiene más stake recibe más. Si lo vuelve a aportar, su parte no baja con el tiempo.
 - **Las comisiones.** Los bloques se proponen en proporción al stake de cada validador, así que lo que no se destruye de las comisiones va, sobre todo, a los nodos con más stake.
 
@@ -64,7 +61,7 @@ No hay un acto de traspaso. El mecanismo es el de siempre:
 Dos propiedades de las reglas actuales dan peso a esto:
 
 - **No existe ninguna operación que deshaga una cesión aceptada.** Mientras alguien reúna más de dos tercios puede cambiar esas reglas; cuanto más repartido esté el stake, más acuerdo hará falta para hacerlo.
-- **El autor puede ponerse la misma restricción** sobre sus propios tokens libres, que entran así en stake hasta una fecha. (Lo que ya tiene en stake tendría que recuperarlo antes y esperar el plazo.) No pierde voto, pero ya no puede sacarlos del stake. Tiene un coste: lo que tiene restricción tampoco puede cederlo hasta que venza. Por eso el presupuesto habla de vencimientos anuales: cada año queda libre un tramo que puede cederse.
+- **El autor puede ponerse la misma restricción** sobre sus propios tokens libres, que entran así en stake hasta una fecha. (Lo que ya tiene en stake tendría que recuperarlo antes y esperar el plazo.) No pierde voto, pero ya no puede sacarlos del stake. Tiene un coste: lo que tiene restricción tampoco puede cederlo hasta que venza. Por eso conviene hacerlo por tramos con vencimientos distintos: cada tramo que vence queda libre y puede cederse.
 
 Las restricciones no son una forma de retener el control para siempre: los tramos van dejando libres los tokens, y ceder stake es justo cómo pasa el gobierno a otros. Para qué más sirven está en [El token](02-el-token.md).
 
@@ -91,7 +88,6 @@ Hay por tanto un tramo intermedio, entre dos tercios y un tercio, en el que nadi
 
 ## Lo que esta página no puede asegurar
 
-- Que el reparto vaya a ser el del presupuesto. Es una orientación de partida.
 - Cuándo se cruzaría cada umbral, o si se cruzará. No hay calendario: no se buscan validadores, y depende de lo que se vaya viendo.
 - Que el gobierno llegue a repartirse. La red puede quedarse pequeña.
 

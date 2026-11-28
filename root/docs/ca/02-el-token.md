@@ -73,7 +73,13 @@ Hi ha a més un poder que no depèn de l’stake: **la wallet publicadora**, la 
 
 Ningú no sap com serà això d’aquí a uns anys, i aquesta pàgina no ho prediu. El que es pot dir és com és: un projecte personal. No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Repartir el govern de la xarxa continua sent un objectiu, i es fa per aquesta via: cedint stake a persones que l’autor coneix.
 
-El que segueix (les restriccions i el pressupost) són les eines i l’orientació amb què es comença.
+**Què hauria de passar perquè deixés de decidir sol?** Que la seva part de l’stake baixi a dos terços o menys: que l’stake que cedeixi a altres persones, perquè l’aportin elles, arribi a la meitat del que ell conservi. No hi ha data per a això, ni es promet.
+
+Què passa a cada pas és a [Repartiment i govern](12-reparto-y-gobierno.md).
+
+**L’stake que se cedeix a altres persones.** Se cedeix a persones que l’autor coneix personalment i que formen part del projecte, parlant-ho amb elles. No hi ha convocatòria, ni condicions ni quantitats publicades. Qui el rep no dona res a canvi i decideix què fer-ne. El token cedit pot portar una restricció tècnica («no es pot transferir», o «obligat a stake» durant un termini): és una propietat d’aquests tokens.
+
+El que segueix, les restriccions, és l’eina amb què es comença.
 
 ## Tokens amb restricció: una eina amb diversos usos
 
@@ -85,7 +91,7 @@ La xarxa permet enviar tokens **amb una restricció** que les mateixes regles fa
 **Per a què serveix.** No hi ha un sol motiu; és un conjunt. Alguns:
 
 - **Cedir stake per trams**: una part venç cada any, en comptes de tot de cop.
-- **Apartar un fons per al futur** (la reserva) que, amb les regles actuals, ningú no pot gastar abans d’hora, tampoc l’autor.
+- **Apartar un fons per al futur** que, amb les regles actuals, ningú no pot gastar abans d’hora, tampoc l’autor.
 - **Comprometre’s un mateix a la vista de tothom**: qualsevol pot comprovar al llibre que aquests tokens no es poden moure fins a una data.
 - **Seguretat**: si et roben la clau, els tokens amb restricció no es poden enviar a una altra wallet mentre duri el termini.
 - **Mantenir la xarxa petita al principi**: que el pes en les decisions no canviï de mans més de pressa del que es pot acompanyar. Per exemple: l’autor cedeix stake a persones que coneix i aquestes el passen de seguida a desconeguts amb una altra idea de la xarxa. Hi tindrien dret, però seria prematur mentre el projecte és petit.
@@ -105,46 +111,6 @@ Una restricció no és una manera de retenir per sempre: cada tram que venç dei
 - Les regles actuals fixen un mínim de 100 tokens per enviament amb restricció i un termini màxim de 3.650 dies (deu anys).
 
 La garantia que això dona als altres és tan forta com difícil sigui canviar les regles, i això depèn de com estigui repartit l’stake.
-
-## El pressupost: una orientació de partida
-
-Això **no és una regla, ni un compromís, ni un pla amb dates**. És l’orientació amb què l’autor comença a repartir els tokens inicials, i pot canviar segons es vagi veient. El que faci de fet queda al llibre.
-
-Els percentatges són sempre **del total de tokens**: un 10 % són 10 milions. L’stake per a altres persones no porta xifra: no és una quota ni una convocatòria. És per a persones que l’autor coneix personalment, i es parla amb cadascuna.
-
-| Part del total | Tokens | Per a què | Com |
-| --- | --- | --- | --- |
-| 60 % | 60.000.000 | L’autor, en stake sobre el primer node | Amb restricció «obligat a stake», en diversos enviaments que vencen en anys diferents. |
-| 10 % | 10.000.000 | Reserva | En una wallet a part de l’autor, «no es pot transferir» durant anys. |
-| 3 % | 3.000.000 | Tokens per provar la xarxa | Quantitats petites, lliures, gratis: van al fons de lliuraments, d’on surten amb el botó **Demanar tokens**. |
-| 2 % | 2.000.000 | L’autor, lliures | Comissions i el dia a dia. |
-| Sense xifra | — | Stake per a persones que l’autor coneix | En stake; normalment amb una restricció tècnica i per trams. |
-
-**L’stake que se cedeix a altres persones.** Se cedeix a persones que l’autor coneix personalment i que formen part del projecte, parlant-ho amb elles. No hi ha convocatòria, ni condicions ni quantitats publicades. Qui el rep no dona res a canvi i decideix què fer-ne. El token cedit pot portar una restricció tècnica («no es pot transferir», o «obligat a stake» durant un termini): és una propietat d’aquests tokens.
-
-**La reserva és de l’autor i la gestiona ell.** La restricció «no es pot transferir» li impedeix gastar-la o enviar-la abans d’hora. No li impedeix aportar-la com a stake, i aleshores hi vota.
-
-### Compte en llegir la taula: són percentatges de tokens, no de vots
-
-És fàcil veure «60 %», recordar que calen més de dos terços (66,7 %) per decidir, i concloure que amb aquest repartiment l’autor deixa de decidir sol. **No és així.** Només voten els tokens que són en stake: la reserva (mentre no s’aporti), el que es dona per provar la xarxa i el que té lliure l’autor no voten. El que compta és quina part **de l’stake** té cadascú.
-
-El compte és senzill. L’autor decideix sol mentre tingui més de dos terços de l’stake, és a dir, mentre l’stake de totes les altres persones juntes no arribi a la meitat del seu:
-
-```
-En stake, de l’autor:                             60.000.000
-
-Stake de les altres persones, juntes:
-  menys de 30.000.000   → l’autor té més de dos terços: continua decidint sol,
-                          i les altres, juntes, no el poden frenar
-  30.000.000 o més      → 60 de 90 = 66,7 %: ja no és «més de dos terços».
-                          L’autor deixa de decidir sol, i les altres, juntes, poden bloquejar
-```
-
-Si l’autor aporta a més la reserva, vota amb 70 milions, i les altres persones n’haurien de reunir 35.
-
-**Què hauria de passar perquè deixés de decidir sol?** Que la seva part de l’stake baixi a dos terços o menys: que l’stake que cedeixi a altres persones, perquè l’aportin elles, arribi a la meitat del que ell conservi. No hi ha data per a això, ni es promet.
-
-Què passa a cada pas és a [Repartiment i govern](12-reparto-y-gobierno.md).
 
 ## Tokens per a qui prova la xarxa
 

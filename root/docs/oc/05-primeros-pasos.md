@@ -104,7 +104,7 @@ Des d’aqueth moment aguesti tokens vòten, e rendissen mentre eth nòde valide
 
 Eth rendiment s’acumule ath tòn nòm, mès non passe solet ath tòn sòlde.
 
-1. En **Inici**, en quadre **Era tua wallet**, clica **Veir eth detalh** e cèrca **Rendiment de cobrar**.
+1. En **Inici**, en quadre **Era tua wallet**, clica **Veir totes es mies wallets** e cèrca **Rendiment de cobrar**.
 2. Clica **Cobrar**. Se signe en clicar, sense pas intermediari: ua operacion, damb era sua comission, per cada nòde qu’i ages rendiment pendent.
 
 Tanben se cobre solet cada còp que metes mès, recupères o mòs aqueth stake. Cobrar eth rendiment ei ua operacion e consumís era sua comission, atau que non compense de hèr-ac per quantitats minuscules.

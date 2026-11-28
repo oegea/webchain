@@ -39,15 +39,12 @@ Una xarxa neix amb tots els seus tokens a la wallet de qui la crea. El programa,
 
 D’aquí endavant no hi ha un pla tancat. És un projecte personal. No es busquen validadors: no hi ha convocatòria ni condicions publicades. Els nodes que validen són de l’autor i de persones que ell coneix personalment i que formen part del projecte, amb qui ho ha parlat. El protocol és obert: qualsevol pot muntar un node amb el programa, que és lliure. Repartir el govern de la xarxa continua sent un objectiu, i es fa per aquesta via: cedint stake a persones que l’autor coneix.
 
-## El pressupost i el que suposaria per al control
+## El que pesa en el control
 
-El pressupost és a [El token](02-el-token.md), amb la seva taula i amb el càlcul complet. És l’orientació de partida de l’autor: no és una regla, ni un compromís, ni un pla amb dates. Els percentatges són del total de tokens: 60 % per a l’autor en stake, 10 % de reserva, 3 % per al fons d’on surten els tokens per provar la xarxa i 2 % lliure per a l’autor. L’stake per a persones que l’autor coneix no porta xifra.
+L’autor **continua decidint sol** mentre tingui més de dos terços de l’stake, és a dir, mentre l’stake de totes les altres persones juntes no arribi a la meitat del seu.
 
-En resum: l’autor **continua decidint sol** mentre tingui més de dos terços de l’stake, és a dir, mentre l’stake de totes les altres persones juntes no arribi a la meitat del seu. Amb 60 milions seus en stake, les altres n’haurien de reunir 30 milions.
+Dues coses que pesen en aquest càlcul:
 
-Tres coses que pesen en aquest càlcul:
-
-- **La reserva és de l’autor i la gestiona ell.** Els seus tokens porten la restricció «no es pot transferir» durant anys: no els pot gastar ni enviar abans d’hora. Aquesta restricció no impedeix aportar-los com a stake, i aleshores voten amb ell: amb 70 milions en stake, les altres persones n’haurien de reunir 35.
 - **El rendiment.** L’stake en un node que valida produeix tokens nous per a qui l’aporta, en el percentatge que fixa un ajust (ara mateix, el {{pct:rewardBps}} % l’any), i aquest rendiment és lliure. Qui té més stake rep més. Si el torna a aportar, la seva part no baixa amb el temps.
 - **Les comissions.** Els blocs es proposen en proporció a l’stake de cada validador, de manera que el que no es destrueix de les comissions va, sobretot, als nodes amb més stake.
 
@@ -64,7 +61,7 @@ No hi ha un acte de traspàs. El mecanisme és el de sempre:
 Dues propietats de les regles actuals donen pes a això:
 
 - **No existeix cap operació que desfaci una cessió acceptada.** Mentre algú reuneixi més de dos terços pot canviar aquestes regles; com més repartit estigui l’stake, més acord caldrà per fer-ho.
-- **L’autor es pot posar la mateixa restricció** sobre els seus propis tokens lliures, que entren així en stake fins a una data. (El que ja té en stake l’hauria de recuperar abans i esperar el termini.) No perd vot, però ja no els pot treure de l’stake. Té un cost: el que té restricció tampoc no ho pot cedir fins que venci. Per això el pressupost parla de venciments anuals: cada any queda lliure un tram que es pot cedir.
+- **L’autor es pot posar la mateixa restricció** sobre els seus propis tokens lliures, que entren així en stake fins a una data. (El que ja té en stake l’hauria de recuperar abans i esperar el termini.) No perd vot, però ja no els pot treure de l’stake. Té un cost: el que té restricció tampoc no ho pot cedir fins que venci. Per això convé fer-ho per trams amb venciments diferents: cada tram que venç queda lliure i es pot cedir.
 
 Les restriccions no són una manera de retenir el control per sempre: els trams van deixant lliures els tokens, i cedir stake és justament com passa el govern a altres. Per a què més serveixen és a [El token](02-el-token.md).
 
@@ -91,7 +88,6 @@ Hi ha per tant un tram intermedi, entre dos terços i un terç, en què ningú n
 
 ## El que aquesta pàgina no pot assegurar
 
-- Que el repartiment hagi de ser el del pressupost. És una orientació de partida.
 - Quan es creuaria cada llindar, o si es creuarà. No hi ha calendari: no es busquen validadors, i depèn del que es vagi veient.
 - Que el govern arribi a repartir-se. La xarxa pot quedar-se petita.
 

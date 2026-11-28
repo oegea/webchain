@@ -64,3 +64,13 @@ el mismo camino que cualquier otro fichero de la red, y la página que lo pinta 
 - Los números siguen el formato de la web: en español, `5000` va sin punto (regla del idioma para cuatro cifras) y
   `10.240` con él. `FUENTES.md` pedía «separador de miles»; se ha preferido que coincida con el resto de la web.
 - Una página nueva en español aparece sin traducir en los otros doce idiomas, con aviso.
+
+## Revisión (2026-11-28): la portada ya no enlaza las páginas anteriores
+
+La documentación nueva está traducida a los 13 idiomas, que era la condición del punto 7. Se quita de la portada el
+bloque «Páginas anteriores» (`#docs-old` en `root/views-docs.js`) y sus textos (`docs.old.*`). Las rutas de esas
+páginas (`#/help/faq`, `#/principles`, `#/tech`, `#/dev`, `#/about`) siguen existiendo: solo dejan de enlazarse desde
+ahí. Retirarlas del todo, con sus textos de `root/i18n/`, queda pendiente.
+
+En la misma pasada se añade la página `10b-libertades-y-limites` (el nombre conserva el orden de lectura sin
+renumerar: `10-` < `10b-` < `11-`, que es lo que comprueba `test/docs.js`).

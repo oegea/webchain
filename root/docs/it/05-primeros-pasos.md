@@ -104,7 +104,7 @@ Da quel momento quei token votano, e rendono finché il nodo valida e firma. In 
 
 Il rendimento si accumula a tuo nome, ma non passa da solo al tuo saldo.
 
-1. In **Home**, nel riquadro **Il tuo wallet**, premi **Vedi il dettaglio** e cerca **Rendimento da riscuotere**.
+1. In **Home**, nel riquadro **Il tuo wallet**, premi **Vedi tutti i miei wallet** e cerca **Rendimento da riscuotere**.
 2. Premi **Riscuoti**. Si firma premendo, senza passaggio intermedio: un’operazione, con la sua commissione, per ogni nodo su cui hai rendimento in sospeso.
 
 Viene riscosso da solo anche ogni volta che aggiungi, recuperi o sposti quello stake. Riscuotere il rendimento è un’operazione e consuma la sua commissione, quindi non conviene farlo per quantità minuscole.

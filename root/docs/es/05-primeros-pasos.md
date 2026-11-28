@@ -104,7 +104,7 @@ Desde ese momento esos tokens votan, y rinden mientras el nodo valide y firme. E
 
 El rendimiento se acumula a tu nombre, pero no pasa solo a tu saldo.
 
-1. En **Inicio**, en el recuadro **Tu wallet**, pulsa **Ver el detalle** y busca **Rendimiento por cobrar**.
+1. En **Inicio**, en el recuadro **Tu wallet**, pulsa **Ver todas mis wallets** y busca **Rendimiento por cobrar**.
 2. Pulsa **Cobrar**. Se firma al pulsar, sin paso intermedio: una operación, con su comisión, por cada nodo en que tengas rendimiento pendiente.
 
 También se cobra solo cada vez que aportas más, recuperas o mueves ese stake. Cobrar el rendimiento es una operación y consume su comisión, así que no compensa hacerlo por cantidades diminutas.

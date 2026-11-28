@@ -338,9 +338,9 @@ try {
     const cover = await p.ev(`[...document.querySelectorAll('.docpart')].map((s) => ({ title: s.querySelector('h2').innerText, lead: s.querySelector('h2 + p').innerText.length, pages: [...s.querySelectorAll('.doclist a')].map((a) => a.getAttribute('href')), llms: s.querySelector('.llms a')?.getAttribute('href') ?? null }))`);
     if (JSON.stringify(cover.map((c) => c.pages)) !== JSON.stringify(docIndex.parts.map((x) => x.pages.map((y) => '#/docs/' + y.file)))) throw new Error('la portada no lista las páginas del índice en su orden: ' + JSON.stringify(cover));
     if (cover.some((c) => c.lead < 20) || JSON.stringify(cover.map((c) => c.llms)) !== JSON.stringify([null, null, '/llms.txt'])) throw new Error('la portada no dice para quién es cada parte o no enlaza llms.txt donde toca');
-    const older = await p.ev(`[...document.querySelectorAll('#docs-old ~ .options a')].map((a) => a.getAttribute('href'))`);
-    if (JSON.stringify(older) !== JSON.stringify(['#/help/faq', '#/principles', '#/tech', '#/dev', '#/about']) || !(await p.ev(`!!document.querySelector('.dochome a[href="#/legal"]') && !!document.querySelector('.dochome a[href="#/api"]')`))) throw new Error('faltan las páginas anteriores, Legal o la API en la portada: ' + older);
-    log('documentación · portada: ' + cover.map((c) => `${c.title} (${c.pages.length})`).join(' ‖ ') + ' · páginas anteriores: ' + older.join(', '));
+    if (!(await p.ev(`!!document.querySelector('.dochome a[href="#/legal"]') && !!document.querySelector('.dochome a[href="#/api"]')`))) throw new Error('faltan Legal o la API en la portada');
+    if (await p.ev(`!!document.querySelector('#docs-old')`)) throw new Error('la portada sigue enseñando las páginas anteriores');
+    log('documentación · portada: ' + cover.map((c) => `${c.title} (${c.pages.length})`).join(' ‖ '));
 
     await p.click('.doclist a[href="#/docs/02-el-token"]'); await p.until(`location.hash === '#/docs/02-el-token' && document.querySelector('.prose h1')?.innerText === 'El token'`, 'página «El token»'); await p.shot('D02-docs-pagina');
     const net = await fetch(BASE + '/_/api/status').then((r) => r.json());
@@ -767,7 +767,7 @@ try {
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('#foot a') && document.querySelector('#nav a[data-nav=docs]')`, 'pie y documentación');
   log('pie: ' + (await p.ev(`[...document.querySelectorAll('#foot a')].map((a) => a.innerText).join(' · ')`)) + ' · documentación en la cabecera: ' + (await p.ev(`document.querySelector('#nav a[data-nav=docs]').getAttribute('href')`)));
   if ((await p.ev(`document.querySelectorAll('#foot a').length`)) !== 5 || (await p.ev(`[...document.querySelectorAll('#foot a')].slice(0, 2).map((a) => a.getAttribute('href')).join()`)) !== '#/legal,#/docs') throw new Error('el pie no empieza por Legal o tiene enlaces de más');
-  await p.click('#foot a[href="#/docs"]'); await p.until(`location.hash === '#/docs' && document.querySelector('#docs-old')`, 'documentación desde el pie');
+  await p.click('#foot a[href="#/docs"]'); await p.until(`location.hash === '#/docs' && document.querySelector('.dochome')`, 'documentación desde el pie');
   await p.go(BASE + '/#/help/faq'); await p.until(`document.querySelector('.tabs a.on')?.getAttribute('href') === '#/help/faq' && document.querySelector('.tabs a').getAttribute('href') === '#/docs'`, 'ayuda anterior con pestañas');
   log('pestañas de consulta: ' + (await p.ev(`[...document.querySelectorAll('.tabs a')].map((a) => a.innerText).join(', ')`)));
   await p.go(BASE + '/#/api'); await p.until(`document.querySelectorAll('#endpoints .ep').length >= 16`, 'explorador de la API'); await p.shot('S01-api');

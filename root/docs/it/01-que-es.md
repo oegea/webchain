@@ -203,6 +203,5 @@ Nell’ordine in cui sono stati presentati. Quando una parola ha due usi, vengon
 | **Programma del nodo** | Ciò che installa chi gestisce un nodo. |
 | **Wallet che pubblica** | Il wallet autorizzato, con una votazione, a pubblicare il programma che i nodi installano da soli. |
 | **Rimuovere un contenuto** | Far sì che i nodi smettano di mostrarlo. In questa documentazione «rimuovere» si usa solo per questo; nel sito, il pulsante per recuperare lo stake si chiama invece **Ritira**. |
-| **Budget** | L’orientamento di partenza dell’autore su come distribuire i token. Non è una regola né un piano con date. |
 
 **Successiva:** [Il token](02-el-token.md)

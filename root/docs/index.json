@@ -117,6 +117,24 @@
           }
         },
         {
+          "file": "10b-libertades-y-limites",
+          "title": {
+            "es": "Libertades y límites",
+            "ca": "Llibertats i límits",
+            "de": "Freiheiten und Grenzen",
+            "en": "Freedoms and limits",
+            "eu": "Askatasunak eta mugak",
+            "fr": "Libertés et limites",
+            "gl": "Liberdades e límites",
+            "it": "Libertà e limiti",
+            "ja": "自由と限界",
+            "oc": "Libertats e limits",
+            "pt": "Liberdades e limites",
+            "ru": "Свободы и границы",
+            "zh": "自由与界限"
+          }
+        },
+        {
           "file": "11-como-funciona",
           "title": {
             "es": "Cómo funciona la red",

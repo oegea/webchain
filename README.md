@@ -423,7 +423,7 @@ What matters is **how much is staked and by whom**, not how many tokens exist:
 
 ### A way to distribute them
 
-There is no right answer, but there are ways to do it badly. What follows is guidance for whoever founds their own network with this software, and the starting orientation of the author for his. It is not an offer of tokens or stake to anyone: how the token of the author's network stands is explained in its documentation (*The token and the law*).
+There is no right answer, but there are ways to do it badly. What follows is guidance for whoever founds their own network with this software. It is not an offer of tokens or stake to anyone: how the token of the author's network stands is explained in its documentation (*The token and the law*).
 
 **Principles**
 
@@ -451,46 +451,37 @@ One restriction per transfer, from 100 tokens, up to 10 years. To release an amo
 transfers with different dates:
 
 ```sh
-# 5,000,000 for a validator, released over four years, staked on their own node
-webchain grant <their-wallet> 1250000 --days 365  --stake --on <their-node>
-webchain grant <their-wallet> 1250000 --days 730  --stake --on <their-node>
-webchain grant <their-wallet> 1250000 --days 1095 --stake --on <their-node>
-webchain grant <their-wallet> 1250000 --days 1460 --stake --on <their-node>
+# an amount released over four years, in four equal parts, staked on their own node
+webchain grant <their-wallet> <part> --days 365  --stake --on <their-node>
+webchain grant <their-wallet> <part> --days 730  --stake --on <their-node>
+webchain grant <their-wallet> <part> --days 1095 --stake --on <their-node>
+webchain grant <their-wallet> <part> --days 1460 --stake --on <their-node>
 ```
 
 Until they accept, you can withdraw it (`webchain grant-cancel <their-wallet>`). Once accepted it cannot be
 revoked: that is the point.
 
-**A budget for the default 100 million**
+**What distribution does to control**
 
-| Share | Tokens | For | How |
-| --- | --- | --- | --- |
-| 60 % | 60,000,000 | **Founder**, staked on the first node | You stake it right after creation (below). The starting majority. Lock it in yearly tranches. |
-| 10 % | 10,000,000 | **Foundation reserve**, a safety net | In a separate "foundation" wallet, *non-transferable* for years. Nobody can spend it early — you included. |
-| 3 % | 3,000,000 | **Tokens to try the network** | Small free amounts for whoever asks, through the handout fund (below): publish an app, rent a name. Nothing in return. |
-| 2 % | 2,000,000 | **Founder, free** | Fees, node balances, day-to-day operations. |
-| No figure | — | **Stake for people you know personally** | Usually *must stay staked*, released in tranches over several years. Not a quota and not a call for applicants: talk it over with each of them. |
-
-What this does to control: only staked tokens vote. The founder decides alone while holding more than 2/3 of the
-stake, that is, while everybody else's stake together is less than half of the founder's. With 60 million staked by
-the founder, the others would have to reach 30 million together before the founder stops deciding alone (and from
-there they can block). Choose that moment on purpose.
+Only staked tokens vote. The founder decides alone while holding more than 2/3 of the stake, that is, while
+everybody else's stake together is less than half of the founder's. From there on the others, together, can block.
+Choose that moment on purpose.
 
 **Locking the founder's own stake**
 
-Whoever holds the founder's share can also tie their own hands: lock the 60 million as *must stay staked* until a date. It is the
+Whoever holds the founder's share can also tie their own hands: lock it as *must stay staked* until a date. It is the
 strongest signal you can give — anyone can check on the ledger that those tokens cannot be withdrawn or sold, and
 nobody can undo it. It keeps validating, voting and earning yield.
 
-Do it **in staggered tranches, not all until the same date** — for example 10 million expiring each year for six
-years. What is locked cannot be handed over either, and handing stake over is how governance passes to others. If
+Do it **in staggered tranches, not all until the same date** — for example an equal slice expiring each
+year for several years. What is locked cannot be handed over either, and handing stake over is how governance passes to others. If
 you lock everything for ten years you keep a majority you cannot give away. With yearly tranches you can never
 flood the network at once, and every year a slice becomes free to hand over, or to lock again.
 
 Keep in mind:
 
 - Locking does not reduce your voting power; it guarantees you will not sell or withdraw.
-- Yield is not locked: at the default 3 % a year, 60 million staked produce about 1.8 million free tokens a year.
+- Yield is not locked: what the stake earns (3 % a year by default) arrives as free tokens.
 
 **Right after creating the network: stake your share yourself, before giving anything to anyone.** Nobody else has
 tokens until the founder hands them out, so there is no risk in the network being born with just the minimum
@@ -502,10 +493,10 @@ locked in dated tranches. The Ledger account accepts each one from the web (*Wal
 ```sh
 webchain init                                     # 100 million tokens; 10,000 staked, the rest free in the founder wallet
 webchain start
-# right away, before any other transfer: 60 million into stake for your Ledger account, 20 million expiring each year
-webchain grant <your-ledger-address> 20000000 --days 365  --stake --on node
-webchain grant <your-ledger-address> 20000000 --days 730  --stake --on node
-webchain grant <your-ledger-address> 20000000 --days 1095 --stake --on node
+# right away, before any other transfer: your share into stake for your Ledger account, one slice expiring each year
+webchain grant <your-ledger-address> <slice> --days 365  --stake --on node
+webchain grant <your-ledger-address> <slice> --days 730  --stake --on node
+webchain grant <your-ledger-address> <slice> --days 1095 --stake --on node
 ```
 
 From then on that stake votes, validates and earns yield, and can only be moved with the device. To stake without a
@@ -514,7 +505,7 @@ lock instead, send the tokens (`webchain transfer <your-ledger-address> <amount>
 *From the founder wallet itself.* Same commands with `<founder-address>`: sending to yourself with a restriction
 takes effect at once (there is nobody to accept it).
 
-Either way, from that moment the ledger shows 60 million staked that cannot be withdrawn before each date. **Do this
+Either way, from that moment the ledger shows your share staked, which cannot be withdrawn before each date. **Do this
 first.** With a low stake and tokens already given away, whoever received more than you have staked could stake it
 and outvote you.
 

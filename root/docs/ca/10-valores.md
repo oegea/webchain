@@ -99,7 +99,9 @@ Censurar és impedir que algú publiqui perquè a qui té el poder no li agrada 
 
 **El mecanisme no fixa quins motius valen.** Ho decideix en cada cas qui vota, amb el motiu per escrit. Dos terços de l’stake poden retirar qualsevol contingut per qualsevol motiu.
 
-El que hi ha, a més del mecanisme, és un criteri que l’autor declara per als seus propis vots: retirar el que gairebé tots els ordenaments persegueixen, com el terrorisme i la violència organitzada, el dany a menors, l’assetjament, el frau i l’exposició de dades personals de qui no ho ha consentit. En altres casos, com el discurs d’odi, les lleis no coincideixen, i val el que s’ha dit més amunt sobre les vies. És un criteri, no una regla, i no obliga ningú més.
+El que hi ha, a més del mecanisme, és un criteri que l’autor declara per als seus propis vots: retirar el que gairebé tots els ordenaments persegueixen, com el terrorisme i la violència organitzada, el dany a menors, l’assetjament, el frau i l’exposició de dades personals de qui no ho ha consentit. En el discurs d’odi les lleis no coincideixen entre països, però el criteri de l’autor està decidit: mentre tingui stake, votarà per retirar-lo. És un criteri, no una regla, i no obliga ningú més.
+
+El que l’autor pensa d’aquests límits, i el que no està disposat a sostenir, és a [Llibertats i límits](10b-libertades-y-limites.md).
 
 El que limita l’abús d’aquests mecanismes:
 
@@ -110,4 +112,4 @@ El que limita l’abús d’aquests mecanismes:
 
 **El límit del principi.** Mentre l’autor tingui més de dos terços de l’stake, pot aprovar una retirada sol i a l’instant; amb el 80 %, un esborrat. L’anterior continua valent —tot queda a la vista, i retirar no toca el saldo de ningú—, però el contrapès arriba quan l’stake està repartit. Què hauria de passar per a això és a [Repartiment i govern](12-reparto-y-gobierno.md).
 
-**Següent:** [Com funciona la xarxa](11-como-funciona.md)
+**Següent:** [Llibertats i límits](10b-libertades-y-limites.md)

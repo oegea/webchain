@@ -73,7 +73,13 @@ Il existe en outre un pouvoir qui ne dépend pas du stake : **le portefeuille d
 
 Personne ne sait à quoi cela ressemblera dans quelques années, et cette page ne le prédit pas. Ce que l’on peut dire, c’est ce que c’est : un projet personnel. On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Répartir la gouvernance du réseau reste un objectif, et cela se fait par cette voie : en cédant du stake à des personnes que l’auteur connaît.
 
-Ce qui suit (les restrictions et le budget), ce sont les outils et l’orientation avec lesquels on commence.
+**Que devrait-il se passer pour qu’il cesse de décider seul ?** Que sa part du stake descende à deux tiers ou moins : que le stake qu’il cède à d’autres personnes, pour qu’elles l’apportent elles-mêmes, atteigne la moitié de celui qu’il conserve. Il n’y a pas de date pour cela, et rien n’est promis.
+
+Ce qui se passe à chaque étape se trouve dans [Répartition et gouvernance](12-reparto-y-gobierno.md).
+
+**Le stake cédé à d’autres personnes.** Il est cédé à des personnes que l’auteur connaît personnellement et qui font partie du projet, en en parlant avec elles. Il n’y a ni appel à candidatures, ni conditions, ni quantités publiées. Qui le reçoit ne donne rien en échange et décide de ce qu’il en fait. Le jeton cédé peut porter une restriction technique (« non transférable », ou « stake obligatoire » pendant un délai) : c’est une propriété de ces jetons.
+
+Ce qui suit, les restrictions, c’est l’outil avec lequel on commence.
 
 ## Jetons avec restriction : un outil à plusieurs usages
 
@@ -85,7 +91,7 @@ Le réseau permet d’envoyer des jetons **avec une restriction** que les règle
 **À quoi cela sert.** Il n’y a pas une seule raison ; c’est un ensemble. En voici quelques-unes :
 
 - **Céder du stake par tranches** : une partie arrive à échéance chaque année, au lieu de tout d’un coup.
-- **Mettre de côté un fonds pour l’avenir** (la réserve) que, avec les règles actuelles, personne ne peut dépenser avant l’heure, pas même l’auteur.
+- **Mettre de côté un fonds pour l’avenir** que, avec les règles actuelles, personne ne peut dépenser avant l’heure, pas même l’auteur.
 - **S’engager soi-même à la vue de tous** : n’importe qui peut vérifier dans le registre que ces jetons ne peuvent pas bouger avant une date.
 - **Sécurité** : si l’on te vole ta clé, les jetons avec restriction ne peuvent pas être envoyés vers un autre portefeuille tant que dure le délai.
 - **Garder le réseau petit au début** : que le poids dans les décisions ne change pas de mains plus vite qu’on ne peut l’accompagner. Par exemple : l’auteur cède du stake à des personnes qu’il connaît et celles-ci le passent aussitôt à des inconnus ayant une autre idée du réseau. Elles seraient dans leur droit, mais ce serait prématuré tant que le projet est petit.
@@ -105,46 +111,6 @@ Une restriction n’est pas une façon de retenir pour toujours : chaque tranch
 - Les règles actuelles fixent un minimum de 100 jetons par envoi avec restriction et un délai maximal de 3 650 jours (dix ans).
 
 La garantie que cela donne aux autres est aussi forte qu’il est difficile de changer les règles, et cela dépend de la façon dont le stake est réparti.
-
-## Le budget : une orientation de départ
-
-Ceci **n’est ni une règle, ni un engagement, ni un plan daté**. C’est l’orientation avec laquelle l’auteur commence à répartir les jetons initiaux, et elle peut changer selon ce que l’on verra. Ce qu’il fera effectivement reste dans le registre.
-
-Les pourcentages portent toujours **sur le total des jetons** : 10 %, ce sont 10 millions. Le stake destiné à d’autres personnes n’est pas chiffré : ce n’est ni un quota ni un appel à candidatures. Il est pour des personnes que l’auteur connaît personnellement, et l’on en parle avec chacune.
-
-| Part du total | Jetons | Pour quoi | Comment |
-| --- | --- | --- | --- |
-| 60 % | 60 000 000 | L’auteur, en stake sur le premier nœud | Avec la restriction « stake obligatoire », en plusieurs envois arrivant à échéance des années différentes. |
-| 10 % | 10 000 000 | Réserve | Dans un portefeuille distinct de l’auteur, « non transférable » pendant des années. |
-| 3 % | 3 000 000 | Jetons pour essayer le réseau | Petites quantités, libres, gratuites : elles vont au fonds de remises, d’où elles sortent avec le bouton **Demander des tokens**. |
-| 2 % | 2 000 000 | L’auteur, libres | Frais et quotidien. |
-| Non chiffré | — | Stake pour des personnes que l’auteur connaît | En stake ; normalement avec une restriction technique et par tranches. |
-
-**Le stake cédé à d’autres personnes.** Il est cédé à des personnes que l’auteur connaît personnellement et qui font partie du projet, en en parlant avec elles. Il n’y a ni appel à candidatures, ni conditions, ni quantités publiées. Qui le reçoit ne donne rien en échange et décide de ce qu’il en fait. Le jeton cédé peut porter une restriction technique (« non transférable », ou « stake obligatoire » pendant un délai) : c’est une propriété de ces jetons.
-
-**La réserve appartient à l’auteur et c’est lui qui la gère.** La restriction « non transférable » l’empêche de la dépenser ou de l’envoyer avant l’heure. Elle ne l’empêche pas de l’apporter en stake, et alors il vote avec elle.
-
-### Attention en lisant le tableau : ce sont des pourcentages de jetons, pas de votes
-
-Il est facile de voir « 60 % », de se rappeler qu’il faut plus des deux tiers (66,7 %) pour décider, et de conclure qu’avec cette répartition l’auteur cesse de décider seul. **Ce n’est pas le cas.** Seuls votent les jetons qui sont en stake : la réserve (tant qu’elle n’est pas apportée en stake), ce qui est donné pour essayer le réseau et le libre de l’auteur ne votent pas. Ce qui compte, c’est la part **du stake** que détient chacun.
-
-Le calcul est simple. L’auteur décide seul tant qu’il détient plus des deux tiers du stake, c’est-à-dire tant que le stake de toutes les autres personnes réunies n’atteint pas la moitié du sien :
-
-```
-En stake, de l’auteur :                           60 000 000
-
-Stake des autres personnes, réunies :
-  moins de 30 000 000   → l’auteur détient plus des deux tiers : il décide toujours seul,
-                          et les autres, ensemble, ne peuvent pas le freiner
-  30 000 000 ou plus    → 60 sur 90 = 66,7 % : ce n’est plus « plus des deux tiers ».
-                          L’auteur cesse de décider seul, et les autres, ensemble, peuvent bloquer
-```
-
-Si l’auteur apporte en outre la réserve, il vote avec 70 millions, et les autres personnes devraient en réunir 35.
-
-**Que devrait-il se passer pour qu’il cesse de décider seul ?** Que sa part du stake descende à deux tiers ou moins : que le stake qu’il cède à d’autres personnes, pour qu’elles l’apportent elles-mêmes, atteigne la moitié de celui qu’il conserve. Il n’y a pas de date pour cela, et rien n’est promis.
-
-Ce qui se passe à chaque étape se trouve dans [Répartition et gouvernance](12-reparto-y-gobierno.md).
 
 ## Des jetons pour qui essaie le réseau
 

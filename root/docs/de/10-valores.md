@@ -99,7 +99,9 @@ Zensieren heißt, jemanden am Veröffentlichen zu hindern, weil dem, der die Mac
 
 **Der Mechanismus legt nicht fest, welche Gründe gelten.** Das entscheidet in jedem Fall, wer abstimmt, mit schriftlicher Begründung. Zwei Drittel des Stakes können jeden Inhalt aus jedem Grund sperren.
 
-Was es neben dem Mechanismus gibt, ist ein Maßstab, den der Autor für seine eigenen Stimmen erklärt: zu sperren, was fast alle Rechtsordnungen verfolgen, etwa Terrorismus und organisierte Gewalt, Schaden an Minderjährigen, Belästigung, Betrug und die Offenlegung personenbezogener Daten von Personen, die nicht eingewilligt haben. In anderen Fällen, etwa bei Hassrede, stimmen die Gesetze nicht überein, und es gilt das oben über die Wege Gesagte. Es ist ein Maßstab, keine Regel, und er verpflichtet sonst niemanden.
+Was es neben dem Mechanismus gibt, ist ein Maßstab, den der Autor für seine eigenen Stimmen erklärt: zu sperren, was fast alle Rechtsordnungen verfolgen, etwa Terrorismus und organisierte Gewalt, Schaden an Minderjährigen, Belästigung, Betrug und die Offenlegung personenbezogener Daten von Personen, die nicht eingewilligt haben. Bei Hassrede stimmen die Gesetze von Land zu Land nicht überein, aber der Maßstab des Autors steht fest: Solange er Stake hat, wird er dafür stimmen, sie zu sperren. Es ist ein Maßstab, keine Regel, und er verpflichtet sonst niemanden.
+
+Was der Autor über diese Grenzen denkt und was er nicht mitzutragen bereit ist, steht in [Freiheiten und Grenzen](10b-libertades-y-limites.md).
 
 Was den Missbrauch dieser Mechanismen begrenzt:
 
@@ -110,4 +112,4 @@ Was den Missbrauch dieser Mechanismen begrenzt:
 
 **Die Grenze des Anfangs.** Solange der Autor mehr als zwei Drittel des Stakes hat, kann er eine Sperrung allein und sofort beschließen; mit 80 % eine Löschung. Das Vorige gilt weiterhin – alles bleibt sichtbar, und Sperren rührt niemandes Guthaben an –, aber das Gegengewicht kommt erst, wenn der Stake verteilt ist. Was dafür geschehen müsste, steht in [Verteilung und Governance](12-reparto-y-gobierno.md).
 
-**Weiter:** [Wie das Netz funktioniert](11-como-funciona.md)
+**Weiter:** [Freiheiten und Grenzen](10b-libertades-y-limites.md)

@@ -104,7 +104,7 @@ Von diesem Moment an stimmen diese Token ab und bringen Ertrag, solange der Knot
 
 Der Ertrag sammelt sich auf deinen Namen an, geht aber nicht von selbst in dein Guthaben über.
 
-1. Klick unter **Start**, im Kasten **Deine Wallet**, auf **Details ansehen** und such nach **Noch nicht abgeholter Ertrag**.
+1. Klick unter **Start**, im Kasten **Deine Wallet**, auf **Alle meine Wallets anzeigen** und such nach **Noch nicht abgeholter Ertrag**.
 2. Klick auf **Abholen**. Unterschrieben wird beim Klicken, ohne Zwischenschritt: ein Vorgang, mit seiner Gebühr, für jeden Knoten, bei dem du ausstehenden Ertrag hast.
 
 Er wird auch jedes Mal von selbst abgeholt, wenn du mehr einsetzt, diesen Stake zurückholst oder verschiebst. Den Ertrag abzuholen ist ein Vorgang und verbraucht seine Gebühr, es lohnt sich also nicht für winzige Mengen.

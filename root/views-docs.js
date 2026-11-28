@@ -29,7 +29,6 @@ async function index() {
 const titleOf = (p) => (typeof p.title[getLang()] === 'string' ? p.title[getLang()] : p.title.es);
 // En la navegación, «El token y la ley: por qué…» se queda en «El token y la ley».
 const brief = (title) => title.split(/[:：]\s/)[0];
-const OLD = [['help/faq', 'help.title', 'help'], ['principles', 'prin.title', 'shield'], ['tech', 'tech.title', 'gear'], ['dev', 'dev.title', 'grid'], ['about', 'about.title', 'users']];
 
 function cover(parts) {
   return html`<div class="dochome">
@@ -44,8 +43,6 @@ function cover(parts) {
       <a class="option" href="#/legal">${icon('shield')}<b>${t('legal.title')}</b><small>${t('docs.more.legal')}</small></a>
       <a class="option" href="#/api">${icon('search')}<b>${t('api.title')}</b><small>${t('docs.more.api')}</small></a>
     </div>
-    <h2 id="docs-old">${t('docs.old.t')}</h2><p class="hint">${t('docs.old.d')}</p>
-    <div class="options">${OLD.map(([to, key, ic]) => html`<a class="option" href="#/${to}">${icon(ic)}<b>${t(key)}</b></a>`)}</div>
   </div>`;
 }
 

@@ -99,7 +99,9 @@ Censurare è impedire a qualcuno di pubblicare perché a chi ha il potere non pi
 
 **Il meccanismo non stabilisce quali motivi valgono.** Lo decide caso per caso chi vota, con il motivo per iscritto. Due terzi dello stake possono rimuovere qualsiasi contenuto per qualsiasi motivo.
 
-Ciò che c’è, oltre al meccanismo, è un criterio che l’autore dichiara per i propri voti: rimuovere ciò che quasi tutti gli ordinamenti perseguono, come il terrorismo e la violenza organizzata, il danno ai minori, le molestie, la frode e l’esposizione di dati personali di chi non vi ha acconsentito. In altri casi, come i discorsi d’odio, le leggi non coincidono, e vale quanto detto sopra sulle vie. È un criterio, non una regola, e non obbliga nessun altro.
+Ciò che c’è, oltre al meccanismo, è un criterio che l’autore dichiara per i propri voti: rimuovere ciò che quasi tutti gli ordinamenti perseguono, come il terrorismo e la violenza organizzata, il danno ai minori, le molestie, la frode e l’esposizione di dati personali di chi non vi ha acconsentito. Sui discorsi d’odio le leggi non coincidono tra i paesi, ma il criterio dell’autore è deciso: finché avrà stake, voterà per rimuoverli. È un criterio, non una regola, e non obbliga nessun altro.
+
+Che cosa pensa l’autore di questi limiti, e che cosa non è disposto a sostenere, è spiegato in [Libertà e limiti](10b-libertades-y-limites.md).
 
 Ciò che limita l’abuso di questi meccanismi:
 
@@ -110,4 +112,4 @@ Ciò che limita l’abuso di questi meccanismi:
 
 **Il limite dell’inizio.** Finché l’autore ha più di due terzi dello stake, può approvare una rimozione da solo e subito; con l’80 %, una cancellazione. Quanto detto sopra continua a valere —tutto resta visibile, e rimuovere non tocca il saldo di nessuno—, ma il contrappeso arriva quando lo stake è distribuito. Che cosa dovrebbe succedere per questo è spiegato in [Distribuzione e governance](12-reparto-y-gobierno.md).
 
-**Successiva:** [Come funziona la rete](11-como-funciona.md)
+**Successiva:** [Libertà e limiti](10b-libertades-y-limites.md)

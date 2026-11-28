@@ -104,7 +104,7 @@ Desde ese momento eses tokens votan, e renden mentres o nodo valide e asine. En 
 
 O rendemento acumúlase ao teu nome, pero non pasa só ao teu saldo.
 
-1. En **Inicio**, no recadro **A túa wallet**, preme **Ver o detalle** e busca **Rendemento por cobrar**.
+1. En **Inicio**, no recadro **A túa wallet**, preme **Ver todas as miñas wallets** e busca **Rendemento por cobrar**.
 2. Preme **Cobrar**. Asínase ao premer, sen paso intermedio: unha operación, coa súa comisión, por cada nodo en que teñas rendemento pendente.
 
 Tamén se cobra só cada vez que achegas máis, recuperas ou moves ese stake. Cobrar o rendemento é unha operación e consome a súa comisión, así que non compensa facelo por cantidades diminutas.

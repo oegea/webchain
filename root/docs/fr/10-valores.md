@@ -99,7 +99,9 @@ Censurer, c’est empêcher quelqu’un de publier parce que ce qu’il dit dép
 
 **Le mécanisme ne fixe pas quels motifs sont valables.** Le décide dans chaque cas celui qui vote, avec le motif par écrit. Deux tiers du stake peuvent retirer n’importe quel contenu pour n’importe quel motif.
 
-Ce qu’il y a, en plus du mécanisme, c’est un critère que l’auteur déclare pour ses propres votes : retirer ce que presque tous les ordres juridiques poursuivent, comme le terrorisme et la violence organisée, les atteintes aux mineurs, le harcèlement, la fraude et l’exposition de données personnelles de qui n’y a pas consenti. Dans d’autres cas, comme le discours de haine, les lois ne concordent pas, et ce qui est dit plus haut sur les voies s’applique. C’est un critère, pas une règle, et il n’oblige personne d’autre.
+Ce qu’il y a, en plus du mécanisme, c’est un critère que l’auteur déclare pour ses propres votes : retirer ce que presque tous les ordres juridiques poursuivent, comme le terrorisme et la violence organisée, les atteintes aux mineurs, le harcèlement, la fraude et l’exposition de données personnelles de qui n’y a pas consenti. Pour le discours de haine, les lois ne concordent pas d’un pays à l’autre, mais le critère de l’auteur est arrêté : tant qu’il aura du stake, il votera pour le retirer. C’est un critère, pas une règle, et il n’oblige personne d’autre.
+
+Ce que l’auteur pense de ces limites, et ce qu’il n’est pas disposé à soutenir, se trouve dans [Libertés et limites](10b-libertades-y-limites.md).
 
 Ce qui limite l’abus de ces mécanismes :
 
@@ -110,4 +112,4 @@ Ce qui limite l’abus de ces mécanismes :
 
 **La limite du début.** Tant que l’auteur détient plus des deux tiers du stake, il peut approuver un retrait seul et sur-le-champ ; avec 80 %, un effacement. Ce qui précède reste valable — tout reste visible, et retirer ne touche au solde de personne —, mais le contrepoids arrive quand le stake est réparti. Ce qui devrait se passer pour cela se trouve dans [Répartition et gouvernance](12-reparto-y-gobierno.md).
 
-**Suivant :** [Comment fonctionne le réseau](11-como-funciona.md)
+**Suivant :** [Libertés et limites](10b-libertades-y-limites.md)

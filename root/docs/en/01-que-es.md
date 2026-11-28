@@ -203,6 +203,5 @@ In the order in which they were introduced. When a word has two uses, both are g
 | **Node software** | What whoever runs a node installs. |
 | **Publishing wallet** | The wallet authorised, by vote, to publish the software that nodes install by themselves. |
 | **Withdrawing content** | Having the nodes stop showing it. In this documentation “withdraw” is used only for this, even though on the web the button for getting stake back is called **Withdraw**. |
-| **Budget** | The author’s starting guideline on how to distribute the tokens. It is not a rule or a plan with dates. |
 
 **Next:** [The token](02-el-token.md)

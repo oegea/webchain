@@ -99,7 +99,9 @@ Zentsuratzea norbaiti argitaratzea eragoztea da, boterea duenari esaten duena gu
 
 **Mekanismoak ez du finkatzen zein arrazoik balio duten.** Kasu bakoitzean bozkatzen duenak erabakitzen du, arrazoia idatziz emanda. Stake-aren bi herenek edozein eduki ken dezakete edozein arrazoirengatik.
 
-Mekanismoaz gain dagoena irizpide bat da, egileak bere botoetarako adierazten duena: ia ordenamendu guztiek jazartzen dutena kentzea, hala nola terrorismoa eta indarkeria antolatua, adingabeei egindako kaltea, jazarpena, iruzurra eta baimenik eman ez duenaren datu pertsonalak agerian jartzea. Beste kasu batzuetan, gorroto-diskurtsoan esaterako, legeak ez datoz bat, eta bideei buruz gorago esandakoak balio du. Irizpide bat da, ez arau bat, eta ez du beste inor behartzen.
+Mekanismoaz gain dagoena irizpide bat da, egileak bere botoetarako adierazten duena: ia ordenamendu guztiek jazartzen dutena kentzea, hala nola terrorismoa eta indarkeria antolatua, adingabeei egindako kaltea, jazarpena, iruzurra eta baimenik eman ez duenaren datu pertsonalak agerian jartzea. Gorroto-diskurtsoan legeak ez datoz bat herrialde batetik bestera, baina egilearen irizpidea erabakita dago: stake-a duen bitartean, hura kentzearen alde bozkatuko du. Irizpide bat da, ez arau bat, eta ez du beste inor behartzen.
+
+Egileak muga hauei buruz zer pentsatzen duen, eta zer sostengatzeko prest ez dagoen, [Askatasunak eta mugak](10b-libertades-y-limites.md) orrian dago.
 
 Mekanismo hauen gehiegikeria mugatzen duena:
 
@@ -110,4 +112,4 @@ Mekanismo hauen gehiegikeria mugatzen duena:
 
 **Hasierako muga.** Egileak stake-aren bi heren baino gehiago dituen bitartean, kentze bat bakarrik eta berehala onar dezake; % 80rekin, ezabatze bat. Aurrekoak balio izaten jarraitzen du —dena bistan geratzen da, eta kentzeak ez du inoren saldoa ukitzen—, baina kontrapisua stake-a banatuta dagoenean iristen da. Horretarako zer gertatu beharko litzatekeen [Banaketa eta gobernua](12-reparto-y-gobierno.md) orrian dago.
 
-**Hurrengoa:** [Nola dabilen sarea](11-como-funciona.md)
+**Hurrengoa:** [Askatasunak eta mugak](10b-libertades-y-limites.md)

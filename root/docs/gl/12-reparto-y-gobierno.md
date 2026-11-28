@@ -39,15 +39,12 @@ Unha rede nace con todos os seus tokens na wallet de quen a crea. O programa, se
 
 De aí en diante non hai un plan pechado. É un proxecto persoal. Non se buscan validadores: non hai convocatoria nin condicións publicadas. Os nodos que validan son do autor e de persoas que el coñece persoalmente e que forman parte do proxecto, coas que o falou. O protocolo é aberto: calquera pode montar un nodo co programa, que é libre. Repartir o goberno da rede segue a ser un obxectivo, e faise por esa vía: cedendo stake a persoas que o autor coñece.
 
-## O orzamento e o que suporía para o control
+## O que pesa no control
 
-O orzamento está en [O token](02-el-token.md), coa súa táboa e co cálculo completo. É a orientación de partida do autor: non é unha regra, nin un compromiso, nin un plan con datas. As porcentaxes son do total de tokens: 60 % para o autor en stake, 10 % de reserva, 3 % para o fondo do que saen os tokens para probar a rede e 2 % libre para o autor. O stake para persoas que o autor coñece non leva cifra.
+O autor **segue decidindo só** mentres teña máis de dous terzos do stake, é dicir, mentres o stake de todas as demais persoas xuntas non chegue á metade do seu.
 
-En resumo: o autor **segue decidindo só** mentres teña máis de dous terzos do stake, é dicir, mentres o stake de todas as demais persoas xuntas non chegue á metade do seu. Con 60 millóns seus en stake, as demais terían que reunir 30 millóns.
+Dúas cousas que pesan nese cálculo:
 
-Tres cousas que pesan nese cálculo:
-
-- **A reserva é do autor e xestiónaa el.** Os seus tokens levan a restrición «non se pode transferir» durante anos: non pode gastalos nin envialos antes de tempo. Esa restrición non impide achegalos como stake, e entón votan con el: con 70 millóns en stake, as demais persoas terían que reunir 35.
 - **O rendemento.** O stake nun nodo que valida produce tokens novos para quen o achega, na porcentaxe que fixa un axuste (agora mesmo, o {{pct:rewardBps}} % ao ano), e ese rendemento é libre. Quen ten máis stake recibe máis. Se o volve achegar, a súa parte non baixa co tempo.
 - **As comisións.** Os bloques propóñense en proporción ao stake de cada validador, así que o que non se destrúe das comisións vai, sobre todo, aos nodos con máis stake.
 
@@ -64,7 +61,7 @@ Non hai un acto de traspaso. O mecanismo é o de sempre:
 Dúas propiedades das regras actuais danlle peso a isto:
 
 - **Non existe ningunha operación que desfaga unha cesión aceptada.** Mentres alguén reúna máis de dous terzos pode cambiar esas regras; canto máis repartido estea o stake, máis acordo fará falta para facelo.
-- **O autor pode poñerse a mesma restrición** sobre os seus propios tokens libres, que entran así en stake ata unha data. (O que xa ten en stake tería que recuperalo antes e agardar o prazo.) Non perde voto, pero xa non pode sacalos do stake. Ten un custo: o que ten restrición tampouco pode cedelo ata que venza. Por iso o orzamento fala de vencementos anuais: cada ano queda libre un tramo que pode cederse.
+- **O autor pode poñerse a mesma restrición** sobre os seus propios tokens libres, que entran así en stake ata unha data. (O que xa ten en stake tería que recuperalo antes e agardar o prazo.) Non perde voto, pero xa non pode sacalos do stake. Ten un custo: o que ten restrición tampouco pode cedelo ata que venza. Por iso convén facelo por tramos con vencementos distintos: cada tramo que vence queda libre e pode cederse.
 
 As restricións non son unha forma de reter o control para sempre: os tramos van deixando libres os tokens, e ceder stake é xusto como pasa o goberno a outros. Para que máis serven está en [O token](02-el-token.md).
 
@@ -91,7 +88,6 @@ Hai por tanto un tramo intermedio, entre dous terzos e un terzo, no que ninguén
 
 ## O que esta páxina non pode asegurar
 
-- Que o reparto vaia ser o do orzamento. É unha orientación de partida.
 - Cando se cruzaría cada limiar, ou se se cruzará. Non hai calendario: non se buscan validadores, e depende do que se vaia vendo.
 - Que o goberno chegue a repartirse. A rede pode quedar pequena.
 

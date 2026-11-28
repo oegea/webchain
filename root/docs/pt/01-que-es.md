@@ -203,6 +203,5 @@ Pela ordem em que foram apresentadas. Quando uma palavra tem dois usos, dizem-se
 | **Programa do nó** | O que instala quem mantém um nó. |
 | **Carteira publicadora** | A carteira autorizada, por votação, a publicar o programa que os nós instalam sozinhos. |
 | **Retirar um conteúdo** | Que os nós deixem de o mostrar. Nesta documentação «retirar» usa-se só para isto, embora no site o botão para recuperar stake se chame **Retirar**. |
-| **Orçamento** | A orientação de partida do autor sobre como distribuir os tokens. Não é uma regra nem um plano com datas. |
 
 **Seguinte:** [O token](02-el-token.md)

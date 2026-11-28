@@ -104,7 +104,7 @@ A partir desse momento esses tokens votam, e rendem enquanto o nó validar e ass
 
 O rendimento acumula-se em teu nome, mas não passa sozinho para o teu saldo.
 
-1. Em **Início**, na caixa **A tua carteira**, carrega em **Ver o detalhe** e procura **Rendimento por cobrar**.
+1. Em **Início**, na caixa **A tua carteira**, carrega em **Ver todas as minhas carteiras** e procura **Rendimento por cobrar**.
 2. Carrega em **Cobrar**. Assina-se ao carregar, sem passo intermédio: uma operação, com a sua comissão, por cada nó em que tenhas rendimento pendente.
 
 Também é cobrado automaticamente sempre que colocas mais, recuperas ou moves esse stake. Cobrar o rendimento é uma operação e consome a sua comissão, pelo que não compensa fazê-lo por quantias minúsculas.

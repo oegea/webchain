@@ -73,7 +73,13 @@ I a ath delà un poder que non depen der stake: **era wallet publicadora**, era 
 
 Arrés sap com serà açò d’aciu a uns ans, e aguesta pagina non ac preditz. Çò que se pòt díder ei com ei: un projècte personau. Non se cèrquen validadors: non i a convocatòria ne condicions publicades. Es nòdes que validen son der autor e de persones qu’eth coneish personaument e que hèn part deth projècte, que damb eres n’a parlat. Eth protocòl ei dubèrt: quinsevolh pòt montar un nòde damb eth programa, qu’ei liure. Repartir eth govèrn der hilat contunhe d’èster un objectiu, e se hè per aguesta via: en tot cedir stake a persones qu’er autor coneish.
 
-Çò que seguís (es restriccions e eth pressupòst) son es utisi e era orientacion que damb eri se comence.
+**Qué aurie de passar entà que deishèsse de decidir solet?** Qu’era sua part der stake baishe a dus tèrci o mens: qu’er stake que cedisque a d’autes persones, entà que lo meten eres, arribe ara mitat deth que eth consèrve. Non i a data entad aquerò, ne se promet.
+
+Qué passe en cada pas ei en [Repartiment e govèrn](12-reparto-y-gobierno.md).
+
+**Er stake que se cedís a d’autes persones.** Se cedís a persones qu’er autor coneish personaument e que hèn part deth projècte, en tot parlar-ne damb eres. Non i a convocatòria, ne condicions ne quantitats publicades. Qui lo recep non da arren a cambi e decidís qué hèr-ne. Eth token cedit pòt portar ua restriccion tecnica («non se pòt transferir», o «obligat a stake» pendent un tèrme): ei ua proprietat d’aqueri tokens.
+
+Çò que seguís, es restriccions, ei er utís que damb eth se comence.
 
 ## Tokens damb restriccion: un utís damb diuèrsi usatges
 
@@ -85,7 +91,7 @@ Er hilat permet enviar tokens **damb ua restriccion** qu’es pròpries règles 
 **Entà qué servís.** Non i a un solet motiu; ei un ensem. Bèri uns:
 
 - **Cedir stake per tròci**: ua part venç cada an, en lòc de tot d’un còp.
-- **Separar un hons entath futur** (era resèrva) que, damb es règles actuaus, arrés pòt despéner abans d’ora, tanpòc er autor.
+- **Separar un hons entath futur** que, damb es règles actuaus, arrés pòt despéner abans d’ora, tanpòc er autor.
 - **Comprometer-se un madeish ara vista de toti**: quinsevolh pòt comprovar en libre qu’aguesti tokens non se pòden mòir enquia ua data.
 - **Seguretat**: se te panen era clau, es tokens damb restriccion non se pòden enviar entà ua auta wallet mentre dure eth tèrme.
 - **Mantier er hilat petit ath començament**: qu’eth pes enes decisions non cambie de mans mès lèu de çò que se pòt acompanhar. Per exemple: er autor cedís stake a persones que coneish e aguestes l’ac passen de seguit a desconeishudi damb ua auta idia der hilat. Serien en sòn dret, mès serie prematur mentre eth projècte ei petit.
@@ -105,46 +111,6 @@ Ua restriccion non ei ua manèra de retier entà tostemp: cada tròç que venç 
 - Es règles actuaus fixen un minim de 100 tokens per enviament damb restriccion e un tèrme maxim de 3.650 dies (dètz ans).
 
 Era garantia qu’açò da as auti ei tan fòrta coma dificil sigue cambiar es règles, e aquerò depen de com sigue repartit er stake.
-
-## Eth pressupòst: ua orientacion de partida
-
-Açò **non ei ua règla, ne un compromís, ne un plan damb dates**. Ei era orientacion que damb era er autor comence a repartir es tokens iniciaus, e pòt cambiar segons se vage vedent. Çò que de hèt hèsque demore en libre.
-
-Es percentatges son tostemp **deth totau de tokens**: un 10 % son 10 milions. Er stake entà d’autes persones non pòrte chifra: non ei ua quòta ne ua convocatòria. Ei entà persones qu’er autor coneish personaument, e se parle damb cadua.
-
-| Part deth totau | Tokens | Entà qué | Com |
-| --- | --- | --- | --- |
-| 60 % | 60.000.000 | Er autor, en stake sus eth prumèr nòde | Damb restriccion «obligat a stake», en diuèrsi enviaments que vencen en ans diferents. |
-| 10 % | 10.000.000 | Resèrva | En ua wallet a part der autor, «non se pòt transferir» pendent ans. |
-| 3 % | 3.000.000 | Tokens entà provar er hilat | Quantitats petites, liures, a gratis: van entath fons de liuraments, d’a on gessen damb eth boton **Demanar tokens**. |
-| 2 % | 2.000.000 | Er autor, liures | Comissions e eth dia a dia. |
-| Sense chifra | — | Stake entà persones qu’er autor coneish | En stake; normaument damb ua restriccion tecnica e per tròci. |
-
-**Er stake que se cedís a d’autes persones.** Se cedís a persones qu’er autor coneish personaument e que hèn part deth projècte, en tot parlar-ne damb eres. Non i a convocatòria, ne condicions ne quantitats publicades. Qui lo recep non da arren a cambi e decidís qué hèr-ne. Eth token cedit pòt portar ua restriccion tecnica («non se pòt transferir», o «obligat a stake» pendent un tèrme): ei ua proprietat d’aqueri tokens.
-
-**Era resèrva ei der autor e la gestione eth.** Era restriccion «non se pòt transferir» l’empedís de despéner-la o enviar-la abans d’ora. Non l’empedís de méter-la coma stake, e alavetz vòte damb eth.
-
-### Atencion en liéger eth tablèu: son percentatges de tokens, non de vòts
-
-Ei aisit de veir «60 %», rebrembar que calen mès de dus tèrci (66,7 %) entà decidir, e concludir que damb aguest repartiment er autor dèishe de decidir solet. **Non ei atau.** Sonque vòten es tokens que son en stake: era resèrva (mentre non se mete en stake), çò que se da entà provar er hilat e çò de liure der autor non vòten. Çò que compde ei quina part **der stake** a cadun.
-
-Eth compde ei simple. Er autor decidís solet mentre age mès de dus tèrci der stake, ei a díder, mentre er stake de totes es autes persones amassa non arribe ara mitat deth sòn:
-
-```
-En stake, der autor:                              60.000.000
-
-Stake des autes persones, amassa:
-  mens de 30.000.000    → er autor a mès de dus tèrci: contunhe de decidir solet,
-                          e es autes, amassa, non lo pòden frenar
-  30.000.000 o mès      → 60 de 90 = 66,7 %: ja non ei «mès de dus tèrci».
-                          Er autor dèishe de decidir solet, e es autes, amassa, pòden blocar
-```
-
-S’er autor met ath delà era resèrva en stake, vòte damb 70 milions, e es autes persones n’aurien d’amassar 35.
-
-**Qué aurie de passar entà que deishèsse de decidir solet?** Qu’era sua part der stake baishe a dus tèrci o mens: qu’er stake que cedisque a d’autes persones, entà que lo meten eres, arribe ara mitat deth que eth consèrve. Non i a data entad aquerò, ne se promet.
-
-Qué passe en cada pas ei en [Repartiment e govèrn](12-reparto-y-gobierno.md).
 
 ## Tokens entà qui espròve er hilat
 

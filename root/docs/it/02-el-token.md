@@ -73,7 +73,13 @@ C’è inoltre un potere che non dipende dallo stake: **il wallet che pubblica**
 
 Nessuno sa come sarà tutto questo tra qualche anno, e questa pagina non lo prevede. Quello che si può dire è com’è: un progetto personale. Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via: cedendo stake a persone che l’autore conosce.
 
-Ciò che segue (le restrizioni e il budget) sono gli strumenti e l’orientamento con cui si comincia.
+**Che cosa dovrebbe succedere perché smettesse di decidere da solo?** Che la sua quota dello stake scenda a due terzi o meno: che lo stake che cede ad altre persone, perché lo mettano in stake loro, arrivi alla metà di quello che lui conserva. Non c’è una data per questo, né lo si promette.
+
+Che cosa succede a ogni passo è spiegato in [Distribuzione e governance](12-reparto-y-gobierno.md).
+
+**Lo stake che viene ceduto ad altre persone.** Viene ceduto a persone che l’autore conosce personalmente e che fanno parte del progetto, parlandone con loro. Non c’è un bando, né ci sono condizioni o quantità pubblicate. Chi lo riceve non dà niente in cambio e decide che cosa farne. Il token ceduto può portare una restrizione tecnica («non trasferibile», od «obbligato allo stake» per un certo periodo): è una proprietà di quei token.
+
+Ciò che segue, le restrizioni, è lo strumento con cui si comincia.
 
 ## Token con restrizione: uno strumento con più usi
 
@@ -85,7 +91,7 @@ La rete permette di inviare token **con una restrizione** che le regole stesse f
 **A che cosa serve.** Non c’è un solo motivo; è un insieme. Alcuni:
 
 - **Cedere stake a scaglioni**: una parte scade ogni anno, invece di tutto in una volta.
-- **Mettere da parte un fondo per il futuro** (la riserva) che, con le regole attuali, nessuno può spendere prima del tempo, nemmeno l’autore.
+- **Mettere da parte un fondo per il futuro** che, con le regole attuali, nessuno può spendere prima del tempo, nemmeno l’autore.
 - **Impegnarsi in prima persona sotto gli occhi di tutti**: chiunque può verificare nel registro che quei token non possono muoversi fino a una data.
 - **Sicurezza**: se ti rubano la chiave, i token con restrizione non possono essere inviati a un altro wallet finché dura il periodo.
 - **Mantenere piccola la rete all’inizio**: che il peso nelle decisioni non cambi di mano più in fretta di quanto si riesca ad accompagnarlo. Per esempio: l’autore cede stake a persone che conosce e queste lo passano subito a sconosciuti con un’altra idea della rete. Sarebbero nel loro diritto, ma sarebbe prematuro finché il progetto è piccolo.
@@ -105,46 +111,6 @@ Una restrizione non è un modo per trattenere per sempre: ogni scaglione che sca
 - Le regole attuali fissano un minimo di 100 token per invio con restrizione e un periodo massimo di 3.650 giorni (dieci anni).
 
 La garanzia che questo dà agli altri è tanto forte quanto è difficile cambiare le regole, e questo dipende da com’è distribuito lo stake.
-
-## Il budget: un orientamento di partenza
-
-Questo **non è una regola, né un impegno, né un piano con date**. È l’orientamento con cui l’autore comincia a distribuire i token iniziali, e può cambiare strada facendo. Ciò che farà di fatto resta nel registro.
-
-Le percentuali sono sempre **del totale dei token**: un 10 % sono 10 milioni. Lo stake per altre persone non ha una cifra: non è una quota riservata né un bando. È per persone che l’autore conosce personalmente, e se ne parla con ciascuna.
-
-| Quota del totale | Token | Per che cosa | Come |
-| --- | --- | --- | --- |
-| 60 % | 60.000.000 | L’autore, in stake sul primo nodo | Con restrizione «obbligato allo stake», in più invii che scadono in anni diversi. |
-| 10 % | 10.000.000 | Riserva | In un wallet separato dell’autore, «non trasferibile» per anni. |
-| 3 % | 3.000.000 | Token per provare la rete | Piccole quantità, libere, gratis: vanno al fondo delle consegne, da cui escono con il pulsante **Chiedi token**. |
-| 2 % | 2.000.000 | L’autore, liberi | Commissioni e uso quotidiano. |
-| Senza cifra | — | Stake per persone che l’autore conosce | In stake; di norma con una restrizione tecnica e a scaglioni. |
-
-**Lo stake che viene ceduto ad altre persone.** Viene ceduto a persone che l’autore conosce personalmente e che fanno parte del progetto, parlandone con loro. Non c’è un bando, né ci sono condizioni o quantità pubblicate. Chi lo riceve non dà niente in cambio e decide che cosa farne. Il token ceduto può portare una restrizione tecnica («non trasferibile», od «obbligato allo stake» per un certo periodo): è una proprietà di quei token.
-
-**La riserva è dell’autore e la gestisce lui.** La restrizione «non trasferibile» gli impedisce di spenderla o inviarla prima del tempo. Non gli impedisce di metterla in stake, e allora vota con essa.
-
-### Attenzione nel leggere la tabella: sono percentuali di token, non di voti
-
-È facile vedere «60 %», ricordare che servono più di due terzi (66,7 %) per decidere, e concludere che con questa distribuzione l’autore smette di decidere da solo. **Non è così.** Votano solo i token che sono in stake: la riserva (finché non viene messa in stake), ciò che viene dato per provare la rete e la parte libera dell’autore non votano. Quello che conta è quale quota **dello stake** ha ciascuno.
-
-Il conto è semplice. L’autore decide da solo finché ha più di due terzi dello stake, cioè finché lo stake di tutte le altre persone messe insieme non arriva alla metà del suo:
-
-```
-In stake, dell’autore:                            60.000.000
-
-Stake delle altre persone, insieme:
-  meno di 30.000.000    → l’autore ha più di due terzi: continua a decidere da solo,
-                          e le altre, insieme, non possono frenarlo
-  30.000.000 o più      → 60 su 90 = 66,7 %: non è più «più di due terzi».
-                          L’autore smette di decidere da solo, e le altre, insieme, possono bloccare
-```
-
-Se l’autore mette in stake anche la riserva, vota con 70 milioni, e le altre persone dovrebbero raccoglierne 35.
-
-**Che cosa dovrebbe succedere perché smettesse di decidere da solo?** Che la sua quota dello stake scenda a due terzi o meno: che lo stake che cede ad altre persone, perché lo mettano in stake loro, arrivi alla metà di quello che lui conserva. Non c’è una data per questo, né lo si promette.
-
-Che cosa succede a ogni passo è spiegato in [Distribuzione e governance](12-reparto-y-gobierno.md).
 
 ## Token per chi prova la rete
 

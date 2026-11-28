@@ -203,6 +203,5 @@ En orde que s’an presentat. Quan ua paraula a dus usatges, se diden es dus.
 | **Programa deth nòde** | Çò qu’installe qui mantie un nòde. |
 | **Wallet publicadora** | Era wallet autorizada, per votacion, a publicar eth programa qu’installen solets es nòdes. |
 | **Retirar un contengut** | Qu’es nòdes dèishen de mostrar-lo. En aguesta documentacion «retirar» s’utilize sonque entad açò, encara qu’ena web eth boton entà recuperar stake se cride **Retirar**. |
-| **Pressupòst** | Era orientacion de partida der autor sus com repartir es tokens. Non ei ua règla ne un plan damb dates. |
 
 **Seguent:** [Eth token](02-el-token.md)

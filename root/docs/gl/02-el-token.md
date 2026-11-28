@@ -73,7 +73,13 @@ Hai ademais un poder que non depende do stake: **a wallet publicadora**, a que p
 
 Ninguén sabe como será isto dentro duns anos, e esta páxina non o predí. O que se pode dicir é como é: un proxecto persoal. Non se buscan validadores: non hai convocatoria nin condicións publicadas. Os nodos que validan son do autor e de persoas que el coñece persoalmente e que forman parte do proxecto, coas que o falou. O protocolo é aberto: calquera pode montar un nodo co programa, que é libre. Repartir o goberno da rede segue a ser un obxectivo, e faise por esa vía: cedendo stake a persoas que o autor coñece.
 
-O que segue (as restricións e o orzamento) son as ferramentas e a orientación con que se empeza.
+**Que tería que pasar para que deixase de decidir só?** Que a súa parte do stake baixe a dous terzos ou menos: que o stake que lles ceda a outras persoas, para que o acheguen elas, chegue á metade do que el conserve. Non hai data para iso, nin se promete.
+
+Que ocorre en cada paso está en [Reparto e goberno](12-reparto-y-gobierno.md).
+
+**O stake que se lles cede a outras persoas.** Cédeselles a persoas que o autor coñece persoalmente e que forman parte do proxecto, falándoo con elas. Non hai convocatoria, nin condicións nin cantidades publicadas. Quen o recibe non dá nada a cambio e decide que facer con el. O token cedido pode levar unha restrición técnica («non se pode transferir», ou «obrigado a stake» durante un prazo): é unha propiedade deses tokens.
+
+O que segue, as restricións, é a ferramenta con que se empeza.
 
 ## Tokens con restrición: unha ferramenta con varios usos
 
@@ -85,7 +91,7 @@ A rede permite enviar tokens **cunha restrición** que as propias regras fan cum
 **Para que serve.** Non hai un só motivo; é un conxunto. Algúns:
 
 - **Ceder stake por tramos**: unha parte vence cada ano, en vez de todo de golpe.
-- **Apartar un fondo para o futuro** (a reserva) que, coas regras actuais, ninguén pode gastar antes de tempo, tampouco o autor.
+- **Apartar un fondo para o futuro** que, coas regras actuais, ninguén pode gastar antes de tempo, tampouco o autor.
 - **Comprometerse un mesmo á vista de todos**: calquera pode comprobar no libro que eses tokens non poden moverse ata unha data.
 - **Seguridade**: se che rouban a chave, os tokens con restrición non poden enviarse a outra wallet mentres dure o prazo.
 - **Manter a rede pequena ao principio**: que o peso nas decisións non cambie de mans máis á présa do que se pode acompañar. Por exemplo: o autor cédelles stake a persoas que coñece e estas pásanllo axiña a descoñecidos con outra idea da rede. Estarían no seu dereito, pero sería prematuro mentres o proxecto é pequeno.
@@ -105,46 +111,6 @@ Unha restrición non é unha forma de reter para sempre: cada tramo que vence de
 - As regras actuais fixan un mínimo de 100 tokens por envío con restrición e un prazo máximo de 3.650 días (dez anos).
 
 A garantía que isto lles dá aos demais é tan forte como difícil sexa cambiar as regras, e iso depende de como estea repartido o stake.
-
-## O orzamento: unha orientación de partida
-
-Isto **non é unha regra, nin un compromiso, nin un plan con datas**. É a orientación con que o autor empeza a repartir os tokens iniciais, e pode cambiar segundo se vaia vendo. O que de feito faga queda no libro.
-
-As porcentaxes son sempre **do total de tokens**: un 10 % son 10 millóns. O stake para outras persoas non leva cifra: non é unha cota nin unha convocatoria. É para persoas que o autor coñece persoalmente, e fálase con cada unha.
-
-| Parte do total | Tokens | Para que | Como |
-| --- | --- | --- | --- |
-| 60 % | 60.000.000 | O autor, en stake sobre o primeiro nodo | Con restrición «obrigado a stake», en varios envíos que vencen en anos distintos. |
-| 10 % | 10.000.000 | Reserva | Nunha wallet á parte do autor, «non se pode transferir» durante anos. |
-| 3 % | 3.000.000 | Tokens para probar a rede | Cantidades pequenas, libres, gratis: van ao fondo de entregas, do que saen co botón **Pedir tokens**. |
-| 2 % | 2.000.000 | O autor, libres | Comisións e o día a día. |
-| Sen cifra | — | Stake para persoas que o autor coñece | En stake; normalmente cunha restrición técnica e por tramos. |
-
-**O stake que se lles cede a outras persoas.** Cédeselles a persoas que o autor coñece persoalmente e que forman parte do proxecto, falándoo con elas. Non hai convocatoria, nin condicións nin cantidades publicadas. Quen o recibe non dá nada a cambio e decide que facer con el. O token cedido pode levar unha restrición técnica («non se pode transferir», ou «obrigado a stake» durante un prazo): é unha propiedade deses tokens.
-
-**A reserva é do autor e xestiónaa el.** A restrición «non se pode transferir» impídelle gastala ou enviala antes de tempo. Non lle impide achegala como stake, e entón vota con ela.
-
-### Coidado ao ler a táboa: son porcentaxes de tokens, non de votos
-
-É doado ver «60 %», lembrar que fan falta máis de dous terzos (66,7 %) para decidir, e concluír que con este reparto o autor deixa de decidir só. **Non é así.** Só votan os tokens que están en stake: a reserva (mentres non se achegue), o que se dá para probar a rede e o libre do autor non votan. O que conta é que parte **do stake** ten cada quen.
-
-A conta é sinxela. O autor decide só mentres teña máis de dous terzos do stake, é dicir, mentres o stake de todas as demais persoas xuntas non chegue á metade do seu:
-
-```
-En stake, do autor:                               60.000.000
-
-Stake das demais persoas, xuntas:
-  menos de 30.000.000   → o autor ten máis de dous terzos: segue decidindo só,
-                          e as demais, xuntas, non poden frealo
-  30.000.000 ou máis    → 60 de 90 = 66,7 %: xa non é «máis de dous terzos».
-                          O autor deixa de decidir só, e as demais, xuntas, poden bloquear
-```
-
-Se o autor achega ademais a reserva, vota con 70 millóns, e as demais persoas terían que reunir 35.
-
-**Que tería que pasar para que deixase de decidir só?** Que a súa parte do stake baixe a dous terzos ou menos: que o stake que lles ceda a outras persoas, para que o acheguen elas, chegue á metade do que el conserve. Non hai data para iso, nin se promete.
-
-Que ocorre en cada paso está en [Reparto e goberno](12-reparto-y-gobierno.md).
 
 ## Tokens para quen proba a rede
 

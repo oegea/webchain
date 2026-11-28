@@ -99,7 +99,9 @@ Censurar es impedir que alguien publique porque a quien tiene el poder no le gus
 
 **El mecanismo no fija qué motivos valen.** Lo decide en cada caso quien vota, con el motivo por escrito. Dos tercios del stake pueden retirar cualquier contenido por cualquier motivo.
 
-Lo que hay, además del mecanismo, es un criterio que el autor declara para sus propios votos: retirar lo que casi todos los ordenamientos persiguen, como el terrorismo y la violencia organizada, el daño a menores, el acoso, el fraude y la exposición de datos personales de quien no lo ha consentido. En otros casos, como el discurso de odio, las leyes no coinciden, y vale lo dicho arriba sobre las vías. Es un criterio, no una regla, y no obliga a nadie más.
+Lo que hay, además del mecanismo, es un criterio que el autor declara para sus propios votos: retirar lo que casi todos los ordenamientos persiguen, como el terrorismo y la violencia organizada, el daño a menores, el acoso, el fraude y la exposición de datos personales de quien no lo ha consentido. En el discurso de odio las leyes no coinciden entre países, pero el criterio del autor está decidido: mientras tenga stake, votará por retirarlo. Es un criterio, no una regla, y no obliga a nadie más.
+
+Lo que el autor piensa de estos límites, y lo que no está dispuesto a sostener, está en [Libertades y límites](10b-libertades-y-limites.md).
 
 Lo que limita el abuso de estos mecanismos:
 
@@ -110,4 +112,4 @@ Lo que limita el abuso de estos mecanismos:
 
 **El límite del principio.** Mientras el autor tenga más de dos tercios del stake, puede aprobar una retirada solo y en el acto; con el 80 %, un borrado. Lo anterior sigue valiendo —todo queda a la vista, y retirar no toca el saldo de nadie—, pero el contrapeso llega cuando el stake está repartido. Qué tendría que pasar para eso está en [Reparto y gobierno](12-reparto-y-gobierno.md).
 
-**Siguiente:** [Cómo funciona la red](11-como-funciona.md)
+**Siguiente:** [Libertades y límites](10b-libertades-y-limites.md)

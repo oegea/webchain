@@ -39,15 +39,12 @@ Una rete nasce con tutti i suoi token nel wallet di chi la crea. Il programma, s
 
 Da lì in poi non c’è un piano definito. È un progetto personale. Non si cercano validatori: non c’è un bando né ci sono condizioni pubblicate. I nodi che validano sono dell’autore e di persone che lui conosce personalmente e che fanno parte del progetto, con cui ne ha parlato. Il protocollo è aperto: chiunque può mettere su un nodo con il programma, che è libero. Distribuire la governance della rete resta un obiettivo, e lo si fa per quella via: cedendo stake a persone che l’autore conosce.
 
-## Il budget e che cosa comporterebbe per il controllo
+## Che cosa pesa sul controllo
 
-Il budget si trova in [Il token](02-el-token.md), con la sua tabella e con il calcolo completo. È l’orientamento di partenza dell’autore: non è una regola, né un impegno, né un piano con date. Le percentuali sono del totale dei token: 60 % per l’autore in stake, 10 % di riserva, 3 % per il fondo da cui escono i token per provare la rete e 2 % libero per l’autore. Lo stake per persone che l’autore conosce non ha una cifra.
+L’autore **continua a decidere da solo** finché ha più di due terzi dello stake, cioè finché lo stake di tutte le altre persone messe insieme non arriva alla metà del suo.
 
-In sintesi: l’autore **continua a decidere da solo** finché ha più di due terzi dello stake, cioè finché lo stake di tutte le altre persone messe insieme non arriva alla metà del suo. Con 60 milioni suoi in stake, le altre dovrebbero raccoglierne 30.
+Due cose che pesano in quel calcolo:
 
-Tre cose che pesano in quel calcolo:
-
-- **La riserva è dell’autore e la gestisce lui.** I suoi token portano la restrizione «non trasferibile» per anni: non può spenderli né inviarli prima del tempo. Quella restrizione non impedisce di metterli in stake, e allora votano con lui: con 70 milioni in stake, le altre persone dovrebbero raccoglierne 35.
 - **Il rendimento.** Lo stake su un nodo che valida produce token nuovi per chi lo ha messo, nella percentuale fissata da un’impostazione (in questo momento, il {{pct:rewardBps}} % all’anno), e quel rendimento è libero. Chi ha più stake riceve di più. Se lo rimette in stake, la sua quota non scende con il tempo.
 - **Le commissioni.** I blocchi vengono proposti in proporzione allo stake di ciascun validatore, quindi ciò che non viene distrutto delle commissioni va, soprattutto, ai nodi con più stake.
 
@@ -64,7 +61,7 @@ Non c’è un atto di passaggio. Il meccanismo è quello di sempre:
 Due proprietà delle regole attuali danno peso a tutto questo:
 
 - **Non esiste alcuna operazione che disfi una cessione accettata.** Finché qualcuno raccoglie più di due terzi può cambiare quelle regole; quanto più lo stake è distribuito, tanto più accordo servirà per farlo.
-- **L’autore può imporsi la stessa restrizione** sui propri token liberi, che entrano così in stake fino a una data. (Ciò che ha già in stake dovrebbe prima recuperarlo e aspettare il periodo di attesa.) Non perde voto, ma non può più toglierli dallo stake. Ha un costo: ciò che ha una restrizione non può nemmeno cederlo finché non scade. Per questo il budget parla di scadenze annuali: ogni anno resta libero uno scaglione che può essere ceduto.
+- **L’autore può imporsi la stessa restrizione** sui propri token liberi, che entrano così in stake fino a una data. (Ciò che ha già in stake dovrebbe prima recuperarlo e aspettare il periodo di attesa.) Non perde voto, ma non può più toglierli dallo stake. Ha un costo: ciò che ha una restrizione non può nemmeno cederlo finché non scade. Per questo conviene farlo a scaglioni con scadenze diverse: ogni scaglione che scade resta libero e può essere ceduto.
 
 Le restrizioni non sono un modo per trattenere il controllo per sempre: gli scaglioni lasciano via via liberi i token, e cedere stake è proprio il modo in cui la governance passa ad altri. A che cos’altro servono è spiegato in [Il token](02-el-token.md).
 
@@ -91,7 +88,6 @@ C’è quindi un tratto intermedio, tra due terzi e un terzo, in cui nessuno dec
 
 ## Ciò che questa pagina non può assicurare
 
-- Che la distribuzione sarà quella del budget. È un orientamento di partenza.
 - Quando verrebbe superata ciascuna soglia, o se verrà superata. Non c’è un calendario: non si cercano validatori, e dipende da quello che si vedrà strada facendo.
 - Che la governance arrivi a essere distribuita. La rete può restare piccola.
 

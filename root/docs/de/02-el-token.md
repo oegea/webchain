@@ -73,7 +73,13 @@ Außerdem gibt es eine Macht, die nicht vom Stake abhängt: **die veröffentlich
 
 Niemand weiß, wie das in einigen Jahren aussehen wird, und diese Seite sagt es nicht voraus. Sagen lässt sich, wie es ist: ein persönliches Projekt. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt.
 
-Was folgt (die Einschränkungen und das Budget), sind die Werkzeuge und die Orientierung, mit denen begonnen wird.
+**Was müsste geschehen, damit er nicht mehr allein entscheidet?** Dass sein Anteil am Stake auf zwei Drittel oder weniger sinkt: dass der Stake, den er an andere Personen abgibt, damit diese ihn einsetzen, die Hälfte dessen erreicht, den er behält. Dafür gibt es kein Datum, und es wird nicht versprochen.
+
+Was bei jedem Schritt geschieht, steht in [Verteilung und Governance](12-reparto-y-gobierno.md).
+
+**Der Stake, der an andere Personen abgegeben wird.** Er wird an Personen abgegeben, die der Autor persönlich kennt und die Teil des Projekts sind, im Gespräch mit ihnen. Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen oder Mengen. Wer ihn erhält, gibt nichts dafür und entscheidet, was er damit tut. Der abgegebene Token kann eine technische Einschränkung tragen („nicht überweisbar“ oder „Pflicht-Stake“ für eine Frist): Sie ist eine Eigenschaft dieser Token.
+
+Was folgt, die Einschränkungen, ist das Werkzeug, mit dem begonnen wird.
 
 ## Token mit Einschränkung: ein Werkzeug mit mehreren Verwendungen
 
@@ -85,7 +91,7 @@ Das Netz erlaubt, Token **mit einer Einschränkung** zu senden, die die Regeln s
 **Wozu das dient.** Es gibt nicht nur einen Grund; es ist ein Bündel. Einige davon:
 
 - **Stake in Tranchen abgeben**: Jedes Jahr läuft ein Teil ab, statt alles auf einmal.
-- **Einen Fonds für die Zukunft zurücklegen** (die Reserve), den nach den aktuellen Regeln niemand vorzeitig ausgeben kann, auch der Autor nicht.
+- **Einen Fonds für die Zukunft zurücklegen**, den nach den aktuellen Regeln niemand vorzeitig ausgeben kann, auch der Autor nicht.
 - **Sich selbst vor aller Augen binden**: Jeder kann im Kontobuch prüfen, dass diese Token bis zu einem Datum nicht bewegt werden können.
 - **Sicherheit**: Wird dir der Schlüssel gestohlen, können die Token mit Einschränkung während der Frist nicht an eine andere Wallet gesendet werden.
 - **Das Netz am Anfang klein halten**: damit das Gewicht bei den Entscheidungen nicht schneller den Besitzer wechselt, als man es begleiten kann. Zum Beispiel: Der Autor gibt Stake an Personen ab, die er kennt, und diese reichen ihn sofort an Unbekannte mit einer anderen Vorstellung vom Netz weiter. Das wäre ihr gutes Recht, aber verfrüht, solange das Projekt klein ist.
@@ -105,46 +111,6 @@ Eine Einschränkung ist kein Mittel, etwas für immer zurückzuhalten: Jede Tran
 - Die aktuellen Regeln legen ein Minimum von 100 Token pro Sendung mit Einschränkung und eine Höchstfrist von 3.650 Tagen (zehn Jahren) fest.
 
 Die Garantie, die das den anderen gibt, ist so stark, wie es schwer ist, die Regeln zu ändern, und das hängt davon ab, wie der Stake verteilt ist.
-
-## Das Budget: eine anfängliche Orientierung
-
-Das ist **weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen**. Es ist die Orientierung, mit der der Autor beginnt, die anfänglichen Token zu verteilen, und sie kann sich ändern, je nachdem, was sich zeigt. Was er tatsächlich tut, steht im Kontobuch.
-
-Die Prozentsätze beziehen sich immer **auf die Gesamtmenge der Token**: 10 % sind 10 Millionen. Der Stake für andere Personen trägt keine Zahl: Er ist weder ein Kontingent noch eine Ausschreibung. Er ist für Personen, die der Autor persönlich kennt, und es wird mit jeder einzeln besprochen.
-
-| Anteil an der Gesamtmenge | Token | Wofür | Wie |
-| --- | --- | --- | --- |
-| 60 % | 60.000.000 | Der Autor, im Stake beim ersten Knoten | Mit der Einschränkung „Pflicht-Stake“, in mehreren Sendungen, die in verschiedenen Jahren ablaufen. |
-| 10 % | 10.000.000 | Reserve | In einer gesonderten Wallet des Autors, jahrelang „nicht überweisbar“. |
-| 3 % | 3.000.000 | Token zum Ausprobieren des Netzes | Kleine Mengen, frei, gratis: Sie gehen in den Ausgabefonds, aus dem sie mit der Schaltfläche **Tokens anfordern** kommen. |
-| 2 % | 2.000.000 | Der Autor, frei | Gebühren und der Alltag. |
-| Ohne Zahl | — | Stake für Personen, die der Autor kennt | Im Stake; normalerweise mit einer technischen Einschränkung und in Tranchen. |
-
-**Der Stake, der an andere Personen abgegeben wird.** Er wird an Personen abgegeben, die der Autor persönlich kennt und die Teil des Projekts sind, im Gespräch mit ihnen. Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen oder Mengen. Wer ihn erhält, gibt nichts dafür und entscheidet, was er damit tut. Der abgegebene Token kann eine technische Einschränkung tragen („nicht überweisbar“ oder „Pflicht-Stake“ für eine Frist): Sie ist eine Eigenschaft dieser Token.
-
-**Die Reserve gehört dem Autor, und er verwaltet sie.** Die Einschränkung „nicht überweisbar“ hindert ihn daran, sie vorzeitig auszugeben oder zu senden. Sie hindert ihn nicht daran, sie als Stake einzusetzen, und dann stimmt er mit ihr ab.
-
-### Vorsicht beim Lesen der Tabelle: Es sind Prozentsätze von Token, nicht von Stimmen
-
-Man sieht leicht „60 %“, erinnert sich, dass zum Entscheiden mehr als zwei Drittel (66,7 %) nötig sind, und schließt daraus, dass der Autor mit dieser Verteilung nicht mehr allein entscheidet. **So ist es nicht.** Es stimmen nur die Token ab, die im Stake liegen: Die Reserve (solange sie nicht eingesetzt wird), das, was zum Ausprobieren des Netzes gegeben wird, und das Freie des Autors stimmen nicht ab. Es zählt, welchen Teil **des Stakes** jeder hat.
-
-Die Rechnung ist einfach. Der Autor entscheidet allein, solange er mehr als zwei Drittel des Stakes hat, das heißt, solange der Stake aller anderen Personen zusammen nicht die Hälfte seines eigenen erreicht:
-
-```
-Im Stake, vom Autor:                              60.000.000
-
-Stake der anderen Personen, zusammen:
-  weniger als 30.000.000   → der Autor hat mehr als zwei Drittel: Er entscheidet weiter allein,
-                             und die anderen können ihn gemeinsam nicht bremsen
-  30.000.000 oder mehr     → 60 von 90 = 66,7 %: Das ist nicht mehr „mehr als zwei Drittel“.
-                             Der Autor entscheidet nicht mehr allein, und die anderen können gemeinsam blockieren
-```
-
-Setzt der Autor außerdem die Reserve ein, stimmt er mit 70 Millionen ab, und die anderen Personen müssten 35 zusammenbringen.
-
-**Was müsste geschehen, damit er nicht mehr allein entscheidet?** Dass sein Anteil am Stake auf zwei Drittel oder weniger sinkt: dass der Stake, den er an andere Personen abgibt, damit diese ihn einsetzen, die Hälfte dessen erreicht, den er behält. Dafür gibt es kein Datum, und es wird nicht versprochen.
-
-Was bei jedem Schritt geschieht, steht in [Verteilung und Governance](12-reparto-y-gobierno.md).
 
 ## Token für alle, die das Netz ausprobieren
 

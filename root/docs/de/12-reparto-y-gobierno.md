@@ -39,15 +39,12 @@ Ein Netz entsteht mit all seinen Token in der Wallet dessen, der es anlegt. Das 
 
 Von da an gibt es keinen festen Plan. Es ist ein persönliches Projekt. Es werden keine Validatoren gesucht: Es gibt weder eine Ausschreibung noch veröffentlichte Bedingungen. Die validierenden Knoten gehören dem Autor und Personen, die er persönlich kennt, die Teil des Projekts sind und mit denen er es besprochen hat. Das Protokoll ist offen: Jeder kann mit dem Programm, das frei ist, einen Knoten aufsetzen. Die Governance des Netzes zu verteilen bleibt ein Ziel, und das geschieht auf diesem Weg: indem Stake an Personen abgegeben wird, die der Autor kennt.
 
-## Das Budget und was es für die Kontrolle bedeuten würde
+## Was bei der Kontrolle ins Gewicht fällt
 
-Das Budget steht in [Der Token](02-el-token.md), mit seiner Tabelle und der vollständigen Rechnung. Es ist die anfängliche Orientierung des Autors: weder eine Regel noch eine Verpflichtung noch ein Plan mit Terminen. Die Prozentsätze beziehen sich auf die Gesamtmenge der Token: 60 % für den Autor im Stake, 10 % Reserve, 3 % für den Fonds, aus dem die Token zum Ausprobieren des Netzes kommen, und 2 % frei für den Autor. Der Stake für Personen, die der Autor kennt, trägt keine Zahl.
+Der Autor **entscheidet weiter allein**, solange er mehr als zwei Drittel des Stakes hat, das heißt, solange der Stake aller anderen Personen zusammen nicht die Hälfte seines eigenen erreicht.
 
-Kurz gesagt: Der Autor **entscheidet weiter allein**, solange er mehr als zwei Drittel des Stakes hat, das heißt, solange der Stake aller anderen Personen zusammen nicht die Hälfte seines eigenen erreicht. Bei 60 Millionen von ihm im Stake müssten die anderen 30 Millionen zusammenbringen.
+Zwei Dinge, die in dieser Rechnung ins Gewicht fallen:
 
-Drei Dinge, die in dieser Rechnung ins Gewicht fallen:
-
-- **Die Reserve gehört dem Autor, und er verwaltet sie.** Ihre Token tragen jahrelang die Einschränkung „nicht überweisbar“: Er kann sie nicht vorzeitig ausgeben oder senden. Diese Einschränkung hindert nicht daran, sie als Stake einzusetzen, und dann stimmen sie mit ihm ab: Bei 70 Millionen im Stake müssten die anderen Personen 35 zusammenbringen.
 - **Der Ertrag.** Der Stake bei einem Knoten, der validiert, erzeugt neue Token für den, der ihn einsetzt, zu dem Prozentsatz, den eine Einstellung festlegt (im Moment {{pct:rewardBps}} % im Jahr), und dieser Ertrag ist frei. Wer mehr Stake hat, erhält mehr. Setzt er ihn wieder ein, sinkt sein Anteil mit der Zeit nicht.
 - **Die Gebühren.** Blöcke werden im Verhältnis zum Stake jedes Validators vorgeschlagen, sodass das, was von den Gebühren nicht vernichtet wird, vor allem an die Knoten mit dem meisten Stake geht.
 
@@ -64,7 +61,7 @@ Es gibt keinen Akt der Übergabe. Der Mechanismus ist der übliche:
 Zwei Eigenschaften der aktuellen Regeln geben dem Gewicht:
 
 - **Es gibt keinen Vorgang, der eine angenommene Abtretung rückgängig macht.** Solange jemand mehr als zwei Drittel zusammenbringt, kann er diese Regeln ändern; je verteilter der Stake ist, desto mehr Zustimmung ist dafür nötig.
-- **Der Autor kann sich dieselbe Einschränkung selbst auferlegen**, auf seine eigenen freien Token, die so bis zu einem Datum in den Stake gehen. (Was er bereits im Stake hat, müsste er vorher zurückholen und die Wartezeit abwarten.) Er verliert keine Stimme, kann sie aber nicht mehr aus dem Stake nehmen. Das hat einen Preis: Was eine Einschränkung trägt, kann er auch nicht abgeben, bis sie abläuft. Deshalb spricht das Budget von jährlichen Fälligkeiten: Jedes Jahr wird eine Tranche frei, die abgegeben werden kann.
+- **Der Autor kann sich dieselbe Einschränkung selbst auferlegen**, auf seine eigenen freien Token, die so bis zu einem Datum in den Stake gehen. (Was er bereits im Stake hat, müsste er vorher zurückholen und die Wartezeit abwarten.) Er verliert keine Stimme, kann sie aber nicht mehr aus dem Stake nehmen. Das hat einen Preis: Was eine Einschränkung trägt, kann er auch nicht abgeben, bis sie abläuft. Deshalb empfiehlt es sich, das in Tranchen mit unterschiedlichen Fälligkeiten zu tun: Jede Tranche, die abläuft, wird frei und kann abgegeben werden.
 
 Die Einschränkungen sind kein Mittel, die Kontrolle für immer zu behalten: Die Tranchen geben die Token nach und nach frei, und Stake abzugeben ist gerade der Weg, auf dem die Governance auf andere übergeht. Wozu sie sonst noch dienen, steht in [Der Token](02-el-token.md).
 
@@ -91,7 +88,6 @@ Es gibt also einen mittleren Bereich, zwischen zwei Dritteln und einem Drittel, 
 
 ## Was diese Seite nicht zusichern kann
 
-- Dass die Verteilung die des Budgets sein wird. Es ist eine anfängliche Orientierung.
 - Wann jede Schwelle überschritten würde, oder ob sie überschritten wird. Es gibt keinen Zeitplan: Es werden keine Validatoren gesucht, und es hängt davon ab, was sich zeigt.
 - Dass die Governance jemals verteilt wird. Das Netz kann klein bleiben.
 

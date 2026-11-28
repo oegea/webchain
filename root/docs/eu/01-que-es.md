@@ -203,6 +203,5 @@ Aurkeztu diren ordenan. Hitz batek bi erabilera dituenean, biak esaten dira.
 | **Nodoaren programa** | Nodo bat mantentzen duenak instalatzen duena. |
 | **Zorro argitaratzailea** | Nodoek beren kabuz instalatzen duten programa argitaratzeko baimena duen zorroa, bozketa bidez baimendua. |
 | **Eduki bat kentzea** | Nodoek hura erakusteari uztea. Dokumentazio honetan «kendu» horretarako bakarrik erabiltzen da; webean, stake-a berreskuratzeko botoiak **Atera** du izena. |
-| **Aurrekontua** | Egilearen abiapuntuko orientazioa, tokenak nola banatu jakiteko. Ez da arau bat, ezta datadun plan bat ere. |
 
 **Hurrengoa:** [Tokena](02-el-token.md)

@@ -104,7 +104,7 @@ From that moment those tokens vote, and yield while the node validates and signs
 
 The yield builds up in your name, but it does not move to your balance by itself.
 
-1. On **Home**, in the **Your wallet** box, press **See the details** and look for **Yield to be collected**.
+1. On **Home**, in the **Your wallet** box, press **See all my wallets** and look for **Yield to be collected**.
 2. Press **Collect**. It is signed on pressing, with no intermediate step: one operation, with its fee, for each node on which you have yield pending.
 
 It is also collected automatically each time you add more, get back or move that stake. Collecting the yield is an operation and uses up its fee, so it is not worth doing for tiny amounts.

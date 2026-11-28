@@ -213,7 +213,6 @@ export const views = {
               ${mineToo.todo ? html`<a class="todo" id="todo" href="#/wallets/detail">${t('home.todo', { n: mineToo.todo })}</a>` : ''}
             </div>` : ''}
             <div class="more">
-              ${mineToo.card ? html`<a class="btn ghost small" id="seedetail" href="#/wallets/detail">${t('home.detail')}</a>` : ''}
               <a class="btn ghost small" id="allwallets" href="#/wallets">${icon('wallet')} ${t('home.all_wallets')}</a>
             </div>
             <a class="hint" href="#/address/${me.address}">${t('home.see_moves')}</a>

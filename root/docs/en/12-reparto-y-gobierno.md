@@ -39,15 +39,12 @@ A network is born with all its tokens in the wallet of whoever creates it. The s
 
 From there on there is no fixed plan. It is a personal project. Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Distributing the governance of the network remains an aim, and it is done by that route: by handing stake over to people the author knows.
 
-## The budget and what it would mean for control
+## What weighs on control
 
-The budget is in [The token](02-el-token.md), with its table and the full sum. It is the author’s starting guideline: it is not a rule, or a commitment, or a plan with dates. The percentages are of the total number of tokens: 60% for the author in stake, 10% reserve, 3% for the fund from which the tokens for trying out the network come and 2% free for the author. The stake for people the author knows carries no figure.
+The author **goes on deciding alone** as long as he holds more than two thirds of the stake, that is, as long as the stake of all the other people together does not reach half of his.
 
-In short: the author **goes on deciding alone** as long as he holds more than two thirds of the stake, that is, as long as the stake of all the other people together does not reach half of his. With 60 million of his own staked, the others would have to gather 30 million.
+Two things that weigh on that sum:
 
-Three things that weigh on that sum:
-
-- **The reserve is the author’s and he manages it.** Its tokens carry the “cannot be transferred” restriction for years: he cannot spend or send them ahead of time. That restriction does not prevent staking them, and then they vote with him: with 70 million staked, the other people would have to gather 35.
 - **The yield.** Stake on a node that validates produces new tokens for whoever adds it, at the percentage set by a setting (right now, {{pct:rewardBps}}% a year), and that yield is free. Whoever has more stake receives more. If they stake it again, their share does not fall over time.
 - **The fees.** Blocks are proposed in proportion to each validator’s stake, so what is not destroyed of the fees goes, above all, to the nodes with the most stake.
 
@@ -64,7 +61,7 @@ There is no act of handover. The mechanism is the usual one:
 Two properties of the current rules give this weight:
 
 - **No operation exists that undoes an accepted handover.** As long as someone gathers more than two thirds they can change those rules; the more spread out the stake is, the more agreement will be needed to do so.
-- **The author can place the same restriction on himself**, on his own free tokens, which thus go into stake until a date. (What he already has staked he would have to get back first and wait out the period.) He does not lose any vote, but he can no longer take them out of stake. It has a cost: what is restricted cannot be handed over either until it matures. That is why the budget speaks of yearly maturities: each year a tranche becomes free and can be handed over.
+- **The author can place the same restriction on himself**, on his own free tokens, which thus go into stake until a date. (What he already has staked he would have to get back first and wait out the period.) He does not lose any vote, but he can no longer take them out of stake. It has a cost: what is restricted cannot be handed over either until it matures. That is why it is better done in tranches with different maturities: each tranche that matures becomes free and can be handed over.
 
 Restrictions are not a way of keeping control for ever: the tranches gradually free the tokens, and handing over stake is precisely how governance passes to others. What else they are for is in [The token](02-el-token.md).
 
@@ -91,7 +88,6 @@ There is therefore an intermediate stretch, between two thirds and one third, in
 
 ## What this page cannot assure
 
-- That the distribution will be that of the budget. It is a starting guideline.
 - When each threshold would be crossed, or whether it will be. There is no timetable: validators are not being sought, and it depends on how things turn out.
 - That governance will come to be distributed. The network may stay small.
 

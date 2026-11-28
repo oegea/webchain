@@ -39,15 +39,12 @@ Uma rede nasce com todos os seus tokens na carteira de quem a cria. O programa, 
 
 Daí em diante não há um plano fechado. É um projeto pessoal. Não se procuram validadores: não há convocatória nem condições publicadas. Os nós que validam são do autor e de pessoas que ele conhece pessoalmente e que fazem parte do projeto, com quem falou sobre isso. O protocolo é aberto: qualquer pessoa pode montar um nó com o programa, que é livre. Repartir a governação da rede continua a ser um objetivo, e faz-se por essa via: cedendo stake a pessoas que o autor conhece.
 
-## O orçamento e o que implicaria para o controlo
+## O que pesa no controlo
 
-O orçamento está em [O token](02-el-token.md), com a sua tabela e com o cálculo completo. É a orientação de partida do autor: não é uma regra, nem um compromisso, nem um plano com datas. As percentagens são do total de tokens: 60 % para o autor em stake, 10 % de reserva, 3 % para o fundo de onde saem os tokens para experimentar a rede e 2 % livre para o autor. O stake para pessoas que o autor conhece não leva número.
+O autor **continua a decidir sozinho** enquanto tiver mais de dois terços do stake, ou seja, enquanto o stake de todas as outras pessoas juntas não chegar a metade do seu.
 
-Em resumo: o autor **continua a decidir sozinho** enquanto tiver mais de dois terços do stake, ou seja, enquanto o stake de todas as outras pessoas juntas não chegar a metade do seu. Com 60 milhões seus em stake, as outras teriam de reunir 30 milhões.
+Duas coisas que pesam nesse cálculo:
 
-Três coisas que pesam nesse cálculo:
-
-- **A reserva é do autor e é ele que a gere.** Os seus tokens têm a restrição «não pode ser transferido» durante anos: não pode gastá-los nem enviá-los antes do tempo. Essa restrição não impede que os coloque como stake, e nesse caso votam com ele: com 70 milhões em stake, as outras pessoas teriam de reunir 35.
 - **O rendimento.** O stake num nó que valida produz tokens novos para quem o coloca, na percentagem fixada por uma definição (neste momento, {{pct:rewardBps}} % ao ano), e esse rendimento é livre. Quem tem mais stake recebe mais. Se voltar a colocá-lo, a sua parte não diminui com o tempo.
 - **As comissões.** Os blocos são propostos em proporção ao stake de cada validador, pelo que aquilo que não é destruído das comissões vai, sobretudo, para os nós com mais stake.
 
@@ -64,7 +61,7 @@ Não há um ato de transmissão. O mecanismo é o de sempre:
 Duas propriedades das regras atuais dão peso a isto:
 
 - **Não existe nenhuma operação que desfaça uma cedência aceite.** Enquanto alguém reunir mais de dois terços pode alterar essas regras; quanto mais repartido estiver o stake, mais acordo será preciso para o fazer.
-- **O autor pode impor a si próprio a mesma restrição** sobre os seus tokens livres, que entram assim em stake até uma data. (O que já tem em stake teria de o recuperar antes e esperar o prazo.) Não perde voto, mas deixa de poder tirá-los do stake. Tem um custo: o que tem restrição também não pode ser cedido até vencer. Por isso o orçamento fala de vencimentos anuais: em cada ano fica livre uma parcela que pode ser cedida.
+- **O autor pode impor a si próprio a mesma restrição** sobre os seus tokens livres, que entram assim em stake até uma data. (O que já tem em stake teria de o recuperar antes e esperar o prazo.) Não perde voto, mas deixa de poder tirá-los do stake. Tem um custo: o que tem restrição também não pode ser cedido até vencer. Por isso convém fazê-lo por parcelas com vencimentos diferentes: cada parcela que vence fica livre e pode ser cedida.
 
 As restrições não são uma forma de reter o controlo para sempre: as parcelas vão deixando os tokens livres, e ceder stake é precisamente a forma como a governação passa para outros. Para que mais servem está em [O token](02-el-token.md).
 
@@ -91,7 +88,6 @@ Há, portanto, um intervalo intermédio, entre dois terços e um terço, em que 
 
 ## O que esta página não pode garantir
 
-- Que a repartição venha a ser a do orçamento. É uma orientação de partida.
 - Quando se cruzaria cada limiar, ou se chegará a cruzar-se. Não há calendário: não se procuram validadores, e depende do que se for vendo.
 - Que a governação chegue a repartir-se. A rede pode ficar pequena.
 

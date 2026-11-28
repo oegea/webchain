@@ -73,7 +73,13 @@ Bada, gainera, stake-aren mende ez dagoen ahalmen bat: **zorro argitaratzailea**
 
 Inork ez daki hau nolakoa izango den urte batzuk barru, eta orri honek ez du iragartzen. Esan daitekeena da nolakoa den: proiektu pertsonal bat. Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Sarearen gobernua banatzea helburu bat da oraindik, eta bide horretatik egiten da: egileak ezagutzen dituen pertsonei stake-a lagata.
 
-Jarraian datozenak (murrizketak eta aurrekontua) hasteko erabiltzen diren tresnak eta orientazioa dira.
+**Zer gertatu beharko litzateke bakarrik erabakitzeari uzteko?** Stake-aren bere zatia bi herenera edo gutxiagora jaistea: beste pertsona batzuei lagatzen dien stake-a, haiek jar dezaten, berak gordetzen duenaren erdira iristea. Ez dago horretarako datarik, eta ez da agintzen.
+
+Urrats bakoitzean zer gertatzen den [Banaketa eta gobernua](12-reparto-y-gobierno.md) orrian dago.
+
+**Beste pertsona batzuei lagatzen zaien stake-a.** Egileak pertsonalki ezagutzen dituen eta proiektuaren parte diren pertsonei lagatzen zaie, haiekin hitz eginda. Ez dago deialdirik, ezta argitaratutako baldintzarik edo kopururik ere. Jasotzen duenak ez du trukean ezer ematen, eta berak erabakitzen du harekin zer egin. Lagatako tokenak murrizketa tekniko bat eraman dezake («ezin da transferitu», edo «stake-an nahitaez» epe batez): token horien propietate bat da.
+
+Jarraian datozenak, murrizketak, hasteko erabiltzen den tresna dira.
 
 ## Murrizketadun tokenak: hainbat erabilera dituen tresna bat
 
@@ -85,7 +91,7 @@ Sareak tokenak **murrizketa batekin** bidaltzeko aukera ematen du, eta arauek be
 **Zertarako balio du.** Ez dago arrazoi bakarra; multzo bat da. Batzuk:
 
 - **Stake-a zatika lagatzea**: zati bat urtero mugaeguneratzen da, dena kolpetik izan beharrean.
-- **Etorkizunerako funts bat bereiztea** (erreserba), egungo arauekin inork garaia baino lehen gasta ezin dezakeena, ezta egileak ere.
+- **Etorkizunerako funts bat bereiztea**, egungo arauekin inork garaia baino lehen gasta ezin dezakeena, ezta egileak ere.
 - **Norberak bere burua denen bistan konprometitzea**: edonork egiazta dezake liburuan token horiek ezin direla mugitu data batera arte.
 - **Segurtasuna**: gakoa lapurtzen badizute, murrizketadun tokenak ezin dira beste zorro batera bidali epeak dirauen bitartean.
 - **Sarea hasieran txiki mantentzea**: erabakietako pisua ez dadila eskuz aldatu lagundu daitekeena baino azkarrago. Adibidez: egileak ezagutzen dituen pertsonei stake-a lagatzen die, eta haiek berehala pasatzen diete sareaz beste ideia bat duten ezezagunei. Eskubidea izango lukete, baina goizegi litzateke proiektua txikia den bitartean.
@@ -105,46 +111,6 @@ Murrizketa bat ez da betiko atxikitzeko modu bat: mugaeguneratzen den zati bakoi
 - Egungo arauek 100 tokeneko gutxienekoa finkatzen dute murrizketadun bidalketa bakoitzeko, eta 3.650 eguneko (hamar urteko) gehieneko epea.
 
 Horrek gainerakoei ematen dien bermea arauak aldatzea zaila den bezain sendoa da, eta hori stake-a nola dagoen banatuta dagoenaren araberakoa da.
-
-## Aurrekontua: abiapuntuko orientazio bat
-
-Hau **ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere**. Egileak hasierako tokenak banatzen hasteko duen orientazioa da, eta alda daiteke, ikusiz joan ahala. Benetan egiten duena liburuan geratzen da.
-
-Ehunekoak beti dira **token guztien gainekoak**: % 10 hamar milioi dira. Beste pertsona batzuentzako stake-ak ez du zifrarik: ez da kupo bat, ezta deialdi bat ere. Egileak pertsonalki ezagutzen dituen pertsonentzat da, eta bakoitzarekin hitz egiten da.
-
-| Guztizkoaren zatia | Tokenak | Zertarako | Nola |
-| --- | --- | --- | --- |
-| % 60 | 60.000.000 | Egilea, stake-an, lehen nodoaren gainean | «Stake-an nahitaez» murrizketarekin, urte desberdinetan mugaeguneratzen diren hainbat bidalketatan. |
-| % 10 | 10.000.000 | Erreserba | Egilearen aparteko zorro batean, «ezin da transferitu» urte batzuetan. |
-| % 3 | 3.000.000 | Sarea probatzeko tokenak | Kopuru txikiak, libreak, doan: emateen funtsera doaz, eta handik **Tokenak eskatu** botoiarekin ateratzen dira. |
-| % 2 | 2.000.000 | Egilea, libreak | Komisioak eta egunerokoa. |
-| Zifrarik gabe | — | Egileak ezagutzen dituen pertsonentzako stake-a | Stake-an; normalean murrizketa tekniko batekin eta zatika. |
-
-**Beste pertsona batzuei lagatzen zaien stake-a.** Egileak pertsonalki ezagutzen dituen eta proiektuaren parte diren pertsonei lagatzen zaie, haiekin hitz eginda. Ez dago deialdirik, ezta argitaratutako baldintzarik edo kopururik ere. Jasotzen duenak ez du trukean ezer ematen, eta berak erabakitzen du harekin zer egin. Lagatako tokenak murrizketa tekniko bat eraman dezake («ezin da transferitu», edo «stake-an nahitaez» epe batez): token horien propietate bat da.
-
-**Erreserba egilearena da, eta berak kudeatzen du.** «Ezin da transferitu» murrizketak garaia baino lehen gastatzea edo bidaltzea eragozten dio. Ez dio eragozten stake gisa jartzea, eta orduan harekin bozkatzen du.
-
-### Kontuz taula irakurtzean: token-ehunekoak dira, ez boto-ehunekoak
-
-Erraza da «% 60» ikustea, gogoratzea erabakitzeko bi heren baino gehiago (% 66,7) behar direla, eta ondorioztatzea banaketa honekin egileak bakarrik erabakitzeari uzten diola. **Ez da horrela.** Stake-an dauden tokenek bakarrik bozkatzen dute: erreserbak (stake gisa jartzen ez den bitartean), sarea probatzeko ematen denak eta egilearen libreak ez dute bozkatzen. Kontatzen duena da bakoitzak **stake-aren** zer zati duen.
-
-Kontua erraza da. Egileak bakarrik erabakitzen du stake-aren bi heren baino gehiago dituen bitartean, hau da, gainerako pertsona guztien stake-a, batera, harenaren erdira iristen ez den bitartean:
-
-```
-Stake-an, egilearenak:                            60.000.000
-
-Gainerako pertsonen stake-a, batera:
-  30.000.000 baino gutxiago → egileak bi heren baino gehiago ditu: bakarrik erabakitzen jarraitzen du,
-                              eta gainerakoek, elkarrekin, ezin dute geldiarazi
-  30.000.000 edo gehiago    → 90etik 60 = % 66,7: jada ez da «bi heren baino gehiago».
-                              Egileak bakarrik erabakitzeari uzten dio, eta gainerakoek, elkarrekin, blokea dezakete
-```
-
-Egileak erreserba ere stake gisa jartzen badu, 70 milioirekin bozkatzen du, eta gainerako pertsonek 35 bildu beharko lituzkete.
-
-**Zer gertatu beharko litzateke bakarrik erabakitzeari uzteko?** Stake-aren bere zatia bi herenera edo gutxiagora jaistea: beste pertsona batzuei lagatzen dien stake-a, haiek jar dezaten, berak gordetzen duenaren erdira iristea. Ez dago horretarako datarik, eta ez da agintzen.
-
-Urrats bakoitzean zer gertatzen den [Banaketa eta gobernua](12-reparto-y-gobierno.md) orrian dago.
 
 ## Sarea probatzen duenarentzako tokenak
 

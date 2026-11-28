@@ -99,7 +99,9 @@ Censoring is preventing someone from publishing because whoever holds power does
 
 **The mechanism does not fix which reasons count.** That is decided in each case by whoever votes, with the reason in writing. Two thirds of the stake can withdraw any content for any reason.
 
-What there is, besides the mechanism, is a criterion the author declares for his own votes: withdrawing what almost all legal systems prosecute, such as terrorism and organised violence, harm to minors, harassment, fraud and the exposure of personal data of someone who has not consented to it. In other cases, such as hate speech, laws do not agree, and what was said above about the routes applies. It is a criterion, not a rule, and it binds nobody else.
+What there is, besides the mechanism, is a criterion the author declares for his own votes: withdrawing what almost all legal systems prosecute, such as terrorism and organised violence, harm to minors, harassment, fraud and the exposure of personal data of someone who has not consented to it. On hate speech, laws do not agree across countries, but the author’s criterion is settled: as long as he has stake, he will vote to withdraw it. It is a criterion, not a rule, and it binds nobody else.
+
+What the author thinks of these limits, and what he is not willing to sustain, is in [Freedoms and limits](10b-libertades-y-limites.md).
 
 What limits the abuse of these mechanisms:
 
@@ -110,4 +112,4 @@ What limits the abuse of these mechanisms:
 
 **The limit of the principle.** As long as the author holds more than two thirds of the stake, he can approve a withdrawal alone and at once; with 80%, an erasure. The above still holds (everything remains in plain view, and withdrawing touches nobody’s balance), but the counterweight arrives when the stake is spread out. What would have to happen for that is in [Distribution and governance](12-reparto-y-gobierno.md).
 
-**Next:** [How the network works](11-como-funciona.md)
+**Next:** [Freedoms and limits](10b-libertades-y-limites.md)

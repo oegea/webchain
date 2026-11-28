@@ -39,15 +39,12 @@ Sare bat bere token guztiak sortzen duenaren zorroan dituela jaiotzen da. Progra
 
 Hortik aurrera ez dago plan itxirik. Proiektu pertsonala da. Ez da balidatzailerik bilatzen: ez dago deialdirik, ezta argitaratutako baldintzarik ere. Balidatzen duten nodoak egilearenak dira eta hark pertsonalki ezagutzen dituen pertsonenak; pertsona horiek proiektuaren parte dira, eta egileak haiekin hitz egin du horretaz. Protokoloa irekia da: edonork munta dezake nodo bat programarekin, librea baita. Sarearen gobernua banatzea helburu bat da oraindik, eta bide horretatik egiten da: egileak ezagutzen dituen pertsonei stake-a lagata.
 
-## Aurrekontua eta kontrolerako ekarriko lukeena
+## Kontrolean pisua duena
 
-Aurrekontua [Tokena](02-el-token.md) orrian dago, bere taularekin eta kalkulu osoarekin. Egilearen abiapuntuko orientazioa da: ez da arau bat, ezta konpromiso bat ere, ezta datadun plan bat ere. Ehunekoak token guztien gainekoak dira: % 60 egilearentzat stake-an, % 10 erreserba, % 3 sarea probatzeko tokenak ateratzen diren funtserako eta % 2 libre egilearentzat. Egileak ezagutzen dituen pertsonentzako stake-ak ez du zifrarik.
+Egileak **bakarrik erabakitzen jarraitzen du** stake-aren bi heren baino gehiago dituen bitartean, hau da, gainerako pertsona guztien stake-a, batera, harenaren erdira iristen ez den bitartean.
 
-Laburbilduz: egileak **bakarrik erabakitzen jarraitzen du** stake-aren bi heren baino gehiago dituen bitartean, hau da, gainerako pertsona guztien stake-a, batera, harenaren erdira iristen ez den bitartean. Bere 60 milioi stake-an daudela, gainerakoek 30 milioi bildu beharko lituzkete.
+Kalkulu horretan pisua duten bi gauza:
 
-Kalkulu horretan pisua duten hiru gauza:
-
-- **Erreserba egilearena da, eta berak kudeatzen du.** Haren tokenek «ezin da transferitu» murrizketa daramate urte batzuetan: ezin ditu garaia baino lehen gastatu, ezta bidali ere. Murrizketa horrek ez du eragozten stake gisa jartzea, eta orduan harekin bozkatzen dute: 70 milioi stake-an daudela, gainerako pertsonek 35 bildu beharko lituzkete.
 - **Etekina.** Balidatzen duen nodo bateko stake-ak token berriak sortzen ditu jartzen duenarentzat, doikuntza batek finkatzen duen ehunekoan (oraintxe bertan, urtean % {{pct:rewardBps}}), eta etekin hori librea da. Stake gehiago duenak gehiago jasotzen du. Berriro jartzen badu, bere zatia ez da jaisten denborarekin.
 - **Komisioak.** Blokeak balidatzaile bakoitzaren stake-aren proportzioan proposatzen dira; beraz, komisioetatik suntsitzen ez dena, batez ere, stake gehien duten nodoetara doa.
 
@@ -64,7 +61,7 @@ Ez dago eskualdatze-egintzarik. Mekanismoa betikoa da:
 Egungo arauen bi propietatek ematen diote pisua honi:
 
 - **Ez dago onartutako lagapen bat desegiten duen eragiketarik.** Norbaitek bi heren baino gehiago biltzen dituen bitartean, arau horiek alda ditzake; stake-a zenbat eta banatuago egon, orduan eta adostasun handiagoa beharko da horretarako.
-- **Egileak murrizketa bera jar diezaieke** bere token libreei, eta hala stake-an sartzen dira data batera arte. (Dagoeneko stake-an duena lehenago berreskuratu beharko luke, eta epea itxaron.) Ez du botorik galtzen, baina jada ezin ditu stake-tik atera. Kostu bat du: murrizketa duena ezin du laga ere egin mugaeguneratu arte. Horregatik hitz egiten du aurrekontuak urteko mugaegunez: urtero libre geratzen da laga daitekeen zati bat.
+- **Egileak murrizketa bera jar diezaieke** bere token libreei, eta hala stake-an sartzen dira data batera arte. (Dagoeneko stake-an duena lehenago berreskuratu beharko luke, eta epea itxaron.) Ez du botorik galtzen, baina jada ezin ditu stake-tik atera. Kostu bat du: murrizketa duena ezin du laga ere egin mugaeguneratu arte. Horregatik komeni da zatika egitea, mugaegun desberdinekin: mugaeguneratzen den zati bakoitza libre geratzen da eta laga daiteke.
 
 Murrizketak ez dira kontrola betiko atxikitzeko modu bat: zatiek libre uzten dituzte tokenak pixkanaka, eta stake-a lagatzea da, hain zuzen, gobernua besteen eskuetara igarotzeko modua. Beste zertarako balio duten [Tokena](02-el-token.md) orrian dago.
 
@@ -91,7 +88,6 @@ Bada, beraz, tarteko zati bat, bi herenen eta heren baten artean, non inork ez d
 
 ## Orri honek ziurtatu ezin duena
 
-- Banaketa aurrekontukoa izango denik. Abiapuntuko orientazio bat da.
 - Noiz gurutzatuko litzatekeen atalase bakoitza, edo gurutzatuko den. Ez dago egutegirik: ez da balidatzailerik bilatzen, eta ikusiz joango denaren mende dago.
 - Gobernua banatzera iritsiko denik. Sarea txiki gera daiteke.
 

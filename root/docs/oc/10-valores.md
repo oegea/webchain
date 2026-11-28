@@ -99,7 +99,9 @@ Censurar ei empedir que quauqu’un publique pr’amor qu’a qui a eth poder no
 
 **Eth mecanisme non fixe quini motius valen.** Ac decidís en cada cas qui vòte, damb eth motiu per escrit. Dus tèrci der stake pòden retirar quinsevolh contengut per quinsevolh motiu.
 
-Çò que i a, ath delà deth mecanisme, ei un critèri qu’er autor declare entàs sòns pròpris vòts: retirar çò que lèu toti es ordenaments perseguissen, coma eth terrorisme e era violéncia organizada, eth damnatge a menors, er assetjament, era frauda e era exposicion de donades personaus de qui non i a consentit. En d’auti casi, coma eth discors d’òdi, es leis non coincidissen, e vau çò dit mès ensús sus es vies. Ei un critèri, non ua règla, e non obligue ad arrés mès.
+Çò que i a, ath delà deth mecanisme, ei un critèri qu’er autor declare entàs sòns pròpris vòts: retirar çò que lèu toti es ordenaments perseguissen, coma eth terrorisme e era violéncia organizada, eth damnatge a menors, er assetjament, era frauda e era exposicion de donades personaus de qui non i a consentit. En discors d’òdi es leis non coincidissen entre païsi, mès eth critèri der autor ei decidit: mentre age stake, votarà entà retirar-lo. Ei un critèri, non ua règla, e non obligue ad arrés mès.
+
+Çò qu’er autor pense d’aguesti limits, e çò que non ei dispausat a sostier, ei en [Libertats e limits](10b-libertades-y-limites.md).
 
 Çò que limite er abús d’aguesti mecanismes:
 
@@ -110,4 +112,4 @@ Censurar ei empedir que quauqu’un publique pr’amor qu’a qui a eth poder no
 
 **Eth limit deth principi.** Mentre er autor age mès de dus tèrci der stake, pòt aprovar ua retirada solet e de seguit; damb eth 80 %, un esfaçament. Çò d’anterior contunhe de valer —tot demore ara vista, e retirar non tòque eth sòlde d’arrés—, mès eth contrapés arribe quan er stake ei repartit. Qué aurie de passar entad aquerò ei en [Repartiment e govèrn](12-reparto-y-gobierno.md).
 
-**Seguent:** [Com foncione er hilat](11-como-funciona.md)
+**Seguent:** [Libertats e limits](10b-libertades-y-limites.md)

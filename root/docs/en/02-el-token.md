@@ -73,7 +73,13 @@ There is also a power that does not depend on stake: **the publishing wallet**, 
 
 Nobody knows what this will be like in a few years, and this page does not predict it. What can be said is what it is: a personal project. Validators are not being sought: there is no call and there are no published conditions. The nodes that validate belong to the author and to people he knows personally and who are part of the project, with whom he has discussed it. The protocol is open: anyone can set up a node with the software, which is free software. Distributing the governance of the network remains an aim, and it is done by that route: by handing stake over to people the author knows.
 
-What follows (the restrictions and the budget) are the tools and the guideline it starts with.
+**What would have to happen for him to stop deciding alone?** His share of the stake would have to fall to two thirds or less: the stake he hands over to other people, for them to stake, would have to reach half of what he keeps. There is no date for that, nor is it promised.
+
+What happens at each step is in [Distribution and governance](12-reparto-y-gobierno.md).
+
+**The stake handed over to other people.** It is handed over to people the author knows personally and who are part of the project, after discussing it with them. There is no call, and there are no published conditions or amounts. Whoever receives it gives nothing in exchange and decides what to do with it. The token handed over may carry a technical restriction (“cannot be transferred”, or “must stay in stake” for a period): it is a property of those tokens.
+
+What follows, the restrictions, is the tool it starts with.
 
 ## Restricted tokens: a tool with several uses
 
@@ -85,7 +91,7 @@ The network allows tokens to be sent **with a restriction** that the rules thems
 **What it is for.** There is no single reason; it is a set. Some of them:
 
 - **Handing over stake in tranches**: one part matures each year, instead of everything at once.
-- **Setting aside a fund for the future** (the reserve) which, under the current rules, nobody can spend ahead of time, not even the author.
+- **Setting aside a fund for the future** which, under the current rules, nobody can spend ahead of time, not even the author.
 - **Committing oneself in plain view of everyone**: anyone can check in the ledger that those tokens cannot be moved until a date.
 - **Security**: if your key is stolen, restricted tokens cannot be sent to another wallet while the period lasts.
 - **Keeping the network small at the beginning**: so that weight in decisions does not change hands faster than can be accompanied. For example: the author hands stake over to people he knows and they immediately pass it on to strangers with a different idea of the network. They would be within their rights, but it would be premature while the project is small.
@@ -105,46 +111,6 @@ A restriction is not a way of holding on for ever: each tranche that matures fre
 - The current rules set a minimum of 100 tokens per restricted transfer and a maximum period of 3,650 days (ten years).
 
 The guarantee this gives everyone else is as strong as the rules are hard to change, and that depends on how the stake is distributed.
-
-## The budget: a starting guideline
-
-This **is not a rule, or a commitment, or a plan with dates**. It is the guideline with which the author starts distributing the initial tokens, and it may change as things become apparent. What he actually does remains in the ledger.
-
-The percentages are always **of the total number of tokens**: 10% is 10 million. The stake for other people carries no figure: it is not a quota or a call. It is for people the author knows personally, and it is discussed with each one.
-
-| Share of the total | Tokens | What for | How |
-| --- | --- | --- | --- |
-| 60% | 60,000,000 | The author, staked on the first node | With the “must stay in stake” restriction, in several transfers that mature in different years. |
-| 10% | 10,000,000 | Reserve | In a separate wallet of the author’s, “cannot be transferred” for years. |
-| 3% | 3,000,000 | Tokens for trying out the network | Small amounts, unrestricted, for free: they go to the handout fund, from which they come out with the **Request tokens** button. |
-| 2% | 2,000,000 | The author, free | Fees and day-to-day use. |
-| No figure | — | Stake for people the author knows | Staked; normally with a technical restriction and in tranches. |
-
-**The stake handed over to other people.** It is handed over to people the author knows personally and who are part of the project, after discussing it with them. There is no call, and there are no published conditions or amounts. Whoever receives it gives nothing in exchange and decides what to do with it. The token handed over may carry a technical restriction (“cannot be transferred”, or “must stay in stake” for a period): it is a property of those tokens.
-
-**The reserve is the author’s and he manages it.** The “cannot be transferred” restriction prevents him from spending or sending it ahead of time. It does not prevent him from staking it, and then he votes with it.
-
-### Careful when reading the table: these are percentages of tokens, not of votes
-
-It is easy to see “60%”, remember that more than two thirds (66.7%) are needed to decide, and conclude that with this distribution the author stops deciding alone. **That is not so.** Only staked tokens vote: the reserve (as long as it is not staked), what is given for trying out the network and the author’s free tokens do not vote. What counts is what share **of the stake** each one holds.
-
-The sum is simple. The author decides alone as long as he holds more than two thirds of the stake, that is, as long as the stake of all the other people together does not reach half of his:
-
-```
-Staked, the author’s:                             60,000,000
-
-Stake of the other people, together:
-  less than 30,000,000  → the author holds more than two thirds: he still decides alone,
-                          and the others, together, cannot stop him
-  30,000,000 or more    → 60 of 90 = 66.7%: it is no longer “more than two thirds”.
-                          The author stops deciding alone, and the others, together, can block
-```
-
-If the author also stakes the reserve, he votes with 70 million, and the other people would have to gather 35.
-
-**What would have to happen for him to stop deciding alone?** His share of the stake would have to fall to two thirds or less: the stake he hands over to other people, for them to stake, would have to reach half of what he keeps. There is no date for that, nor is it promised.
-
-What happens at each step is in [Distribution and governance](12-reparto-y-gobierno.md).
 
 ## Tokens for those who try out the network
 

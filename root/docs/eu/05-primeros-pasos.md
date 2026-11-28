@@ -104,7 +104,7 @@ Une horretatik aurrera token horiek bozkatu egiten dute, eta etekina ematen dute
 
 Etekina zure izenean metatzen da, baina ez da bere kabuz zure saldora pasatzen.
 
-1. **Hasiera** atalean, **Zure zorroa** laukian, sakatu **Ikusi xehetasuna** eta bilatu **Kobratzeko dagoen etekina**.
+1. **Hasiera** atalean, **Zure zorroa** laukian, sakatu **Ikusi nire zorro guztiak** eta bilatu **Kobratzeko dagoen etekina**.
 2. Sakatu **Kobratu**. Sakatzean sinatzen da, tarteko urratsik gabe: eragiketa bat, bere komisioarekin, etekina zain duzun nodo bakoitzeko.
 
 Bere kabuz ere kobratzen da stake hori gehitzen, berreskuratzen edo mugitzen duzun bakoitzean. Etekina kobratzea eragiketa bat da eta bere komisioa kontsumitzen du; beraz, ez du merezi kopuru oso txikiengatik egitea.

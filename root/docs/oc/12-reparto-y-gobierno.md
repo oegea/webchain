@@ -39,15 +39,12 @@ Un hilat neish damb toti es sòns tokens ena wallet de qui lo cree. Eth programa
 
 D’aquiu endauant non i a un plan barrat. Ei un projècte personau. Non se cèrquen validadors: non i a convocatòria ne condicions publicades. Es nòdes que validen son der autor e de persones qu’eth coneish personaument e que hèn part deth projècte, que damb eres n’a parlat. Eth protocòl ei dubèrt: quinsevolh pòt montar un nòde damb eth programa, qu’ei liure. Repartir eth govèrn der hilat contunhe d’èster un objectiu, e se hè per aguesta via: en tot cedir stake a persones qu’er autor coneish.
 
-## Eth pressupòst e çò que supausarie entath contròtle
+## Çò que pese sus eth contròtle
 
-Eth pressupòst ei en [Eth token](02-el-token.md), damb eth sòn tablèu e damb eth calcul complet. Ei era orientacion de partida der autor: non ei ua règla, ne un compromís, ne un plan damb dates. Es percentatges son deth totau de tokens: 60 % entar autor en stake, 10 % de resèrva, 3 % entath fons d’a on gessen es tokens entà provar er hilat e 2 % liure entar autor. Er stake entà persones qu’er autor coneish non pòrte chifra.
+Er autor **contunhe de decidir solet** mentre age mès de dus tèrci der stake, ei a díder, mentre er stake de totes es autes persones amassa non arribe ara mitat deth sòn.
 
-En resumit: er autor **contunhe de decidir solet** mentre age mès de dus tèrci der stake, ei a díder, mentre er stake de totes es autes persones amassa non arribe ara mitat deth sòn. Damb 60 milions sòns en stake, es autes n’aurien d’amassar 30.
+Dues causes que pesen en aguest calcul:
 
-Tres causes que pesen en aguest calcul:
-
-- **Era resèrva ei der autor e la gestione eth.** Es sòns tokens pòrten era restriccion «non se pòt transferir» pendent ans: non les pòt despéner ne enviar abans d’ora. Aguesta restriccion non empedís de méter-les coma stake, e alavetz vòten damb eth: damb 70 milions en stake, es autes persones n’aurien d’amassar 35.
 - **Eth rendiment.** Er stake en un nòde que valide produsís tokens naui entà qui lo met, en percentatge que fixe un ajustament (ara madeish, eth {{pct:rewardBps}} % ar an), e aguest rendiment ei liure. Qui a mès stake recep mès. Se lo torne a méter, era sua part non baishe damb eth temps.
 - **Es comissions.** Es blòcs se prepausen en proporcion ar stake de cada validador, atau que çò que non se destruís des comissions va, sustot, entàs nòdes damb mès stake.
 
@@ -64,7 +61,7 @@ Non i a un acte de traspàs. Eth mecanisme ei eth de tostemp:
 Dues proprietats des règles actuaus dan pes ad açò:
 
 - **Non existís cap d’operacion que des.hèsque ua cession acceptada.** Mentre quauqu’un amasse mès de dus tèrci pòt cambiar aguestes règles; coma mès repartit sigue er stake, mès acòrd calerà entà hèr-ac.
-- **Er autor se pòt méter era madeisha restriccion** sus es sòns pròpris tokens liures, qu’entren atau en stake enquia ua data. (Çò que ja a en stake l’aurie de recuperar abans e demorar eth tèrme.) Non pèrd vòt, mès ja non les pòt trèir der stake. A un còst: çò qu’a restriccion tanpòc lo pòt cedir enquia que vence. Per aquerò eth pressupòst parle de venciments annaus: cada an demore liure un tròç que se pòt cedir.
+- **Er autor se pòt méter era madeisha restriccion** sus es sòns pròpris tokens liures, qu’entren atau en stake enquia ua data. (Çò que ja a en stake l’aurie de recuperar abans e demorar eth tèrme.) Non pèrd vòt, mès ja non les pòt trèir der stake. A un còst: çò qu’a restriccion tanpòc lo pòt cedir enquia que vence. Per aquerò conven hèr-ac per tròci damb venciments diferents: cada tròç que venç demore liure e se pòt cedir.
 
 Es restriccions non son ua manèra de retier eth contròtle entà tostemp: es tròci van deishant liures es tokens, e cedir stake ei justament com passe eth govèrn a d’auti. Entà qué mès servissen ei en [Eth token](02-el-token.md).
 
@@ -91,7 +88,6 @@ I a donc un tròç intermediari, entre dus tèrci e un tèrç, qu’en eth arré
 
 ## Çò qu’aguesta pagina non pòt assegurar
 
-- Qu’eth repartiment vage a èster eth deth pressupòst. Ei ua orientacion de partida.
 - Quan se crotzarie cada lumedan, o se se crotzarà. Non i a calendari: non se cèrquen validadors, e depen de çò que se vage vedent.
 - Qu’eth govèrn arribe a repartir-se. Er hilat pòt demorar petit.
 

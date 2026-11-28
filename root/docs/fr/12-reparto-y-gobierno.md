@@ -39,15 +39,12 @@ Un réseau naît avec tous ses jetons dans le portefeuille de celui qui le crée
 
 À partir de là, il n’y a pas de plan arrêté. C’est un projet personnel. On ne cherche pas de validateurs : il n’y a ni appel à candidatures ni conditions publiées. Les nœuds qui valident sont ceux de l’auteur et de personnes qu’il connaît personnellement et qui font partie du projet, avec qui il en a parlé. Le protocole est ouvert : n’importe qui peut monter un nœud avec le programme, qui est libre. Répartir la gouvernance du réseau reste un objectif, et cela se fait par cette voie : en cédant du stake à des personnes que l’auteur connaît.
 
-## Le budget et ce qu’il supposerait pour le contrôle
+## Ce qui pèse sur le contrôle
 
-Le budget se trouve dans [Le jeton](02-el-token.md), avec son tableau et le calcul complet. C’est l’orientation de départ de l’auteur : ce n’est ni une règle, ni un engagement, ni un plan daté. Les pourcentages portent sur le total des jetons : 60 % pour l’auteur en stake, 10 % de réserve, 3 % pour le fonds d’où sortent les jetons pour essayer le réseau et 2 % libres pour l’auteur. Le stake pour des personnes que l’auteur connaît n’est pas chiffré.
+L’auteur **continue de décider seul** tant qu’il détient plus des deux tiers du stake, c’est-à-dire tant que le stake de toutes les autres personnes réunies n’atteint pas la moitié du sien.
 
-En résumé : l’auteur **continue de décider seul** tant qu’il détient plus des deux tiers du stake, c’est-à-dire tant que le stake de toutes les autres personnes réunies n’atteint pas la moitié du sien. Avec 60 millions à lui en stake, les autres devraient en réunir 30 millions.
+Deux choses qui pèsent dans ce calcul :
 
-Trois choses qui pèsent dans ce calcul :
-
-- **La réserve appartient à l’auteur et c’est lui qui la gère.** Ses jetons portent la restriction « non transférable » pendant des années : il ne peut ni les dépenser ni les envoyer avant l’heure. Cette restriction n’empêche pas de les apporter en stake, et alors ils votent avec lui : avec 70 millions en stake, les autres personnes devraient en réunir 35.
 - **Le rendement.** Le stake sur un nœud qui valide produit des jetons nouveaux pour qui l’apporte, au pourcentage fixé par un réglage (en ce moment, {{pct:rewardBps}} % par an), et ce rendement est libre. Qui a plus de stake reçoit plus. S’il le réapporte, sa part ne baisse pas avec le temps.
 - **Les frais.** Les blocs sont proposés en proportion du stake de chaque validateur, de sorte que ce qui n’est pas détruit des frais va surtout aux nœuds ayant le plus de stake.
 
@@ -64,7 +61,7 @@ Il n’y a pas d’acte de transmission. Le mécanisme est celui de toujours :
 Deux propriétés des règles actuelles donnent du poids à cela :
 
 - **Aucune opération n’existe pour défaire une cession acceptée.** Tant que quelqu’un réunit plus des deux tiers, il peut changer ces règles ; plus le stake est réparti, plus il faudra d’accord pour le faire.
-- **L’auteur peut s’imposer la même restriction** sur ses propres jetons libres, qui entrent ainsi en stake jusqu’à une date. (Ce qu’il a déjà en stake, il devrait d’abord le récupérer et attendre le délai.) Il ne perd pas de vote, mais il ne peut plus les sortir du stake. Cela a un coût : ce qui porte une restriction, il ne peut pas non plus le céder avant l’échéance. C’est pourquoi le budget parle d’échéances annuelles : chaque année se libère une tranche qui peut être cédée.
+- **L’auteur peut s’imposer la même restriction** sur ses propres jetons libres, qui entrent ainsi en stake jusqu’à une date. (Ce qu’il a déjà en stake, il devrait d’abord le récupérer et attendre le délai.) Il ne perd pas de vote, mais il ne peut plus les sortir du stake. Cela a un coût : ce qui porte une restriction, il ne peut pas non plus le céder avant l’échéance. C’est pourquoi il vaut mieux le faire par tranches aux échéances différentes : chaque tranche qui arrive à échéance se libère et peut être cédée.
 
 Les restrictions ne sont pas une façon de retenir le contrôle pour toujours : les tranches libèrent peu à peu les jetons, et céder du stake est justement la manière dont la gouvernance passe à d’autres. À quoi d’autre elles servent, c’est dans [Le jeton](02-el-token.md).
 
@@ -91,7 +88,6 @@ Il y a donc une zone intermédiaire, entre deux tiers et un tiers, dans laquelle
 
 ## Ce que cette page ne peut pas assurer
 
-- Que la répartition sera celle du budget. C’est une orientation de départ.
 - Quand chaque seuil serait franchi, ni s’il le sera. Il n’y a pas de calendrier : on ne cherche pas de validateurs, et cela dépend de ce que l’on verra en chemin.
 - Que la gouvernance en vienne à se répartir. Le réseau peut rester petit.
 

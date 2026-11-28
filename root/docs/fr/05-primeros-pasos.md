@@ -104,7 +104,7 @@ Ce n’est pas nécessaire pour utiliser le réseau. Cela sert à soutenir un n�
 
 Le rendement s’accumule à ton nom, mais il ne passe pas tout seul à ton solde.
 
-1. Dans **Accueil**, dans l’encadré **Ton portefeuille**, appuie sur **Voir le détail** et cherche **Rendement à percevoir**.
+1. Dans **Accueil**, dans l’encadré **Ton portefeuille**, appuie sur **Voir tous mes portefeuilles** et cherche **Rendement à percevoir**.
 2. Appuie sur **Percevoir**. La signature se fait en appuyant, sans étape intermédiaire : une opération, avec ses frais, pour chaque nœud où tu as du rendement en attente.
 
 Il est aussi perçu tout seul chaque fois que tu apportes davantage, que tu récupères ou que tu déplaces ce stake. Percevoir le rendement est une opération et consomme ses frais, cela ne vaut donc pas la peine pour des quantités minuscules.
