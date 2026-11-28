@@ -370,12 +370,12 @@ try {
     // Móvil: la página no desborda; las tablas anchas se desplazan dentro de su propia caja; la navegación va plegada arriba.
     await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     const narrow = [];
-    for (const file of ['', '02-el-token', '15-el-token-y-la-ley', '22-la-web-y-la-api']) {
+    for (const file of ['', '02-el-token', '11-como-funciona', '22-la-web-y-la-api']) {
       await p.go(BASE + '/#/docs' + (file ? '/' + file : '')); await p.until(file ? `document.querySelector('.prose')?.dataset.page === ${JSON.stringify(file)}` : `document.querySelectorAll('.docpart').length === 3`, 'móvil ' + file); await sleep(300);
       const m = await p.ev(`({ wide: document.documentElement.scrollWidth > innerWidth, out: [...document.querySelectorAll('.tablewrap, .codebox, .prose > p, .docpager, .docpart')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length, tables: document.querySelectorAll('.tablewrap').length, scroll: [...document.querySelectorAll('.tablewrap')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'auto').length })`);
       if (m.wide || m.out) throw new Error('la documentación desborda en móvil: ' + (file || 'portada') + ' ' + JSON.stringify(m));
       narrow.push(`${file || 'portada'}: ${m.tables} tablas, ${m.scroll} con desplazamiento propio`);
-      if (file === '15-el-token-y-la-ley') { await p.shot('D03-docs-movil-tablas'); if (!m.scroll) throw new Error('las tablas anchas de la página 15 no se desplazan dentro de su caja'); }
+      if (file === '11-como-funciona') { await p.shot('D03-docs-movil-tablas'); if (!m.scroll) throw new Error('las tablas anchas de la página 11 no se desplazan dentro de su caja'); }
     }
     if (await p.ev(`document.querySelector('#doctree').offsetParent !== null`)) throw new Error('en móvil, la navegación de la documentación no está plegada');
     await p.click('.docside .docfold');
@@ -383,10 +383,10 @@ try {
     await p.shot('D04-docs-movil-menu');
     await p.send('Emulation.clearDeviceMetricsOverride');
     log('documentación · ' + docPages.length + ' páginas sin marcadores a la vista ni desborde · móvil → ' + narrow.join(' ‖ '));
-    // Otro idioma: la página no está traducida; se enseña la española y se avisa en el idioma del usuario.
-    await p.go(BASE + '/?lang=en#/docs/02-el-token'); await p.until(`document.querySelector('.docnote') && document.querySelector('.prose h1')?.innerText === 'El token'`, 'aviso de página sin traducir');
+    // Otro idioma: la página se enseña en ese idioma, sin aviso, y con los valores de la red resueltos igual.
+    await p.go(BASE + '/?lang=en#/docs/02-el-token'); await p.until(`document.querySelector('.prose h1')?.innerText === 'The token'`, 'la página en inglés');
     const en = (await import('../root/i18n/en.js')).default;
-    if ((await p.text('.docnote')).trim() !== en['docs.untranslated'] || (await p.ev(`document.querySelector('.prose').lang`)) !== 'es' || (await p.text('#nav a[data-nav=docs]')) !== en['nav.docs']) throw new Error('el aviso de página sin traducir no sale en el idioma del usuario');
+    if ((await p.ev(`!!document.querySelector('.docnote')`)) || (await p.ev(`document.querySelector('.prose').lang`)) !== 'en' || (await p.text('#nav a[data-nav=docs]')) !== en['nav.docs'] || (await p.ev(`document.querySelector('.prose').innerText.includes('{{')`))) throw new Error('la documentación en inglés no se enseña como página traducida');
     await p.go(BASE + '/?lang=es#/help'); await p.until(`location.hash === '#/docs' && document.querySelectorAll('.docpart').length === 3 && !document.querySelector('.docnote')`, '#/help lleva a la documentación');
     // El nodo: llms.txt en la raíz como texto, y las páginas como Markdown.
     const got = async (u) => { const r = await fetch(BASE + u); return { status: r.status, type: r.headers.get('content-type'), sniff: r.headers.get('x-content-type-options'), body: await r.text() }; };
@@ -394,7 +394,7 @@ try {
     if (llms.status !== 200 || llms.type !== 'text/plain; charset=utf-8' || llms2.type !== llms.type || llms.body !== llms2.body || llms.body !== fs.readFileSync(path.join(REPO, 'root/docs/llms.txt'), 'utf8') || llms.sniff !== 'nosniff') throw new Error('/llms.txt no se sirve como texto: ' + llms.status + ' ' + llms.type);
     if (md.type !== 'text/markdown; charset=utf-8' || !md.body.startsWith('# El token') || idx.type !== 'application/json') throw new Error('las páginas de /docs no se sirven como Markdown: ' + md.type);
     if (!(await p.ev(`document.querySelector('link[rel=alternate][type="text/plain"]')?.getAttribute('href') === '/llms.txt'`))) throw new Error('la página no anuncia llms.txt');
-    log(`documentación · en inglés avisa «${en['docs.untranslated']}» · #/help → #/docs · /llms.txt: ${llms.type}, ${llms.body.length} caracteres · .md: ${md.type}`);
+    log(`documentación · en inglés se enseña traducida, sin aviso · #/help → #/docs · /llms.txt: ${llms.type}, ${llms.body.length} caracteres · .md: ${md.type}`);
   }
   await p.go(BASE + '/?recarga=1'); await p.until(`document.querySelector('#who')?.innerText.includes('Principal')`, 'sesión tras recargar');
   log('tras recargar la página, la wallet sigue desbloqueada (sesión de pestaña): ' + (await p.text('#who')).replace(/\n/g, ' '));
