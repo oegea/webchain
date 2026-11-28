@@ -1,0 +1,531 @@
+# webchain — building and publishing an app
+
+> webchain is a small proof-of-stake network that hosts web apps. Every node serves the same thing over plain
+> HTTP(S): the network's own web UI, the apps people publish, and a JSON API. An app is a zip: static web files
+> plus an optional `logic.js` that every validator runs in a deterministic sandbox to decide what is written to
+> the app's key-value store. Reads are free HTTP calls. Writes are signed operations that pay a small fee.
+> Experimental software; small network; as of this writing the author does not sell the token and it has no price.
+
+This file is self-contained: it is meant to be enough for an agent to write, test and publish an app.
+Source of truth is the repository (https://github.com/oegea/webchain): `src/vm.js`, `src/kernel.js`,
+`src/client.js`, `src/node.js`, `src/params.js`, `root/logic/*.js`, `examples/`.
+
+## Three kinds of statements — do not mix them up
+
+1. MECHANISM — fixed either by the node software (changes with a new protocol version) or by the network
+   rules (the `root` service, replaced as a whole by a >2/3 stake vote: names, rent days, store limits,
+   domain checks, root operations). Everything in this file is mechanism unless marked SETTING.
+2. SETTING — a network parameter that a >2/3 stake vote can change at any time (fees, prices, limits such
+   as the per-operation compute limit and the maximum zip size). THIS FILE CONTAINS NO SETTING VALUES.
+   Read the live ones: `GET /_/api/status` → `params` (object) and `maxFee` (worst-case fee of an app
+   operation, in units). In a page: `(await wc.status()).params`. In logic: `db.get('params', 'root')`.
+   Parameter keys: baseFee, gasPrice, gasLimit, burnPct, storagePerKb, storeCreate, maxZipKb, nameShort,
+   nameMid, nameLong, domainDay, domainCheckFee, minStake, unstakeDays, rewardBps, slashPct, voteDays,
+   flagDays, reportDeposit, proposeShare (and others). Token amounts are in units; `*Pct` are percent;
+   `rewardBps` is basis points per year; `*Days`/`*Hours` are days/hours; `maxZipKb` is KB.
+   AN APP MUST NOT HARD-CODE SETTING VALUES. Read them at run time.
+3. The token's name and symbol are also votable: `status.token` → `{ name, symbol, decimals }`.
+
+Amounts are ALWAYS integers in minimal units. 1 token = 1,000,000 units (mechanism).
+
+## Identifiers
+
+- wallet address: `w` + 64 hex chars (ed25519 public key)        /^w[0-9a-f]{64}$/
+- app (service) id: `s` + 24 hex                                 /^s[0-9a-f]{24}$/
+- store id: `d` + 24 hex (an app's main store shares its 24 hex) /^d[0-9a-f]{24}$/
+- the network's own service and store: `root`
+- tx / block / code hash: 64 hex (sha256)
+- operation (method) name: /^[a-z][A-Za-z0-9_]{0,63}$/
+
+## The zip
+
+```
+my-app/
+  index.html     page served to visitors
+  logic.js       rules run by validators (optional)
+  logic/*.js     alternative to logic.js: files directly in logic/ are concatenated in alphabetical order
+  app.json       optional card: { "title" (<=40), "description" (<=160), "icon": "icon.svg", "color": "#rrggbb" }
+  ...            any other static files
+```
+
+- Must contain `index.html` and/or logic. Page-only and logic-only apps are both valid.
+- At most 500 files; unzipped at most 64 MB and at most 20x the zip size + 1 MB; no `..` or absolute paths.
+- Maximum zip size is a SETTING (`maxZipKb`).
+- The CLI packs a folder deterministically and skips dotfiles and `node_modules`.
+
+## Logic (`logic.js`)
+
+Runs in QuickJS (WebAssembly), a fresh engine per operation, on every validator. No imports, no network,
+no files, no timers, no real clock, no real randomness.
+
+```js
+export function post({ text }) {
+  if (typeof text !== 'string' || !text.trim()) fail('Write something.');
+  if (text.length > 500) fail('Too long (max 500).');
+  const n = (db.get('posts') ?? 0) + 1;
+  db.set('posts', n);
+  db.set('post:' + String(n).padStart(8, '0'), { text: text.trim(), by: ctx.sender, time: ctx.time });
+  return { n };
+}
+```
+
+Rules:
+- An operation is a top-level `export function name(args) {}` DECLARATION starting at column 0.
+- WARNING — THE ONLY VALID FORM IS `export function name(args) { … }` AT COLUMN 0. Any other `export`
+  (`export const`, `export async function`, `export default`, an INDENTED `export function`) or any
+  `import` BREAKS THE WHOLE LOGIC: the zip deploys without error (and is charged), and then EVERY
+  operation fails (e.g. `unsupported keyword: export`). Deploy does not detect it. Always call one
+  operation right after deploying.
+- Name must match the method regex above (starts with a lowercase letter). A call to a name that does
+  not match (uppercase first letter, leading `_`) is rejected by the node with `bad_tx`, no receipt.
+- Exactly one argument: the caller's `args`, always a plain object (never an array), max nesting depth 32.
+- Must be synchronous. Returning a promise fails with `async_logic`.
+- Return value: JSON-serialisable, at most 16 KB as JSON, nesting depth <= 32. `undefined` becomes `null`.
+- Non-exported functions and top-level constants are helpers. Top-level code runs on EVERY call; nothing
+  persists between calls except the store.
+- All-or-nothing: if the function calls `fail`, throws, or runs out of compute, no write is kept, no `pay`
+  happens and the attached payment is not taken. The fee is still charged.
+
+### Globals available in logic
+
+```
+ctx.sender    string  address that signed (derived from the signature; cannot be forged)
+ctx.value     number  attached payment in units (0 if none); already in the app's balance when logic runs
+ctx.owner     string  address that published the app
+ctx.time      number  block time, ms since epoch (same on every validator)
+ctx.height    number  block height
+ctx.tx        string  hash of this operation (64 hex, unique)
+ctx.service   string  this app's id
+ctx.store     string  this app's main store id
+ctx.stores    string[] every store this app may write to
+ctx.proposer  string  address of the validator proposing the block
+ctx.seed      string  per-operation seed (hex) used for Math.random
+ctx is frozen.
+
+db.get(key, store?)        -> value | undefined      store defaults to ctx.store
+db.set(key, value, store?) -> void                   value is JSON-serialised
+db.del(key, store?)        -> void
+fail(code, detail?)        -> never                  rejects the operation
+pay(to, amount)            -> void                   from the APP's balance to a wallet or app; integer units > 0
+balanceOf(account?)        -> number                 units; defaults to this app
+emit(type, data?)          -> void                   public event in the receipt: { type, ...data }
+Date.now(), new Date()     -> block time; timezone is always UTC
+Math.random()              -> deterministic PRNG; seed = sha256(prevBlockHash + txHash): THE SENDER CAN
+                              COMPUTE THE RESULT BEFORE SENDING. Never use it where value is at stake.
+```
+
+- Keys: 1..256 chars. Values: <= 64 KB as JSON.
+- Logic CANNOT list keys. Keep counters and use zero-padded sequential keys.
+- Writes are allowed only to the app's own stores. Reading any other app's store fails with
+  `foreign_store`. Reading the network store is allowed:
+  `db.get('staked:' + wallet, 'root')`, `db.get('staked_total', 'root')`, `db.get('params', 'root')`.
+  Root key names are internal to the network rules and may change with a rules upgrade.
+- `fail('some_code', { any: 'json' })`: if the first argument matches /^[a-z][a-z0-9_]*$/ (<= 64 chars) the
+  receipt gets `error: 'some_code'` and `detail: {...}`. Any other text arrives as `error` (cut at 300 chars).
+- `emit`: at most 64 events per operation, each <= 1024 chars as JSON. Type `move` is reserved.
+- `pay` to another app only credits its balance; it does not run that app's logic.
+
+### Compute ("gas") accounting — mechanism
+
+- `db.get`, `db.del`, `balanceOf`: 5 units each.
+- `db.set`: 5 + length of `"<storeId>/<key>"` + length of the JSON value.
+- `emit`: 5 + length of the JSON event.
+- `pay`: 200.
+- Interpreter work: 250 units per interrupt tick (a few thousand bytecode instructions).
+- String search methods (indexOf, lastIndexOf, includes, split, replace, replaceAll, search, match,
+  matchAll, startsWith, endsWith, localeCompare, normalize): extra ceil(len(subject) * len(pattern) / 1024).
+- Per-operation limit is the SETTING `gasLimit`. Exceeding it fails with `out_of_gas`.
+- Memory: a single allocation over 1 MB fails with the engine's text `out of memory`; the operation fails
+  with `out_of_memory` if the engine grows beyond 64 MB. Stack: 256 KB.
+- No `console`, no debugger. To inspect values, return them or `emit('debug', {...})` (both only reach the
+  receipt when the operation SUCCEEDS; on failure use `fail('debug', {...})` → `receipt.detail`; detail must
+  be an object). Thrown errors arrive as `receipt.error`.
+- Node-local defence (not a consensus rule): an app operation that takes too long in wall-clock time is not
+  included by the proposing node (its sender just gets `pending`), and that app is set aside on that node
+  for some minutes: its NEXT operations get `too_slow`.
+
+Design consequences: write little per operation; one key per item, never a growing array in one key;
+never loop over a collection whose size someone else controls.
+
+### Fee — mechanism, with SETTING values
+
+`fee = baseFee + gasUsed * gasPrice`. A share (`burnPct` %) is destroyed; the rest goes to the block proposer.
+The sender must hold the WORST CASE `maxFee = baseFee + gasLimit * gasPrice` (plus any attached `value`)
+as free balance to be admitted. Root operations use max(gasLimit, 25,000); stake/unstake/withdraw/restake/
+claim/grant/grant_accept/unlock use at least 50,000; propose/vote/close at least 150,000. A `deploy`
+therefore needs baseFee + max(gasLimit, 25,000) × gasPrice + hosting as free balance;
+only the fee actually used is kept. The fee is charged whether the operation succeeds or fails. A failed `deploy` is also
+charged the hosting of its zip.
+
+## Stores
+
+- Each app is born with one store. Additional shared stores: root operation
+  `store_create { services: [appId, ...] }` (1..8 apps you own; <= 8 stores per app). CLI:
+  `webchain store-create <app> [<app>...]`. Cost is the SETTING `storeCreate`.
+- Stores are PUBLIC. Never store secrets or personal data.
+- Key design patterns:
+  `count` · `post:00000042` · `comment:00000042:00000003` · `member:<address>` · `vote:<pollId>:<address>`
+
+## Payments
+
+1. Caller attaches `value` (units) to an operation on your app.
+2. The network moves `value` from the signer to the app's balance BEFORE running logic.
+3. Logic reads `ctx.value`, validates, and may `pay(...)` onward. What is not paid out stays in the app.
+4. If logic rejects, the payment is not made.
+An operation cannot attach `value` to the `root` service.
+
+## Web page
+
+- Served at `https://<node>/<appId>/` and `https://<node>/<name>/`. Use RELATIVE urls for your own files.
+- Runs sandboxed in a unique opaque origin: NO localStorage, sessionStorage, cookies or IndexedDB.
+- CSP: `default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self'; frame-ancestors 'none'`.
+  No external scripts, fonts, images or fetch/XHR requests. Inline scripts/styles are allowed. Bundle
+  everything. Navigation, popups and form posts to other sites are NOT blocked: the sandbox is not a
+  guarantee against data leaving. Never ask users for passwords or seed phrases.
+- A path without a file extension that is not a file falls back to `index.html` (SPA routes work).
+- Never put stored data into `innerHTML`; use `textContent`.
+
+### Client library — `import * as wc from '/_/client.js'` (served by every node; do not bundle it)
+
+```
+wc.get(key, store?)                    -> Promise<value | null>
+wc.list(prefix?, store?, limit?)       -> Promise<[{ key, value, hidden? }]>   key order; default 200, max 1000
+wc.request(method, args?, opts?)       -> Promise<receipt & { from }>          opts: { value?: units, service?: appId }
+wc.account()                           -> Promise<{ address }>                 user picks a wallet; nothing signed
+wc.tokens(n)                           -> units (Math.round(n * 1e6))
+wc.UNIT                                -> 1000000
+wc.balance(account?)                   -> Promise<units>                       defaults to this app
+wc.info()                              -> Promise<{ service, store, name }>
+wc.status()                            -> Promise<status>                      see GET status below
+wc.connect(baseUrl?)                   -> { api, status, account, get, list, call }   for scripts/Node
+wc.walletFromSecret(secret)            -> Promise<{ address, secret }>
+wc.newWallet()                         -> Promise<{ address, secret }>
+wc.signTx(chain, { service, method, args, nonce, blob?, value? }, wallet) -> Promise<tx>
+```
+
+`wc.request` and `wc.account` open the wallet window (a page of the node, not of the app) and MUST be
+called directly from a user gesture (click/submit) or the browser blocks the popup.
+
+Rejections of `wc.request` / `wc.account` (`e.code`):
+- `popup_blocked` — not called from a user gesture.
+- `cancelled` — the user closed the window.
+- `not_signed` — the user pressed "do not sign".
+- `root_not_allowed` — an app asked to sign an operation of the `root` service. Apps can only request
+  operations of app services. To charge, attach `value` to an operation of your own app.
+
+Receipt:
+```
+{ tx, ok: true,  result, events, gas, fee, burned, tip, w, from }
+{ tx, ok: false, error, detail?, gas, fee, burned, tip, w, from }
+```
+`wc.request` RESOLVES with `ok: false` when logic rejects; always check `receipt.ok`.
+
+Withdrawn content: stakers can vote to hide or erase content, and a node operator can block content on
+their node. A hidden record still appears in `wc.list` as `{ key, value: null, hidden: true }`; `wc.get`
+returns `null`. Always handle `hidden` / `null`. Hiding does not change what logic sees; erasing removes it.
+A hidden app's page and store answer HTTP 451. An erased app fails with `erased` and cannot be redeployed.
+
+Refresh pattern (no push/subscriptions exist): poll `wc.status()` and re-read when `height` changes.
+
+## HTTP API — `https://<node>/_/api/…` (JSON, no auth, CORS open)
+
+GET
+```
+status                              chain, token, height, time, validators, totalStake, protocol, supply,
+                                    params (LIVE SETTINGS), maxFee, halt (current OR LAST halt; in force only if halt.until > now), software, publisher, release, root
+supply                              { total, staked, circulating, burned, minted, burnedBy }
+account/<address>                   { address, balance, staked, nonce, next }      next = nonce to use
+stake?address=<address>             { validators, stakers, pending }
+apps                                { apps: [{ id, owner, version, size, title?, description?, icon?, color?, hidden? }] }
+resolve/<name|appId>                { service, store, hidden? }                    service null if unknown
+store/<storeId>?prefix=&limit=      { items: [{ key, value, hidden? }] }           default 200, max 1000
+store/<storeId>/<urlencoded key>    { value }                                      null if missing
+tx/<hash>                           { hash, height, time, proposer, tx, receipt, moves }
+block/<height>                      block with txs and moves
+blocks?limit=&before=               { blocks }
+activity[?address=|?service=]       { items }                                      latest operations
+ledger[?account=&limit=&before=]    { items, total, next }                         token movements
+domain/<host>                       claims, verification state, target service
+nodes                               { nodes }
+hidden                              { voted, local }
+```
+POST
+```
+tx        body { "tx": <signed tx> } -> { hash, height, time, proposer, tx, receipt } when final,
+          or { hash, pending: true } after 20 s (then poll GET tx/<hash>)
+```
+Errors: non-2xx with `{ "error": "<stable_code>", "detail"?: {...} }`.
+
+### Signed operation
+
+```
+tx = { service, method, args, from, nonce, sig, value?, blob? }
+sig = hex( ed25519_sign( utf8( canonical({ chain, service, method, args, from, nonce, value }) ) ) )
+```
+- `chain` = `status.chain`. `from` = `w` + hex public key. `nonce` = `account.next`.
+- `canonical` = JSON with object keys sorted, no whitespace, `undefined` keys dropped, `null` for null.
+- `value` omitted when zero. Other fields are dropped by the node (and make a block invalid). `args` must
+  be an object.
+- Size without blob <= 32 KB. At most 16 pending operations per wallet. At most 100 operations per block.
+- `blob` (base64 of a zip) is only allowed on root `deploy` and on root `propose` of kind `upgrade`; the
+  signed `args` carry its `codeHash` (sha256 hex of the bytes) and `size` (bytes). Base64 must be canonical.
+
+Admission errors (HTTP error, nothing charged): `bad_tx`, `bad_signature`, `bad_nonce`, `cannot_pay_fee`
+(`detail.need`), `tx_too_big`, `blob_too_big`, `blob_mismatch`, `bad_json`, `too_many_pending`, `too_slow`,
+`queue_full`, `slow_down` (429). Reading the store of a hidden app: HTTP 451 `hidden`.
+
+Receipt errors (`ok: false`, fee charged): your own `fail` code/text, `out_of_gas`, `out_of_memory`,
+`out of memory` (engine text), `unsupported keyword: export` (bad export/import, see WARNING),
+`no_method`, `no_service`, `no_logic`, `insufficient_funds`, `value_too_big`, `bad_key`, `bad_result`,
+`too_many_events`, `reserved_event`, `foreign_store`, `async_logic`, `bad_amount`, `bad_recipient`,
+`halted` (emergency halt in force), `erased`.
+
+### From Node / a script
+
+```js
+import * as wc from 'webchain/src/client.js';          // npm install github:oegea/webchain  (Node >= 22.7)
+const node = wc.connect('https://your-node.example');
+const wallet = await wc.walletFromSecret(process.env.WEBCHAIN_KEY);
+const out = await node.call(wallet, 's1f…', 'post', { text: 'Hello' });   // (wallet, service, method, args, blob?, value?)
+console.log(out.receipt.ok, out.receipt.result);       // throws { code: 'pending' } if not final in 20 s
+```
+(Snippet taken from the project's own developer guide; not executed verbatim by the test suite.)
+
+## Root operations relevant to app developers (service `root`)
+
+Signed like any operation, but only from the network's own web UI, the CLI or your own script — never
+through `wc.request` from an app page.
+
+```
+deploy       { codeHash, size, service? } + blob   -> { service, store, cost } | { service, version, cost }
+             `service` present = new version of an app you own. Hosting cost: ceil(size/1024) * storagePerKb.
+store_create { services: [appId...] }              -> { store }
+name_rent    { name, days (1..365), auto? }        -> { name, expires, auto, cost }    cost = days * price by length
+name_point   { name, target: appId | null }        -> { name, target }
+name_auto    { name, auto }                        -> { name, auto }
+domain_rent  { domain, days (1..365), auto?, target? } -> { domain, expires, auto, cost }
+domain_point { domain, target: appId | null }
+domain_auto  { domain, auto }
+domain_check { domain, wallet? }                   -> { domain, wallet, fee, need }
+transfer     { to, amount }                        -> { balance }
+```
+Names: /^[a-z][a-z0-9-]{2,31}$/, not id-like, not reserved (root, www, api, admin, wallet, node, webchain,
+i18n, logic, static, assets, lib, img, css, fonts). Price tiers by length: <=4, 5..7, >=8 chars (SETTINGS
+`nameShort`, `nameMid`, `nameLong`, per day). An expired name without auto-renew can be rented by anyone.
+
+Custom domain: rent it, publish DNS `TXT _webchain.<domain>` = `webchain=<address that rented it>`, point
+`CNAME` (or A) at a node, then `domain_check`. Two validators (one if the network has one) attest what DNS
+shows; the domain then serves the app at its root on the node the DNS points to. `/_/client.js` adapts itself.
+
+## CLI (Node >= 22.7)
+
+```sh
+npm install -g github:oegea/webchain          # or: git clone … && npm install && alias webchain="node bin/webchain.js"
+
+# local throw-away network (you own every token)
+webchain init                                 # asks for a password
+webchain start                                # http://localhost:8080
+
+webchain deploy ./my-app                      # prints app id (s…) and store id (d…)
+webchain deploy ./my-app --update s…          # new version (same owner wallet)
+webchain name rent my-app --days 30 [--auto]
+webchain name point my-app s…
+webchain domain rent shop.example.com --days 30 --auto --target s…
+webchain domain check shop.example.com
+webchain store-create s… [s…]
+webchain call <service> <method> '<json args>'
+webchain wallet new <alias> | list | export <alias> | import <alias>
+webchain status
+```
+Common flags: `--from <alias>` (signing wallet; default `founder`), `--node <url>`, `--dir <dir>`.
+For CI: set `WEBCHAIN_KEY` (a private key) instead of using wallet files; use a dedicated low-balance wallet.
+
+Web alternative: on the node's site, Apps → drop the folder or a .zip; drop it on the app's page to update.
+Only the wallet that published an app can publish a new version. A new version replaces page and logic;
+store, id, names and balance are kept. There is NO data migration step: new logic must read old shapes.
+
+## Conventions and checklist
+
+- Validate type, size and range of every input in every exported function.
+- Permissions only from `ctx.sender` (compare with `ctx.owner` for admin actions). `wc.account()` proves nothing.
+- Put the wallet address in the key for per-user data: `'note:' + ctx.sender + ':' + id`.
+- Zero-pad numeric key parts so prefix listings sort correctly.
+- Bound everything that grows (items per wallet, text length).
+- If the app charges, check `ctx.value` in logic and `pay` it where it must go; unpaid funds stay in the app.
+- Do not use `Math.random()` where anything of value depends on it (the sender can precompute it).
+- Users pay their own fees: the fee always comes from the signing wallet; an app cannot pay it for them.
+  Reads need no wallet. Tokens are not sold; users get them from someone who sends them.
+- More than 1000 entries: `list` has no cursor; page with longer prefixes (`post:00001` → 1000..1999).
+- Page: insert data with `textContent`; handle `hidden`/`null`; call `wc.request` straight from a click;
+  check `receipt.ok`; never ask for seed phrases or passwords.
+- Do not hard-code SETTINGS; read `status.params`.
+- Do not promise permanence or privacy: content is public and can be hidden or erased by a stake vote.
+- Give the app owner a way to remove content.
+- Test on a local network first.
+
+## Complete example 1 — guestbook (one entry per wallet)
+
+From `examples/guestbook` in the repository; deployed and exercised on a 4-node network by the test suite.
+
+logic.js
+```js
+export function sign({ name, msg }) {
+  if (typeof msg !== 'string' || !msg.trim()) fail('el mensaje no puede estar vacío');
+  if (msg.length > 280) fail('mensaje demasiado largo (máx. 280)');
+  if (db.get('by:' + ctx.sender)) fail('esta wallet ya ha firmado el libro');
+  const n = (db.get('count') ?? 0) + 1;
+  db.set('count', n);
+  db.set('entry:' + String(n).padStart(8, '0'), { name: String(name ?? 'anónimo').slice(0, 40), msg: msg.trim(), wallet: ctx.sender, time: ctx.time });
+  db.set('by:' + ctx.sender, n);
+  return { entry: n };
+}
+```
+
+index.html (styles omitted)
+```html
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Libro de visitas</title>
+<h1>Libro de visitas</h1>
+<form id="form">
+  <input name="name" placeholder="Tu nombre" maxlength="40">
+  <input name="msg" placeholder="Mensaje" maxlength="280" required>
+  <button>Firmar</button>
+</form>
+<p id="status"></p>
+<ul id="list"></ul>
+<script type="module">
+  import * as wc from '/_/client.js';
+
+  const $ = (id) => document.getElementById(id);
+
+  async function load() {
+    const items = await wc.list('entry:');
+    $('list').replaceChildren(...items.reverse().map(({ value }) => {
+      const li = document.createElement('li');
+      const who = document.createElement('small');
+      li.textContent = value.msg;
+      who.textContent = `${value.name} · ${new Date(value.time).toLocaleString('es-ES')} · ${value.wallet.slice(0, 10)}…`;
+      li.append(who);
+      return li;
+    }));
+    if (!items.length) $('list').innerHTML = '<li>Aún no hay firmas.</li>';
+  }
+
+  $('form').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const data = Object.fromEntries(new FormData(ev.target));
+    $('status').textContent = 'Confirma la firma en la ventana de tu wallet…';
+    try {
+      const receipt = await wc.request('sign', data);
+      if (!receipt.ok) throw new Error(receipt.error);
+      ev.target.reset();
+      $('status').textContent = 'Firmado.';
+      load();
+    } catch (e) {
+      $('status').textContent = 'No se pudo firmar: ' + e.message;
+    }
+  };
+
+  load();
+</script>
+</html>
+```
+Known gaps of this example (fix them in your own app): it does not handle `hidden` entries
+(`value` may be `null`), and it reads only the first 200 entries.
+
+## Complete example 2 — paid membership (attached payment)
+
+From `examples/club` in the repository; exercised by the test suite on a 4-node network.
+
+logic.js
+```js
+const PRICE = 2_000_000; // 2 tokens, in units
+
+export function join({ name }) {
+  if (db.get('member:' + ctx.sender)) fail('Ya eres socio.');
+  if (ctx.value < PRICE) fail('La cuota son 2 tokens.');
+  pay(ctx.owner, ctx.value); // forward the fee to whoever published the app
+  const n = (db.get('count') ?? 0) + 1;
+  db.set('count', n);
+  db.set('member:' + ctx.sender, { n, name: String(name ?? '').slice(0, 30) || 'socio', since: ctx.time });
+  return { member: n };
+}
+
+// Only members can post.
+export function post({ text }) {
+  const me = db.get('member:' + ctx.sender);
+  if (!me) fail('Solo los socios pueden publicar.');
+  if (typeof text !== 'string' || !text.trim() || text.length > 200) fail('Escribe un mensaje de hasta 200 caracteres.');
+  const n = (db.get('posts') ?? 0) + 1;
+  db.set('posts', n);
+  db.set('post:' + String(n).padStart(8, '0'), { by: me.name, wallet: ctx.sender, text: text.trim(), time: ctx.time });
+  return { post: n };
+}
+```
+
+index.html — script part (markup: inputs #name #text, buttons #join #login #post, #door, #inside, #hello,
+#status, list #board, #count)
+```html
+<script type="module">
+  import * as wc from '/_/client.js';
+
+  const $ = (id) => document.getElementById(id);
+  const say = (text) => { $('status').textContent = text; };
+
+  async function board() {
+    const posts = await wc.list('post:');
+    $('board').replaceChildren(...posts.reverse().map(({ value }) => Object.assign(document.createElement('li'), { textContent: `${value.by}: ${value.text}` })));
+    if (!posts.length) $('board').innerHTML = '<li>Aún no hay mensajes.</li>';
+    $('count').textContent = `${(await wc.get('count')) ?? 0} socios`;
+  }
+
+  // Is this wallet a member? Read from the app's store: public and free.
+  async function enter(address) {
+    const member = await wc.get('member:' + address);
+    if (!member) return say('Esa wallet no es socia todavía.');
+    $('door').hidden = true;
+    $('inside').hidden = false;
+    $('hello').textContent = `Hola, ${member.name}. Eres el socio nº ${member.n}.`;
+    say('');
+  }
+
+  $('join').onclick = async () => {
+    say('Confirma el pago en la ventana de tu wallet…');
+    try {
+      const receipt = await wc.request('join', { name: $('name').value }, { value: wc.tokens(2) });
+      if (!receipt.ok) throw new Error(receipt.error);
+      await enter(receipt.from);
+      board();
+    } catch (e) { say('No se pudo: ' + e.message); }
+  };
+
+  $('login').onclick = async () => {
+    try { await enter((await wc.account()).address); } catch (e) { say('No se pudo: ' + e.message); }
+  };
+
+  $('post').onclick = async () => {
+    try {
+      const receipt = await wc.request('post', { text: $('text').value });
+      if (!receipt.ok) throw new Error(receipt.error);
+      $('text').value = '';
+      board();
+    } catch (e) { say('No se pudo: ' + e.message); }
+  };
+
+  board();
+</script>
+```
+Note: the price here is a constant of the APP (its own rule), not a network setting — that is fine.
+What must not be hard-coded are the network's settings.
+
+## Not verified / known limits
+
+- An operation does not pin the app's code version: the owner can redeploy between signing and execution.
+- Root key names read with `db.get(key, 'root')` are not a stable API.
+- The Node snippet above is from the project guide and is not run verbatim by the tests.
+- Everything has been tested mostly on a single machine; no external audit. Treat as experimental.
+
+Contact: https://github.com/oegea/webchain · imoriol@duck.com
