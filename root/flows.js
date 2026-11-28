@@ -181,7 +181,7 @@ async function handoutFund() {
   const sure = await ask({
     title: t('handout.fund.review'), danger: true, ok: t('handout.fund.ok'),
     body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
-      <dl class="kv"><dt>${t('send.to')}</dt><dd>${t('acct.handout')}</dd><dt>${t('common.fee')}</dt><dd>${t('common.about', { amount: money(feeHint()) })}</dd></dl>
+      <dl class="kv"><dt>${t('send.to')}</dt><dd>${t('acct.handout')}</dd></dl>
       ${feeQuote({ service: 'root', method: 'handout_fund', args: { amount }, from: w.address, nonce: acc.next })}
       <p class="hint">${t('handout.fund.final')}</p></div>`,
   });
@@ -358,7 +358,7 @@ async function sendFlow() {
   const sure = await ask({
     title: t('send.confirm.title'), ok: t('send.confirm.ok'),
     body: html`<div class="review"><div class="big">${cred(amount)} <small>${sym()}</small></div>
-      <dl class="kv"><dt>${t('send.to')}</dt><dd>${who(to)}<br><code class="tiny">${to}</code></dd><dt>${t('common.fee')}</dt><dd>${t('common.about', { amount: money(feeHint()) })}</dd></dl>
+      <dl class="kv"><dt>${t('send.to')}</dt><dd>${who(to)}<br><code class="tiny">${to}</code></dd></dl>
       ${feeQuote({ service: 'root', method: 'transfer', args: { to, amount }, from: w.address, nonce: acc.next })}
       <p class="hint">${t('send.final')}</p></div>`,
   });

@@ -56,13 +56,17 @@ const feeRow = (label, amount, cls = '') => html`<div class="feerow ${cls}"><spa
  */
 export function feeQuote(op, { zipBytes = 0 } = {}) {
   const q = F.quote(st.S, op, zipBytes);
-  return html`<div class="feebox" data-fee="quote" data-total="${q.total}" data-parts="${[q.base, q.gasMax, q.size, q.zip].join(' ')}">
+  const est = F.feeHint(st.S, op, zipBytes);
+  return html`<div class="feebox" data-fee="quote" data-total="${q.total}" data-est="${est}" data-parts="${[q.base, q.gasMax, q.size, q.zip].join(' ')}">
+    <div class="feetop">
+      ${feeRow(t('fee.q.est'), est, 'est')}
+      ${feeRow(html`${t('fee.q.total')} <em class="upto">${t('fee.q.hold')}</em>`, q.total, 'total')}
+    </div>
     <div class="feehead">${t('fee.q.title')}</div>
     ${feeRow(html`${t('fee.base')} <em>${t('fee.whole')}</em>`, q.base)}
     ${feeRow(html`${t('fee.gas_max', { units: q.gasUnits === null ? '—' : num(q.gasUnits) })} <em class="upto">${t('fee.upto')}</em>`, q.gasMax)}
     ${q.perKb > 0 ? feeRow(html`${t('fee.size', { kb: num(q.kb), price: money(q.perKb) })} <em>${t('fee.whole')}</em>`, q.size) : ''}
     ${q.zipKb ? feeRow(html`${t('fee.zip', { kb: num(q.zipKb), price: money(q.zipPerKb) })} <em>${t('fee.whole')}</em>`, q.zip) : ''}
-    ${feeRow(t('fee.q.total'), q.total, 'total')}
     <small>${t('fee.q.note')}</small></div>`;
 }
 /**

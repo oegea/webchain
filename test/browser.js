@@ -137,8 +137,8 @@ try {
     const S0 = await api('status');
     const q = feeOk(await p.ev(feeBox('#dialog')), 'diálogo de envío');
     const want = [S0.params.baseFee, F.maxFeeOf(S0, 'root', 'transfer') - S0.params.baseFee, S0.fees.perKb, 0];
-    if (q.kind !== 'quote' || JSON.stringify(q.parts) !== JSON.stringify(want) || q.rows !== 4) throw new Error('el desglose del envío no es base + cómputo máximo + 1 KB: ' + JSON.stringify(q) + ' ≠ ' + want);
-    for (const piece of ['Base fija', 'se cobra entero', 'Cómputo: hasta', 'es un máximo', 'Lo que ocupa en el libro: 1 KB', money6(q.total), money6(want[1]), 'solo se cobra el que la operación gaste']) if (!q.text.includes(piece)) throw new Error(`al desglose del envío le falta «${piece}»: ${q.text}`);
+    if (q.kind !== 'quote' || JSON.stringify(q.parts) !== JSON.stringify(want) || q.rows !== 5) throw new Error('el desglose del envío no es base + cómputo máximo + 1 KB: ' + JSON.stringify(q) + ' ≠ ' + want);
+    for (const piece of ['Comisión estimada', 'Comisión máxima', 'debes tenerla libre', 'De dónde sale la máxima', 'Base fija', 'se cobra entero', 'Cómputo: hasta', 'es un máximo', 'Lo que ocupa en el libro: 1 KB', money6(q.total), money6(want[1]), 'solo se cobra el que la operación gaste']) if (!q.text.includes(piece)) throw new Error(`al desglose del envío le falta «${piece}»: ${q.text}`);
     await p.shot('F01-envio-desglose');
     log(`diálogo de envío · desglose antes de firmar: ${q.text.slice(0, 260)} · partes ${q.parts.join(' + ')} = ${q.total}`);
   }

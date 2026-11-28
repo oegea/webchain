@@ -352,7 +352,10 @@ console.log('\n▸ Lo que ocupa una operación se mide en bytes, y la web hace l
       // Sin saber aún quién firma ni con qué número de orden, la web no se queda corta (y se pasa, como mucho, en 1 KB).
       const blind = F.holdFor(S, op) + zipFee;
       assert.ok(blind >= k.due(tx) && blind <= k.due(tx) + S.fees.perKb, `${op.method}: la estimación a ciegas no se queda corta`);
-      assert.equal(F.feeHint(S, web), params.baseFee + 300 * params.gasPrice + k.sizeCost(tx));
+      // La comisión «estimada»: base + lo que ocupa + un cómputo habitual; nunca menos que eso ni más que el máximo.
+      const hint = F.feeHint(S, web);
+      assert.ok(hint >= Math.min(params.baseFee + k.sizeCost(tx), F.quote(S, web).total) && hint <= F.quote(S, web).total, `${op.method}: la estimada queda entre lo fijo y el máximo`);
+      assert.equal(F.feeHint(S), params.baseFee + 300 * params.gasPrice + (S.fees?.perKb ?? 0), 'sin operación concreta, la de una operación corriente');
       n += 1;
     }
     assert.equal(F.feeHint(S), params.baseFee + 300 * params.gasPrice + S.fees.perKb, 'una operación corriente ocupa menos de 1 KB');

@@ -34,7 +34,17 @@ export function maxFeeOf(S, service, method) {
 /** Lo que hay que tener libre para firmar la operación, sin contar el pago adjunto ni el zip: comisión máxima + tamaño. */
 export const holdFor = (S, op) => maxFeeOf(S, op.service, op.method) + sizeFee(S, opBytes(op));
 /** Lo que cuesta, más o menos, una operación corriente (300 unidades de cómputo). Sin `op`, una de menos de 1 KB. */
-export const feeHint = (S, op) => S.params.baseFee + 300 * S.params.gasPrice + sizeFee(S, op ? opBytes(op) : 1);
+// Cómputo que suele gastar cada operación de la red (medido con el núcleo, redondeado hacia arriba): la comisión
+// «estimada» que se enseña sale de aquí. Es una orientación, no una regla: lo que se cobra lo dice el recibo.
+const USUAL_GAS = { transfer: 700, handout_fund: 600, claim: 850, stake: 1500, unstake: 1600, restake: 1600, withdraw: 1000, stake_locked: 1500, unlock: 800,
+  grant: 1200, grant_accept: 1200, name_rent: 1300, name_renew: 1300, name_point: 800, propose: 1800, vote: 1800, deploy: 900 };
+// Sin operación concreta («una operación corriente cuesta unos…»), 300, como siempre.
+const usualGas = (op) => (!op ? 300 : op.service === 'root' ? USUAL_GAS[op.method] ?? 1000 : 400);
+/** Lo que previsiblemente costará la operación: base + cómputo habitual + lo que ocupa (+ zip). Nunca más que el máximo. */
+export const feeHint = (S, op, zipBytes = 0) => {
+  const est = S.params.baseFee + usualGas(op) * S.params.gasPrice + sizeFee(S, op ? opBytes(op) : 1) + Math.ceil(zipBytes / 1024) * S.params.storagePerKb;
+  return op?.method ? Math.min(est, quote(S, op, zipBytes).total) : est;
+};
 
 // ── El desglose, para enseñarlo ─────────────────────────────────────────────
 // La comisión de una operación tiene hasta cuatro partes (src/kernel.js, #execute):
