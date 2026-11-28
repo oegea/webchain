@@ -9,7 +9,7 @@ import { nodeList } from './views-home.js';
 import { rootOffer, releaseRootBytes } from './offers.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
 import { ledgerSign, ledgerWizard, ledgerCheck } from './ledger-ui.js';
-import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, holdFor, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -170,7 +170,7 @@ async function handoutFund() {
     validate: (x) => {
       amount = parseAmount(x.amount);
       if (!amount) return t('send.bad_amount');
-      if (amount + st.S.maxFee > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
+      if (amount + holdFor({ service: 'root', method: 'handout_fund', args: { amount }, from: w.address, nonce: acc.next }) > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
       return null;
     },
   });
@@ -326,9 +326,14 @@ async function sendFlow() {
       if (!RE.wallet.test(to)) return t('send.bad_address');
       if (x.restrict !== 'on' && to === w.address) return t('send.same');
       if (!amount) return t('send.bad_amount');
-      if (amount + st.S.maxFee > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
-      if (x.restrict !== 'on') return null;
+      // Lo máximo que se puede enviar es el saldo menos lo que hay que tener libre para firmar ESTA operación: su
+      // comisión máxima (la de una cesión es mayor que la de un envío) y lo que ocupa en el libro.
       const days = Number(x.days);
+      const op = x.restrict === 'on'
+        ? { method: 'grant', args: { to, amount, days, ...(x.kind === 'stake' ? { stake: true, node: x.node } : {}) } }
+        : { method: 'transfer', args: { to, amount } };
+      if (amount + holdFor({ service: 'root', ...op, from: w.address, nonce: acc.next }) > acc.balance) return t('send.too_much', { balance: money(acc.balance) });
+      if (x.restrict !== 'on') return null;
       if (amount < MIN_GRANT) return t('err.grant_too_small', { min: money(MIN_GRANT) });
       if (!Number.isInteger(days) || days < 1 || days > 3650) return t('send.restrict.bad_days');
       if (x.kind === 'stake' && !RE.wallet.test(x.node ?? '')) return t('stake.bad_node');
@@ -753,7 +758,7 @@ export const acts = {
         ...(target ? [] : [{ name: 'node', label: t('validators.node_address'), placeholder: 'w…', hint: t('stake.node.hint') }]),
         { name: 'amount', label: t('send.amount', { token: st.S.token.symbol }), inputmode: 'decimal', autofocus: true, hint: t('stake.add.hint', { pct: p.slashPct ?? 5 }) },
       ],
-      validate: (x) => (!target && !RE.wallet.test(x.node.trim()) ? t('stake.bad_node') : !parseAmount(x.amount) ? t('send.bad_amount') : parseAmount(x.amount) < UNIT ? t('err.stake_too_small') : parseAmount(x.amount) > acc.balance ? t('stake.too_much') : null),
+      validate: (x) => (!target && !RE.wallet.test(x.node.trim()) ? t('stake.bad_node') : !parseAmount(x.amount) ? t('send.bad_amount') : parseAmount(x.amount) < UNIT ? t('err.stake_too_small') : parseAmount(x.amount) + holdFor({ service: 'root', method: 'stake', args: { node: target ?? x.node.trim(), amount: parseAmount(x.amount) }, from: acc.address, nonce: acc.next }) > acc.balance ? t('stake.too_much') : null),
     });
     if (!v) throw cancel();
     const amount = parseAmount(v.amount);

@@ -1,8 +1,8 @@
 // Pruebas de la lógica del servicio root (root/logic/), sin red: se ejecuta sobre el núcleo directamente.
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { Kernel, voteBody, blockHash } from '../src/kernel.js';
-import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
+import { Kernel, voteBody, blockHash, txBytes } from '../src/kernel.js';
+import { newWallet, sign, signTx, sha256, jsonBytes } from '../src/crypto.js';
 import { zipDir, dirEntries, zipFiles } from '../src/blobs.js';
 import { K, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { zipSync, strToU8 } from 'fflate';
@@ -1883,6 +1883,56 @@ console.log('\n▸ Token configurable');
   ok('nombre y símbolo se eligen al crear la red');
 }
 
+// Una red de bolsillo con bloques de varias operaciones, un segundo núcleo que valida cada bloque como lo haría
+// otro nodo (el camino de votar), y el libro guardado para recargarlo desde cero (el camino de recargar).
+function pocket({ protocol = K.PROTOCOL, params = {}, rootZip = ROOT_ZIP } = {}) {
+  const founder = newWallet(), node = newWallet();
+  const genesis = { chain: 'test', time: 1_800_000_000_000, founder: founder.address, protocol, params: { ...PARAMS, ...params }, alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: rootZip.toString('base64') };
+  const k = new Kernel(genesis), twin = new Kernel(genesis);
+  const book = [];
+  const nonces = new Map();
+  let now = k.time;
+  const tx = (w, method, args = {}, extra = {}) => ({ ...signTx('test', { service: extra.service ?? 'root', method, args, nonce: extra.nonce ?? (nonces.get(w.address) ?? 0) + 1, blob: extra.blob, value: extra.value }, w), ...(extra.fields ?? {}) });
+  // Propone un bloque con esas operaciones como un nodo honrado. Si no entra ninguna no hay bloque (un nodo no
+  // propone bloques vacíos en reposo). Si lo hay, lo valida el otro núcleo y se aplica en los dos.
+  const block = (txs, after = 1000) => {
+    now += after;
+    const { block: b, exec } = k.build(txs, node.address, now);
+    if (!exec.included.length) return { receipts: [], included: [], rejected: exec.rejected, block: null, line: 0 };
+    const cm = { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('test', { t: 'precommit', height: b.height, round: 0, block: b.hash }), node) }] };
+    const seen = twin.validate(b, { checkTime: false });
+    k.commit(b, exec, cm); twin.commit(b, seen, cm);
+    assert.equal(twin.results, k.results, 'quien propone y quien vota calculan lo mismo');
+    book.push({ block: b, commit: cm });
+    for (const t of b.txs) nonces.set(t.from, t.nonce);
+    return { receipts: exec.receipts, included: exec.included, rejected: exec.rejected, block: b, line: Buffer.byteLength(JSON.stringify({ block: b, commit: cm, fx: exec.fx })) }; // line: lo que ocupa el bloque en el libro de un nodo
+  };
+  const call = (w, method, args, opts = {}) => block([tx(w, method, args, opts)], opts.after).receipts[0] ?? { ok: false, error: 'not_included' };
+  // Un bloque armado a mano por un proponente tramposo: las operaciones que él quiera, tal cual.
+  const forged = (txs) => { const b = { chain: 'test', height: k.height + 1, prev: k.lastHash, time: now + 1000, proposer: node.address, lastCommit: k.lastCommit, txs, results: 'f'.repeat(64) }; b.hash = blockHash(b); return b; };
+  const refused = (txs, why) => assert.throws(() => twin.validate(forged(txs), { checkTime: false }), why, 'un bloque así no lo vota nadie');
+  const reload = () => { const x = new Kernel(genesis); for (const { block: b, commit: cm } of book) x.commit(b, x.validate(b, { checkTime: false }), cm); return x; };
+  // Todo el estado, para comprobar que algo «no ha dejado rastro»: ni un registro distinto.
+  const state = () => sha256(JSON.stringify([k.height, k.results, [...k.kv].sort(([a], [b]) => (a < b ? -1 : 1))]));
+  // Las cuentas, exactas: lo emitido = saldos + bloqueado + stake + colas + ofertas + rendimiento por cobrar + fondo de entregas.
+  const audit = (when) => {
+    let sum = 0;
+    for (const [key, raw] of k.kv) {
+      const v = JSON.parse(raw);
+      if (key.startsWith('root/bal:')) { assert.ok(Number.isSafeInteger(v) && v >= 0, `${when}: saldo inválido en ${key}: ${v}`); sum += v; }
+      else if (key.startsWith('root/locks:')) sum += v.bal;
+      else if (key.startsWith('root/unbond:')) for (const e of v) sum += e.amount;
+      else if (key.startsWith('root/offer:')) sum += v.amount;
+      else if (key.startsWith('root/prop:') && v.status === 'open') sum += v.deposit ?? 0;
+      else if (key === 'root/rewards_pool') sum += v;
+      else if (key === 'root/handout') { assert.ok([v.pool, v.given, v.count, v.last].every((x) => Number.isSafeInteger(x) && x >= 0), `${when}: registro del fondo inválido: ${raw}`); sum += v.pool; }
+    }
+    assert.equal(sum + (k.get('root', 'staked_total') ?? 0), k.get('root', 'supply'), `${when}: lo que existe no coincide con lo emitido`);
+  };
+  const set = (data) => assert.equal(call(founder, 'propose', { kind: 'params', data }).result?.status, 'passed', 'el fundador tiene todo el stake: lo que propone se aplica');
+  return { k, twin, founder, node, tx, block, call, forged, refused, reload, state, audit, set, book, time: () => now };
+}
+
 console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)');
 {
   const H = 3_600_000;
@@ -1890,61 +1940,11 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
   // Unas reglas con el fichero de «pedir tokens» cambiado (o quitado): para probar lo que garantiza el núcleo por sí
   // solo, diga lo que diga ese fichero, y una red cuyas reglas todavía no conocen la operación.
   const rootWith = (edit) => { const e = dirEntries(ROOT_SRC); const src = edit(Buffer.from(e['logic/handout.js']).toString('utf8')); if (src === null) delete e['logic/handout.js']; else e['logic/handout.js'] = Buffer.from(src); return zipFiles(e, false); };
-  // Una red de bolsillo con bloques de varias operaciones, un segundo núcleo que valida cada bloque como lo haría
-  // otro nodo (el camino de votar), y el libro guardado para recargarlo desde cero (el camino de recargar).
-  function pocket({ protocol = K.PROTOCOL, params = {}, rootZip = ROOT_ZIP } = {}) {
-    const founder = newWallet(), node = newWallet();
-    const genesis = { chain: 'test', time: 1_800_000_000_000, founder: founder.address, protocol, params: { ...PARAMS, ...params }, alloc: { [founder.address]: 10_000 * U }, validators: { [node.address]: 5000 * U }, rootBlob: rootZip.toString('base64') };
-    const k = new Kernel(genesis), twin = new Kernel(genesis);
-    const book = [];
-    const nonces = new Map();
-    let now = k.time;
-    const tx = (w, method, args = {}, extra = {}) => ({ ...signTx('test', { service: 'root', method, args, nonce: extra.nonce ?? (nonces.get(w.address) ?? 0) + 1, blob: extra.blob, value: extra.value }, w), ...(extra.fields ?? {}) });
-    // Propone un bloque con esas operaciones como un nodo honrado. Si no entra ninguna no hay bloque (un nodo no
-    // propone bloques vacíos en reposo). Si lo hay, lo valida el otro núcleo y se aplica en los dos.
-    const block = (txs, after = 1000) => {
-      now += after;
-      const { block: b, exec } = k.build(txs, node.address, now);
-      if (!exec.included.length) return { receipts: [], included: [], rejected: exec.rejected, block: null };
-      const cm = { round: 0, sigs: [{ from: node.address, sig: sign(voteBody('test', { t: 'precommit', height: b.height, round: 0, block: b.hash }), node) }] };
-      const seen = twin.validate(b, { checkTime: false });
-      k.commit(b, exec, cm); twin.commit(b, seen, cm);
-      assert.equal(twin.results, k.results, 'quien propone y quien vota calculan lo mismo');
-      book.push({ block: b, commit: cm });
-      for (const t of b.txs) nonces.set(t.from, t.nonce);
-      return { receipts: exec.receipts, included: exec.included, rejected: exec.rejected, block: b };
-    };
-    const call = (w, method, args, opts = {}) => block([tx(w, method, args, opts)], opts.after).receipts[0] ?? { ok: false, error: 'not_included' };
-    // Un bloque armado a mano por un proponente tramposo: las operaciones que él quiera, tal cual.
-    const forged = (txs) => { const b = { chain: 'test', height: k.height + 1, prev: k.lastHash, time: now + 1000, proposer: node.address, lastCommit: k.lastCommit, txs, results: 'f'.repeat(64) }; b.hash = blockHash(b); return b; };
-    const refused = (txs, why) => assert.throws(() => twin.validate(forged(txs), { checkTime: false }), why, 'un bloque así no lo vota nadie');
-    const reload = () => { const x = new Kernel(genesis); for (const { block: b, commit: cm } of book) x.commit(b, x.validate(b, { checkTime: false }), cm); return x; };
-    // Todo el estado, para comprobar que algo «no ha dejado rastro»: ni un registro distinto.
-    const state = () => sha256(JSON.stringify([k.height, k.results, [...k.kv].sort(([a], [b]) => (a < b ? -1 : 1))]));
-    // Las cuentas, exactas: lo emitido = saldos + bloqueado + stake + colas + ofertas + rendimiento por cobrar + fondo de entregas.
-    const audit = (when) => {
-      let sum = 0;
-      for (const [key, raw] of k.kv) {
-        const v = JSON.parse(raw);
-        if (key.startsWith('root/bal:')) { assert.ok(Number.isSafeInteger(v) && v >= 0, `${when}: saldo inválido en ${key}: ${v}`); sum += v; }
-        else if (key.startsWith('root/locks:')) sum += v.bal;
-        else if (key.startsWith('root/unbond:')) for (const e of v) sum += e.amount;
-        else if (key.startsWith('root/offer:')) sum += v.amount;
-        else if (key.startsWith('root/prop:') && v.status === 'open') sum += v.deposit ?? 0;
-        else if (key === 'root/rewards_pool') sum += v;
-        else if (key === 'root/handout') { assert.ok([v.pool, v.given, v.count, v.last].every((x) => Number.isSafeInteger(x) && x >= 0), `${when}: registro del fondo inválido: ${raw}`); sum += v.pool; }
-      }
-      assert.equal(sum + (k.get('root', 'staked_total') ?? 0), k.get('root', 'supply'), `${when}: lo que existe no coincide con lo emitido`);
-    };
-    const set = (data) => assert.equal(call(founder, 'propose', { kind: 'params', data }).result?.status, 'passed', 'el fundador tiene todo el stake: lo que propone se aplica');
-    return { k, twin, founder, node, tx, block, call, forged, refused, reload, state, audit, set, book, time: () => now };
-  }
-
   // 1) Con el ajuste a 0 (como nace una red) no se puede pedir, aunque el fondo tenga tokens.
   {
     const g = pocket();
     const ana = newWallet();
-    assert.deepEqual([g.k.params().handoutAmount, g.k.params().handoutHours, g.k.protocolAt()], [0, 24, 4], 'de fábrica: desactivado, y la red nace en la versión 4');
+    assert.deepEqual([g.k.params().handoutAmount, g.k.params().handoutHours, g.k.protocolAt()], [0, 24, K.PROTOCOL], 'de fábrica: desactivado, y la red nace en la versión vigente del software');
     assert.equal(g.call(g.founder, 'handout_fund', { amount: 5 * U }).ok, true);
     const before = g.state();
     assert.deepEqual(g.k.claimProblem(g.tx(ana, 'handout_claim')), { code: 'handout_off' }, 'la cola de un nodo no la admite');
@@ -2192,7 +2192,7 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
     // El otro orden: protocolo 4 con unas reglas que todavía no las conocen.
     const old = pocket({ rootZip: rootWith(() => null) });
     const z = newWallet();
-    assert.deepEqual([old.k.protocolAt(), old.k.claimProblem(old.tx(z, 'handout_claim'))], [4, { code: 'no_method', detail: { method: 'handout_claim' } }]);
+    assert.deepEqual([old.k.protocolAt(), old.k.claimProblem(old.tx(z, 'handout_claim'))], [K.PROTOCOL, { code: 'no_method', detail: { method: 'handout_claim' } }]);
     assert.equal(old.call(z, 'handout_claim').error, 'not_included', 'pedir: las reglas no la conocen, así que no prospera, así que no existe');
     old.refused([old.tx(z, 'handout_claim')], /no_method/);
     r = old.call(old.founder, 'handout_fund', { amount: U });
@@ -2280,6 +2280,412 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
     const again = g.reload();
     assert.deepEqual([again.results, again.height, g.twin.results], [k.results, k.height, k.results], 'proponer, votar y recargar desde cero dan el mismo estado');
     ok(`fuzz contable: ${blocks} bloques con ${tried} operaciones mezcladas (${count} entregas, ${refusedClaims} peticiones descartadas sin rastro): cuentas exactas tras cada bloque; proponer = votar = recargar`);
+  }
+}
+
+console.log('\n▸ Lo que ocupa una operación en el libro se paga (versión 5 del protocolo, docs/adr/0050)');
+{
+  const H = 3_600_000;
+  const PAD = 'x'.repeat(30 * 1024); // 30 KB de relleno en un argumento que ninguna regla mira
+  const kb = (tx) => Math.ceil(txBytes(tx) / 1024);
+  // Bytes de lo que una operación deja en su recibo al salir del sandbox: el resultado, o el error y su detalle. Desde
+  // la versión 5 consumen cómputo, una unidad por byte.
+  const exit = (r) => (r.ok ? jsonBytes(r.result ?? null) : Buffer.byteLength(r.error) + (r.detail === undefined ? 0 : jsonBytes(r.detail)));
+  // Los ajustes de comisión de estas pruebas son los de fábrica: las cifras de abajo son las de una red recién creada.
+  for (const key of ['baseFee', 'gasPrice', 'gasLimit', 'burnPct', 'storagePerKb']) assert.equal(PARAMS[key], DEFAULT_PARAMS[key]);
+  const { baseFee, storagePerKb, burnPct } = DEFAULT_PARAMS;
+  // Con qué necesidad rechaza un bloque el núcleo que valida (lo que exige de verdad la red).
+  const needOf = (g, tx) => { try { g.twin.validate(g.forged([tx]), { checkTime: false }); } catch (e) { return e.code === 'cannot_pay_fee' ? e.detail.need : e.code ?? e.message; } return null; };
+  const evidence = (g, who, round, extra = {}) => { const v = (b) => { const x = { t: 'precommit', height: 1, round, block: b, from: who.address }; return { ...x, sig: sign(voteBody('test', x), who), ...extra }; }; return { a: v('a'.repeat(64)), b: v('b'.repeat(64)) }; };
+
+  // 1) El ataque medido en PENDIENTES.md, antes y después: relleno en un argumento, y método inexistente con 30 KB.
+  {
+    const run = (protocol) => {
+      const g = pocket({ protocol });
+      const w = newWallet();
+      g.call(g.founder, 'transfer', { to: w.address, amount: 100 * U });
+      const one = (method, args) => { const tx = g.tx(w, method, args); const b = g.block([tx]); return { tx, r: b.receipts[0] }; };
+      const plain = one('transfer', { to: newWallet().address, amount: 1 });
+      const padded = one('transfer', { to: newWallet().address, amount: 1, relleno: PAD });
+      const ghost = one('no_existe', { relleno: PAD });
+      g.audit(`ataque en la versión ${protocol}`);
+      assert.equal(g.reload().results, g.k.results);
+      return { g, plain, padded, ghost };
+    };
+    const v4 = run(4), v5 = run(5);
+    // Versión 4 (lo que había): el relleno no cuesta nada.
+    assert.deepEqual([v4.plain.r.ok, v4.padded.r.ok, v4.ghost.r.ok, v4.ghost.r.error], [true, true, false, 'no_method']);
+    assert.equal(v4.padded.r.fee, v4.plain.r.fee, 'versión 4: la transferencia con 30 KB de relleno cuesta lo mismo que sin él');
+    assert.equal(v4.ghost.r.fee, baseFee, 'versión 4: 30 KB en un método que no existe cuestan la comisión base');
+    const perToken4 = Math.round((txBytes(v4.ghost.tx) / v4.ghost.r.fee) * U / 1e6);
+    assert.ok(perToken4 > 290 && perToken4 < 320, `versión 4: un token compraba unos 300 MB de libro (${perToken4})`);
+    // Versión 5: las mismas tres operaciones hacen lo mismo y gastan el mismo cómputo, y cada una paga lo que ocupa.
+    assert.deepEqual([v5.plain.r.ok, v5.padded.r.ok, v5.ghost.r.ok, v5.ghost.r.error], [true, true, false, 'no_method']);
+    assert.deepEqual([v5.plain.r.gas, v5.padded.r.gas, v5.ghost.r.gas], [v4.plain.r.gas + exit(v5.plain.r), v4.padded.r.gas + exit(v5.padded.r), exit(v5.ghost.r)], 'el tamaño no sale del presupuesto de cómputo: el cómputo solo sube en los bytes del recibo (resultado o error), que no dependen del relleno');
+    assert.deepEqual([v5.padded.r.gas, exit(v5.plain.r), exit(v5.ghost.r)], [v5.plain.r.gas, 20, 31]);
+    assert.deepEqual([kb(v5.plain.tx), kb(v5.padded.tx), kb(v5.ghost.tx)], [1, 31, 31]);
+    assert.equal(v5.plain.r.fee, v4.plain.r.fee + 20 + 1 * storagePerKb, 'una transferencia normal ocupa menos de 1 KB: paga 1 KB (y 20 unidades por su resultado)');
+    assert.equal(v5.padded.r.fee, v4.padded.r.fee + 20 + 31 * storagePerKb, 'con 30 KB de relleno paga 31 KB');
+    assert.equal(v5.ghost.r.fee, baseFee + 31 + 31 * storagePerKb, 'el método que no existe falla y paga igual sus 31 KB (y los 31 bytes de su error)');
+    for (const x of [v5.plain, v5.padded, v5.ghost]) assert.deepEqual([x.r.burned, x.r.tip], [Math.floor((x.r.fee * burnPct) / 100), x.r.fee - Math.floor((x.r.fee * burnPct) / 100)], 'mismo destino que la comisión y que el alojamiento del zip: una parte se destruye y el resto va a quien propone');
+    // Cuánto libro compra un token, en el peor caso para la red: la operación que más bytes mete por unidad pagada.
+    // Con c KB enteros se pagan baseFee + cómputo + c × storagePerKb por, como mucho, c × 1024 bytes: nunca más de
+    // 1024 / storagePerKb bytes por unidad. Con los valores de fábrica, menos de 1 MB por token (antes, unos 300 MB).
+    const bound = (1024 / storagePerKb) * U; // bytes por token
+    assert.equal(bound, 1_024_000);
+    let worst = 0;
+    const g = v5.g, w = newWallet();
+    g.call(g.founder, 'transfer', { to: w.address, amount: 100 * U });
+    for (const n of [0, 1, 600, 700, 1024, 5000, 30 * 1024, 32 * 1024 - 400]) {
+      const tx = g.tx(w, 'no_existe', { r: 'x'.repeat(n) });
+      const r = g.block([tx]).receipts[0];
+      assert.equal(r.fee, baseFee + exit(r) + kb(tx) * storagePerKb);
+      worst = Math.max(worst, (txBytes(tx) / r.fee) * U);
+    }
+    assert.ok(worst < bound && worst > 0.95 * bound, `peor caso medido: ${Math.round(worst)} bytes por token`);
+    // Lo que se mide son los bytes que se guardan, no los caracteres: 10.000 letras de tres bytes son 30 KB.
+    const wide = g.tx(w, 'no_existe', { r: '中'.repeat(10_000) });
+    assert.deepEqual([JSON.stringify(wide).length < 11_000, txBytes(wide), Buffer.byteLength(JSON.stringify(wide)), kb(wide)], [true, Buffer.byteLength(JSON.stringify(wide)), txBytes(wide), 30]);
+    assert.equal(g.block([wide]).receipts[0].fee, baseFee + 31 + 30 * storagePerKb, 'se cobra por bytes reales (UTF-8), que es lo que ocupa la línea del libro');
+    // Y el límite usa la misma medida: una operación que cabía por caracteres (32.368) pero ocupa 96 KB ya no entra,
+    // ni en un bloque ni en la cola de un nodo. En la versión 4 entraba (y pagaba la comisión base).
+    const fat = g.tx(w, 'no_existe', { r: '中'.repeat(32 * 1024 - 400) });
+    assert.deepEqual([JSON.stringify(fat).length < 32 * 1024, kb(fat) > 90, g.k.tooBig(fat), g.block([fat]).block, needOf(g, fat)], [true, true, true, null, 'tx_too_big']);
+    const room = 32 * 1024 - txBytes(g.tx(w, 'no_existe', { r: '' }));
+    const edgeOk = g.tx(w, 'no_existe', { r: 'ñ' + 'x'.repeat(room - 2) }), edgeBig = g.tx(w, 'no_existe', { r: 'ñ' + 'x'.repeat(room - 1) });
+    assert.deepEqual([txBytes(edgeOk), txBytes(edgeBig), g.k.tooBig(edgeOk), g.k.tooBig(edgeBig), needOf(g, edgeBig)], [32 * 1024, 32 * 1024 + 1, false, true, 'tx_too_big'], 'el límite es de 32.768 bytes exactos');
+    assert.equal(g.block([edgeOk]).receipts[0].fee, baseFee + 31 + 32 * storagePerKb, 'la operación más grande posible paga 32 KB');
+    const fat4 = v4.g.tx(v4.g.founder, 'no_existe', { r: '中'.repeat(32 * 1024 - 400) });
+    assert.deepEqual([v4.g.k.tooBig(fat4), v4.g.block([fat4]).receipts[0].fee], [false, baseFee], 'versión 4: el límite contaba caracteres');
+    assert.equal(v4.g.reload().results, v4.g.k.results);
+    g.audit('tras medir el peor caso');
+    assert.equal(g.reload().results, g.k.results);
+    ok(`regresión del ataque: transferencia ${v4.plain.r.fee / U} → ${v5.plain.r.fee / U}; con 30 KB de relleno ${v4.padded.r.fee / U} → ${v5.padded.r.fee / U}; método inexistente con 30 KB ${v4.ghost.r.fee / U} → ${v5.ghost.r.fee / U}; 1 token compraba ~${perToken4} MB de libro y ahora, como mucho, ${(worst / 1e6).toFixed(3)} MB (cota: ${bound / 1e6})`);
+  }
+
+  // 2) Fijo y por adelantado: se conoce antes de ejecutar, se aparta con la comisión máxima, no lo puede gastar la
+  //    lógica, y para entrar en un bloque hay que poder pagar comisión máxima + tamaño + zip. Lo que exige el bloque
+  //    (validar), lo que deja entrar quien propone y lo que calcula la cola del nodo (kernel.due) son la misma cifra.
+  {
+    const g = pocket();
+    const { k, founder } = g;
+    const fund = (amount) => { const w = newWallet(); assert.equal(g.call(founder, 'transfer', { to: w.address, amount }).ok, true); return w; };
+    const zip = CLUB, deploy = { codeHash: sha256(zip), size: zip.length };
+    const cases = [
+      ['transferencia', (w) => g.tx(w, 'transfer', { to: founder.address, amount: 1 })],
+      ['transferencia con relleno', (w) => g.tx(w, 'transfer', { to: founder.address, amount: 1, relleno: PAD })],
+      ['método inexistente con relleno', (w) => g.tx(w, 'no_existe', { relleno: PAD })],
+      ['aportar stake', (w) => g.tx(w, 'stake', { node: g.node.address, amount: 1 })],
+      ['votar', (w) => g.tx(w, 'vote', { id: 1, approve: true, relleno: 'ñ'.repeat(3000) })],
+      ['publicar una app', (w) => g.tx(w, 'deploy', deploy, { blob: zip.toString('base64') })],
+    ];
+    for (const [name, make] of cases) {
+      const probe = make(newWallet());
+      const due = k.due(probe, undefined, 5);
+      const blob = k.blobCost(probe);
+      assert.equal(due, k.maxFee(undefined, 'root', probe.method, 5) + Math.ceil(txBytes(probe) / 1024) * storagePerKb + blob, name);
+      assert.equal(k.due(probe), due, 'la cola del nodo usa la versión que regirá en el bloque siguiente');
+      // Con una unidad menos no entra: ni la propone un nodo honrado ni se vota un bloque que la lleve.
+      const short = fund(due - 1), txShort = make(short), before = g.state();
+      assert.equal(needOf(g, txShort), due, `${name}: quien valida exige exactamente comisión máxima + tamaño + zip`);
+      assert.deepEqual([g.block([txShort]).block, g.state()], [null, before], `${name}: quien propone no la incluye, y no deja rastro`);
+      // Con lo justo, entra. El tamaño se cobra entero, prospere o no; nunca queda un saldo negativo.
+      const exact = fund(due), txExact = make(exact);
+      const r = g.block([txExact]).receipts[0];
+      assert.ok(r, `${name}: con lo justo entra en el bloque`);
+      const hosted = r.ok && txExact.method === 'deploy' ? 0 : blob; // al publicar bien, el zip lo cobran las reglas (r.result.cost)
+      assert.equal(r.fee, baseFee + r.gas * PARAMS.gasPrice + Math.ceil(txBytes(txExact) / 1024) * storagePerKb + hosted, `${name}: comisión = base + cómputo + tamaño (+ zip si no lo cobraron las reglas)`);
+      assert.ok(k.balance(exact.address) >= 0 && k.balance(exact.address) <= due);
+    }
+    // La lógica no puede gastar lo apartado: «enviar todo» es saldo − lo que hay que poder pagar; una unidad más falla
+    // (y la operación fallida paga su comisión y su tamaño, sin dejar el saldo en negativo).
+    const all = fund(5 * U), probe = g.tx(all, 'transfer', { to: founder.address, amount: 5 * U });
+    const max = 5 * U - k.due(probe);
+    let r = g.call(all, 'transfer', { to: founder.address, amount: max + 1 });
+    assert.deepEqual([r.ok, r.error, r.detail], [false, 'insufficient_funds', { missing: 1 }], 'una unidad más de lo enviable: falla, y dice cuánto falta');
+    const left = k.balance(all.address);
+    assert.equal(left, 5 * U - r.fee);
+    const max2 = left - k.due(g.tx(all, 'transfer', { to: founder.address, amount: left }));
+    r = g.call(all, 'transfer', { to: founder.address, amount: max2 });
+    assert.deepEqual([r.ok, k.balance(all.address)], [true, left - max2 - r.fee], '«enviar todo»: el máximo enviable prospera');
+    assert.ok(k.balance(all.address) < k.maxFee(undefined, 'root', 'transfer'), 'y en la wallet queda menos de una comisión máxima');
+    // El precio es el ajuste del zip, y lo mueve una votación: a 0 no se cobra tamaño; al doble, el doble.
+    const w = fund(50 * U);
+    const feeAt = () => { const r = g.call(w, 'no_existe', { relleno: PAD }); return r.fee - r.gas * PARAMS.gasPrice; };
+    assert.equal(feeAt(), baseFee + 31 * storagePerKb);
+    g.set({ storagePerKb: 2 * storagePerKb });
+    assert.equal(feeAt(), baseFee + 31 * 2 * storagePerKb);
+    g.set({ storagePerKb: 0 });
+    assert.deepEqual([feeAt(), k.sizeCost(g.tx(w, 'no_existe', { relleno: PAD })), k.fees().perKb], [baseFee, 0, 0], 'con el precio a 0 (decisión del stake) no se cobra tamaño');
+    g.set({ storagePerKb });
+    g.audit('fijo y por adelantado');
+    assert.deepEqual([g.reload().results, g.twin.results], [k.results, k.results], 'proponer = votar = recargar');
+    ok(`fijo y por adelantado: en ${cases.length} operaciones (con relleno, fallidas, con zip) hay que poder pagar comisión máxima + tamaño + zip, la misma cifra al proponer, al validar y en la cola; con lo justo entra y con una unidad menos no; «enviar todo» prospera; el precio es storagePerKb`);
+  }
+
+  // 3) Las dos operaciones gratuitas siguen siéndolo, y su tamaño está acotado por su forma exacta.
+  {
+    const g = pocket({ params: { handoutAmount: 1 * U, handoutHours: 1 } });
+    const { k, founder, node } = g;
+    const BIG = Number.MAX_SAFE_INTEGER; // el número más largo que cabe en un campo numérico
+    // Pedir tokens: { service, method, args: {}, from, nonce, sig }, sin nada más. Su tamaño máximo real:
+    const claimMax = txBytes({ ...g.tx(newWallet(), 'handout_claim'), nonce: BIG });
+    assert.equal(claimMax, 290, "una petición de tokens ocupa como mucho 290 bytes");
+    assert.equal(g.call(founder, 'handout_fund', { amount: 5 * U }).ok, true);
+    const ana = newWallet();
+    let r = g.call(ana, 'handout_claim');
+    assert.deepEqual([r.ok, r.fee, k.balance(ana.address)], [true, 0, 1 * U], 'pedir tokens sigue siendo gratis: ni comisión ni tamaño');
+    for (const bad of [g.tx(newWallet(), 'handout_claim', { relleno: PAD }), g.tx(newWallet(), 'handout_claim', {}, { fields: { relleno: PAD } }), { ...g.tx(newWallet(), 'handout_claim'), sig: 'a'.repeat(128) + PAD }]) {
+      assert.equal(g.block([bad], 2 * H).block, null, 'una petición con cualquier cosa de más no es una operación');
+    }
+    // Denuncia de doble firma: gratis solo en su forma exacta { a, b }, con los seis campos de cada voto.
+    const exactTx = g.tx(newWallet(), 'report', evidence(g, node, 7));
+    assert.equal(Kernel.exactReport(exactTx), true);
+    const biggest = { ...exactTx, nonce: BIG, args: { a: { ...exactTx.args.a, height: BIG, round: BIG }, b: { ...exactTx.args.b, height: BIG, round: BIG } } };
+    assert.deepEqual([Kernel.exactReport(biggest), txBytes(biggest)], [true, 1002], "una denuncia en su forma exacta ocupa como mucho 1002 bytes");
+    const poor = newWallet();
+    r = g.call(poor, 'report', evidence(g, node, 7));
+    assert.deepEqual([r.ok, r.fee, r.burned, r.tip], [true, 0, 0, 0], 'la denuncia exacta de una wallet sin saldo entra y no paga');
+    // Con relleno (un argumento de más, o un campo de más dentro de un voto) deja de ser gratis: es una operación
+    // corriente, que paga comisión y tamaño; sin saldo, no entra.
+    const variants = [(n) => ({ ...evidence(g, node, n), relleno: PAD }), (n) => evidence(g, node, n, { relleno: PAD.slice(0, 10_000) }), (n) => ({ ...evidence(g, node, n), c: 1 })];
+    let round = 20;
+    for (const make of variants) {
+      const args = make(round++);
+      const tx = g.tx(newWallet(), 'report', args);
+      assert.deepEqual([Kernel.exactReport(tx), k.freeReport(tx)], [false, false]);
+      const before = g.state();
+      assert.equal(needOf(g, tx), k.due(tx), 'sin saldo no entra: hay que poder pagar comisión máxima + tamaño');
+      assert.deepEqual([g.block([tx]).block, g.state()], [null, before]);
+      const rich = newWallet();
+      g.call(founder, 'transfer', { to: rich.address, amount: 5 * U });
+      const paid = g.tx(rich, 'report', args);
+      r = g.block([paid]).receipts[0];
+      assert.deepEqual([r.ok, r.fee], [true, baseFee + r.gas * PARAMS.gasPrice + Math.ceil(txBytes(paid) / 1024) * storagePerKb], 'con saldo sigue valiendo como denuncia, pagada');
+    }
+    g.audit('operaciones gratuitas');
+    assert.equal(g.reload().results, k.results);
+    // Antes de la versión 5 esa denuncia con relleno era gratis: 30 KB de libro sin coste por cada prueba (queda
+    // fijado aquí porque un libro anterior tiene que seguir dando lo mismo).
+    const g4 = pocket({ protocol: 4 });
+    const nobody = newWallet();
+    r = g4.call(nobody, 'report', { ...evidence(g4, g4.node, 3), relleno: PAD });
+    assert.deepEqual([r.ok, r.fee, txBytes(g4.book.at(-1).block.txs[0]) > 30 * 1024], [true, 0, true], 'versión 4: una denuncia con 30 KB de relleno entraba gratis');
+    assert.equal(g4.reload().results, g4.k.results);
+    ok(`operaciones gratuitas acotadas por su forma: pedir tokens ocupa como mucho ${claimMax} bytes y la denuncia 1002; con algo de más, la petición no existe y la denuncia paga comisión y tamaño (en la versión 4 entraba gratis con 30 KB)`);
+  }
+
+  // 4) Bloques anteriores: en las versiones 1 a 4 todo da lo mismo que daba, y el paso de la 4 a la 5 a mitad de
+  //    libro se recarga idéntico. Un mismo libro pasa por las cinco versiones, con las tres operaciones del ataque
+  //    en cada una.
+  {
+    const g = pocket({ protocol: 1 });
+    const { k, founder } = g;
+    const w = newWallet();
+    g.call(founder, 'transfer', { to: w.address, amount: 500 * U });
+    const sample = () => {
+      const fee = (method, args) => { const r = g.call(w, method, args); assert.ok(r.fee !== undefined, r.error); return r; };
+      const plain = fee('transfer', { to: newWallet().address, amount: 1 }), padded = fee('transfer', { to: newWallet().address, amount: 1, relleno: PAD }), ghost = fee('no_existe', { relleno: PAD });
+      return { plain, padded, ghost };
+    };
+    const seen = {};
+    for (let v = 1; v <= 5; v++) {
+      if (v > 1) {
+        assert.equal(g.call(founder, 'propose', { kind: 'protocol', data: { version: v, height: k.height + 25 } }).result?.status, 'passed');
+        for (let i = 0; i < 26; i++) assert.equal(g.call(w, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 25 * H : 1000 }).ok, true);
+      }
+      assert.equal(k.protocolAt(undefined, undefined, k.time), v);
+      seen[v] = sample();
+      const tx = g.tx(w, 'no_existe', { relleno: PAD });
+      assert.deepEqual([k.sizeCost(tx, undefined, v), k.fees(undefined, v).perKb], v < 5 ? [0, 0] : [31 * storagePerKb, storagePerKb]);
+      g.audit(`versión ${v}`);
+    }
+    for (let v = 1; v <= 4; v++) {
+      assert.equal(seen[v].padded.fee, seen[v].plain.fee - (seen[v].plain.gas - seen[v].padded.gas) * PARAMS.gasPrice, `versión ${v}: el relleno no se cobra`);
+      assert.equal(seen[v].padded.fee, baseFee + seen[v].padded.gas * PARAMS.gasPrice, `versión ${v}: comisión = base + cómputo, sin tamaño`);
+      assert.equal(seen[v].ghost.fee, baseFee, `versión ${v}: el método inexistente con 30 KB paga solo la base`);
+    }
+    assert.deepEqual([seen[5].plain.fee, seen[5].padded.fee, seen[5].ghost.fee], [baseFee + seen[5].plain.gas + storagePerKb, baseFee + seen[5].padded.gas + 31 * storagePerKb, baseFee + 31 + 31 * storagePerKb], 'versión 5: cada una paga lo que ocupa');
+    for (let v = 1; v <= 4; v++) assert.equal(seen[v].ghost.gas, 0, `versión ${v}: lo que sale al recibo no consume cómputo`);
+    assert.deepEqual([seen[5].ghost.gas, exit(seen[5].ghost)], [31, 31], 'versión 5: lo que sale al recibo consume cómputo por sus bytes');
+    const again = g.reload();
+    assert.deepEqual([again.results, again.height, again.protocolAt(undefined, undefined, again.time), g.twin.results], [k.results, k.height, 5, k.results], 'el libro entero, con los cuatro cambios de versión dentro, se recarga igual');
+    // El bloque exacto del cambio: el anterior no cobra tamaño y ese sí, en todos los nodos a la vez.
+    const edge = pocket({ protocol: 4 });
+    const u = newWallet();
+    edge.call(edge.founder, 'transfer', { to: u.address, amount: 500 * U });
+    const at = edge.k.height + 25;
+    assert.equal(edge.call(edge.founder, 'propose', { kind: 'protocol', data: { version: 5, height: at } }).result.status, 'passed');
+    edge.call(u, 'transfer', { to: edge.founder.address, amount: 1 }, { after: 25 * H });
+    const fees = [];
+    while (edge.k.height < at + 2) { const r = edge.call(u, 'no_existe', { relleno: PAD }); fees.push([edge.k.height, r.fee]); }
+    for (const [h, fee] of fees) assert.equal(fee, h < at ? baseFee : baseFee + 31 + 31 * storagePerKb, `bloque ${h} (el cambio es en el ${at})`);
+    assert.ok(fees.some(([h]) => h === at - 1) && fees.some(([h]) => h === at));
+    assert.deepEqual([edge.reload().results, edge.twin.results], [edge.k.results, edge.k.results]);
+    // Y un nodo con este software sigue a una red que se queda en la 4: no hay nada que le haga discrepar.
+    const stay = pocket({ protocol: 4 });
+    const s = newWallet();
+    stay.call(stay.founder, 'transfer', { to: s.address, amount: 50 * U });
+    for (let i = 0; i < 5; i++) assert.equal(stay.call(s, 'no_existe', { relleno: PAD }).fee, baseFee);
+    assert.deepEqual([stay.k.protocolAt(), stay.k.fees().perKb, stay.k.due(stay.tx(s, 'no_existe', { relleno: PAD })), stay.reload().results], [4, 0, stay.k.maxFee(undefined, 'root', 'no_existe'), stay.k.results]);
+    ok('versiones 1 a 4: el tamaño no se cobra y las comisiones son base + cómputo, como siempre; el paso a la 5 cobra desde su bloque exacto; el libro con los cambios de versión dentro se recarga idéntico');
+  }
+
+  // 5) Fuzz contable con operaciones de todos los tamaños, saldos al límite, zips, fallidas y gratuitas mezcladas, a
+  //    caballo del cambio de la versión 4 a la 5: cuentas exactas tras cada bloque; proponer = votar = recargar.
+  {
+    const g = pocket({ protocol: 4, params: { handoutAmount: U / 10, handoutHours: 1 } });
+    const { k, founder, node } = g;
+    let seed = 50505;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const wallets = Array.from({ length: 12 }, () => newWallet());
+    for (const w of wallets.slice(0, 8)) g.call(founder, 'transfer', { to: w.address, amount: pick([1, 3, 40]) * U });
+    g.call(founder, 'handout_fund', { amount: 20 * U });
+    const at = k.height + 25;
+    assert.equal(g.call(founder, 'propose', { kind: 'protocol', data: { version: 5, height: at } }).result.status, 'passed');
+    const pad = () => pick(['', '', 'x'.repeat(Math.floor(rnd() * 3000)), '中'.repeat(Math.floor(rnd() * 9000)), 'x'.repeat(Math.floor(rnd() * 31_000)), '\u0000'.repeat(Math.floor(rnd() * 5000))]);
+    const small = zipSync({ 'index.html': strToU8('<h1>hola</h1>') }), smallB64 = Buffer.from(small).toString('base64');
+    let blocks = 0, tried = 0, sized = 0, total = 0, short = 0, round = 100;
+    for (let i = 0; i < 400; i++) {
+      const used = new Set(), txs = [];
+      const n = 1 + Math.floor(rnd() * 5);
+      for (let j = 0; j < n; j++) {
+        const w = rnd() < 0.1 ? newWallet() : rnd() < 0.15 ? founder : pick(wallets);
+        if (used.has(w.address)) continue;
+        used.add(w.address);
+        const x = rnd();
+        const junk = rnd() < 0.5 ? { relleno: pad() } : {};
+        if (x < 0.30) txs.push(g.tx(w, 'transfer', { to: pick(wallets).address, amount: rnd() < 0.3 ? Math.max(1, k.balance(w.address) - pick([0, 1, 5100, 25_100, 26_100, 57_000])) : 1 + Math.floor(rnd() * U), ...junk }));
+        else if (x < 0.45) txs.push(g.tx(w, 'no_existe', junk));
+        else if (x < 0.55) txs.push(g.tx(w, 'stake', { node: node.address, amount: (1 + Math.floor(rnd() * 2)) * U, ...junk }));
+        else if (x < 0.62) txs.push(g.tx(w, 'unstake', { node: node.address, amount: 1 * U, ...junk }));
+        else if (x < 0.67) txs.push(g.tx(w, 'withdraw', junk));
+        else if (x < 0.74) txs.push(g.tx(w, 'deploy', { codeHash: sha256(small), size: small.length, ...junk }, { blob: smallB64 }));
+        else if (x < 0.80) txs.push(g.tx(w, 'handout_claim', rnd() < 0.2 ? junk : {}));
+        else if (x < 0.86) txs.push(g.tx(w, 'report', { ...evidence(g, node, round++), ...(rnd() < 0.5 ? junk : {}) }));
+        else if (x < 0.92) txs.push(g.tx(w, 'handout_fund', { amount: 1 + Math.floor(rnd() * U), ...junk }));
+        else txs.push(g.tx(w, 'name_rent', { name: 'n' + Math.floor(rnd() * 1e9).toString(36) + 'xxxxxxx', ...junk }));
+      }
+      tried += txs.length;
+      const supply0 = k.get('root', 'supply'), burned0 = k.get('root', 'burned') ?? 0;
+      const out = g.block(txs, i === 3 ? 25 * H : pick([1000, 5000, 61 * 60_000]));
+      short += out.rejected.length;
+      if (!out.block) continue;
+      blocks += 1;
+      const v5 = k.protocolAt(out.block.height, undefined, out.block.time) >= 5;
+      let burnedFees = 0;
+      out.included.forEach((t, idx) => {
+        const r = out.receipts[idx];
+        burnedFees += r.burned;
+        const free = r.fee === 0;
+        if (free) assert.ok(t.method === 'handout_claim' || (t.method === 'report' && (!v5 || Kernel.exactReport(t))), `solo las dos gratuitas pagan 0 (${t.method})`);
+        const size = v5 && !free ? Math.ceil(txBytes(t) / 1024) * storagePerKb : 0;
+        const zipFee = t.blob && !(r.ok && t.method === 'deploy') ? Math.ceil(small.length / 1024) * storagePerKb : 0;
+        if (!free) assert.equal(r.fee, baseFee + r.gas * PARAMS.gasPrice + size + zipFee, `bloque ${out.block.height}, ${t.method}: comisión = base + cómputo + tamaño + zip`);
+        if (size) { sized += 1; total += size; }
+      });
+      assert.ok(k.get('root', 'burned') - burned0 >= burnedFees);
+      g.audit(`bloque ${k.height}`);
+    }
+    assert.ok(k.protocolAt(undefined, undefined, k.time) === 5 && sized > 300 && short > 50 && blocks > 300, `el fuzz tiene que cruzar el cambio de versión y ejercitar el cobro (${sized}) y los rechazos por saldo (${short})`);
+    const again = g.reload();
+    assert.deepEqual([again.results, again.height, g.twin.results], [k.results, k.height, k.results], 'proponer, votar y recargar desde cero dan el mismo estado');
+    ok(`fuzz contable a caballo del cambio 4→5: ${blocks} bloques, ${tried} operaciones (${sized} pagaron tamaño, ${total / U} tokens en total; ${short} no entraron): cuentas exactas tras cada bloque; proponer = votar = recargar`);
+  }
+
+  // 6) La otra puerta: lo que una operación SACA al libro. Todo lo que la lógica deja en el acta de un bloque tiene
+  //    que haber pagado por su tamaño. Lo escrito y los avisos ya consumían cómputo por carácter; el resultado, el
+  //    detalle de un error y las claves borradas, no. Una app propia de un token bastaba (medido antes del arreglo:
+  //    37 MB de libro por token devolviendo texto, 240 MB borrando claves que no existen).
+  {
+    const LOGIC_OUT = `
+export function big(a) { return '中'.repeat(a.n); }
+export function bad(a) { fail('x', { d: '中'.repeat(a.n) }); }
+export function text(a) { throw new Error('中'.repeat(a.n)); }
+export function del(a) { for (let i = 0; i < a.n; i++) db.del('中'.repeat(250) + i); return 1; }
+export function wr(a) { for (let i = 0; i < a.n; i++) db.set('中'.repeat(250) + i, 1); return 1; }
+export function ev(a) { for (let i = 0; i < a.n; i++) emit('e', { t: '中'.repeat(1000) }); return 1; }
+export function small() { return { ok: true, n: 7 }; }`;
+    const zip = Buffer.from(zipSync({ 'logic.js': strToU8(LOGIC_OUT) }));
+    const net6 = (protocol) => {
+      const g = pocket({ protocol });
+      const d = g.call(g.founder, 'deploy', { codeHash: sha256(zip), size: zip.length }, { blob: zip.toString('base64') });
+      assert.equal(d.ok, true, d.error);
+      const run = (method, args = {}) => { const tx = g.tx(g.founder, method, args, { service: d.result.service }); const b = g.block([tx]); return { tx, r: b.receipts[0], line: b.line, perToken: (b.line / b.receipts[0].fee) * U / 1e6 }; };
+      return { g, run };
+    };
+    const limit = PARAMS.gasLimit, top = baseFee + limit * PARAMS.gasPrice + storagePerKb; // lo más que paga una operación pequeña de app
+    // Versión 4 (lo que había, fijado para que un libro anterior siga dando lo mismo).
+    const a4 = net6(4);
+    const big4 = a4.run('big', { n: 16_000 }), bad4 = a4.run('bad', { n: 16_000 }), del4 = a4.run('del', { n: 900 });
+    assert.deepEqual([big4.r.ok, big4.r.gas, big4.r.fee, big4.line > 48_000], [true, 250, baseFee + 250, true]);
+    assert.deepEqual([bad4.r.ok, bad4.r.error, bad4.r.detail.d.length, bad4.r.fee, bad4.line > 48_000], [false, 'x', 16_000, baseFee + 250, true]);
+    assert.deepEqual([del4.r.ok, del4.r.fee < top, del4.line > 1_400_000], [true, true, true]);
+    assert.ok(big4.perToken > 130 && bad4.perToken > 130 && del4.perToken > 200, 'versión 4: más de 130 MB de libro por token devolviendo texto, y más de 200 borrando');
+    a4.g.audit('salidas en la versión 4');
+    assert.equal(a4.g.reload().results, a4.g.k.results);
+    // Versión 5: lo que sale consume cómputo por sus bytes. Lo que no se puede pagar no sale.
+    const a5 = net6(5);
+    const { run } = a5;
+    const sm = run('small');
+    assert.deepEqual([sm.r.ok, sm.r.result, sm.r.gas], [true, { ok: true, n: 7 }, a4.run('small').r.gas + 17], 'un resultado corriente: su cómputo sube en sus 17 bytes');
+    for (const [m, n] of [['big', 16_000], ['bad', 16_000], ['big', 1700], ['bad', 1700], ['del', 900]]) {
+      const x = run(m, { n });
+      assert.deepEqual([x.r.ok, x.r.error, x.r.detail, x.r.result, x.r.gas, x.r.fee, x.r.w], [false, 'out_of_gas', undefined, undefined, limit, top, []], `${m}(${n}): no hay cómputo para pagar lo que saca; falla sin detalle y paga el máximo`);
+      assert.ok(x.line < 2000, `${m}(${n}): y no deja en el libro más que la operación y un recibo mínimo (${x.line} bytes)`);
+    }
+    // Lo que sí cabe se paga byte a byte: 1.500 letras de tres bytes son 4.502 unidades de cómputo más.
+    const fit = run('big', { n: 1500 });
+    assert.deepEqual([fit.r.ok, fit.r.result.length, fit.r.gas], [true, 1500, 250 + 4502]);
+    const fitBad = run('bad', { n: 1500 });
+    assert.deepEqual([fitBad.r.ok, fitBad.r.error, fitBad.r.detail.d.length, fitBad.r.gas], [false, 'x', 1500, 250 + 1 + 4508], 'el error y su detalle, igual: por bytes');
+    const fitText = run('text', { n: 100 });
+    assert.deepEqual([fitText.r.ok, fitText.r.error.length, fitText.r.gas], [false, 100, 250 + 300], 'y un mensaje de error libre, también');
+    const longText = run('text', { n: 4000 });
+    assert.deepEqual([longText.r.ok, longText.r.error.length, longText.r.gas], [false, 300, 250 + 900], 'un mensaje libre sale recortado a 300 caracteres, y paga los bytes de lo que sale');
+    // Cuánto libro compra un token por cada puerta de salida, buscando el mejor caso para quien quiere llenar el libro.
+    const best = {};
+    const probe = (name, m, ns) => { for (const n of ns) { const x = run(m, { n }); if (x.r.ok || m !== 'big') best[name] = Math.max(best[name] ?? 0, x.perToken); } };
+    probe('resultado', 'big', [200, 800, 1200, 1500, 1550, 1570, 1580]);
+    probe('error', 'bad', [200, 800, 1200, 1500, 1550, 1570, 1580]);
+    probe('borrados', 'del', [1, 5, 10, 15, 16, 17, 18, 19, 20]);
+    probe('escrituras', 'wr', [1, 5, 10, 15, 16, 17, 18, 19, 20]);
+    probe('avisos', 'ev', [1, 2, 3, 4, 5]);
+    // La referencia es la operación más pequeña posible: un bloque con una sola operación mínima ya ocupa (bloque,
+    // firmas, operación y recibo) algo más de 1 MB por token pagado. Devolver texto no compra más libro que eso.
+    best.minima = run('small').perToken;
+    assert.ok(best.minima < 1.5 && best.resultado <= best.minima * 1.05 && best.error <= best.minima * 1.05, `resultado y error no compran más libro que una operación mínima (${best.resultado.toFixed(2)}, ${best.error.toFixed(2)}; mínima ${best.minima.toFixed(2)})`);
+    // Límite conocido y acotado (ADR 0050): escrituras, borrados y avisos pagan por carácter, no por byte, y una clave
+    // queda anotada dos veces en el acta. Con letras de tres bytes eso da hasta unos 5 MB por token; el tope lo pone
+    // el límite de cómputo de una operación.
+    assert.ok(best.escrituras < 5.5 && best.borrados < 5.5 && best.avisos < 3, `escrituras ${best.escrituras.toFixed(2)}, borrados ${best.borrados.toFixed(2)}, avisos ${best.avisos.toFixed(2)} MB por token`);
+    assert.ok(Math.max(...Object.values(best)) < 5.5);
+    a5.g.audit('salidas en la versión 5');
+    assert.deepEqual([a5.g.reload().results, a5.g.twin.results], [a5.g.k.results, a5.g.k.results], 'proponer = votar = recargar');
+    ok(`lo que sale se paga: una operación de app que devuelve (o falla con) 16.000 letras de tres bytes, o borra 900 claves largas, dejaba ${big4.line}, ${bad4.line} y ${del4.line} bytes en el libro (${Math.round(big4.perToken)}, ${Math.round(bad4.perToken)} y ${Math.round(del4.perToken)} MB por token); en la versión 5 falla con out_of_gas, sin detalle, y paga el máximo. Libro por token, mejor caso de cada salida: ${Object.entries(best).map(([k2, v]) => `${k2} ${v.toFixed(2)}`).join(', ')} MB`);
+  }
+
+  // 7) Denuncia gratuita: solo si hay castigo. Con la penalización a 0 la denuncia vale, pero paga.
+  {
+    const g = pocket();
+    const poor = newWallet(), rich = newWallet();
+    g.call(g.founder, 'transfer', { to: rich.address, amount: 5 * U });
+    g.set({ slashPct: 0 });
+    const tx = g.tx(poor, 'report', evidence(g, g.node, 1));
+    assert.deepEqual([Kernel.exactReport(tx), g.k.freeReport(tx), needOf(g, tx), g.block([tx]).block], [true, false, g.k.due(tx), null], 'sin penalización, la denuncia de una wallet sin saldo no entra');
+    let r = g.call(rich, 'report', evidence(g, g.node, 1));
+    assert.deepEqual([r.ok, r.result.slashed, r.fee > baseFee + storagePerKb], [true, 0, true], 'con saldo entra, no penaliza a nadie, y paga comisión y tamaño');
+    g.set({ slashPct: 5 });
+    r = g.call(poor, 'report', evidence(g, g.node, 2));
+    assert.deepEqual([r.ok, r.fee, r.result.slashed > 0], [true, 0, true], 'con penalización vuelve a ser gratis');
+    const g4 = pocket({ protocol: 4 });
+    g4.set({ slashPct: 0 });
+    r = g4.call(newWallet(), 'report', evidence(g4, g4.node, 1));
+    assert.deepEqual([r.ok, r.fee, r.result.slashed], [true, 0, 0], 'versión 4: era gratis aunque no penalizase a nadie');
+    g.audit('denuncia sin castigo');
+    assert.deepEqual([g.reload().results, g4.reload().results], [g.k.results, g4.k.results]);
+    ok('la denuncia de doble firma solo es gratuita si penaliza: con slashPct a 0 es una operación corriente (en la versión 4 era gratis sin castigo)');
   }
 }
 console.log('');

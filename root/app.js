@@ -4,7 +4,7 @@
 import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
-import { when, node, st, RE, sym, num, cred, money, short, feeHint, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
+import { when, node, st, RE, sym, num, cred, money, short, feeHint, holdFor, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
 import { forms, acts, signAndSend, publishFiles, filesFromDrop, filesFromInput, lockIfExpired } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
@@ -290,14 +290,17 @@ function signMode() {
     const list = V.wallets();
     const accounts = await Promise.all(list.map((w) => node.account(w.address)));
     const value = req.value ?? 0;
-    const need = value + st.S.maxFee;
-    const pick = list.findIndex((w, i) => (identify || accounts[i].balance >= need) && w.address === V.remembered());
-    const first = pick >= 0 ? pick : list.findIndex((_, i) => identify || accounts[i].balance >= need);
+    // Lo que hay que tener libre para firmarla: el pago, la comisión máxima de esa operación y lo que ocupa en el libro.
+    const op = { service: req.service, method: req.method, args: req.args, value };
+    const need = value + holdFor(op); // con el número de orden más largo posible: para el aviso general
+    const needOf = (i) => value + holdFor({ ...op, from: list[i].address, nonce: accounts[i].next }); // exacto, wallet a wallet
+    const pick = list.findIndex((w, i) => (identify || accounts[i].balance >= needOf(i)) && w.address === V.remembered());
+    const first = pick >= 0 ? pick : list.findIndex((_, i) => identify || accounts[i].balance >= needOf(i));
     const chooser = html`<div class="choices">${list.map((w, i) => {
-      const short_ = !identify && accounts[i].balance < need;
+      const short_ = !identify && accounts[i].balance < needOf(i);
       return html`<label class="choice ${short_ ? 'off' : ''}"><input type="radio" name="address" value="${w.address}" ${i === first ? raw('checked') : ''} ${short_ ? raw('disabled') : ''} required>
         ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}${hwTag(w.address)}</b><small>${short(w.address)}</small></span>
-        <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint())) })}</small>`}</span></label>`;
+        <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint(op))) })}</small>`}</span></label>`;
     })}</div>`;
     const head = html`<div class="signhead">${appIcon(req.service, 'xl')}<div><small>${t('sign.app')}</small><b>${given ? `«${given}»` : appName}</b><code class="tiny" id="svcid">${req.service}</code>${given ? html`<small class="by">${t('sign.name_by')}</small>` : ''}</div></div>
       <div class="seal"><span>${V.mySeal()}</span><small>${t('seal.hint')}</small></div>`;
@@ -312,8 +315,8 @@ function signMode() {
         ${value ? html`<div class="card pay"><small>${t('sign.you_pay')}</small><div class="big">${cred(value)} <small>${sym()}</small></div><small>${t('sign.pay_to', { app: appName })}</small></div>` : ''}
         <div class="card"><dl class="kv"><dt>${t('sign.action')}</dt><dd><code>${req.method}</code></dd>
           ${Object.keys(req.args).length ? html`<dt>${t('sign.data')}</dt><dd><pre>${JSON.stringify(req.args, null, 2)}</pre></dd>` : ''}
-          <dt>${t('sign.cost')}</dt><dd>${value ? html`${t('sign.cost_pay', { pay: money(value), fee: money(feeHint()) })}<br><b>${t('sign.cost_total', { total: money(value + feeHint()) })}</b>` : html`<b>${t('common.about', { amount: money(feeHint()) })}</b>`}
-            <small>${t('sign.cost_max', { max: money(st.S.maxFee) })}</small></dd></dl></div>
+          <dt>${t('sign.cost')}</dt><dd>${value ? html`${t('sign.cost_pay', { pay: money(value), fee: money(feeHint(op)) })}<br><b>${t('sign.cost_total', { total: money(value + feeHint(op)) })}</b>` : html`<b>${t('common.about', { amount: money(feeHint(op)) })}</b>`}
+            <small>${t('sign.cost_max', { max: money(holdFor(op)) })}</small></dd></dl></div>
         ${list.length ? html`<form id="sign"><h2>${t('sign.with')}</h2>${chooser}
           ${first < 0 ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.none_enough', { need: money(need) })}</span></div>` : html`
           <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>

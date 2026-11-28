@@ -3,7 +3,7 @@
 // Mismas entradas → mismo resultado y mismo coste en todos los validadores.
 import { getQuickJS } from 'quickjs-emscripten';
 import { K } from './params.js';
-import { tooDeep } from './crypto.js';
+import { tooDeep, jsonBytes } from './crypto.js';
 
 const QuickJS = await getQuickJS();
 
@@ -70,7 +70,7 @@ function parseError(message) {
  * Ejecuta una operación de la lógica de un servicio.
  * read(clave) lee el estado; las escrituras y los eventos se devuelven sin aplicar.
  */
-export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false, engine = QuickJS }) {
+export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit, system = false, hard = false, v5 = false, engine = QuickJS }) {
   const writes = new Map();
   const events = [];
   // ÚNICA salida del sandbox. Todo lo que una operación deja en su recibo (resultado, o código y detalle del error)
@@ -80,6 +80,16 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
   const done = (ok, extra, gas) => {
     if (tooDeep([extra.result, extra.detail], K.MAX_DEPTH + 1)) { ok = false; extra = { error: 'value_too_big' }; }
     if (extra.error !== undefined) extra = { ...extra, error: String(extra.error).slice(0, 300) }; // TODO lo que sale lleva medida: también el código
+    // Versión 5: lo que sale se PAGA, además de medirse. Todo lo demás que la lógica deja en el libro ya consumía
+    // cómputo por su tamaño (lo que escribe, los avisos que emite); el resultado y el error no, y una operación de
+    // 300 bytes dejaba 48 KB en el acta por la comisión mínima. Se cobra aquí, en la única salida, en éxito y en
+    // fallo, una unidad de cómputo por BYTE de lo que va al recibo tal como se guarda (JSON en UTF-8). Si no queda
+    // cómputo para pagarlo, la operación falla como cualquier otra que lo agota: con un error fijo, sin detalle, que
+    // no puede llevar a su vez texto de la app.
+    if (v5) {
+      gas += ok ? jsonBytes(extra.result ?? null) : Buffer.byteLength(extra.error ?? '', 'utf8') + (extra.detail === undefined ? 0 : jsonBytes(extra.detail));
+      if (gas > gasLimit) { ok = false; extra = { error: 'out_of_gas' }; }
+    }
     return { ok, ...extra, gas: Math.min(gas, gasLimit), writes: ok ? writes : new Map(), events: ok ? events : [] };
   };
   const exported = exportsOf(code);
@@ -116,7 +126,10 @@ export function runLogic({ code, method, args, ctx, stores, read, list, gasLimit
     });
     define('__set', (s, k, v) => {
       const full = keyOf(s, k);
-      if (v === undefined || vm.typeof(v) === 'undefined') { spend(K.GAS_CALL); writes.set(full, null); return vm.undefined; }
+      // Borrar también deja la clave en el acta del bloque (en las escrituras y en la lista de claves tocadas), exista
+      // o no el dato. Costaba 5 unidades fuese cual fuese la clave: 900 borrados de claves largas en una operación
+      // dejaban 1,4 MB en el libro por 0,006 tokens. Desde la versión 5 paga la clave, como al escribir.
+      if (v === undefined || vm.typeof(v) === 'undefined') { spend(K.GAS_CALL + (v5 ? full.length : 0)); writes.set(full, null); return vm.undefined; }
       const value = vm.getString(v);
       if (value.length > K.MAX_VALUE) throw new Error('value_too_big');
       spend(K.GAS_CALL + full.length + value.length); // escribir se paga por tamaño

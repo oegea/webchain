@@ -56,7 +56,7 @@ export const views = {
     const page = all[at];
     // Si la página no está en el idioma del usuario, se enseña la española y se avisa.
     const lang = typeof page.title[getLang()] === 'string' ? getLang() : 'es';
-    const estado = { params: st.S.params, token: st.S.token, maxFee: st.S.maxFee, site: location.origin, fmt: { num, dec, money } };
+    const estado = { params: st.S.params, token: st.S.token, maxFee: st.S.maxFee, fees: st.S.fees, site: location.origin, fmt: { num, dec, money } };
     const doc = render(await load(`/docs/${lang}/${file}.md`), { estado, page: file, anchor: anchor ?? null, copyText: t('common.copy'), missingText: t('docs.missing') });
     const toc = doc.heads.filter((h) => h.level === 2);
     const prev = all[at - 1], next = all[at + 1];

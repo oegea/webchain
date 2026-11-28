@@ -14,6 +14,7 @@ import https from 'node:https';
 import { fileURLToPath } from 'node:url';
 import { redactTx, redactReceipt } from '../src/kernel.js';
 import * as wc from '../src/client.js'; // el mismo código de firma que usa el navegador
+import * as FEES from '../root/fees.js'; // y la misma cuenta de comisiones que hace la web
 
 const BIN = fileURLToPath(new URL('../bin/webchain.js', import.meta.url));
 const ROOT_DIR = fileURLToPath(new URL('../root', import.meta.url));
@@ -129,6 +130,53 @@ async function main() {
   assert.equal((await api(B, 'tx', { tx: tampered })).error, 'bad_signature');
   ok('transacción manipulada rechazada');
 
+  step('Lo que ocupa una operación se paga: relleno, método inexistente, saldo justo y «enviar todo»');
+  {
+    const S = await status(C);
+    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [5, S.fees], `${n.name}: mismas comisiones publicadas`); }
+    assert.deepEqual([S.fees.perKb, S.fees.app, S.fees.root, S.fees.methods.stake, S.fees.methods.vote], [S.params.storagePerKb, S.maxFee, S.params.baseFee + 25_000 * S.params.gasPrice, S.params.baseFee + 50_000 * S.params.gasPrice, S.params.baseFee + 150_000 * S.params.gasPrice]);
+    const pad = 'x'.repeat(30 * 1024);
+    // El ataque medido: 30 KB de relleno en una transferencia, y en un método que no existe. Ahora cuestan lo que ocupan.
+    const plain = await viaC.call(alice, 'root', 'transfer', { to: bob.address, amount: 1 });
+    const padded = await viaC.call(alice, 'root', 'transfer', { to: bob.address, amount: 1, relleno: pad });
+    const ghost = await viaC.call(alice, 'root', 'no_existe', { relleno: pad });
+    assert.deepEqual([plain.receipt.ok, padded.receipt.ok, ghost.receipt.ok, ghost.receipt.error], [true, true, false, 'no_method']);
+    assert.equal(plain.receipt.fee, S.params.baseFee + plain.receipt.gas * S.params.gasPrice + 1 * S.fees.perKb, 'una transferencia normal paga 1 KB');
+    assert.equal(padded.receipt.fee, S.params.baseFee + padded.receipt.gas * S.params.gasPrice + 31 * S.fees.perKb, 'con 30 KB de relleno, 31 KB');
+    assert.deepEqual([ghost.receipt.gas, ghost.receipt.fee], [31, S.params.baseFee + 31 * S.params.gasPrice + 31 * S.fees.perKb], 'el método inexistente falla y paga sus 31 KB, y los 31 bytes de su error como cómputo');
+    // Saldo justo: con una unidad menos de lo que hay que tener, el nodo no la admite y dice cuánto hace falta
+    // (la cifra que calcula la web); con lo justo, entra.
+    const carol = await wc.newWallet();
+    const op = { service: 'root', method: 'transfer', args: { to: bob.address, amount: 1, relleno: pad } };
+    const need = FEES.holdFor(S, { ...op, from: carol.address, nonce: 1 });
+    assert.equal(need, S.fees.root + 31 * S.fees.perKb);
+    await viaC.call(alice, 'root', 'transfer', { to: carol.address, amount: need - 1 });
+    await converged(all, 'saldo justo');
+    const refused = await wc.connect(B.url).call(carol, 'root', 'transfer', op.args).catch((e) => e);
+    assert.deepEqual([refused.code, refused.detail], ['cannot_pay_fee', { need }], 'el nodo dice exactamente cuánto hace falta: comisión máxima + tamaño');
+    await viaC.call(alice, 'root', 'transfer', { to: carol.address, amount: 1 });
+    await converged(all, 'una unidad más');
+    const just = await wc.connect(B.url).call(carol, 'root', 'transfer', op.args);
+    assert.deepEqual([just.receipt.ok, just.receipt.error], [false, 'insufficient_funds'], 'entra en el bloque (podía pagar comisión y tamaño), y la regla la rechaza porque no le queda la unidad que enviaba');
+    assert.equal((await api(A, 'account/' + carol.address)).balance, need - just.receipt.fee);
+    // «Enviar todo»: lo máximo enviable es el saldo menos lo que hay que tener libre para firmar esa transferencia.
+    const dave = await wc.newWallet();
+    await viaC.call(alice, 'root', 'transfer', { to: dave.address, amount: 3 * U });
+    await converged(all, 'saldo para enviar todo');
+    const acc = await api(D, 'account/' + dave.address);
+    const max = acc.balance - FEES.holdFor(S, { service: 'root', method: 'transfer', args: { to: bob.address, amount: acc.balance }, from: dave.address, nonce: acc.next });
+    const over = await wc.connect(D.url).call(dave, 'root', 'transfer', { to: bob.address, amount: max + S.fees.perKb + 1 });
+    assert.equal(over.receipt.error, 'insufficient_funds', 'más que el máximo enviable: la regla la rechaza');
+    const acc2 = await api(D, 'account/' + dave.address);
+    const max2 = acc2.balance - FEES.holdFor(S, { service: 'root', method: 'transfer', args: { to: bob.address, amount: acc2.balance }, from: dave.address, nonce: acc2.next });
+    const sent = await wc.connect(D.url).call(dave, 'root', 'transfer', { to: bob.address, amount: max2 });
+    assert.equal(sent.receipt.ok, true, sent.receipt.error);
+    await converged(all, 'enviar todo');
+    const left = (await api(A, 'account/' + dave.address)).balance;
+    assert.ok(left === acc2.balance - max2 - sent.receipt.fee && left < S.fees.root, 'queda menos de una comisión máxima');
+    ok(`transferencia ${plain.receipt.fee / U}; con 30 KB de relleno ${padded.receipt.fee / U}; método inexistente con 30 KB ${ghost.receipt.fee / U}; con una unidad menos de lo necesario el nodo responde cannot_pay_fee con la cifra exacta (${need / U}); «enviar todo» prospera y deja ${left / U}`);
+  }
+
   step('Servicio con web + lógica, publicado a través del nodo B');
   const out = cli(A, 'deploy', EXAMPLE, '--node', B.url);
   const svc = /s[0-9a-f]{24}/.exec(out)[0];
@@ -136,7 +184,8 @@ async function main() {
   await converged(all, 'despliegue');
   const signed = await viaC.call(alice, svc, 'sign', { name: 'Alice', msg: 'hola red' });
   assert.equal(signed.receipt.ok, true, signed.receipt.error);
-  assert.ok(signed.receipt.fee < 0.001 * U, `una escritura normal debe costar menos de 0,001 tokens (costó ${signed.receipt.fee / U})`);
+  // Desde la versión 5 lleva además 1 KB de tamaño (0,001 con los ajustes de fábrica): base + cómputo siguen por debajo de 0,001.
+  assert.ok(signed.receipt.fee - s.params.storagePerKb < 0.001 * U && signed.receipt.fee < 0.002 * U, `una escritura normal debe costar menos de 0,001 tokens más 1 KB de tamaño (costó ${signed.receipt.fee / U})`);
   await converged(all, 'firma del libro');
   const entries = await wc.connect(D.url).list('entry:', store);
   assert.equal(entries.length, 1);

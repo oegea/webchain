@@ -300,6 +300,69 @@ console.log('\n▸ Una firma tiene una sola forma');
   ok('solo al reejecutar bloques anteriores a la versión 4 se admite la lectura antigua');
 }
 
+console.log('\n▸ Lo que ocupa una operación se mide en bytes, y la web hace la misma cuenta que el núcleo');
+{
+  const { jsonBytes, jsonSize, sha256 } = await import('../src/crypto.js');
+  const { txBytes } = await import('../src/kernel.js');
+  const { K } = await import('../src/params.js');
+  const F = await import('../root/fees.js');
+  const { zipSync, strToU8 } = await import('fflate');
+  // Bytes de lo que se guarda (JSON en UTF-8), no caracteres: es lo que ocupa la línea del libro.
+  for (const [v, chars, bytes] of [['abc', 5, 5], ['ñ', 3, 4], ['中', 3, 5], ['😀', 4, 6], ['\u0000', 8, 8], ['\ud800', 8, 8], [{ a: 'é', b: [1, null] }, 22, 23]]) {
+    assert.deepEqual([jsonSize(v), jsonBytes(v), Buffer.byteLength(JSON.stringify(v))], [chars, bytes, bytes], JSON.stringify(v));
+  }
+  let deep = 'x'; for (let i = 0; i < 20_000; i++) deep = [deep];
+  assert.equal(jsonBytes(deep), 40_003, 'medir un dato muy anidado no agota la pila');
+  // Un núcleo en la versión 5 y otro en la 4, con ajustes de fábrica y con otros: lo que publica el nodo (`fees`) y
+  // lo que calcula la web con ello (root/fees.js) frente a lo que exige el núcleo (`due`), operación por operación.
+  const founder = newWallet(), node = newWallet();
+  const ROOT = zipDir(fileURLToPath(new URL('../root', import.meta.url))).toString('base64');
+  const zip = Buffer.from(zipSync({ 'index.html': strToU8('<h1>hola</h1>') }));
+  let n = 0;
+  for (const protocol of [4, 5]) for (const params of [DEFAULT_PARAMS, { ...DEFAULT_PARAMS, baseFee: 7, gasPrice: 3, gasLimit: 40_000, storagePerKb: 123_456 }, { ...DEFAULT_PARAMS, storagePerKb: 0 }]) {
+    const k = new Kernel({ chain: 'fees', time: 1_800_000_000_000, founder: founder.address, protocol, params, alloc: { [founder.address]: 1e12 }, validators: { [node.address]: 1e11 }, rootBlob: ROOT });
+    const S = JSON.parse(JSON.stringify({ params: k.params(), maxFee: k.maxFee(), fees: k.fees() })); // como llega por HTTP
+    assert.equal(S.fees.perKb, protocol >= 5 ? params.storagePerKb : 0);
+    assert.deepEqual(Object.keys(S.fees.methods).sort(), [...new Set([...Object.keys(K.ROOT_GAS_BY_METHOD), ...Object.keys(K.ROOT_GAS_V3)])].sort());
+    const app = 's' + 'a'.repeat(24);
+    const ops = [
+      { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 } },
+      { service: 'root', method: 'transfer', args: { to: node.address, amount: 123_456_789_012 } },
+      { service: 'root', method: 'stake', args: { node: node.address, amount: 5e6 } },
+      { service: 'root', method: 'unstake', args: { node: node.address, amount: 5e6 } },
+      { service: 'root', method: 'claim', args: { node: node.address } },
+      { service: 'root', method: 'vote', args: { id: 3, approve: true } },
+      { service: 'root', method: 'propose', args: { kind: 'params', data: { baseFee: 200 }, reason: 'porque sí, con eñes y 中文 '.repeat(40) } },
+      { service: 'root', method: 'name_rent', args: { name: 'minombre', days: 30 } },
+      { service: 'root', method: 'handout_fund', args: { amount: 1 } },
+      { service: 'root', method: 'grant', args: { to: node.address, amount: 2e6, days: 365, stake: true, node: node.address } },
+      { service: 'root', method: 'statement', args: { text: 'Declaración. ' + 'ñ'.repeat(3400), part: 1, parts: 8 } },
+      { service: 'root', method: 'no_existe', args: { relleno: 'x'.repeat(30_000) } },
+      { service: 'root', method: 'deploy', args: { codeHash: sha256(zip), size: zip.length }, blob: zip.toString('base64') },
+      { service: app, method: 'post', args: { text: 'hola 😀', n: [1, 2, { a: null }] } },
+      { service: app, method: 'buy', args: {}, value: 2_500_000 },
+      ...[1010, 1022, 1023, 1024, 1025, 1040].map((len) => ({ service: app, method: 'x', args: { r: 'x'.repeat(len - 262) } })), // justo en la frontera de 1 KB
+    ];
+    for (const op of ops) for (const nonce of [1, 9, 10, 123_456]) {
+      const tx = signTx('fees', { ...op, nonce }, founder);
+      const web = { ...op, from: founder.address, nonce };
+      assert.equal(F.opBytes(web), txBytes(tx), `${op.method}: la web mide los mismos bytes que el núcleo`);
+      const zipFee = k.blobCost(tx);
+      assert.equal(F.holdFor(S, web) + zipFee, k.due(tx), `${op.method} (versión ${protocol}): lo que la web dice que hay que tener es lo que exige el núcleo`);
+      // Sin saber aún quién firma ni con qué número de orden, la web no se queda corta (y se pasa, como mucho, en 1 KB).
+      const blind = F.holdFor(S, op) + zipFee;
+      assert.ok(blind >= k.due(tx) && blind <= k.due(tx) + S.fees.perKb, `${op.method}: la estimación a ciegas no se queda corta`);
+      assert.equal(F.feeHint(S, web), params.baseFee + 300 * params.gasPrice + k.sizeCost(tx));
+      n += 1;
+    }
+    assert.equal(F.feeHint(S), params.baseFee + 300 * params.gasPrice + S.fees.perKb, 'una operación corriente ocupa menos de 1 KB');
+    // Un nodo con software anterior no publica `fees`: la web se comporta como antes (sin tamaño).
+    const old = { params: S.params, maxFee: S.maxFee };
+    assert.deepEqual([F.holdFor(old, ops[0]), F.feeHint(old), F.sizeFee(old, 5000)], [S.maxFee, params.baseFee + 300 * params.gasPrice, 0]);
+  }
+  ok(`bytes reales (UTF-8) de lo guardado; en ${n} casos (versiones 4 y 5, tres juegos de ajustes, operaciones de todo tipo y en la frontera de 1 KB) la web calcula lo mismo que exige el núcleo`);
+}
+
 console.log('\n▸ Claves cifradas en disco');
 {
   const { seal, unseal, isSealed } = await import('../src/keystore.js');

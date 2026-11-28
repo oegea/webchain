@@ -227,7 +227,8 @@ export const views = {
           <div><b>${money(p.storagePerKb * 100)}</b><span>${t('costs.fact.app')}</span></div>
           <div><b>${money(p.nameLong * 30)}</b><span>${t('costs.fact.name')}</span></div>
         </div>
-        <div class="card"><b>${t('costs.how.title')}</b><p class="hint">${t('costs.how.text', { base: money(p.baseFee), burn: p.burnPct, rest: 100 - p.burnPct })}</p></div>
+        <div class="card"><b>${t('costs.how.title')}</b><p class="hint">${t('costs.how.text', { base: money(p.baseFee), burn: p.burnPct, rest: 100 - p.burnPct })}</p>
+          ${S.fees?.perKb > 0 ? html`<p class="hint" id="costs-size">${t('costs.how.size', { price: money(S.fees.perKb) })}</p>` : ''}</div>
         <div class="card tip">${icon(can ? 'users' : 'lock')}<span>${t(can ? 'costs.can' : 'costs.cannot')}</span>${can ? '' : html`<a class="btn" href="#/network/gov">${t('network.tab.gov')}</a>`}</div>
         <h2>${t('gov.new.token')}</h2>
         <div class="card row token-row">${icon('tag')}<span class="what"><b>${S.token.name} · ${S.token.symbol}</b><small>${t('gov.new.token.help', { name: S.token.name, symbol: S.token.symbol })}</small></span>

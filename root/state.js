@@ -1,6 +1,7 @@
 // Estado compartido de la web y piezas que usan todas las vistas: formato de importes,
 // cómo se muestra una cuenta, una operación o un movimiento del libro.
 import * as wc from '/_/client.js';
+import * as F from './fees.js';
 import * as V from './vault.js';
 import { t, parts, errorText, getLocale } from './i18n.js';
 import { html, raw, out, icon, avatar } from './ui.js';
@@ -40,7 +41,10 @@ export function parseAmount(str, allowZero = false) {
   const n = Number(a) * UNIT + Number(b.padEnd(6, '0'));
   return Number.isSafeInteger(n) && (n > 0 || allowZero) ? n : null;
 }
-export const feeHint = () => st.S.params.baseFee + 300 * st.S.params.gasPrice; // lo que cuesta una operación corriente
+// Comisiones: lo que cuesta una operación corriente y lo que hay que tener libre para firmarla (root/fees.js).
+// `op` es { service, method, args, value, from, nonce }; sin él, feeHint da el de una operación de menos de 1 KB.
+export const feeHint = (op) => F.feeHint(st.S, op);
+export const holdFor = (op) => F.holdFor(st.S, op);
 export const errOf = (receiptOrError) => errorText(receiptOrError.error ?? receiptOrError.code ?? receiptOrError.message, receiptOrError.detail, money);
 /** Texto con {huecos} en los que se intercalan elementos (enlaces, importes) respetando el orden de cada idioma. */
 export const th = (key, vars = {}) => raw(parts(key, vars).map((p) => out('text' in p ? p.text : p.value)).join(''));

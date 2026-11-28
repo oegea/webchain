@@ -121,6 +121,21 @@ console.log('\n▸ Marcadores: valores vigentes de la red');
     assert.equal(v('{{maxfee:app}}', estado(params)), v('{{maxfee:app}}', st), 'sin el dato del nodo, se calcula igual');
   }
   assert.deepEqual([ROOT_GAS.transfer, ROOT_GAS.stake, ROOT_GAS.vote], [K.ROOT_GAS, K.ROOT_GAS_V3.stake, K.ROOT_GAS_V3.vote], 'los límites copiados en la web son los del núcleo');
+  // Con lo que publica el nodo (`fees`, de kernel.fees()): los máximos son los suyos, operación por operación, y
+  // desde la versión 5 del protocolo las comisiones llevan sumado el KB que ocupa una operación corriente.
+  for (const protocol of [4, 5]) for (const params of [DEFAULT_PARAMS, { ...DEFAULT_PARAMS, gasLimit: 50_000, gasPrice: 7, baseFee: 3, storagePerKb: 777 }]) {
+    const fees = Kernel.prototype.fees.call(kernel, params, protocol);
+    const kb = protocol >= 5 ? params.storagePerKb : 0;
+    assert.equal(fees.perKb, kb);
+    const st = estado(params, { maxFee: kernel.maxFee(params), fees });
+    for (const [arg, method] of [['transfer', 'transfer'], ['stake', 'stake'], ['vote', 'vote']]) assert.equal(v(`{{maxfee:${arg}}}`, st), fmt.money(kernel.maxFee(params, K.ROOT, method) + kb), `maxfee:${arg} (versión ${protocol}): comisión máxima + 1 KB`);
+    assert.equal(v('{{maxfee:app}}', st), fmt.money(kernel.maxFee(params) + kb));
+    assert.equal(v('{{fee:300}}', st), fmt.money(params.baseFee + 300 * params.gasPrice + kb), 'fee: base + cómputo + 1 KB');
+    // Durante una migración el núcleo aplica otros límites: la página enseña los que diga el nodo, no los copiados.
+    assert.equal(v('{{maxfee:stake}}', estado(params, { fees: { ...fees, methods: { ...fees.methods, stake: 999_999 } } })), fmt.money(999_999 + kb));
+    // Un `fees` mal formado no rompe ni se cuela: se calcula como sin él.
+    for (const bad of [null, 'x', { perKb: -1, app: 'x', root: null, methods: 7 }, { perKb: 1.5 }]) assert.equal(v('{{maxfee:app}} {{maxfee:stake}} {{fee:300}}', estado(params, { fees: bad })), v('{{maxfee:app}} {{maxfee:stake}} {{fee:300}}', estado(params)));
+  }
   // Valor 0: se enseña como dice la especificación, no como «no disponible».
   const zero = estado({ ...DEFAULT_PARAMS, baseFee: 0, gasPrice: 0, unstakeDays: 0, rewardBps: 0, burnPct: 0 });
   assert.equal(v('{{param:unstakeDays}}|{{param:burnPct}}|{{pct:rewardBps}}|{{tokens:baseFee}}|{{fee:300}}|{{maxfee:app}}|{{maxfee:vote}}', zero), '0|0|0|0 CRED|0 CRED|0 CRED|0 CRED');

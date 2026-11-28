@@ -70,6 +70,17 @@ export function parseJson(text, maxDepth = 96) {
 export function jsonSize(v) {
   try { return JSON.stringify(v).length; } catch (e) { if (e instanceof RangeError) return canonical(v).length; throw e; }
 }
+/**
+ * Bytes que ocupa un dato al guardarlo en el libro: los de su JSON en UTF-8, que es como se escribe cada línea
+ * (src/book.js). No es lo mismo que `jsonSize`, que cuenta caracteres: una letra no latina es un carácter y hasta
+ * tres bytes. Lo que se cobra por ocupar el libro se mide con esta, sobre lo que de verdad se guarda (ronda 13:
+ * «o se exige la forma canónica, o se mide exactamente lo que se guarda»).
+ */
+export function jsonBytes(v) {
+  let text;
+  try { text = JSON.stringify(v); } catch (e) { if (e instanceof RangeError) text = canonical(v); else throw e; }
+  return Buffer.byteLength(text, 'utf8');
+}
 // Los campos de una operación que alguien envía. Cualquier otro no forma parte de ella. (`erased` y `hash` solo
 // existen en una operación ya borrada que un nodo lee de su libro; en una que llega de fuera no son suyos: aceptarlos
 // hacía que el bloque que la llevase solo pudiera comprobarse con un acta que una propuesta no trae, y paraba la red.)

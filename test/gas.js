@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { Kernel, voteBody } from '../src/kernel.js';
-import { newWallet, sign, signTx, sha256 } from '../src/crypto.js';
+import { newWallet, sign, signTx, sha256, jsonBytes } from '../src/crypto.js';
 import { zipDir } from '../src/blobs.js';
 import { K, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 
@@ -27,6 +27,7 @@ const k = new Kernel({
 const nonces = new Map();
 let now = k.time;
 const worst = {}; // operación → mayor cómputo visto
+const exits = {}; // operación → más bytes vistos en su recibo al salir del sandbox (resultado, o error y detalle): desde la versión 5 consumen cómputo
 const signers = []; // nodos que, además del principal, firman cada bloque (y por tanto rinden)
 function call(w, method, args = {}, { after = 1000, service = 'root', blob } = {}) {
   const n = (nonces.get(w.address) ?? 0) + 1;
@@ -40,6 +41,7 @@ function call(w, method, args = {}, { after = 1000, service = 'root', blob } = {
   k.commit(block, exec, { round: 0, sigs: [node, ...signers].filter((w) => set.has(w.address)).map((w) => ({ from: w.address, sig: sign(voteBody('gas', { t: 'precommit', height: block.height, round: 0, block: block.hash }), w) })) });
   const r = exec.receipts[0];
   if (service === 'root') worst[method] = Math.max(worst[method] ?? 0, r.gas);
+  if (service === 'root') exits[method] = Math.max(exits[method] ?? 0, r.ok ? jsonBytes(r.result ?? null) : Buffer.byteLength(r.error) + (r.detail === undefined ? 0 : jsonBytes(r.detail)));
   return r;
 }
 const must = (r, what) => { assert.equal(r.ok, true, `${what}: ${r.error} ${JSON.stringify(r.detail ?? '')}`); return r; };
@@ -150,10 +152,44 @@ must(call(founder, 'close', { id: ids[1] }, { after: 5 * D }), 'close'); // cadu
 // Resultado: cada operación, frente a su límite.
 const limit = (m) => (m === 'handout_claim' ? K.HANDOUT_GAS : k.gasLimit('root', k.params(), m)); // la petición gratuita tiene su tope aparte
 const rows = Object.entries(worst).sort((a, b) => b[1] / limit(b[0]) - a[1] / limit(a[0]));
-for (const [m, g] of rows) console.log(`  ${m.padEnd(15)} ${String(g).padStart(7)} de ${String(limit(m)).padStart(7)}  ${'█'.repeat(Math.ceil((g / limit(m)) * 30))} ${(100 * g / limit(m)).toFixed(0)} %`);
+for (const [m, g] of rows) console.log(`  ${m.padEnd(15)} ${String(g).padStart(7)} de ${String(limit(m)).padStart(7)}  ${'█'.repeat(Math.ceil((g / limit(m)) * 30))} ${(100 * g / limit(m)).toFixed(0)} %  · sale al recibo: ${exits[m]} bytes`);
+// Desde la versión 5, lo que la operación deja en su recibo consume cómputo por sus bytes. Las cifras de arriba ya lo
+// llevan dentro (esta red está en la 5). Para que ninguna operación del root «se quede sin presupuesto» por ese
+// cargo, lo que sale tiene que ser pequeño frente a su límite, también con todo lleno: ninguna deja más de 600 bytes
+// ni gasta en ello más de un 2 % de su cómputo.
+const fat = Object.entries(exits).filter(([m, b]) => b > 600 || b > limit(m) * 0.02);
+assert.deepEqual(fat.map(([m, b]) => `${m} (${b} bytes)`), [], 'operaciones del root cuyo recibo pesa demasiado frente a su límite de cómputo');
 const tight = rows.filter(([m, g]) => g > limit(m) * 0.7);
 assert.deepEqual(tight.map(([m, g]) => `${m} (${g})`), [], 'operaciones a menos de un 30 % de quedarse sin cómputo en el peor caso');
 const seen = Object.keys(worst).sort();
 const all = ['claim', 'close', 'deploy', 'domain_attest', 'domain_auto', 'domain_check', 'domain_point', 'domain_rent', 'grant', 'grant_accept', 'grant_cancel', 'grant_decline', 'handout_claim', 'handout_fund', 'name_auto', 'name_point', 'name_rent', 'propose', 'release', 'report', 'restake', 'stake', 'stake_locked', 'statement', 'store_create', 'transfer', 'unlock', 'unstake', 'vote', 'withdraw'];
 assert.deepEqual(seen, all, 'esta prueba debe cubrir todas las operaciones del root: si se añade una, hay que medirla aquí');
 console.log(`  ✓ las ${seen.length} operaciones caben en su límite con las listas al máximo, todas con más de un 30 % de margen`);
+console.log(`  ✓ lo que cada una deja en su recibo (hasta ${Math.max(...Object.values(exits))} bytes) consume menos de un 2 % de su límite: el cobro de la salida no deja a ninguna sin cómputo`);
+
+// El cobro por tamaño (versión 5, docs/adr/0050) no sale del presupuesto de cómputo. Las veces que una operación «se
+// quedó sin presupuesto» fue porque algo ajeno a quien firma consumía su cómputo. El tamaño no es cómputo: no cambia
+// el límite de ninguna operación, y una operación con el relleno máximo gasta el mismo cómputo que sin él, también
+// con la red llena.
+{
+  const p = k.params();
+  for (const m of [...all, 'transfer', 'cualquiera']) assert.equal(k.gasLimit('root', p, m, 5), k.gasLimit('root', p, m, 4), `el límite de cómputo de ${m} es el mismo en la versión 4 y en la 5`);
+  assert.equal(k.gasLimit('s' + '0'.repeat(24), p, 'x', 5), k.gasLimit('s' + '0'.repeat(24), p, 'x', 4));
+  assert.equal(k.protocolAt(), 5);
+  const pad = 'x'.repeat(31 * 1024);
+  const pairs = [
+    ['transfer', () => ({ to: newWallet().address, amount: 1 })],
+    ['stake', () => ({ node: node.address, amount: 1 * U })],
+    ['unstake', () => ({ node: node.address, amount: 1 * U })],
+    ['no_existe', () => ({})],
+  ];
+  const a = funded(60), b = funded(60); // dos wallets en el mismo estado: una firma sin relleno y la otra con él
+  for (const [m, args] of pairs) {
+    const plain = call(a, m, args()), padded = call(b, m, { ...args(), relleno: pad });
+    assert.deepEqual([padded.ok, padded.error, padded.gas], [plain.ok, plain.error, plain.gas], `${m}: con 31 KB de relleno hace lo mismo y gasta el mismo cómputo`);
+    assert.equal(padded.fee - plain.fee, 31 * p.storagePerKb, `${m}: la diferencia de comisión es solo el tamaño (32 KB frente a 1 KB)`);
+    assert.ok(padded.gas < k.gasLimit('root', p, m) * 0.7);
+  }
+  delete worst.no_existe;
+  console.log('  ✓ el cobro por tamaño no toca el cómputo: mismos límites en las versiones 4 y 5, y una operación con el relleno máximo gasta el mismo cómputo y solo paga de más lo que ocupa');
+}

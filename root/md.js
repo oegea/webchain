@@ -22,8 +22,13 @@ export const MARKER = /\{\{([^{}]*)\}\}/g;
 /**
  * Valor de un marcador (lo que va entre {{ y }}) como texto, o null si no se puede dar: marcador desconocido,
  * parámetro que no existe o dato que falta.
- * estado: { params, token: { name, symbol }, maxFee, site, fmt: { num, dec, money } }. Los formatos los pone quien
- * llama (la web pasa los suyos: así un importe se ve igual que en el resto de páginas y en el idioma del usuario).
+ * estado: { params, token: { name, symbol }, maxFee, fees, site, fmt: { num, dec, money } }. Los formatos los pone
+ * quien llama (la web pasa los suyos: así un importe se ve igual que en el resto de páginas y en el idioma del usuario).
+ *
+ * `fees` es lo que publica el nodo (`kernel.fees()`): la comisión máxima de cada operación y el precio por KB de
+ * operación (0 mientras la red no cobre el tamaño: versión 5 del protocolo, docs/adr/0050). Las comisiones que
+ * enseñan `fee` y `maxfee` son las de una operación de menos de 1 KB, que es lo que ocupa una operación corriente:
+ * llevan sumado ese KB. Sin `fees` (un nodo con software anterior) se calculan como antes, sin tamaño.
  */
 export function markerValue(body, estado) {
   const m = /^([a-z]+):([A-Za-z0-9]+)$/.exec(String(body).trim());
@@ -34,7 +39,9 @@ export function markerValue(body, estado) {
   const param = (k) => (Object.hasOwn(p, k) && Number.isSafeInteger(p[k]) && p[k] >= 0 ? p[k] : null);
   const text = (v) => (typeof v === 'string' && v ? v : null);
   const money = (units) => (units == null || !Number.isSafeInteger(units) || !text(estado.token?.symbol) ? null : text(f.money(units)));
-  const fee = (gas) => { const base = param('baseFee'), price = param('gasPrice'); return base == null || price == null || gas == null ? null : money(base + gas * price); };
+  const fees = estado.fees && typeof estado.fees === 'object' ? estado.fees : null;
+  const kb = fees && Number.isSafeInteger(fees.perKb) && fees.perKb >= 0 ? fees.perKb : 0; // lo que paga 1 KB de operación
+  const fee = (gas) => { const base = param('baseFee'), price = param('gasPrice'); return base == null || price == null || gas == null ? null : money(base + gas * price + kb); };
   switch (kind) {
     case 'site': return arg === 'url' ? text(estado.site) : null;
     case 'token': return arg === 'name' || arg === 'symbol' ? text(estado.token?.[arg]) : null;
@@ -43,7 +50,11 @@ export function markerValue(body, estado) {
     case 'tokens': return money(param(arg));
     case 'fee': return /^[0-9]{1,7}$/.test(arg) ? fee(Number(arg)) : null;
     case 'maxfee': {
-      if (arg === 'app') return Number.isSafeInteger(estado.maxFee) ? money(estado.maxFee) : fee(param('gasLimit'));
+      // Lo que dice el nodo, operación por operación (también durante una migración, cuando el núcleo aplica otros
+      // límites); si no lo dice, se calcula con los límites copiados arriba.
+      const told = !fees ? null : arg === 'app' ? fees.app : arg === 'transfer' ? fees.root : Object.hasOwn(ROOT_GAS, arg) && fees.methods && Object.hasOwn(fees.methods, arg) ? fees.methods[arg] : null;
+      if (Number.isSafeInteger(told) && told >= 0) return money(told + kb);
+      if (arg === 'app') return Number.isSafeInteger(estado.maxFee) ? money(estado.maxFee + kb) : fee(param('gasLimit'));
       const limit = param('gasLimit');
       return Object.hasOwn(ROOT_GAS, arg) && limit != null ? fee(Math.max(limit, ROOT_GAS.transfer, ROOT_GAS[arg])) : null;
     }

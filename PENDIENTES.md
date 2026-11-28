@@ -162,10 +162,6 @@ al que también se conecta la herramienta oficial de Ledger, y en un aparato fí
 - **Ronda de ataque propia.** El cambio toca `src/node.js` (tipo de contenido de `.md` y la dirección `/llms.txt`) y
   añade a la web del root un conversor de Markdown (`root/md.js`) que inserta HTML en la página que tiene las
   wallets. Tiene pruebas escritas como ataque (`test/docs.js`), pero no ha pasado por un agente independiente.
-- **`{{maxfee:stake}}` durante una migración.** La página enseña `baseFee + max(gasLimit, 25.000, 50.000) × gasPrice`
-  (lo que dice `FUENTES.md` y lo que cobra el protocolo 3). Mientras una red conserve stake en el formato anterior,
-  el núcleo aplica `ROOT_GAS_BY_METHOD` (150.000 para el stake) y el máximo real es mayor. Arreglo de fondo: que el
-  nodo publique en `/_/api/status` los máximos por operación (`kernel.maxFee(p, 'root', método)`) y la web los lea.
 - **Solo existe en español.** En los otros doce idiomas se enseña la página española con un aviso. Las páginas
   anteriores (`#/help/faq`, `#/principles`, `#/tech`, `#/dev`, `#/about`), que sí están traducidas, se retiran cuando
   la documentación nueva lo esté; hasta entonces los enlaces de los flujos (`#/dev` desde Apps, `#/principles` y
@@ -364,19 +360,63 @@ protocolo** y las de la red por actualización del root, con migración de datos
 - **La ronda 20 no levantó nodos**: el paso de la versión 3 a la 4 con nodos reales y la página de contenido retirado
   atacada por HTTP quedan sin probar así.
 
-## La comisión de una operación no depende de su tamaño (detectado al dimensionar «pedir tokens»)
+## Lo que una operación mete y saca del libro se paga (ADR 0050, protocolo 5) — lo que falta
 
-Una operación puede ocupar hasta 32 KB en el libro (`K.MAX_TX_BYTES`) y paga `baseFee` más el cómputo que gasta; lo
-que ocupan sus argumentos no se cobra (el zip de una app sí: `storagePerKb`). Con los valores de fábrica, una
-operación con argumentos grandes y poco cómputo cuesta del orden de diezmilésimas de token, así que un token compra,
-en el peor caso, cientos de megas de libro.
+Hecho, todo desde la versión 5: cada operación paga `ceil(bytes / 1024) × storagePerKb` por lo que ocupa (la fórmula
+del zip), aparte del cómputo, apartado antes de ejecutar y cobrado prospere o no; para entrar en un bloque hay que
+poder pagar comisión máxima + tamaño + zip; el límite de 32 KB se mide en esos mismos bytes; lo que sale del sandbox
+al recibo (resultado, error y detalle) consume cómputo por sus bytes, y borrar un dato paga su clave; la denuncia
+gratuita se exige en su forma exacta y solo si hay penalización; el nodo publica `fees` y la web calcula con ello
+(también «enviar todo»). Medido con los valores de fábrica: una transferencia pasa de 0,000728 a 0,001748; con 30 KB
+de relleno, a 0,031748; un método inexistente con 30 KB, de 0,0001 a 0,031131. Un token compraba unos 310 MB de libro
+metiendo relleno, 143 devolviendo texto desde una app y 292 borrando claves; ahora 1,02 por la entrada, lo mismo que
+una operación mínima por el resultado o el error, y hasta 4,6 por escrituras y borrados (punto siguiente).
 
-**Medido con el núcleo real (valores de fábrica):** una transferencia normal cuesta 0,00073 tokens; la misma con
-30 KB de relleno en un argumento que la regla no mira se ejecuta igual y cuesta lo mismo, 0,00073; una llamada a un
-método que no existe con 30 KB de argumentos entra en el bloque como fallida y cuesta 0,0001. Es decir: 1 token
-compra unos 300 MB de libro. Para quien tiene que conseguir los tokens es un freno; con «pedir tokens» activo, el
-freno es solo lo que la red entregue.
-
-- *Mitigación sin tocar código (ajuste, es un número y se etiqueta como tal):* subir `baseFee` por votación.
-- *Arreglo de fondo:* cobrar cada byte de la operación como se cobra el del zip (una sola regla para todo lo que
-  entra en el libro). Cambia el resultado de los bloques: versión de protocolo, ADR y ronda propia.
+- **Ronda de ataque propia: pendiente.** Cambia lo que cobra el núcleo a todas las operaciones, lo que cuesta el
+  cómputo de todas (unas decenas de unidades) y lo que admite la cola del nodo. No se da por bueno hasta que la pase.
+- **Vía más barata que queda: escrituras, borrados y avisos pagan por carácter, no por byte, y cada clave queda
+  anotada dos veces en el acta.** Con claves largas de letras de tres bytes, una app propia deja en el libro hasta
+  **4,6 MB por token** (2,6 con avisos), frente a 1 MB por la entrada. Acotado por el límite de cómputo de una
+  operación (`gasLimit`, votable hasta 50.000: el cociente no cambia, porque se paga todo el cómputo). No se ha
+  cambiado a propósito: pasar a bytes triplicaría el cómputo de operaciones del root que hoy escriben texto no
+  latino (declaración de nodo, motivo de una propuesta). *Arreglo de fondo:* cobrar por los bytes que de verdad
+  quedan en el acta (clave dos veces, valor una), revisando a la vez con `test/gas.js` los límites de las
+  operaciones del root que escriben texto. Versión de protocolo, ADR y ronda propia.
+- **Lo que ocupa un bloque por sí mismo no lo paga nadie**: cabecera y firmas (unos 200 bytes por validador y
+  bloque). Un bloque con una operación mínima ocupa 1,9 KB con un validador y más de 10 KB con cincuenta. Lo acota
+  el ritmo de bloques, y cada bloque exige al menos una operación pagada.
+- **Medida complementaria, sin hacer: que las reglas del root rechacen los argumentos que no declaran.** Hoy una
+  operación con un argumento de más hace lo mismo que sin él (ya anotado en el apartado 1, ronda 15); desde la
+  versión 5 ese argumento se paga, pero sigue entrando. Rechazarlo quitaría del libro el relleno en operaciones de la
+  red y cerraría de paso el caso del Ledger. *Cómo:* que cada operación del root compruebe, en un único punto de
+  entrada de las reglas, que sus argumentos son exactamente los que declara (los opcionales, declarados como tales).
+  Cambia qué operaciones prosperan: reglas nuevas condicionadas a `ctx.protocol`, ADR y ronda propia. No sustituye
+  al cobro por tamaño: no cubre el método inexistente, ni las apps, ni un argumento declarado y largo.
+- **Una app que devolviese mucho desde una operación deja de poder**: con el `gasLimit` de fábrica, unos 4,7 KB de
+  resultado o de detalle de error. Los ejemplos y las apps de las pruebas no cambian. No se sabe de apps de terceros.
+- **La denuncia gratuita con penalización que se redondea a 0** (un `minStake` votado de unas pocas unidades) sería
+  gratis sin coste para el denunciado. Exige que la mayoría vote un mínimo sin sentido.
+- **La cola del nodo recuerda los bytes de cada operación que guarda** (`sizeCostOf` en `src/node.js`), para no
+  medirlas todas tras cada bloque. Supone que la cola no modifica una operación ya admitida; si un cambio futuro lo
+  hiciera, cobraría de menos en su estimación (nunca en un bloque, que mide siempre).
+- **La cola del nodo estima** lo que necesita una wallet con varias operaciones en espera con una comisión corriente
+  por cada una (ya era así) más su tamaño exacto; y en el bloque exacto del cambio de versión la cola y el bloque
+  pueden juzgar distinto si se cobra tamaño o qué medida tiene el límite. Lo que decide es el bloque.
+- **Entre que rige la versión 5 y se aprueba la web nueva** (el protocolo va antes que las reglas y la web), la web
+  anterior calcula lo que hay que tener libre sin el tamaño. Quien apure su saldo verá el `cannot_pay_fee` del nodo.
+- **Los textos de la guía antigua de desarrolladores en la web** (`dev.cost.*`: «borrar consume 5 unidades con
+  independencia del tamaño») ya estaban anotados como desfasados más arriba; con la versión 5 lo están un poco más
+  (devolver y borrar pagan por tamaño). Se retiran con la documentación nueva.
+- **No probado:** el paso de la versión 4 a la 5 con nodos reales (probado en el núcleo: cambio a mitad de libro y
+  fuzz a caballo del cambio); el texto nuevo de la pestaña Costes y la ventana de firma de una app con una operación
+  grande, en navegador; la CLI contra una wallet con el saldo justo; una app real de terceros con resultados grandes.
+- **Que un libro anterior da lo mismo** se comprobó a mano, dos veces (antes y después de cobrar la salida), con el
+  núcleo del commit anterior validando 665 bloques construidos por el nuevo (versiones 1 a 4, 1.398 operaciones con
+  relleno, zips, denuncias, peticiones y una app que devuelve, falla, borra, escribe y avisa en grande: mismos
+  recibos y huellas). Lo permanente es la prueba que pasa un libro por las cinco versiones y fija las comisiones de
+  cada una. Sigue sin haber un libro de referencia guardado (ver «Pedir tokens», arriba).
+- **Documentación de usuario (`root/docs/`) sin actualizar**: la fórmula de la comisión, el saldo libre necesario,
+  el coste de devolver y de borrar, el límite en bytes, `cannot_pay_fee` y `status.fees`. La lista exacta de frases,
+  con el texto nuevo propuesto, está en `docs/documentacion/pasada8/CAMBIOS-DOCS.md`.
+- Los textos nuevos (`costs.how.size`, `param.storagePerKb.help`) en aranés y euskera conviene que los repase un
+  hablante, como los anteriores.

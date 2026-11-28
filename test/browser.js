@@ -14,6 +14,7 @@ import { zipSync, unzipSync, strToU8 } from 'fflate';
 import { zipDir } from '../src/blobs.js';
 import { sha256 } from '../src/crypto.js';
 import * as wc from '../src/client.js';
+import * as F from '../root/fees.js'; // la cuenta de comisiones de la web, para comprobarla contra la red
 process.env.WEBCHAIN_PASSWORD = 'contraseña-de-prueba'; // las claves en disco van cifradas
 
 const REPO = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -137,6 +138,31 @@ try {
   await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'diálogo de envío cerrado');
   log('pasado el plazo de la wallet desbloqueada, la siguiente acción pide la contraseña maestra con la pestaña abierta');
   await sleep(600); await p.shot('n05-wallets');
+
+  // 3b · «Enviar todo»: lo máximo que la web deja enviar es el saldo menos lo que hay que tener libre para firmar
+  // esa transferencia (comisión máxima de una transferencia + lo que ocupa en el libro, docs/adr/0050). Con una
+  // unidad más, la web lo dice antes de firmar; con el máximo exacto, la red lo acepta y la wallet queda casi a cero.
+  {
+    await p.click(`[data-wallet="${ahorros.address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+    await p.until(`document.querySelector('#who').innerText.includes('Ahorros')`, 'Ahorros activa');
+    const st0 = await api('status'), acc = await api('account/' + ahorros.address);
+    if (!(st0.protocol.version >= 5 && st0.fees.perKb === st0.params.storagePerKb && st0.fees.root > st0.maxFee)) throw new Error('el nodo no publica las comisiones de la versión 5: ' + JSON.stringify(st0.fees));
+    const max = acc.balance - F.holdFor(st0, { service: 'root', method: 'transfer', args: { to: principal.address, amount: acc.balance }, from: ahorros.address, nonce: acc.next });
+    const field = (units) => String(units / 1e6).replace('.', ',');
+    await p.click('.wallet.on [data-act=send]'); await p.dlgTitle('Enviar');
+    await p.dlg({ to: principal.address, amount: field(acc.balance) });
+    await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('No te llega')`, 'todo el saldo, sin dejar para la comisión: la web avisa');
+    await p.ev(`document.querySelector('#dialog .err').hidden = true`);
+    await p.dlg({ to: principal.address, amount: field(max + 1) });
+    await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('No te llega')`, 'una unidad más del máximo enviable: la web avisa');
+    await p.dlg({ to: principal.address, amount: field(max) });
+    await p.dlgTitle('¿Todo correcto?'); await p.dlg(); await p.noteHas('Hecho');
+    const left = (await wc.connect(BASE).account(ahorros.address)).balance;
+    if (!(left > 0 && left < st0.fees.root)) throw new Error(`tras enviar todo quedan ${left}: tendría que ser menos de una comisión máxima (${st0.fees.root})`);
+    log(`«enviar todo»: de ${acc.balance / 1e6}, la web deja enviar ${max / 1e6} (una unidad más: «No te llega»); enviado, ${(await p.text('#note')).replace(/\n/g, ' ')}, y quedan ${left / 1e6}`);
+    await p.click(`[data-wallet="${list[1].address}"] [data-act=use]`); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });
+    await p.until(`document.querySelector('#who').innerText.includes('Fundadora')`, 'fundadora activa de nuevo');
+  }
 
   // 4 · Copia cifrada: exportar, y comprobar que el fichero solo se abre con su contraseña
   await p.click('[data-act=exportBackup]'); await p.dlgTitle('Contraseña maestra'); await p.dlg({ a: PW });

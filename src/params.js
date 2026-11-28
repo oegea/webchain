@@ -6,7 +6,7 @@ export const K = {
   DAY_MS: 86_400_000,
   YEAR_MS: 365 * 86_400_000,
 
-  MAX_TX_BYTES: 32 * 1024, // sin contar el zip
+  MAX_TX_BYTES: 32 * 1024, // sin contar el zip. Bytes de lo que se guarda desde la versión 5; antes, caracteres
   MAX_BLOCK_TXS: 100,
   MAX_MEMPOOL: 2000,
   MAX_MEMPOOL_BLOB_BYTES: 48 * 1024 * 1024, // zips en espera en la cola de un nodo, entre todos
@@ -50,7 +50,13 @@ export const K = {
   //   3 · un registro por aportación de stake; medida de forma de las operaciones; adjuntos; denuncia gratuita.
   //   4 · pedir tokens: `root.handout_claim` solo es válida en un bloque si prospera, y entonces no paga comisión
   //       ni necesita saldo; como mucho una por bloque (docs/adr/0049).
-  PROTOCOL: 4,
+  //   5 · cada operación paga por los bytes que ocupa en el libro, al precio del ajuste `storagePerKb` (el mismo
+  //       que paga el zip de una app): un cargo fijo, conocido antes de ejecutarla, que no sale de su presupuesto de
+  //       cómputo y se cobra prospere o no. El límite de tamaño de una operación pasa a medirse en esos mismos bytes.
+  //       Lo que sale del sandbox al recibo (resultado, error y su detalle) consume cómputo por sus bytes, y borrar
+  //       un dato paga su clave. La denuncia gratuita de una doble firma se exige en su forma exacta y solo si hay
+  //       penalización (docs/adr/0050).
+  PROTOCOL: 5,
   MAX_DEPTH: 32, // niveles de anidamiento admitidos en los argumentos y el resultado de una operación (versión 3)
   ACC_SCALE: 10n ** 18n, // precisión del rendimiento acumulado por unidad de stake (igual que SCALE en root/logic/stake.js)
   MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)

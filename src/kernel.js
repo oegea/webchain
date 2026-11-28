@@ -2,7 +2,7 @@
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
 import { runApp } from './vmhost.js';
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
-import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, extraFields } from './crypto.js';
+import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, jsonBytes, extraFields } from './crypto.js';
 import { parseBlob } from './blobs.js';
 import { runLogic } from './vm.js';
 
@@ -50,6 +50,19 @@ export const resultsOf = (prev, fx) => sha256(prev + canonical({
   receipts: fx.receipts.map(receiptCommit), rewards: fx.rewards, events: fx.events,
 }));
 const needRecord = () => Object.assign(new Error('falta contenido para volver a ejecutar el bloque'), { needRecord: true });
+
+// ── Lo que cuesta ocupar el libro ───────────────────────────────────────────
+// Una sola regla para todo lo que una operación deja en el libro: se paga por KB, redondeando hacia arriba, al precio
+// del ajuste `storagePerKb`. Es la fórmula con la que las reglas cobran el zip de una app al publicarla
+// (root/logic/apps.js, `deploy`), la que usa el núcleo para el zip en los demás casos (blobCost) y, desde la versión
+// 5, para la propia operación (sizeCost). El redondeo hacia arriba hace que nada que ocupe algo pague 0 mientras el
+// precio no sea 0.
+const storageFee = (bytes, p) => Math.ceil(bytes / 1024) * p.storagePerKb;
+/** Bytes que ocupa una operación en el libro, sin su zip: los de su JSON tal como se guarda (con su firma). */
+export const txBytes = (tx) => jsonBytes({ ...tx, blob: undefined });
+// ¿Tiene el objeto exactamente esos campos, ni uno más ni uno menos?
+const hasOnly = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
+const VOTE_FIELDS = ['t', 'height', 'round', 'block', 'from', 'sig'];
 
 const VAL = `${K.ROOT}/val:`;
 const STK = `${K.ROOT}/stk:`;
@@ -265,8 +278,17 @@ export class Kernel {
 
   // ── Ejecución ─────────────────────────────────────────────────────────────
 
-  #freeReport(tx, read = (k) => this.kv.get(k), lenient = false) {
+  #freeReport(tx, read = (k) => this.kv.get(k), lenient = false, exact = false) {
     if (tx.service !== ROOT || tx.method !== 'report' || !this.#checkEvidence(tx.args, lenient)) return false;
+    // Desde la versión 5, lo que no paga por lo que ocupa tiene que tener el tamaño acotado por su forma: una denuncia
+    // es gratis solo si es EXACTAMENTE { a, b }, y cada voto exactamente sus seis campos (las reglas y la comprobación
+    // de la prueba ignoran lo demás, y un argumento de más era relleno gratis: hasta 32 KB por denuncia). Una
+    // denuncia con algo de más sigue siendo válida, pero es una operación corriente: paga comisión y tamaño.
+    if (exact && !Kernel.exactReport(tx)) return false;
+    // Y solo si hay castigo. La denuncia es gratis para que una doble firma no quede impune porque nadie tenga saldo;
+    // con la penalización a 0 (lo puede votar el stake) no hay nada que garantizar, y un validador podría firmar dos
+    // veces en tantas rondas como quisiera para que cualquiera escribiese gratis 1 KB por cada una.
+    if (exact && !(this.params(read).slashPct > 0)) return false;
     const a = tx.args.a;
     // Solo si de verdad penaliza a alguien: el denunciado es (o acaba de ser) validador y tiene stake. Una «prueba»
     // firmada por una wallet cualquiera es válida como firma, pero no es gratis: si no, cualquiera fabricaba
@@ -276,8 +298,14 @@ export class Kernel {
     if (stake === undefined || !(JSON.parse(stake) > 0)) return false;
     return read(`${ROOT}/slashed:${a.from}:${a.height}:${a.round}:${a.t}`) === undefined;
   }
+  /** ¿Tiene la denuncia la forma exacta, sin nada de más? (lo que firma un nodo al ver una doble firma: src/node.js) */
+  static exactReport(tx) {
+    return tx.value === undefined && tx.blob === undefined && hasOnly(tx.args, ['a', 'b']) && hasOnly(tx.args.a, VOTE_FIELDS) && hasOnly(tx.args.b, VOTE_FIELDS);
+  }
   /** ¿Es una denuncia de doble firma que no paga comisión? (para la cola del nodo) */
-  freeReport(tx) { try { return this.protocolAt() >= 3 && this.#freeReport(tx); } catch { return false; } }
+  freeReport(tx) { try { const protocol = this.nextProtocol(); return protocol >= 3 && this.#freeReport(tx, undefined, false, protocol >= 5); } catch { return false; } }
+  /** Versión de protocolo que regiría en un bloque construido ahora por este nodo (misma hora que le pondría `build`). */
+  nextProtocol(now = Date.now()) { return this.protocolAt(this.height + 1, undefined, Math.max(now, this.time + 1)); }
 
   // ── Pedir tokens (versión 4, docs/adr/0049) ─────────────────────────────────
   // `root.handout_claim` es la segunda operación que no paga comisión, y la primera que puede firmar una wallet sin
@@ -293,7 +321,7 @@ export class Kernel {
   // tope de cómputo propio.
   static isClaim(tx) { return tx?.service === ROOT && tx?.method === 'handout_claim'; }
   /** ¿Rige ya esa regla en el bloque siguiente? (para la cola del nodo; antes de la versión 4 es una operación corriente) */
-  claimsFree(now = Date.now()) { try { return this.protocolAt(this.height + 1, undefined, Math.max(now, this.time + 1)) >= 4; } catch { return false; } }
+  claimsFree(now = Date.now()) { try { return this.nextProtocol(now) >= 4; } catch { return false; } }
   /**
    * Ejecuta una petición de tokens contra `read` sin aplicar nada. Devuelve el resultado de las reglas si prospera;
    * si no, lanza el motivo como operación inválida. Solo la llama #execute: es el único sitio donde se decide.
@@ -303,7 +331,7 @@ export class Kernel {
     if (tx.value !== undefined || tx.blob !== undefined || Array.isArray(tx.args) || Object.keys(tx.args).length) throw invalid('bad_tx');
     const halt = JSON.parse(read(`${ROOT}/halt`) ?? 'null');
     if (halt && halt.until > ctx.time) throw invalid('halted', { until: halt.until });
-    const r = this.#call(read, { list, service: ROOT, method: tx.method, args: tx.args, gasLimit: K.HANDOUT_GAS, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(prev + hash), value: 0 } });
+    const r = this.#call(read, { list, service: ROOT, method: tx.method, args: tx.args, gasLimit: K.HANDOUT_GAS, v5: ctx.protocol >= 5, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(prev + hash), value: 0 } });
     if (r.ok && tooDeep([r.result, r.events], K.MAX_DEPTH + 2)) throw invalid('value_too_big');
     if (!r.ok) throw invalid(typeof r.error === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(r.error) ? r.error : 'handout_failed', r.detail);
     return r;
@@ -328,7 +356,7 @@ export class Kernel {
     }
   }
 
-  #call(read, { service, method, args, ctx, gasLimit, system, list, hard, budgetMs }) {
+  #call(read, { service, method, args, ctx, gasLimit, system, list, hard, v5, budgetMs }) {
     const none = (error) => ({ ok: false, error, gas: 0, writes: new Map(), events: [] });
     const raw = read(`${ROOT}/svc:${service}`);
     if (raw === undefined) return none('no_service');
@@ -339,7 +367,7 @@ export class Kernel {
     const code = blob.logic;
     if (!code) return none('no_logic');
     const job = {
-      code, method, args, gasLimit, system, stores: svc.stores, hard: !!hard && service !== ROOT,
+      code, method, args, gasLimit, system, stores: svc.stores, hard: !!hard && service !== ROOT, v5: !!v5, // v5: lo que sale del sandbox paga cómputo por sus bytes (vm.js)
       ctx: { value: 0, ...ctx, service, owner: svc.owner, store: svc.stores[0], stores: svc.stores },
     };
     // La lógica de una app corre siempre en el hilo del motor, con o sin límite de tiempo (vmhost.js). El root, que
@@ -387,8 +415,40 @@ export class Kernel {
   /** Lo que cuesta guardar en el libro el zip que trae una operación (0 si no trae). */
   blobCost(tx, p = this.params()) {
     const spec = typeof tx.blob === 'string' ? this.#blobSpec(tx) : null;
-    return spec && Number.isSafeInteger(spec.size) && spec.size > 0 ? Math.ceil(spec.size / 1024) * p.storagePerKb : 0;
+    return spec && Number.isSafeInteger(spec.size) && spec.size > 0 ? storageFee(spec.size, p) : 0;
   }
+  /**
+   * Lo que cuesta guardar en el libro la propia operación (versión 5; antes, 0): sus bytes, sin el zip, al mismo
+   * precio y con el mismo redondeo que el zip. Es un cargo FIJO: depende solo de la operación tal como se firmó y del
+   * ajuste vigente, se conoce antes de ejecutarla, no consume cómputo ni reduce el presupuesto de la lógica, y se
+   * cobra prospere o no. No lo pagan las dos operaciones gratuitas (lo decide #execute), cuyo tamaño está acotado
+   * por su forma exacta.
+   */
+  // `bytes`: si quien llama ya midió esa misma operación (la cola del nodo, que la tiene guardada y no la cambia).
+  sizeCost(tx, p = this.params(), protocol = this.nextProtocol(), bytes) {
+    return protocol >= 5 ? storageFee(bytes ?? txBytes(tx), p) : 0;
+  }
+  /**
+   * Lo que una wallet tiene que poder pagar para que esta operación entre en el siguiente bloque, sin contar el pago
+   * adjunto: comisión máxima + tamaño + zip. Es la suma que exige #execute a una operación que paga (las dos
+   * gratuitas no pasan por aquí: `freeReport`, `claimProblem`). La cola del nodo la toma de aquí, para no llevar
+   * otra copia de la cuenta; test/root.js compara esta cifra con la que exige un bloque, operación por operación.
+   */
+  due(tx, p = this.params(), protocol = this.nextProtocol()) {
+    return this.maxFee(p, tx.service, tx.method, protocol) + this.sizeCost(tx, p, protocol) + (protocol >= 3 ? this.blobCost(tx, p) : 0);
+  }
+  /**
+   * Lo que el nodo publica para que la web y la CLI calculen lo mismo sin copiar tablas del núcleo: la comisión
+   * máxima (base + cómputo máximo) de una operación de app, de una del root y de cada operación del root con límite
+   * propio, y el precio por KB de operación (0 mientras no rija la versión 5).
+   */
+  fees(p = this.params(), protocol = this.nextProtocol()) {
+    const methods = {};
+    for (const m of new Set([...Object.keys(K.ROOT_GAS_BY_METHOD), ...Object.keys(K.ROOT_GAS_V3)])) methods[m] = this.maxFee(p, ROOT, m, protocol);
+    return { perKb: protocol >= 5 ? p.storagePerKb : 0, app: this.maxFee(p, undefined, undefined, protocol), root: this.maxFee(p, ROOT, undefined, protocol), methods };
+  }
+  /** ¿Ocupa la operación (sin su zip) más de lo que admite un bloque? Para la cola del nodo: la misma medida que #execute. */
+  tooBig(tx, protocol = this.nextProtocol()) { return (protocol >= 5 ? txBytes(tx) : jsonSize({ ...tx, blob: undefined })) > K.MAX_TX_BYTES; }
   /** ¿Puede esta operación llevar un zip, y es el que dice llevar? (para la cola del nodo; null si está bien) */
   blobProblem(tx, p = this.params()) {
     if (tx.blob === undefined) return null;
@@ -502,7 +562,10 @@ export class Kernel {
         // Al proponer, este nodo no incluye operaciones de una app que acaba de resultar demasiado lenta aquí.
         if (!strict && (this.slowApps.get(tx.service) ?? 0) > Date.now()) throw invalid('too_slow');
         const hash = txHash(tx);
-        if (jsonSize({ ...tx, blob: undefined }) > K.MAX_TX_BYTES) throw invalid('tx_too_big');
+        // Desde la versión 5 el límite de tamaño y el cobro usan la misma medida: los bytes que se guardan. Antes el
+        // límite contaba caracteres, y una operación «de 32 KB» con letras de tres bytes ocupaba 96.
+        const bytes = protocol >= 5 ? txBytes(tx) : undefined;
+        if ((bytes ?? jsonSize({ ...tx, blob: undefined })) > K.MAX_TX_BYTES) throw invalid('tx_too_big');
         if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === ROOT)) throw invalid('bad_tx');
         // Desde la versión 4 la firma se exige en su forma exacta (crypto.js, `isSig`); antes no, y un bloque antiguo
         // tiene que seguir dando lo mismo. Lo que ya comprobó la entrada del nodo (`sigOk`) se comprobó en forma exacta.
@@ -512,7 +575,7 @@ export class Kernel {
         // Desde la versión 3, denunciar una doble firma con una prueba válida y aún no presentada no paga comisión:
         // si no, bastaba que ningún nodo honrado tuviera saldo libre para que la trampa quedase impune. No se puede
         // abusar: la prueba son dos firmas reales de un validador, y cada una se denuncia una sola vez.
-        const freeReport = protocol >= 3 && this.#freeReport(tx, read, protocol < 4);
+        const freeReport = protocol >= 3 && this.#freeReport(tx, read, protocol < 4, protocol >= 5);
         // Desde la versión 4, pedir tokens: la operación solo es válida si en este punto del bloque prospera (ver
         // #claim), y entonces no paga comisión ni necesita saldo. Se ejecuta AQUÍ, antes de anotar nada (ni el nonce):
         // si no prospera, se rechaza sin haber dejado rastro; si prospera, su resultado es el que se aplica abajo, sin
@@ -525,7 +588,12 @@ export class Kernel {
         }
         const free = freeReport || !!claimed;
         const maxFee = free ? 0 : this.maxFee(p, tx.service, tx.method, protocol);
-        if (bal(tx.from) < maxFee) throw invalid('cannot_pay_fee', { need: maxFee });
+        // Desde la versión 5, cada operación paga además por los bytes que ocupa en el libro (sizeCost). Es un cargo
+        // aparte del cómputo: se aparta entero AHORA, junto a la comisión máxima y antes de ejecutar nada, y se cobra
+        // entero al final, prospere o no. La lógica dispone del mismo cómputo que antes (gasLimit no cambia) y no
+        // puede gastar lo apartado. Antes de la versión 5 vale 0 y todo da lo mismo que daba.
+        const size = free ? 0 : this.sizeCost(tx, p, protocol, bytes);
+        if (bal(tx.from) < maxFee + size) throw invalid('cannot_pay_fee', { need: maxFee + size });
 
         const spec = this.#blobSpec(tx);
         // Un zip adjunto no va firmado por sí mismo: lo que se firma es su huella y su tamaño, dentro de los
@@ -538,11 +606,11 @@ export class Kernel {
         // Y cada byte que entra en el libro lo paga quien lo firma, salga bien la operación o no: hay que poder
         // pagar el alojamiento del zip además de la comisión.
         const storage = protocol >= 3 ? this.blobCost(tx, p) : 0;
-        if (storage && bal(tx.from) < maxFee + storage) throw invalid('cannot_pay_fee', { need: maxFee + storage });
+        if (storage && bal(tx.from) < maxFee + size + storage) throw invalid('cannot_pay_fee', { need: maxFee + size + storage });
 
         // A partir de aquí la operación entra en el bloque y paga, tenga éxito o no.
         setJ(`k/nonce:${tx.from}`, nonce + 1);
-        addBal(tx.from, -maxFee);
+        addBal(tx.from, -(maxFee + size));
         // Pago adjunto: pasa de quien firma al saldo del servicio ANTES de ejecutar su lógica, que lo ve en
         // ctx.value. Si la lógica rechaza la operación, el pago no llega a hacerse.
         const isReport = tx.service === ROOT && tx.method === 'report';
@@ -568,7 +636,7 @@ export class Kernel {
         try {
           r = claimed ?? (pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } }));
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, v5: protocol >= 5, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } }));
         } catch (e) {
           // El motor falló (no la operación). Al proponer, esa operación no entra y la app queda apartada; al votar
           // o al aplicar, el error sigue hacia arriba: este nodo no vota ese bloque, o se detiene antes de anotar
@@ -603,9 +671,11 @@ export class Kernel {
         // Publicar una app ya cobra su alojamiento dentro de las reglas. En los demás casos en que un zip queda en el
         // libro (la operación falló, o era una propuesta de root nuevo) el alojamiento se cobra aquí, con la comisión.
         const hosting = storage && !(r.ok && tx.method === 'deploy') ? Math.min(storage, bal(tx.from)) : 0;
-        const fee = free ? 0 : p.baseFee + r.gas * p.gasPrice + hosting;
+        // El tamaño va con la comisión y tiene su mismo destino, que es también el del alojamiento del zip: una parte
+        // se destruye y el resto va a quien propone.
+        const fee = free ? 0 : p.baseFee + r.gas * p.gasPrice + hosting + size;
         const burned = Math.floor((fee * p.burnPct) / 100);
-        addBal(tx.from, maxFee - fee);
+        addBal(tx.from, maxFee + size - fee);
         addBal(block.proposer, fee - burned);
         setJ(`${ROOT}/burned`, (getJ(`${ROOT}/burned`) ?? 0) + burned);
         setJ(`${ROOT}/supply`, (getJ(`${ROOT}/supply`) ?? 0) - burned);

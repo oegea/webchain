@@ -2,7 +2,7 @@
 // publicar (también de forma automática) y referencia. El código de los ejemplos vive en dev-examples.js.
 import { t } from './i18n.js';
 import { html, icon } from './ui.js';
-import { st, money, num, th, crumbs, tabs, feeHint } from './state.js';
+import { st, money, num, th, crumbs, tabs, feeHint, holdFor } from './state.js';
 import { LOGIC, CODE } from './dev-examples.js';
 import { docTabs } from './views-help.js';
 
@@ -70,7 +70,8 @@ export const views = {
         ${sec('perm', html`${p('dev.perm.1')}${ul('dev.perm', 4, { sender: c('ctx.sender'), owner: c('ctx.owner'), key: c("'note:' + ctx.sender + ':' + id") })}${p('dev.perm.2', { recipes: html`<a href="#/dev/recipes">${t('dev.tab.recipes')}</a>` })}`)}
         ${sec('cost', html`${p('dev.cost.1', { gas: num(S.params.gasLimit) })}
           ${ref([['db.get · db.set · db.del', t('dev.cost.access')], ['db.set(key, value)', t('dev.cost.bytes')], ['pay(...)', t('dev.cost.pay')], ['for · while · …', t('dev.cost.cpu')]])}
-          ${p('dev.cost.2', { fee: money(S.params.baseFee + S.params.gasLimit * S.params.gasPrice), usual: money(feeHint()) })}`)}
+          ${p('dev.cost.2', { fee: money(holdFor({ service: 's' + '0'.repeat(24), method: 'x', args: {} })), usual: money(feeHint()) })}
+          ${S.fees?.perKb > 0 ? html`<p>${t('costs.how.size', { price: money(S.fees.perKb) })}</p>` : ''}`)}
         ${sec('multi', html`${p('dev.multi.1', { dir: c('logic/') })}${code(CODE.multi)}${p('dev.multi.2', { u: c('_') })}`)}
         ${sec('migrate', html`${p('dev.migrate.1')}${code(CODE.migrate, 'logic.js')}${p('dev.migrate.2')}`)}`,
 

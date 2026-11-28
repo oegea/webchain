@@ -157,3 +157,11 @@ operación. La afirmación de este documento («la forma es exacta») no cubría
 Decisión: **una firma tiene una sola forma** (64 bytes en hexadecimal, en minúsculas), y se exige en la función que
 verifica (`isSig`, `verify` en `src/crypto.js`), para todo lo firmado en la red. Rige desde la versión 4 del
 protocolo; los bloques anteriores se reejecutan con la lectura antigua. La entrada de un nodo la exige siempre.
+
+## Revisión (ADR 0050, protocolo 5)
+
+Este documento decía que la segunda operación gratuita tiene un coste «acotado por construcción… de tamaño fijo». Era
+cierto para `handout_claim` (290 bytes como mucho, medido) pero la **primera** operación gratuita, la denuncia de una
+doble firma, admitía argumentos de más que nadie miraba: hasta 32 KB de relleno sin coste por denuncia. Desde la
+versión 5 la denuncia es gratuita solo en su forma exacta (1.002 bytes como mucho), y toda operación que paga comisión
+paga además por los bytes que ocupa ([0050](0050-el-tamano-de-una-operacion-se-paga.md)).

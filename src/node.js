@@ -8,7 +8,7 @@ import dns from 'node:dns/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
-import { Kernel, blockHash, protectedKey, redactReceipt, redactTx } from './kernel.js';
+import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, txBytes } from './kernel.js';
 import { Consensus, VoteLog } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
@@ -215,6 +215,16 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     });
   }
 
+  // Lo que paga por su tamaño una operación que espera en la cola. Sus bytes se miden una vez: la cola guarda cada
+  // operación tal como se admitió y no la cambia, y medir tras cada bloque una cola llena de operaciones de 32 KB
+  // eran décimas de segundo por bloque. (El precio y la versión sí se leen cada vez: los puede cambiar una votación.)
+  const queuedBytes = new WeakMap();
+  function sizeCostOf(tx) {
+    let bytes = queuedBytes.get(tx);
+    if (bytes === undefined) queuedBytes.set(tx, bytes = txBytes(tx));
+    return kernel.sizeCost(tx, undefined, undefined, bytes);
+  }
+
   function prune(block) {
     for (const tx of block.txs) pool.delete(txHash(tx));
     // Peticiones de tokens (versión 4): una petición solo existe mientras pueda prosperar. Tras cada bloque se vuelve
@@ -229,7 +239,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       let funds = kernel.balance(from);
       for (const [hash, tx] of list.sort((a, b) => a[1].nonce - b[1].nonce)) {
         if (free && Kernel.isClaim(tx)) { if (tx.nonce === expected) expected += 1; else dropClaim(hash, { code: 'bad_nonce' }); continue; } // no paga comisión
-        funds -= kernel.maxFee();
+        funds -= kernel.maxFee() + sizeCostOf(tx); // el tamaño se cobra entero (versión 5); la comisión máxima es una estimación
         if (tx.nonce === expected && funds >= 0) expected += 1; else pool.delete(hash);
       }
     }
@@ -383,7 +393,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
     const hash = txHash(tx);
     if (pool.has(hash) || index.txs.has(hash)) return { hash, isNew: false };
-    if (JSON.stringify({ ...tx, blob: undefined }).length > K.MAX_TX_BYTES) throw fail(400, 'tx_too_big');
+    if (kernel.tooBig(tx)) throw fail(400, 'tx_too_big'); // la medida la pone el núcleo: bytes desde la versión 5, caracteres antes
     if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
     // Pedir tokens (versión 4): la única operación que puede firmar una wallet sin saldo. Lo que no cuesta nada a
     // quien lo envía tiene su límite en la entrada: en la cola de este nodo cabe UNA petición, y solo si prosperaría
@@ -402,9 +412,15 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (pending >= K.MAX_PENDING_PER_WALLET) throw fail(429, 'too_many_pending');
     const expected = kernel.nonce(tx.from) + pending + 1;
     if (tx.nonce !== expected) throw fail(400, 'bad_nonce', { expected });
-    const blobCost = kernel.blobCost(tx);
     if (claim) { const why = claimVerdict(tx); if (why) throw fail(400, why.code, why.detail); } // prospera: no paga comisión ni necesita saldo
-    else if (!kernel.freeReport(tx) && kernel.balance(tx.from) < kernel.maxFee(undefined, tx.service, tx.method) + kernel.maxFee() * pending + (tx.value ?? 0) + blobCost) throw fail(400, 'cannot_pay_fee', { need: kernel.maxFee(undefined, tx.service, tx.method) + (tx.value ?? 0) });
+    else if (!kernel.freeReport(tx)) {
+      // Lo que hay que poder pagar lo dice el núcleo (`due`: comisión máxima + tamaño + zip, lo mismo que exigirá el
+      // bloque), más el pago adjunto y lo que ya tiene esa wallet esperando en esta cola: de cada operación en
+      // espera, una comisión corriente y su tamaño, que se cobra entero.
+      let need = kernel.due(tx) + (tx.value ?? 0);
+      for (const t of pool.values()) if (t.from === tx.from) need += kernel.maxFee() + sizeCostOf(t);
+      if (kernel.balance(tx.from) < need) throw fail(400, 'cannot_pay_fee', { need });
+    }
     if (pool.size >= K.MAX_MEMPOOL) throw fail(503, 'queue_full');
     // Un zip adjunto: solo en las operaciones que lo usan, tiene que ser el que la operación firma, y la cola —que
     // vive en memoria— tiene tope de bytes además de tope de operaciones (uno en espera por wallet).
@@ -998,7 +1014,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
         // El programa de este nodo y lo que la red dice de sus versiones (docs/adr/0047).
         software: softwareVersion(), autoUpdate: !!updater && liveConfig()?.autoUpdate !== false,
         publisher: kernel.get(K.ROOT, 'publisher') ?? null, release: kernel.get(K.ROOT, 'release') ?? null,
-        halt: kernel.get(K.ROOT, 'halt') ?? null, handout: handout(), supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), root: kernel.get(K.ROOT, 'svc:root'),
+        halt: kernel.get(K.ROOT, 'halt') ?? null, handout: handout(), supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), fees: kernel.fees(), root: kernel.get(K.ROOT, 'svc:root'),
       });
     }
     if (a === 'supply') return json(res, 200, supply());
