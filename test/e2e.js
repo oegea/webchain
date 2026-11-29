@@ -232,6 +232,19 @@ async function main() {
     assert.match(csp, /connect-src 'self'/);
     assert.match(csp, /sandbox allow-scripts/);
     assert.doesNotMatch(csp, /allow-same-origin/);
+    // Safari no acepta 'self' en una página aislada: la política nombra además el propio servidor, tal como se pidió.
+    const own = new URL(n.url).host;
+    assert.ok(csp.includes(`connect-src 'self' http://${own} https://${own};`) && csp.includes(`default-src 'self' http://${own} https://${own} `), 'la política de la app nombra su propio servidor: ' + csp);
+    // La cabecera Host es un dato ajeno: una que no sea exactamente un nombre de servidor no llega a la política.
+    for (const bad of ['evil.example; script-src *', "a'b", '*.example', 'a b', 'a..b', '-a.example', 'a.example:999999', '[::1]:80']) {
+      const raw = await new Promise((resolve, reject) => { const r = http.request(`${n.url}/guestbook/`, { headers: { host: bad } }, (res) => { res.resume(); resolve(res.headers['content-security-policy'] ?? ''); }); r.on('error', reject); r.end(); });
+      assert.ok(!raw.includes('evil') && !raw.includes('script-src') && raw.includes("connect-src 'self';") && raw.includes('sandbox allow-scripts'), `un Host hostil (${bad}) no entra en la política, y la política sigue ahí: ${raw}`);
+    }
+    // El mismo nombre en mayúsculas es el mismo servidor: entra, en minúsculas. Y la respuesta 304 lleva la misma política.
+    const upper = await new Promise((resolve, reject) => { const r = http.request(`${n.url}/guestbook/`, { headers: { host: own.toUpperCase() } }, (res) => { res.resume(); resolve(res.headers['content-security-policy'] ?? ''); }); r.on('error', reject); r.end(); });
+    assert.equal(upper, csp, 'el Host en mayúsculas da la misma política');
+    const again = await fetch(`${n.url}/guestbook/`, { headers: { 'if-none-match': page.headers.get('etag') } });
+    assert.equal(again.status, 304); assert.equal(again.headers.get('content-security-policy'), csp, 'el 304 lleva la política');
     assert.match(await (await fetch(`${n.url}/${svc}/`)).text(), /Libro de visitas/);
     const card = (await api(n, 'apps')).apps.find((x) => x.id === svc);
     assert.deepEqual([card.title, card.icon, card.color], ['Libro de visitas', 'icon.svg', '#4f46e5']);

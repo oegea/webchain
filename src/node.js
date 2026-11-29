@@ -33,8 +33,22 @@ const ROOT_ALIAS = { '/llms.txt': '/docs/llms.txt' };
 // Las apps se sirven por ruta (nodo/<nombre>/) en el mismo dominio que la wallet. Para que aun así no puedan
 // tocarla, el navegador las ejecuta en un origen aislado (sandbox): sin acceso al almacenamiento ni a las
 // páginas del nodo. Tampoco ven el exterior: solo pueden hablar con la propia red.
-const CSP_APP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self'; frame-ancestors 'none'; "
-  + 'sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox';
+//
+// WebKit (Safari, y todo navegador de iOS) no da por bueno 'self' en una página aislada: su origen es opaco y para
+// él 'self' no coincide con nada, así que bloqueaba las peticiones de la app a su propio nodo y ninguna app
+// funcionaba allí. Por eso, además de 'self', se nombra el propio servidor tal como lo ha pedido el navegador
+// (cabecera Host). No abre nada: es el mismo origen que 'self' ya significa en los demás navegadores. El Host es un
+// dato ajeno que acaba dentro de una cabecera: solo se usa si es exactamente un nombre de servidor con puerto
+// opcional; si no, la política queda como estaba.
+// Se comprueba el dato tal como llegó y solo después se pasa a minúsculas: hay letras que no son ASCII y que
+// `toLowerCase()` convierte en una que sí lo es (el signo Kelvin en «k»).
+const HOST_RE = /^(?=.{1,253}(?::\d{1,5})?$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(?::\d{1,5})?$/;
+const SANDBOX = 'sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox';
+export function cspApp(hostHeader) {
+  const host = typeof hostHeader === 'string' && HOST_RE.test(hostHeader) ? hostHeader.toLowerCase() : '';
+  const own = host ? ` http://${host} https://${host}` : '';
+  return `default-src 'self'${own} 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self'${own}; frame-ancestors 'none'; ${SANDBOX}`;
+}
 const CSP_ROOT = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -1291,7 +1305,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
     const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (isCustomHost(host)) {
       const app = await domainService(host);
-      if (app) return url.pathname.startsWith('/_/') ? system(req, res, url, app) : isHidden('service', app) ? GONE(res) : serveFile(res, app, url.pathname, CSP_APP, true);
+      if (app) return url.pathname.startsWith('/_/') ? system(req, res, url, app) : isHidden('service', app) ? GONE(res) : serveFile(res, app, url.pathname, cspApp(req.headers.host), true);
     }
     if (url.pathname.startsWith('/_/')) return system(req, res, url);
     const [, seg, ...rest] = url.pathname.split('/');
@@ -1310,7 +1324,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
     if (!app) return serveFile(res, K.ROOT, Object.hasOwn(ROOT_ALIAS, url.pathname) ? ROOT_ALIAS[url.pathname] : url.pathname, CSP_ROOT);
     if (isHidden('service', app)) return GONE(res);
     if (rest.length === 0) { res.writeHead(308, { location: `/${seg}/${url.search}` }); return res.end(); }
-    return serveFile(res, app, '/' + rest.join('/'), CSP_APP, true);
+    return serveFile(res, app, '/' + rest.join('/'), cspApp(req.headers.host), true);
   }
 
   // Límite de peticiones por dirección de origen, en ventanas de 10 segundos. Evita que una sola máquina sature

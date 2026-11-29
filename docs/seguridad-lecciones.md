@@ -1182,3 +1182,25 @@ disco lleno; apagón instalando una versión; un tramo de sincronización de 100
 **Lo que enseña.** Un auditor con muchas zonas encuentra una cosa y deja el resto; varios con una zona cada uno
 tardan lo mismo que el más lento y no dejan huecos. Y la batería completa no se puede pasar a la vez que los
 auditores: una prueba que se calibra por tiempo falla con la máquina cargada.
+
+## Fuera de ronda · Las apps no funcionaban en Safari: `'self'` no vale lo mismo en todos los navegadores
+
+**Qué falló.** La política de contenido de las apps decía `connect-src 'self'`, y las apps corren aisladas (origen
+opaco). Chrome y Firefox entienden `'self'` como el servidor del que vino la página; WebKit (Safari y todo navegador
+de iOS), con origen opaco, no lo hace coincidir con nada. Resultado: ninguna app podía pedir nada a su nodo, y la
+ventana de firma se quedaba esperando a la app. Llevaba así desde el principio; lo vio el autor desde un iPhone.
+
+**Por qué no se vio antes.** La batería de navegador usa solo Chrome. Es el patrón «dar por supuesta una propiedad de
+un componente ajeno sin una prueba»: aquí, que los navegadores interpretan igual una política.
+
+**El arreglo.** La política nombra además el propio servidor tal como lo pidió el navegador (cabecera `Host`), solo
+si es exactamente un nombre de servidor con puerto opcional, comprobado antes de pasarlo a minúsculas.
+
+**Auditoría acotada (un auditor, solo este cambio): nada grave.** Dos millones de cabeceras aleatorias y sockets
+crudos no consiguieron añadir una directiva, otro origen ni partir la cabecera. Halló que `toLowerCase()` convertía
+el signo Kelvin en «k» antes de validar (corregido: se valida primero) y que la prueba daba por buena una respuesta
+sin política (corregido). Lo demás está en `PENDIENTES.md`: detrás de un proxy que no conserve el `Host` la política
+nombraría el servidor interno, y no hay WebKit en la batería.
+
+**Cómo puede repetirse.** Cualquier cabecera o API del navegador que se use para aislar (CSP, `sandbox`, permisos)
+probada en un solo motor. Y cualquier dato de la petición que acabe dentro de una cabecera de respuesta.
