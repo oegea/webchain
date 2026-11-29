@@ -122,3 +122,10 @@ desde el acta. Con el libro al día no puede quedar ninguna lápida.
 `test/e2e.js` publica un dato y una app, para la red, ordena el borrado y comprueba en seis nodos que el contenido
 desaparece de su disco, que los nodos reinician, que un nodo nuevo reconstruye el mismo estado sin haberlo visto,
 y que una copia a la que le falta un dato sin orden, le falta un saldo o tiene una cifra cambiada, no arranca.
+
+## Revisión (2026-11-29): un zip también puede faltar por estar superado
+
+«Todo lo que falta tiene que estar amparado por una orden de borrado» deja de ser cierto para un caso: el zip de una
+versión superada (o de una operación que falló) puede faltar sin orden. Lo decide el propio libro, con el mismo
+código al podar y al comprobar una copia. Ver [0055](0055-poda-de-versiones-superadas.md). Para los datos y las
+operaciones de las apps no cambia nada: siguen necesitando su orden.

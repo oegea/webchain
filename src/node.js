@@ -18,6 +18,7 @@ import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import { createUpdater } from './update.js';
 import { softwareVersion } from './version.js';
+import { Versions, declaredZip } from './versions.js';
 import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader, writeLine, inLineForm } from './wire.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
@@ -293,6 +294,56 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     }
   }
 
+  // ── Poda de versiones superadas (ADR 0055) ────────────────────────────────
+  // De cada servicio (apps, reglas y web de la red, programa del nodo) se conservan los zips de sus dos últimas
+  // versiones y los de las propuestas de versión aún abiertas (src/versions.js). Los demás se quitan de este nodo: de
+  // la memoria y de la carpeta de zips en cuanto dejan de hacer falta (es barato), y del fichero del libro cuando toca
+  // (`compact`: al arrancar, tras sincronizar un tramo y una vez al día), porque reescribir el libro cuesta lo que
+  // ocupa y no puede pagarse con cada publicación. En la operación queda la huella del zip (`blobHash`), con la que
+  // el bloque se sigue comprobando por su acta, igual que tras un borrado ordenado.
+  const genesisZip = sha256(Buffer.from(kernel.genesis.rootBlob, 'base64'));
+  const versions = new Versions(genesisZip);
+  const carriers = new Map(); // huella de zip → líneas del libro con una operación aceptada que aún lo trae
+  const spare = new Set();    // líneas del libro con algún zip que ya se puede quitar
+  function noteZips(block, exec) {
+    const at = block.height - 1; // la línea del libro de este bloque
+    block.txs.forEach((tx, i) => {
+      if (typeof tx.blob !== 'string') return;
+      const h = declaredZip(tx);
+      // El zip de una operación que falló no es versión de nada: sobra desde el principio.
+      if (!h || !exec.receipts[i]?.ok) spare.add(at); else push(carriers, h, at);
+    });
+    for (const h of versions.note(exec.fx.writes)) {
+      for (const line of carriers.get(h) ?? []) spare.add(line);
+      carriers.delete(h);
+      if (h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
+    }
+  }
+  /** Quita del fichero del libro los zips que ya no hacen falta. Lo que hace falta se decide de nuevo, aquí, al quitar. */
+  function compact(announce) {
+    if (!spare.size || loading || stretching) return;
+    const changes = new Map();
+    let bytes = 0;
+    for (const at of spare) {
+      if (at >= lines.length) continue;
+      const rec = JSON.parse(lines.get(at));
+      let dirty = false;
+      rec.block.txs = rec.block.txs.map((tx, j) => {
+        if (typeof tx.blob !== 'string' || tx.erased) return tx;
+        const h = declaredZip(tx);
+        if (h && rec.fx.receipts[j]?.ok && versions.live(h)) { push(carriers, h, at); return tx; } // ha vuelto a hacer falta
+        dirty = true; bytes += tx.blob.length;
+        const { blob, ...rest } = tx;
+        return { ...rest, blobHash: sha256(blob) };
+      });
+      if (dirty) changes.set(at, writeLine(rec.block, rec.commit, rec.fx));
+    }
+    spare.clear();
+    if (!changes.size) return;
+    lines.rewrite((i) => changes.get(i));
+    if (announce) log(`libro: retirados los zips de versiones superadas de ${changes.size} bloque(s) (${Math.round(bytes / 1024)} KB); queda su huella`);
+  }
+
   // ── Borrado: limpiar el disco ─────────────────────────────────────────────
   // Cuando los stakers ordenan borrar un contenido, el núcleo lo saca del estado. Aquí se elimina de todo lo demás
   // que guarda este nodo: de las actas de los bloques anteriores, de las operaciones que lo escribieron y, si es
@@ -355,16 +406,27 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   function unjustified(k = kernel, recs = lines) {
     if (k.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
     const ordered = (key) => { const i = key.indexOf('/'); const store = key.slice(0, i); return !!(k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`) ?? k.get(K.ROOT, `erased:store:${store}`)); };
+    // Un zip también puede faltar porque su versión está superada (ADR 0055). Se decide con el mismo código que usa
+    // la poda, alimentado aquí con el libro entero que se está comprobando: no con lo que este nodo crea saber.
+    const seen = new Versions(sha256(Buffer.from(k.genesis.rootBlob, 'base64')));
+    const holes = [];
     for (const line of recs) {
-      if (!line.includes('"erased":true') && !line.includes('"blobHash"') && !line.includes('{"h":"')) continue;
+      const moves = line.includes('"root/svc:') || line.includes('"root/prop:');
+      const gaps = line.includes('"erased":true') || line.includes('"blobHash"') || line.includes('{"h":"');
+      if (!moves && !gaps) continue;
       const { block, fx } = JSON.parse(line);
+      if (moves) seen.note(fx.writes);
+      if (!gaps) continue;
       for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !ordered(key)) return `bloque ${block.height}: falta el dato ${key} sin orden de borrado`;
       for (let j = 0; j < block.txs.length; j++) {
         const tx = block.txs[j], r = fx.receipts[j];
         if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
-        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`)) return `bloque ${block.height}: falta el código de una app sin orden de borrado`;
+        // Falta un zip. Vale si hay orden de borrado de esa app, si la operación falló (su zip no es versión de nada)
+        // o si, visto el libro entero, esa versión está superada: se comprueba al final.
+        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`) && r.ok) holes.push({ height: block.height, zip: declaredZip(tx) });
       }
     }
+    for (const hole of holes) if (!hole.zip || seen.live(hole.zip)) return `bloque ${hole.height}: falta el zip de una versión que sigue haciendo falta, sin orden de borrado`;
     return null;
   }
 
@@ -388,6 +450,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (persist && Date.now() - block.time < 600_000) {
       exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
     }
+    noteZips(block, exec);
     for (const targets of eraseOrders(block, exec)) {
       if (loading || stretching) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
     }
@@ -449,6 +512,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     loading = false;
     if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(`libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
     if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
+    compact(true); // y la poda: lo que quedara por quitar, incluido lo acumulado antes de que existiera
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
     // No se arranca con ella y no se borra: es del operador. Se dice exactamente qué hacer.
@@ -629,6 +693,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       } finally { stretching = false; }
       fs.rmSync(stretchMark, { force: true });
       if (pendingScrubs.length) scrub(pendingScrubs.splice(0), true);
+      compact(true);
       consensus.reset();
       log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, con contenido borrado por orden de los stakers, tras comprobar que cada hueco tiene su orden`);
     } finally {
@@ -1407,5 +1472,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
   log(`Apps:  ${myUrl}/<nombre>/`);
   heartbeat();
   setInterval(heartbeat, 3000).unref();
+  // La poda del fichero del libro, una vez al día si hay algo que quitar (ADR 0055).
+  setInterval(() => { try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); } }, 24 * 3600_000).unref();
   return { kernel, server, wallet, secure };
 }

@@ -182,7 +182,7 @@ Dissenya pensant que la majoria dels teus visitants només llegirà.
 
 - **El codi d’una aplicació publicada és públic** i queda al llibre amb la seva empremta. Qualsevol pot comprovar quin codi exacte executa la xarxa.
 - **Només la wallet que va publicar una aplicació en pot publicar una versió nova.**
-- **No existeix cap operació per despublicar.** Pots publicar una versió nova buida de contingut i deixar d’apuntar-hi el seu nom, però les versions anteriors continuen al llibre.
+- **No existeix cap operació per despublicar.** Pots publicar una versió nova buida de contingut i deixar d’apuntar-hi el seu nom, però les versions anteriors continuen al llibre. Els nodes conserven el zip de la versió vigent i el de l’anterior; de les més antigues només en guarden l’empremta. No ho prenguis com un esborrat: qui va copiar el llibre abans les pot conservar.
 - **La xarxa pot retirar o esborrar contingut.** Els qui tenen stake poden votar que una aplicació o una dada seva es deixi de servir, i en casos greus que s’esborri. La teva aplicació ho ha de tolerar; s’explica a [La web, la signatura i l’API](22-la-web-y-la-api.md). El perquè és a [Per què existeix i què defensa](10-valores.md).
 - **Els ajustos de la xarxa canvien.** Les comissions, els preus i diversos límits els pot canviar una votació. No els escriguis a mà al teu codi: llegeix-los del node (`wc.status()` retorna els vigents a `params`).
 - **És programari experimental.** No hi construeixis a sobre res que no et puguis permetre perdre.

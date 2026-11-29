@@ -182,7 +182,7 @@ Diseinatu pentsatuz zure bisitari gehienek irakurri besterik ez dutela egingo.
 
 - **Argitaratutako aplikazio baten kodea publikoa da**, eta liburuan geratzen da bere hatz-markarekin. Edonork egiazta dezake sareak zehazki zer kode exekutatzen duen.
 - **Aplikazio bat argitaratu zuen zorroak bakarrik argitara dezake bertsio berri bat.**
-- **Ez dago argitalpena kentzeko eragiketarik.** Edukirik gabeko bertsio berri bat argitara dezakezu, eta haren izena hara apuntatzeari utzi, baina aurreko bertsioek liburuan jarraitzen dute.
+- **Ez dago argitalpena kentzeko eragiketarik.** Edukirik gabeko bertsio berri bat argitara dezakezu, eta haren izena hara apuntatzeari utzi, baina aurreko bertsioek liburuan jarraitzen dute. Nodoek indarrean dagoen bertsioaren zipa eta aurrekoarena gordetzen dituzte; zaharragoenetatik aztarna bakarrik. Ez hartu ezabatzetzat: liburua lehenago kopiatu zuenak gorde ditzake.
 - **Sareak edukia kendu edo ezaba dezake.** Stake-a dutenek bozka dezakete aplikazio bat edo haren datu bat zerbitzatzeari uztea, eta kasu larrietan ezabatzea. Zure aplikazioak hori jasan behar du; [Weba, sinadura eta APIa](22-la-web-y-la-api.md) orrian azaltzen da. Zergatia [Zergatik existitzen den eta zer defendatzen duen](10-valores.md) orrian dago.
 - **Sarearen ezarpenak aldatu egiten dira.** Komisioak, prezioak eta hainbat muga bozketa batek alda ditzake. Ez idatzi eskuz zure kodean: irakurri nodotik (`wc.status()` deiak indarrean daudenak itzultzen ditu `params` eremuan).
 - **Software esperimentala da.** Ez eraiki haren gainean galtzea onartu ezin duzun ezer.

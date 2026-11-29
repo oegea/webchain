@@ -611,3 +611,14 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 
 - **Política de contenido de las apps y la cabecera Host (auditoría acotada tras el fallo de Safari).** La política nombra el servidor tal como llega en `Host`. Sin nada grave; queda anotado: (1) detrás de un proxy que no conserve el `Host` (nginx con `proxy_pass` por defecto), la política nombraría el servidor interno (p. ej. `127.0.0.1:8081`): Safari seguiría sin funcionar y la app podría pedir a ese puerto de la máquina del visitante; el Caddyfile que genera `webchain https --proxy` sí lo conserva. Arreglo de fondo: que el nodo conozca su nombre público y los dominios que sirve, y no dependa de la cabecera. (2) Con dos cabeceras `Host`, Node usa la primera; solo afecta a quien forja su propia petición. (3) Con `Host` en forma de IPv6 literal o con punto final se sirve la política sin nombre: en Safari esas direcciones siguen sin funcionar. (4) No hay WebKit en la batería de navegador: «las apps funcionan en Safari» se comprobó a mano con el WebKit de Playwright.
 
+## Poda de versiones superadas (ADR 0055) — lo que falta
+
+- **El libro crece sobre todo por las versiones del programa del nodo**, y la poda solo limpia lo que ya entró. Dos
+  cosas reducirían lo que entra y no están hechas: publicar versión solo a petición (hoy, una por cada subida a
+  `main`) y no llevar la web dos veces en cada paquete (`root/` y `root.zip`), que lo dejaría en la mitad.
+- **Un nodo con programa anterior no acepta una copia podada.** No hay aviso específico: dice que falta el código de
+  una app sin orden de borrado.
+- **La web no dice que un zip se retiró por estar superado**: la ficha de la operación deja de mostrar su tamaño.
+- No probado: una propuesta de versión que se queda abierta con su zip mientras se poda (solo en la prueba de la
+  decisión, no en red, porque exige repartir el stake); un libro grande de verdad (cuánto tarda la reescritura).
+

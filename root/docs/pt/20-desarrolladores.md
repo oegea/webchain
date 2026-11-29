@@ -182,7 +182,7 @@ Desenha a pensar que a maioria dos teus visitantes só vai ler.
 
 - **O código de uma aplicação publicada é público** e fica no livro com o seu hash. Qualquer pessoa pode verificar que código exato a rede executa.
 - **Só a carteira que publicou uma aplicação pode publicar uma versão nova.**
-- **Não existe uma operação para despublicar.** Podes publicar uma versão nova vazia de conteúdo e deixar de apontar o nome para ela, mas as versões anteriores continuam no livro.
+- **Não existe uma operação para despublicar.** Podes publicar uma versão nova vazia de conteúdo e deixar de apontar o nome para ela, mas as versões anteriores continuam no livro. Os nós conservam o zip da versão em vigor e o da anterior; das mais antigas guardam só a impressão digital. Não o tomes como um apagamento: quem copiou o livro antes pode tê-las guardado.
 - **A rede pode retirar ou apagar conteúdo.** Quem tem stake pode votar que uma aplicação ou um dado seu deixe de ser servido e, em casos graves, que seja apagado. A tua aplicação tem de o tolerar; explica-se em [O site, a assinatura e a API](22-la-web-y-la-api.md). O porquê está em [Porque existe e o que defende](10-valores.md).
 - **As definições da rede mudam.** As comissões, os preços e vários limites podem ser alterados por uma votação. Não os escrevas à mão no teu código: lê-os do nó (`wc.status()` devolve os que estão em vigor em `params`).
 - **É software experimental.** Não construas sobre ele nada que não possas permitir-te perder.

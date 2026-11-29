@@ -182,7 +182,7 @@ Dessenha en tot pensar qu’era majoritat des tòns visitants sonque liegerà.
 
 - **Eth còdi d’ua aplicacion publicada ei public** e demore en libre damb era sua emprenta. Quinsevolh pòt comprovar quin còdi exacte execute er hilat.
 - **Sonque era wallet que publiquèc ua aplicacion pòt publicar ua version naua.**
-- **Non existís ua operacion entà despublicar.** Pòs publicar ua version naua ueda de contengut e deishar d’apuntar-li eth sòn nòm, mès es versions anteriores contunhen en libre.
+- **Non existís ua operacion entà despublicar.** Pòs publicar ua version naua ueda de contengut e deishar d’apuntar-li eth sòn nòm, mès es versions anteriores contunhen en libre. Es nodes consèrven eth zip dera version vigenta e eth dera anteriora; des mès antigues sonque ne sauven era emprenta. Non ac prengues coma un esfaçament: qui copièc eth libre abans les pòt conservar.
 - **Er hilat pòt retirar o esfaçar contengut.** Es qu’an stake pòden votar qu’ua aplicacion o ua donada sua se dèishe de servir, e en casi grèus que s’esface. Era tua aplicacion ac a de tolerar; s’explique en [Era web, era signatura e era API](22-la-web-y-la-api.md). Eth perqué ei en [Per qué existís e qué defen](10-valores.md).
 - **Es ajustaments der hilat cambien.** Es comissions, es prètzi e diuèrsi limits les pòt cambiar ua votacion. Non les escriues a man en tòn còdi: lieg-les deth nòde (`wc.status()` torne es vigents en `params`).
 - **Ei logiciau experimentau.** Non bastisques ath dessús arren que non te pogues perméter de pèrder.
