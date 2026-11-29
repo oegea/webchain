@@ -109,6 +109,23 @@ step('Qué zips hacen falta (src/versions.js)');
   { const all = [...life2, blk(4, dep('sb', 1, h(1), true))]; const a = run(...all), b = run(...all.slice(0, 2)).clone(); for (const x of all.slice(2)) b.feed(...x);
     assert.equal(a.verdict(never), b.verdict(never)); assert.deepEqual([...a.versions.refs], [...b.versions.refs]); }
   ok('un hueco vale si su huella deja de hacer falta en su bloque o después; no por algo anterior ni por otra huella');
+
+  // Ronda 28. Limpiar una operación (borrado ordenado) no puede cambiar la huella de su bloque, traiga o no un zip.
+  {
+    const { blockHash, redactTx } = await import('../src/kernel.js');
+    const base = { chain: 'c', height: 2, prev: h(1), time: 5, proposer: 'w' + h(2), lastCommit: null, results: h(3) };
+    for (const tx of [{ from: 'w' + h(4), service: 'sabc', method: 'put', args: { x: 1 }, nonce: 1, sig: 'ff', blob: 'QUJD' }, { from: 'w' + h(4), service: 'sabc', method: 'put', args: { x: 1 }, nonce: 1, sig: 'ff' },
+      { from: 'w' + h(4), service: 'sabc', method: 'put', args: {}, nonce: 1, sig: 'ff', blobHash: h(5) }, { from: 'w' + h(4), service: 'sabc', method: 'put', args: {}, nonce: 1, sig: 'ff', blob: '' }]) {
+      const before = blockHash({ ...base, txs: [tx] }), clean = redactTx(tx);
+      assert.equal(blockHash({ ...base, txs: [clean] }), before, 'la huella del bloque no cambia al limpiar la operación');
+      assert.equal(clean.blob, undefined); assert.equal(blockHash({ ...base, txs: [redactTx(clean)] }), before);
+    }
+    // Y una operación borrada con la huella de su zip no cuenta como hueco de la poda: la justifica su orden de borrado.
+    const z = new Zips(h(0));
+    z.feed({ height: 1, txs: [{ from: 'w', service: 'sabc', method: 'put', nonce: 1, hash: h(6), erased: true, blobHash: h(5) }] }, { writes: [], receipts: [{ ok: true, erased: true }] });
+    assert.equal(z.verdict(() => false), null);
+    ok('limpiar una operación conserva la huella de su bloque, también si traía un zip');
+  }
 }
 
 // ── En una red real ──

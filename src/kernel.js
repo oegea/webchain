@@ -54,8 +54,13 @@ const accounting = (r) => ({ tx: r.tx, ok: r.ok, gas: r.gas, fee: r.fee, burned:
 export const receiptCommit = (r) => ({ ...accounting(r), moves: r.erased ? r.moves : (r.events ?? []).filter(isMove), c: r.erased ? r.c : contentHash(r) });
 /** Un recibo sin su contenido: conserva la contabilidad y los movimientos. */
 export const redactReceipt = (r) => (r.erased ? r : { ...accounting(r), moves: (r.events ?? []).filter(isMove), c: contentHash(r), erased: true });
-/** Una operación sin su contenido: quién la firmó, a qué servicio y su huella. */
-export const redactTx = (t) => (t.erased ? t : { from: t.from, service: t.service, method: t.method, nonce: t.nonce, ...(t.value ? { value: t.value } : {}), hash: txHash(t), erased: true });
+/**
+ * Una operación sin su contenido: quién la firmó, a qué servicio y su huella. Si traía un zip, queda la huella del zip:
+ * la del bloque la incluye (`blockForm`), y sin ella el bloque limpiado dejaría de ser el que se firmó (ronda 28;
+ * solo una operación de app anterior a la versión 3 podía traer un zip).
+ */
+export const redactTx = (t) => (t.erased ? t : { from: t.from, service: t.service, method: t.method, nonce: t.nonce, ...(t.value ? { value: t.value } : {}), hash: txHash(t), erased: true,
+  ...(t.blob ? { blobHash: sha256(t.blob) } : t.blobHash ? { blobHash: t.blobHash } : {}) });
 export const resultsOf = (prev, fx) => sha256(prev + canonical({
   writes: fx.writes.map(([k, v]) => [k, v === null ? null : typeof v === 'string' ? sha256(v) : v.h]),
   receipts: fx.receipts.map(receiptCommit), rewards: fx.rewards, events: fx.events,

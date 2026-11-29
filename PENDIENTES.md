@@ -623,6 +623,11 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
 - **Todos los nodos podan a la vez** tras una actualización automática (el temporizador diario cuenta desde el
   arranque). Con libros de GB serían segundos de pausa simultánea. Arreglo: desfasarlo por nodo.
+- **Lo nuevo de la ronda 27 no se ha atacado ejecutándolo.** La ronda 28 revisó leyendo el código, sin guiones, las
+  otras formas de dos bloques con la misma huella y el «apartar el libro y resincronizar» tras una reparación. No
+  encontró nada, pero no es lo mismo que haberlo intentado en red.
+- **Un borrado ordenado que no puede limpiar una línea** (porque dejaría de tener su huella) la deja como está y lo
+  avisa solo en el registro del nodo. No debería ocurrir; si ocurre, nadie más se entera.
 - **Sin prueba en la batería** (lo ejecutaron los auditores de las rondas 25 y 26 con sus guiones, que no están en
   `test/`): borrado ordenado mezclado con poda y zips compartidos; propuestas de reglas abiertas, rechazadas y
   repetidas con el stake repartido; la reparación (`repair.js`) con un último bloque que mueve versiones; la poda

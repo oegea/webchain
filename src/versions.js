@@ -121,7 +121,9 @@ export class Zips {
     for (const h of dead) this.waiting.delete(h);
     block.txs.forEach((tx, i) => {
       const r = fx.receipts[i];
-      if (tx.blobHash === undefined || !r?.ok) return; // el zip de una operación que falló no es versión de nada: puede faltar siempre
+      // El zip de una operación que falló no es versión de nada: puede faltar siempre. Y una operación borrada por orden
+      // ya se justifica por esa orden (la comprueba `unjustified`, en el nodo): aquí no cuenta.
+      if (tx.blobHash === undefined || tx.erased || !r?.ok) return;
       const h = declaredZip(tx), hole = { height: block.height, service: r.result?.service };
       if (!h) this.odd.push(hole);
       else if (this.versions.live(h)) { const l = this.waiting.get(h); if (l) l.push(hole); else this.waiting.set(h, [hole]); }

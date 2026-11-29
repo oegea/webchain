@@ -1340,3 +1340,34 @@ que antes solo se usaba tras un borrado, y ese camino tenía descuidos que nadie
 otra cosa que «no está». Cualquier campo que una huella no cubra y que el nodo guarde igualmente. Y toda acción
 irreversible tomada con el último bloque: o no se toma, o hay un camino de vuelta que no dependa de un operador.
 
+## Ronda 28 · Cuarta sobre la poda: la comprobación nueva detenía el nodo
+
+Un auditor nuevo, sobre copia congelada. Un fallo grave, demostrado en red real; no alcanzable en una red nacida en
+la versión 3 del protocolo o posterior.
+
+**Qué falló.** Al limpiar una operación por una orden de borrado (`redactTx`) se quitaba también su zip, si lo traía,
+sin dejar su huella; y la huella del bloque la incluye. El bloque limpiado ya no era el firmado. Solo una operación
+de app anterior a la versión 3 podía traer un zip, así que hacía falta ese historial. El descuido es anterior a la
+poda. Lo que lo hizo grave fue la comprobación añadida en la ronda 27 («toda reescritura comprueba que el bloque
+conserva su huella»): en el borrado ordenado **lanzaba**, y el borrado corre al confirmar el bloque que trae la
+orden. Todos los nodos se detenían a la vez y no volvían a arrancar.
+
+**Por qué no se vio antes.** La comprobación era correcta; la reacción, no. Una comprobación que corre dentro de la
+confirmación de un bloque no puede detener el nodo: es el patrón «poner el control donde se vio el fallo» con el
+agravante de que, ahí, fallar es parar la red.
+
+**El arreglo.** `redactTx` conserva la huella del zip, igual que la poda, y el bloque limpiado sigue siendo el
+firmado. Y si aun así una línea no cuadrara al limpiarla, se deja como está y se avisa en el registro: es preferible
+un contenido sin limpiar, dicho en voz alta, a un libro que no cuadra o a una red parada.
+
+**Lo que revisó sin encontrar nada** (leyendo el código; no llegó a ejecutarlo): otras formas de dos bloques con la
+misma huella (`blob` vacío solo, `blob` que no es texto, `blobHash` vacío, campos de más) y el «apartar el libro»
+tras una reparación (exige una reparación real, con firmas de más de dos tercios; no hay bucle).
+
+**Verificación.** Su guion, repetido contra el arreglo: el nodo limpia el bloque, sigue vivo y vuelve a arrancar.
+Regresión en `test/poda.js`: limpiar una operación conserva la huella de su bloque, traiga o no un zip.
+
+**Cómo puede repetirse.** Cualquier comprobación de coherencia añadida en el camino de confirmar un bloque que
+reaccione lanzando. Y cualquier «forma reducida» de un dato (limpiado, podado, resumido) que no se haya comparado,
+huella a huella, con el original.
+

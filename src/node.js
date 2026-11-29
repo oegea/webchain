@@ -408,7 +408,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         }
         return tx;
       });
-      if (dirty && !sameBlock(rec.block)) throw new Error(`borrado: el bloque ${rec.block.height} dejaría de tener su huella al limpiarlo`);
+      // Esto corre al confirmar un bloque: no puede detener el nodo. Si una línea dejara de tener su huella al
+      // limpiarla, se deja como está y se avisa: es preferible un contenido sin limpiar a un libro que no cuadra.
+      if (dirty && !sameBlock(rec.block)) { log(`borrado: NO se ha podido limpiar el bloque ${rec.block.height} de este nodo (al limpiarlo dejaría de tener su huella); su contenido sigue en el fichero del libro`); continue; }
       if (dirty) changes.set(i, writeLine(rec.block, rec.commit, rec.fx));
     }
     // Un zip solo desaparece si ya no hace falta: lo decide lo mismo que decide la poda (ADR 0055), que cuenta la

@@ -154,6 +154,14 @@ revisión anterior nunca llegaba a actuar; se cambia por no apoyarse nunca en el
 
 Detalle en `docs/seguridad-lecciones.md`, ronda 27.
 
+## Revisión (2026-11-29, ronda 28): la comprobación de huella no detiene el nodo
+
+La comprobación de la revisión anterior lanzaba en el borrado ordenado, que corre al confirmar un bloque. Con una
+operación de app anterior a la versión 3 que trajera un zip, limpiarla cambiaba la huella del bloque (se quitaba el
+zip sin dejar su huella) y todos los nodos se detenían. Ahora al limpiar una operación se conserva la huella de su
+zip (`redactTx`), y una línea que no cuadre se deja sin limpiar y se avisa. Detalle en `docs/seguridad-lecciones.md`,
+ronda 28.
+
 ## Pruebas
 
 `test/poda.js` (en `npm test`): la decisión sola, caso a caso; y una red real con una app y las reglas en cuatro
