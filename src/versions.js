@@ -41,32 +41,37 @@ export class Versions {
 
   /**
    * Anota las escrituras de un bloque (`fx.writes`). Devuelve las huellas que con este bloque han dejado de hacer
-   * falta. Una ficha que no se entiende lanza: las escribe el root, y con una rota no se puede decidir nada.
+   * falta. Nunca lanza (se llama al confirmar cada bloque): una ficha que no se entiende no mueve nada, que es lo
+   * prudente: lo que ya se conservaba se sigue conservando.
    */
   note(writes) {
     const out = new Set();
     const hash = (h) => (typeof h === 'string' && RE.hash.test(h) ? h : null);
+    const read = (text) => { try { const j = JSON.parse(text); return j && typeof j === 'object' ? j : undefined; } catch { return undefined; } };
     for (const w of writes) {
       const [k, v] = w;
       if (typeof k !== 'string' || !k.startsWith(K.ROOT + '/')) continue;
       const name = k.slice(K.ROOT.length + 1);
       if (name.startsWith('svc:')) {
         const id = name.slice(4);
-        const rec = typeof v === 'string' ? JSON.parse(v) : null;
+        const rec = typeof v === 'string' ? read(v) : null;
+        if (rec === undefined) continue;
         const arr = this.hist.get(id) ?? [];
         if (!rec || rec.erased) { for (const e of arr) this.#del(e.h, out); this.hist.delete(id); continue; } // sin ficha o borrada por orden: nada que conservar
-        if (!Number.isSafeInteger(rec.version) || !hash(rec.codeHash)) throw new Error(`la ficha del servicio ${id} no tiene versión o huella`);
+        if (!Number.isSafeInteger(rec.version) || !hash(rec.codeHash)) continue;
         const last = arr.at(-1);
         if (!last || last.v !== rec.version) { arr.push({ v: rec.version, h: rec.codeHash }); this.#add(rec.codeHash); }
         else if (last.h !== rec.codeHash) { this.#del(last.h, out); last.h = rec.codeHash; this.#add(rec.codeHash); }
         while (arr.length > KEEP) this.#del(arr.shift().h, out);
         this.hist.set(id, arr);
       } else if (name.startsWith('prop:')) {
-        const rec = typeof v === 'string' ? JSON.parse(v) : null;
+        const rec = typeof v === 'string' ? read(v) : null;
+        if (rec === undefined) continue;
         this.#slot(name, rec?.kind === 'upgrade' && rec.status === 'open' ? hash(rec.data?.codeHash) : null, out);
       } else if (name === 'release') {
         // La versión del programa que los nodos instalan: su zip hace falta aunque la app que lo trae siga publicando.
-        const rec = typeof v === 'string' ? JSON.parse(v) : null;
+        const rec = typeof v === 'string' ? read(v) : null;
+        if (rec === undefined) continue;
         this.#slot(name, hash(rec?.codeHash), out);
       }
     }
@@ -75,4 +80,70 @@ export class Versions {
 
   /** ¿Hace falta todavía el zip de esta huella? */
   live(h) { return this.refs.has(h); }
+
+  clone() {
+    const c = new Versions('');
+    c.hist = new Map([...this.hist].map(([id, arr]) => [id, arr.map((e) => ({ ...e }))]));
+    c.open = new Map(this.open);
+    c.refs = new Map(this.refs);
+    return c;
+  }
+}
+
+/**
+ * La cuenta de los zips de UN libro: qué huellas hacen falta en cada momento y qué huecos (operaciones aceptadas a
+ * las que les falta su zip) siguen sin justificar. Se alimenta con CADA bloque del libro, en orden y una sola vez
+ * (`feed`). Es la única cuenta: con ella poda el nodo y con ella se decide si una copia vale. No hay filtro previo ni
+ * segunda lectura: lo que se decide al podar y lo que se exige al comprobar salen de los mismos bloques, anotados por
+ * el mismo sitio (la ronda 26 rompió la versión que releía el libro buscando texto).
+ *
+ * Un hueco queda justificado cuando su huella deja de hacer falta en ese bloque o en uno posterior. Es un hecho del
+ * pasado: una vez cierto, lo es para siempre.
+ */
+export class Zips {
+  constructor(rootHash) {
+    this.versions = new Versions(rootHash);
+    this.waiting = new Map(); // huella → huecos suyos que aún no han dejado de hacer falta: [{ height, service }]
+    this.odd = [];            // huecos de operaciones aceptadas cuyo zip no es de publicar ni de proponer versión
+  }
+
+  live(h) { return this.versions.live(h); }
+
+  /** Anota un bloque con su acta. Devuelve las huellas que con él han dejado de hacer falta. */
+  feed(block, fx) {
+    const dead = this.versions.note(fx.writes);
+    // También lo que este mismo bloque trajo y no hace falta al acabar (dos versiones de una app en un bloque: el
+    // acta solo dice la última, y la de en medio nunca «sale» de ningún sitio).
+    for (const tx of block.txs) {
+      const h = tx.blob !== undefined || tx.blobHash !== undefined ? declaredZip(tx) : null;
+      if (h && !this.versions.live(h) && !dead.includes(h)) dead.push(h);
+    }
+    for (const h of dead) this.waiting.delete(h);
+    block.txs.forEach((tx, i) => {
+      const r = fx.receipts[i];
+      if (tx.blobHash === undefined || !r?.ok) return; // el zip de una operación que falló no es versión de nada: puede faltar siempre
+      const h = declaredZip(tx), hole = { height: block.height, service: r.result?.service };
+      if (!h) this.odd.push(hole);
+      else if (this.versions.live(h)) { const l = this.waiting.get(h); if (l) l.push(hole); else this.waiting.set(h, [hole]); }
+    });
+    return dead;
+  }
+
+  /**
+   * El primer hueco sin justificar, dicho en una frase, o null si todos lo están. `erased(servicio)`: ¿hay una orden
+   * de borrado de esa app? (la otra justificación de un zip que falta, ADR 0036).
+   */
+  verdict(erased) {
+    for (const hole of this.odd) if (!erased(hole.service)) return `bloque ${hole.height}: falta un zip que no es de ninguna versión, sin orden de borrado`;
+    for (const list of this.waiting.values()) for (const hole of list) if (!erased(hole.service)) return `bloque ${hole.height}: falta el zip de una versión que sigue haciendo falta, sin orden de borrado`;
+    return null;
+  }
+
+  clone() {
+    const c = new Zips('');
+    c.versions = this.versions.clone();
+    c.waiting = new Map([...this.waiting].map(([h, l]) => [h, [...l]]));
+    c.odd = [...this.odd];
+    return c;
+  }
 }

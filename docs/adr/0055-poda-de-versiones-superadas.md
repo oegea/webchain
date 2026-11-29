@@ -35,14 +35,18 @@ Se decide por huella, no por operación: si dos apps usan el mismo zip, hace fal
 (`root/svc:<id>`, con su versión y la huella de su zip) y cada propuesta (`root/prop:<n>`). Son claves del root, que
 el núcleo no deja faltar nunca de un acta, así que cualquiera con el libro puede rehacer la cuenta.
 
-Ese mismo código se usa en los dos sitios, para que no haya dos reglas que puedan separarse:
+Hay **una sola cuenta** de los zips de un libro (`Zips`), y se alimenta por un solo sitio: con cada bloque, en orden y
+una vez, allí donde el bloque se da por bueno. De ella salen las dos cosas:
 
-- **Al podar**: el nodo lo alimenta con cada bloque que confirma.
-- **Al comprobar una copia** (al arrancar, y al sincronizar un tramo con huecos antes de incorporarlo): se crea una
-  instancia nueva y se alimenta, bloque a bloque y en orden, con el libro que se está comprobando. Un zip que falta
-  se acepta si lo ampara una orden de borrado (como antes), si su operación falló, o si su huella **dejó de hacer
-  falta en algún momento a partir de su operación**. Si no, la copia no vale: el nodo no arranca con ella, o descarta
-  al par que la sirve.
+- **Qué se poda**: al anotar un bloque, la cuenta dice qué huellas han dejado de hacer falta.
+- **Si una copia vale** (al arrancar, y al sincronizar un tramo con huecos antes de incorporarlo): la misma cuenta
+  lleva anotados los huecos que aún no están justificados. Un zip que falta se acepta si lo ampara una orden de
+  borrado (como antes), si su operación falló, o si su huella **dejó de hacer falta en ese bloque o en uno
+  posterior**. Si no, la copia no vale: el nodo no arranca con ella, o descarta al par que la sirve. Para un tramo
+  sincronizado se parte de una copia de la cuenta del libro propio y se le dan los bloques del tramo según se validan.
+
+No hay una segunda lectura del libro ni un filtro que decida qué líneas mirar: la versión que los tenía la rompió la
+ronda 26 (ver «Revisión»).
 
 Es la frase del autor hecha regla: vale una orden de borrado o dos versiones posteriores publicadas.
 
@@ -63,6 +67,9 @@ que instalan los nodos.
   le daría a cualquiera una forma barata de tener a todos los nodos reescribiendo su libro. Mientras tanto la copia
   es válida igual: tener un zip de más nunca invalida nada.
 - Al quitar se vuelve a decidir, con el estado de ese momento: un zip que ha vuelto a hacer falta se deja.
+- **Nunca por lo que diga el último bloque.** Es el único que un nodo puede llegar a descartar (reparación,
+  `repair.js`): un zip quitado por algo que ese bloque decía dejaría, sin él, un hueco que nada justifica. Lo que
+  dependa de la punta se quita cuando ese bloque ya tiene otro encima.
 
 En la operación queda `blobHash`. No se toca nada más: ni sus datos, ni su recibo, ni el acta.
 
@@ -122,8 +129,17 @@ La primera versión aceptaba un hueco si, al final del libro, su huella no hací
 de podar; la comprobación decidía al final. Si la huella volvía a hacer falta, ningún nodo que hubiera podado
 arrancaba (demostrado con cuatro validadores y una wallet sin stake). Corregido como se describe arriba. Con ello se
 revisó lo que dependía de la misma idea: llevar la cuenta por huella (el coste crecía con el número de apps), que
-el borrado ordenado pregunte a lo mismo que la poda, comprobar la copia antes de podarla, y no podar con una
-reparación pendiente. Detalle en `docs/seguridad-lecciones.md`, ronda 25.
+el borrado ordenado pregunte a lo mismo que la poda, y comprobar la copia antes de podarla. (La guarda de «no podar con una reparación
+pendiente» que se añadió entonces no actuaba: ver la revisión siguiente.) Detalle en `docs/seguridad-lecciones.md`, ronda 25.
+
+## Revisión (2026-11-29, ronda 26): una sola cuenta, alimentada por un solo sitio
+
+La comprobación de una copia releía el libro y solo interpretaba las líneas donde aparecía cierto texto; la poda en
+vivo anotaba cada bloque. Al añadir `root/release` a lo que cuenta, el filtro se quedó atrás y las dos cuentas se
+separaron: con tres validadores, una wallet sin stake los dejó sin arrancar. Se sustituye por una única cuenta
+(`Zips`) alimentada al dar por bueno cada bloque. Además, la guarda «no podar con una reparación pendiente» de la
+revisión anterior nunca llegaba a actuar; se cambia por no apoyarse nunca en el último bloque. Detalle en
+`docs/seguridad-lecciones.md`, ronda 26.
 
 ## Pruebas
 
@@ -131,3 +147,9 @@ reparación pendiente. Detalle en `docs/seguridad-lecciones.md`, ronda 25.
 versiones: qué queda en la carpeta de zips y en el libro, que el nodo arranca con su libro podado y llega al mismo
 estado, que un nodo nuevo se sincroniza desde la copia podada, y, como ataque, que sin el zip vigente o el anterior
 (de la app o de las reglas) el nodo no arranca, y que un par que sirve esa copia es descartado sin incorporar nada.
+Tras las rondas 25 y 26: un zip ya podado que alguien vuelve a publicar; la versión publicada del programa cuando su
+app publica dos versiones más; que nada se poda por lo que diga el último bloque; y la cuenta de huecos caso a caso,
+incluido que copiarla a mitad da lo mismo que alimentarla seguida.
+
+Sin prueba propia todavía (están en `PENDIENTES.md`): la poda diaria por temporizador, el borrado ordenado mezclado
+con poda (lo ejecutó el auditor, no la batería), y la reparación real con un bloque que mueve versiones.

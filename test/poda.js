@@ -16,7 +16,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { K } from '../src/params.js';
-import { Versions, declaredZip } from '../src/versions.js';
+import { Versions, Zips, declaredZip } from '../src/versions.js';
 import { writeLine } from '../src/wire.js';
 import { sha256 } from '../src/crypto.js';
 
@@ -60,7 +60,9 @@ step('Qué zips hacen falta (src/versions.js)');
   assert.deepEqual(v.note([svc('sa', 4, h(4), { erased: true })]).sort(), [h(3), h(4)].sort());
   assert.deepEqual(v.note([['root/svc:sb', null]]).sort(), [h(5), h(6)].sort());
   assert.deepEqual(v.note([['sa/root/svc:x', '{}'], ['dabc/svc:sa', 'x'], ['root/other', '{'], ['root/svcx', 'x']]), [], 'solo cuentan las fichas del root');
-  assert.throws(() => v.note([['root/svc:sc', JSON.stringify({ version: 'uno', codeHash: h(1) })]]), /no tiene versión o huella/);
+  // Una ficha que no se entiende no mueve nada (y no lanza: esto se llama al confirmar cada bloque).
+  for (const raro of [JSON.stringify({ version: 'uno', codeHash: h(1) }), '{', '7', 'null', JSON.stringify({ version: 2, codeHash: 'x' })]) assert.deepEqual(v.note([['root/svc:sc', raro], ['root/prop:9', raro], ['root/release', raro.replace(h(1), 'x')]]), []);
+  assert.ok(!v.live(h(1)));
   // La versión publicada del programa del nodo: su zip hace falta aunque la app que lo trae siga publicando versiones.
   {
     const w = new Versions(h(0));
@@ -77,6 +79,36 @@ step('Qué zips hacen falta (src/versions.js)');
   for (const tx of [{ service: 'sabc', method: 'deploy', args: { codeHash: h(1) } }, { service: 'root', method: 'transfer', args: { codeHash: h(1) } }, { service: 'root', method: 'deploy', args: { codeHash: 'x' } },
     { service: 'root', method: 'propose', args: { kind: 'params', data: { codeHash: h(1) } } }, { service: 'root', method: 'deploy' }, null]) assert.equal(declaredZip(tx), null);
   ok('se conservan las dos últimas versiones de cada servicio y las propuestas abiertas; lo borrado, lo rechazado y lo superado, no');
+
+  // La cuenta de un libro (Zips): un hueco vale si su huella deja de hacer falta en su bloque o DESPUÉS; nunca por
+  // algo anterior, ni por lo que pase con otra huella. Y la copia sale idéntica de alimentarla de una vez o a trozos.
+  const dep = (id, version, codeHash, hole) => ({ tx: { service: 'root', method: 'deploy', args: { codeHash }, ...(hole ? { blobHash: h(9) } : { blob: 'AAAA' }) }, r: { ok: true, result: { service: id, version } }, w: svc(id, version, codeHash) });
+  const blk = (height, ...ops) => [{ height, txs: ops.map((o) => o.tx) }, { writes: ops.map((o) => o.w).filter(Boolean), receipts: ops.map((o) => o.r) }];
+  const never = () => false;
+  const run = (...blocks) => { const z = new Zips(h(0)); for (const b of blocks) z.feed(...b); return z; };
+  assert.equal(run(blk(1, dep('sa', 1, h(1), true))).verdict(never)?.slice(0, 9), 'bloque 1:', 'falta el zip de la única versión');
+  assert.equal(run(blk(1, dep('sa', 1, h(1), true)), blk(2, dep('sa', 2, h(2)))).verdict(never)?.slice(0, 9), 'bloque 1:', 'con dos versiones, la primera aún hace falta');
+  assert.equal(run(blk(1, dep('sa', 1, h(1), true)), blk(2, dep('sa', 2, h(2))), blk(3, dep('sa', 3, h(3)))).verdict(never), null, 'con tres, el hueco de la primera vale');
+  // La huella vuelve a hacer falta: el hueco antiguo sigue valiendo (ronda 25), el del portador nuevo no.
+  const life2 = [blk(1, dep('sa', 1, h(1), true)), blk(2, dep('sa', 2, h(2))), blk(3, dep('sa', 3, h(3)))];
+  assert.equal(run(...life2, blk(4, dep('sb', 1, h(1)))).verdict(never), null);
+  assert.equal(run(...life2, blk(4, dep('sb', 1, h(1), true))).verdict(never)?.slice(0, 9), 'bloque 4:', 'la muerte de la primera vida no justifica el hueco de la segunda');
+  assert.equal(run(...life2, blk(4, dep('sb', 1, h(1), true)), blk(5, dep('sb', 2, h(5))), blk(6, dep('sb', 3, h(6)))).verdict(never), null);
+  // La versión publicada del programa hace falta aunque su ficha vaya sola en un bloque (ronda 26).
+  const rel = (height, codeHash) => [{ height, txs: [{ service: 'root', method: 'release', args: {} }] }, { writes: [['root/release', JSON.stringify({ codeHash })]], receipts: [{ ok: true }] }];
+  const prog = (hole) => [blk(1, dep('sp', 1, h(1), hole)), rel(2, h(1)), blk(3, dep('sp', 2, h(2))), blk(4, dep('sp', 3, h(3)))];
+  assert.equal(run(...prog(true)).verdict(never)?.slice(0, 9), 'bloque 1:', 'sin el zip de la versión publicada, la copia no vale');
+  assert.equal(run(...prog(true), rel(5, h(3))).verdict(never), null, 'publicada otra, la anterior deja de hacer falta');
+  // Una orden de borrado de la app también justifica; una operación fallida no necesita justificarse.
+  assert.equal(run(blk(1, dep('sa', 1, h(1), true))).verdict((id) => id === 'sa'), null);
+  const failed = dep('sa', 1, h(1), true); failed.r = { ok: false }; failed.w = null;
+  assert.equal(run(blk(1, failed)).verdict(never), null);
+  const odd = { tx: { service: 'root', method: 'transfer', args: {}, blobHash: h(9) }, r: { ok: true }, w: null };
+  assert.match(run(blk(1, odd)).verdict(never), /no es de ninguna versión/);
+  // Clonar a mitad y seguir da lo mismo que alimentarlo todo seguido (así se comprueba un tramo sincronizado).
+  { const all = [...life2, blk(4, dep('sb', 1, h(1), true))]; const a = run(...all), b = run(...all.slice(0, 2)).clone(); for (const x of all.slice(2)) b.feed(...x);
+    assert.equal(a.verdict(never), b.verdict(never)); assert.deepEqual([...a.versions.refs], [...b.versions.refs]); }
+  ok('un hueco vale si su huella deja de hacer falta en su bloque o después; no por algo anterior ni por otra huella');
 }
 
 // ── En una red real ──
@@ -122,6 +154,7 @@ try {
   step('Una red con una app en cuatro versiones y las reglas en cuatro versiones');
   cli(A, 'init', '--port', String(A.port), '--supply', '1001000000', '--stake', '1000000');
   await start(A);
+  cli(A, 'autoupdate', 'off'); // más abajo se publica una «versión del programa» de mentira: que nadie intente instalarla
   const svc = cli(A, 'deploy', appDir(1)).match(/s[0-9a-f]{24}/)[0];
   const use = (x) => cli(A, 'call', svc, 'put', JSON.stringify({ x }));
   const other = cli(A, 'wallet', 'new', 'otra').match(/w[0-9a-f]{64}/)[0];
@@ -197,6 +230,36 @@ try {
   ok(`B llega al bloque ${sb.height} con el mismo estado y sirve la app en su versión vigente`);
   await stop(B);
 
+  // Ronda 26. La versión publicada del programa: su ficha (`root/release`) va sola en su bloque, que es lo normal.
+  step('La versión publicada del programa se conserva aunque su app publique dos versiones más');
+  assert.match(cli(A, 'propose', 'publisher', 'founder'), /passed|aprobad/i);
+  const progDir = (v) => { const d = path.join(TMP, 'prog-v' + v); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'index.html'), `<h1>programa ${v}</h1>`); return d; };
+  const prog = cli(A, 'deploy', progDir(1)).match(/s[0-9a-f]{24}/)[0];
+  const fake = 'ab'.repeat(32);
+  cli(A, 'call', 'root', 'release', JSON.stringify({ service: prog, version: '9.0.1', tree: fake, root: { codeHash: fake, size: 10 } }));
+  cli(A, 'deploy', progDir(2), '--update', prog); cli(A, 'deploy', progDir(3), '--update', prog);
+  cli(A, 'transfer', other, '1');
+  const [p1, p2, p3] = zipOps(A).filter((o) => o.ok).slice(-3).map((o) => o.hash);
+  assert.equal((await api(A, 'store/root/release')).value.codeHash, p1);
+  let tipState = (await api(A, 'status')).results;
+  for (const vez of ['primera', 'segunda']) { await stop(A); await start(A); assert.equal((await api(A, 'status')).results, tipState, `el nodo arranca la ${vez} vez`); }
+  assert.deepEqual(zipOps(A).filter((o) => [p1, p2, p3].includes(o.hash)).map((o) => o.has), [true, true, true], 'la versión publicada y las dos últimas de su app');
+  assert.ok(zipsOnDisk(A).includes(p1), 'y sigue en la carpeta de zips, que es de donde se instala');
+  ok('el zip de la versión publicada sigue en el libro y en disco, y el nodo arranca dos veces seguidas');
+
+  // Ronda 26. El último bloque es el único que un nodo puede llegar a descartar (reparación): nada se poda por él.
+  step('La poda no se apoya en el último bloque');
+  cli(A, 'deploy', progDir(4), '--update', prog); // con la versión 4, la 2 deja de hacer falta… en el último bloque
+  await stop(A); await start(A);
+  assert.ok(zipOps(A).find((o) => o.hash === p2).has, 'lo que dejó de hacer falta en el último bloque no se quita todavía');
+  cli(A, 'transfer', other, '1');
+  tipState = (await api(A, 'status')).results;
+  await stop(A); await start(A);
+  assert.ok(!zipOps(A).find((o) => o.hash === p2).has, 'con otro bloque encima, sí');
+  await stop(A); await start(A);
+  assert.equal((await api(A, 'status')).results, tipState);
+  ok('lo que deja de hacer falta en el último bloque se quita cuando ese bloque ya tiene otro encima');
+
   step('Ataque: una copia a la que le falta un zip que sí hace falta');
   await stop(A);
   const strip = (dir, hash) => {
@@ -209,7 +272,7 @@ try {
     });
     fs.writeFileSync(file, out.join('\n') + '\n');
   };
-  for (const [what, hash] of [['el zip vigente de la app', a4], ['el de su versión anterior', a3], ['el de las reglas vigentes', r4], ['el de las reglas anteriores', r3], ['el zip que volvió a publicarse', a1]]) {
+  for (const [what, hash] of [['el zip vigente de la app', a4], ['el de su versión anterior', a3], ['el de las reglas vigentes', r4], ['el de las reglas anteriores', r3], ['el zip que volvió a publicarse', a1], ['el de la versión publicada del programa', p1]]) {
     const dir = path.join(TMP, 'copia-' + hash.slice(0, 8));
     fs.cpSync(A.dir, dir, { recursive: true });
     strip(dir, hash);

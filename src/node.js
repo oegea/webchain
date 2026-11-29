@@ -18,7 +18,7 @@ import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import { createUpdater } from './update.js';
 import { softwareVersion } from './version.js';
-import { Versions, declaredZip } from './versions.js';
+import { Zips, declaredZip } from './versions.js';
 import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader, writeLine, inLineForm } from './wire.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
@@ -302,9 +302,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // ocupa y no puede pagarse con cada publicación. En la operación queda la huella del zip (`blobHash`), con la que
   // el bloque se sigue comprobando por su acta, igual que tras un borrado ordenado.
   const genesisZip = sha256(Buffer.from(kernel.genesis.rootBlob, 'base64'));
-  const versions = new Versions(genesisZip);
+  const zips = new Zips(genesisZip); // la cuenta de ESTE libro: se alimenta con cada bloque que se confirma, y con nada más
   const carriers = new Map(); // huella de zip → líneas del libro con una operación aceptada que aún lo trae
   const spare = new Set();    // líneas del libro con algún zip que ya se puede quitar
+  const diedAt = new Map();   // huella → altura del bloque en el que dejó de hacer falta por última vez
   function noteZips(block, exec) {
     const at = block.height - 1; // la línea del libro de este bloque
     block.txs.forEach((tx, i) => {
@@ -314,31 +315,35 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       // un zip que no es de publicar ni de proponer versión (solo posible antes de la versión 3) no se toca nunca.
       if (!exec.receipts[i]?.ok) spare.add(at); else if (h) push(carriers, h, at);
     });
-    const dead = versions.note(exec.fx.writes);
-    // También lo que este mismo bloque trajo y ya no hace falta al acabar (dos versiones de una app en un bloque: el
-    // acta solo dice la última, y la de en medio nunca «sale» de ningún sitio).
-    for (const tx of block.txs) { const h = typeof tx.blob === 'string' ? declaredZip(tx) : null; if (h && !versions.live(h)) dead.push(h); }
-    for (const h of dead) {
+    for (const h of zips.feed(block, exec.fx)) {
+      diedAt.set(h, block.height);
       for (const line of carriers.get(h) ?? []) spare.add(line);
       carriers.delete(h);
       if (h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
     }
   }
-  /** Quita del fichero del libro los zips que ya no hacen falta. Lo que hace falta se decide de nuevo, aquí, al quitar. */
+  /**
+   * Quita del fichero del libro los zips que ya no hacen falta. Lo que hace falta se decide de nuevo, aquí, al quitar.
+   * Nunca se apoya en el último bloque: es el único que este nodo puede llegar a descartar (repair.js), y un zip
+   * quitado por algo que ese bloque decía dejaría, sin él, un hueco que nada justifica (ronda 26). Lo que dependa de
+   * la punta se queda para la siguiente pasada.
+   */
   function compact(announce) {
-    // Con una reparación anotada (repair.js) el último bloque puede no ser definitivo: no se decide nada sobre él.
-    if (!spare.size || loading || stretching || repair.drop) return;
-    const changes = new Map();
+    if (!spare.size || loading || stretching) return;
+    const tip = kernel.height;
+    const changes = new Map(), later = [];
     let bytes = 0;
     for (const at of spare) {
       if (at >= lines.length) continue;
+      if (at + 1 >= tip) { later.push(at); continue; } // el propio bloque de la punta
       const rec = JSON.parse(lines.get(at));
       let dirty = false;
       rec.block.txs = rec.block.txs.map((tx, j) => {
         if (typeof tx.blob !== 'string' || tx.erased) return tx;
         const h = declaredZip(tx), accepted = !!rec.fx.receipts[j]?.ok;
         if (accepted && !h) return tx; // ver noteZips
-        if (accepted && versions.live(h)) { push(carriers, h, at); return tx; } // ha vuelto a hacer falta
+        if (accepted && zips.live(h)) { push(carriers, h, at); return tx; } // ha vuelto a hacer falta
+        if (accepted && !(diedAt.get(h) < tip)) { later.push(at); return tx; } // dejó de hacer falta en la punta: aún no
         dirty = true; bytes += tx.blob.length;
         const { blob, ...rest } = tx;
         return { ...rest, blobHash: sha256(blob) };
@@ -346,6 +351,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       if (dirty) changes.set(at, writeLine(rec.block, rec.commit, rec.fx));
     }
     spare.clear();
+    for (const at of later) spare.add(at);
     if (!changes.size) return;
     lines.rewrite((i) => changes.get(i));
     if (announce) log(`libro: retirados los zips de versiones superadas de ${changes.size} bloque(s) (${Math.round(bytes / 1024)} KB); queda su huella`);
@@ -400,7 +406,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     }
     // Un zip solo desaparece si ya no hace falta: lo decide lo mismo que decide la poda (ADR 0055), que cuenta la
     // versión vigente y la anterior de cada app y las propuestas abiertas. Antes se miraba aquí solo la vigente.
-    for (const h of gone) if (!versions.live(h)) { kernel.blobs.delete(h); blobStore.drop(h); }
+    for (const h of gone) if (!zips.live(h)) { kernel.blobs.delete(h); blobStore.drop(h); }
     if (changes.size) {
       lines.rewrite((i) => changes.get(i));
       if (announce) log(`borrado: contenido eliminado de este nodo por orden de los stakers (${changes.size} bloque(s) limpiados)`);
@@ -410,38 +416,22 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   // Lo que falta en la copia de este nodo tiene que estar justificado por una orden de borrado. Si no lo está, la
   // copia está incompleta o manipulada, y el nodo no la da por buena.
-  function unjustified(k = kernel, recs = lines) {
+  function unjustified(k = kernel, recs = lines, audit = zips) {
     if (k.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
     const ordered = (key) => { const i = key.indexOf('/'); const store = key.slice(0, i); return !!(k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`) ?? k.get(K.ROOT, `erased:store:${store}`)); };
-    // Un zip también puede faltar porque su versión está superada (ADR 0055). Se decide con el mismo código que usa
-    // la poda, alimentado aquí, bloque a bloque, con el libro que se está comprobando: no con lo que este nodo crea
-    // saber. Un hueco vale si su huella dejó de hacer falta EN ALGÚN MOMENTO a partir de su operación: es lo que
-    // garantiza la poda cuando quita un zip, y una vez cierto lo es para siempre (que la huella vuelva a hacer falta
-    // más adelante no lo cambia: quien la trae de nuevo trae su zip, y a ese sí se le exige).
-    const seen = new Versions(sha256(Buffer.from(k.genesis.rootBlob, 'base64')));
-    const waiting = new Map(); // huella → altura del primer hueco suyo que aún no ha dejado de hacer falta
     for (const line of recs) {
-      const moves = line.includes('"root/svc:') || line.includes('"root/prop:');
-      const gaps = line.includes('"erased":true') || line.includes('"blobHash"') || line.includes('{"h":"');
-      if (!moves && !gaps) continue;
+      if (!line.includes('"erased":true') && !line.includes('{"h":"')) continue;
       const { block, fx } = JSON.parse(line);
-      if (moves) for (const h of seen.note(fx.writes)) waiting.delete(h);
-      if (!gaps) continue;
       for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !ordered(key)) return `bloque ${block.height}: falta el dato ${key} sin orden de borrado`;
       for (let j = 0; j < block.txs.length; j++) {
         const tx = block.txs[j], r = fx.receipts[j];
         if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
-        // Falta un zip. Vale si hay orden de borrado de esa app, si la operación falló (su zip no es versión de nada)
-        // o si, visto el libro entero, esa versión está superada: se comprueba al final.
-        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`) && r.ok) {
-          const zip = declaredZip(tx);
-          if (!zip) return `bloque ${block.height}: falta un zip que no es de ninguna versión, sin orden de borrado`;
-          if (seen.live(zip) && !waiting.has(zip)) waiting.set(zip, block.height); // tras anotar este bloque: si ya no hace falta, vale
-        }
       }
     }
-    for (const height of waiting.values()) return `bloque ${height}: falta el zip de una versión que sigue haciendo falta, sin orden de borrado`;
-    return null;
+    // Los zips que faltan (ADR 0055) no se buscan aquí releyendo el libro: los lleva contados `audit`, que se alimentó
+    // con cada bloque de ESTA copia al validarlo (`Zips.feed`). Un zip puede faltar si hay orden de borrado de su
+    // app, si su operación falló, o si su huella dejó de hacer falta en ese bloque o después.
+    return audit.verdict((service) => !!k.get(K.ROOT, `erased:service:${service}`));
   }
 
   function commit(block, exec, cm, persist = true) {
@@ -668,6 +658,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   async function takeStretch(peer, batch, first) {
     const base = kernel.height;
     const k = kernel.fork();
+    const audit = zips.clone(); // la cuenta de los zips: la del libro propio, y encima cada bloque del tramo
     fs.rmSync(stretchFile, { force: true });
     const staged = new Book(stretchFile);
     try {
@@ -678,6 +669,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           const { block, commit: cm } = authentic(line, k);
           const exec = k.validate(block, { checkTime: false, fx: line.fx });
           k.commit(block, exec, cm);
+          audit.feed(block, exec.fx);
           staged.append(writeLine(block, cm, exec.fx));
           got = true;
         }
@@ -685,7 +677,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         reader = await askBlocks(peer, k.height + 1); // lo que sigue: alturas que aún no se le han pedido
         line = reader.next();
       }
-      const why = unjustified(k, (function* all() { yield* lines; yield* staged; })());
+      const why = unjustified(k, (function* all() { yield* lines; yield* staged; })(), audit);
       if (why) { peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
       // Mientras llegaba el resto, el consenso puede haber confirmado un bloque: lo comprobado ya no parte de donde
       // está este nodo. No se incorpora nada; el latido siguiente vuelve a empezar.

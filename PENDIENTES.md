@@ -623,8 +623,10 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
 - **Todos los nodos podan a la vez** tras una actualización automática (el temporizador diario cuenta desde el
   arranque). Con libros de GB serían segundos de pausa simultánea. Arreglo: desfasarlo por nodo.
-- **La comprobación de la copia vuelve a interpretar** las líneas con fichas o propuestas, que son las que llevan los
-  zips conservados: más o menos una lectura extra de esos bloques en cada arranque. Sin medir con zips grandes.
+- **Sin prueba en la batería** (lo ejecutaron los auditores de las rondas 25 y 26 con sus guiones, que no están en
+  `test/`): borrado ordenado mezclado con poda y zips compartidos; propuestas de reglas abiertas, rechazadas y
+  repetidas con el stake repartido; la reparación (`repair.js`) con un último bloque que mueve versiones; la poda
+  diaria por temporizador.
 - Sin probar: matar el proceso a mitad de reescribir el libro; la actualización automática real con varias versiones
   seguidas; un par que miente distinto cada vez; sincronizar de dos pares, uno podado y otro no.
 - **Un nodo con programa anterior no acepta una copia podada.** No hay aviso específico: dice que falta el código de

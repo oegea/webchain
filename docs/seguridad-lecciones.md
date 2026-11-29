@@ -1239,7 +1239,8 @@ esa operación sí se le exige.
   podaba y luego se rechazaba. Ahora no se toca.
 - *Dos versiones de una app en un bloque* dejaban la de en medio sin podar nunca. Ahora se quita.
 - *La versión publicada del programa* podía podarse si su app publicaba dos más sin anunciarlas. Ahora cuenta.
-- *Reparación pendiente*: no se poda mientras el último bloque pueda descartarse.
+- *Reparación pendiente*: se añadió una guarda para no podar mientras el último bloque pudiera descartarse. No
+  actuaba nunca: lo demostró la ronda 26, que es donde se arregla.
 
 **Lo que queda sin arreglar, en `PENDIENTES.md`:** sincronizarse de un par podado es un tramo «todo o nada» que antes
 solo ocurría tras un borrado y ahora le ocurre a todo nodo nuevo (un corte lo tira entero; el nodo no atiende
@@ -1251,4 +1252,47 @@ arrancan, el nodo nuevo sincroniza, la propuesta repetida se aprueba y el nodo r
 **Cómo puede repetirse.** Cualquier justificación que dependa del estado («esto ya no hace falta», «esto ya caducó»,
 «este validador ya no está») evaluada en un momento distinto de aquel en que se actuó. La justificación de algo
 irreversible tiene que ser un hecho del pasado que el libro conserve, no una condición del presente.
+
+## Ronda 26 · Confirmación de la poda: seguía habiendo dos caminos
+
+Un auditor nuevo, sobre copia congelada, con el encargo de que no saliera limpia. No salió.
+
+**Qué falló (grave, demostrado con tres validadores).** Para comprobar una copia, el nodo releía el libro y solo
+interpretaba las líneas en las que aparecía cierto texto (`"root/svc:`, `"root/prop:`). El arreglo de la ronda 25
+había añadido una tercera clave que cuenta (`root/release`, la versión publicada del programa) al código que decide,
+y no al filtro. La operación que la escribe va sola en su bloque: la poda en vivo la veía, la comprobación se la
+saltaba, y las dos cuentas se separaban. Peor: el filtro miraba texto, no escrituras, así que una transferencia con
+`"root/svc:` en un campo de más hacía que una línea «tuviera fichas». Una wallet sin stake, con dos transferencias,
+dejó a los tres validadores sin poder arrancar tras podar. En sentido contrario (medio): una copia sin el zip de la
+versión publicada se daba por buena.
+
+**Por qué no se vio antes.** El ADR decía «un solo camino» y había dos: el mismo código de decisión, alimentado por
+dos sitios distintos, uno de ellos con un filtro. Es, literalmente, el patrón «dos caminos de código para lo mismo»,
+disfrazado de optimización. Y la ronda 25 corrigió la regla sin preguntarse por dónde le llegaban los datos.
+
+**El arreglo.** Ya no hay segunda lectura ni filtro. Hay una sola cuenta de los zips de un libro (`Zips`), que se
+alimenta con cada bloque en el único punto donde un bloque se da por bueno, y de ella salen las dos cosas: qué se
+poda y qué huecos están sin justificar. Para comprobar un tramo sincronizado se parte de una copia de esa cuenta y se
+le dan los bloques del tramo según se validan.
+
+**Lo otro que halló (medio, demostrado).** La protección «no podar con una reparación pendiente» de la ronda 25 era
+código muerto: la marca se escribe justo antes de salir y se limpia antes de cargar. Un nodo que arrancaba con un
+último bloque que la red no siguió podaba apoyándose en él, lo descartaba al repararse y ya no arrancaba. Arreglo: la
+poda no se apoya nunca en el último bloque, que es el único que un nodo puede llegar a descartar; lo que dependa de
+él se quita cuando tenga otro encima.
+
+**Lo que aguantó:** la regla de la ronda 25 (un hueco vale si su huella dejó de hacer falta después). Con stake
+repartido probó propuestas abiertas, rechazadas, repetidas y aprobadas, borrados ordenados mezclados con poda y
+huellas que mueren y reviven: no consiguió quitar el portador de una segunda vida apoyándose en la muerte de la
+primera, ni dejar a un nodo sin un zip que necesitara.
+
+**Verificación.** Los siete guiones de esta ronda y los de la 25, repetidos contra el arreglo. Regresiones en
+`test/poda.js`: la versión publicada del programa en red, la poda sin apoyarse en la punta, y la cuenta de huecos caso
+a caso (incluido que clonarla a mitad da lo mismo que alimentarla seguida).
+
+**Lo que enseña.** Una frase del ADR que nadie había convertido en prueba («un solo camino», «no se poda si…»)
+resultó falsa dos veces. Y una guarda que se añade al final de un arreglo, sin prueba, hay que suponerla muerta.
+
+**Cómo puede repetirse.** Cualquier prefiltro por texto delante de un intérprete; cualquier lista de «claves que
+importan» escrita en dos sitios; cualquier decisión irreversible tomada con el último bloque.
 
