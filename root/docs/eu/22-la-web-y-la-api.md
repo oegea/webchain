@@ -12,7 +12,7 @@ Orria beste edozein bezala idazten da, eskuz edo nahiago duzun frameworkarekin, 
 - **Nabigatzaileak isolatuta exekutatzen du**, beste jatorri batetik baletor bezala. Horregatik **ez du `localStorage`-ik, ezta cookierik ere**: horrek eragozten du aplikazio batek beste baten zorroak edo datuak irakurtzea. Bisita batetik bestera gogoratu behar dena sarearen biltegira doa.
 - **Zerbitzatzen duen nodoari bakarrik egin diezazkioke eskaerak.** Ezin du beste zerbitzari batzuetatik scriptik, letra-tiporik edo irudirik kargatu, ezta haiei eskaerarik egin ere. Sartu karpetan erabiltzen duzun guztia. Existitzen ez den zure fitxategi bati egindako `fetch` batek ez du 404 bat ematen: `TypeError` batekin baztertzen du. Isolamenduak eragozten **ez** duena: beste web bat estekatzea edo irekitzea, edo hari formulario bat bidaltzea (eta horrekin datuak pasatzea). Ez da, beraz, aplikazio batek datuak kanpora atera ezin dituelako bermea.
 - **Ezin da marko batean txertatu**, beste orri baten barruan.
-- Fitxategi gisa existitzen ez den luzapenik gabeko bide batek `index.html` itzultzen du; beraz, bide propioak dituzten orri bakarreko aplikazioak badabiltza.
+- Fitxategi gisa existitzen ez den luzapenik gabeko bide batek `index.html` itzultzen du; beraz, bide propioak dituzten orri bakarreko aplikazioak badabiltza. Kontuz Safarirekin: orria isolatuta dabilenez, ez du uzten **bidea** `history.pushState` edo `replaceState` bidez aldatzen (`SecurityError` jaurtitzen du); `#zatia` edo `?…` parametroak bakarrik aldatzea, ordea, badabil. Erabili `#` duten bideak, edo harrapatu errorea eta nabigatu benetan `location.assign(bidea)` erabiliz.
 
 ## Bezero-liburutegia
 

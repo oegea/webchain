@@ -12,7 +12,7 @@ A páxina escríbese como calquera outra, á man ou co framework que prefiras, s
 - **O navegador execútaa illada**, como se viñese dunha orixe distinta. Por iso **non ten `localStorage` nin cookies**: é o que impide que unha aplicación lea as wallets ou os datos doutra. O que deba lembrarse entre visitas vai ao almacén da rede.
 - **Só pode facer peticións ao nodo que a serve.** Non pode cargar scripts, fontes nin imaxes doutros servidores, nin facerlles peticións. Mete no cartafol todo o que uses. Un `fetch` a un ficheiro teu que non existe non dá un 404: rexeita con `TypeError`. O que o illamento **non** impide: enlazar ou abrir outra web, ou enviarlle un formulario (e pasarlle datos con iso). Non é, por tanto, unha garantía de que unha aplicación non poida sacar datos fóra.
 - **Non pode incrustarse nun marco** doutra páxina.
-- Unha ruta sen extensión que non exista como ficheiro devolve `index.html`, así que as aplicacións dunha soa páxina con rutas propias funcionan.
+- Unha ruta sen extensión que non exista como ficheiro devolve `index.html`, así que as aplicacións dunha soa páxina con rutas propias funcionan. Ollo con Safari: como a páxina corre illada, non deixa cambiar a **ruta** con `history.pushState` ou `replaceState` (lanza `SecurityError`); cambiar só o `#fragmento` ou os parámetros `?…` si funciona. Usa rutas con `#`, ou captura o erro e navega de verdade con `location.assign(ruta)`.
 
 ## A libraría cliente
 

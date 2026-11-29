@@ -609,13 +609,16 @@ logic between the moment a user signs and the moment the operation executes.
 - Response headers on every app file (executed):
 
   ```
-  content-security-policy: default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self'; frame-ancestors 'none'; sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox
+  content-security-policy: default-src 'self' http://<host> https://<host> 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self' http://<host> https://<host>; frame-ancestors 'none'; sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox
   x-content-type-options: nosniff
   cache-control: no-cache            (with an ETag derived from the code hash: revalidated on every load, 304 if unchanged)
   access-control-allow-origin: *
   x-webchain-service: <app id>
   x-webchain-code: <code hash of the version being served>
   ```
+
+  `<host>` is the `Host` header of the request (the node's own name, or the app's custom domain). It is
+  named next to `'self'` because Safari/WebKit does not match `'self'` in a sandboxed document.
 
 - Content types by extension: `html`, `js`, `mjs`, `css`, `json`, `svg`, `png`, `jpg`, `jpeg`, `gif`,
   `webp`, `ico`, `wasm`, `txt`, `md`, `woff2`, `map`. Any other extension is sent as
@@ -637,7 +640,8 @@ origin: `self.origin === 'null'`.
 | `fetch` of a file that is not in the zip | REJECTS (TypeError): the 404 carries no CORS header and the page's origin is opaque |
 | `alert`/`confirm`/`prompt`, downloads, forms | allowed according to the sandbox flags (not exercised); `window.open` is what the wallet window uses |
 | being embedded in an `<iframe>` by another page | blocked (`frame-ancestors 'none'`) |
-| `history.pushState`/`replaceState`, `location.hash` | work. After a `pushState` to a deeper path, RELATIVE urls resolve against the new path: prefer hash routes (`#/a/b`), or add `<base href>` |
+| `location.hash`, `pushState`/`replaceState` that change only the `#fragment` or the `?query` | work everywhere |
+| `history.pushState`/`replaceState` to a DIFFERENT PATH | work in Chrome; in Safari/WebKit (all iOS browsers) they THROW `SecurityError`, because the document is sandboxed (executed in WebKit). Prefer hash routes (`#/a/b`). If you use path routes, wrap the call: `try { history.pushState(null, '', url) } catch { location.assign(url) }` — the node returns `index.html` for an extension-less path, so the real navigation lands on the same view. Also, after a `pushState` to a deeper path RELATIVE urls resolve against the new path |
 | a link, form post or `window.open` to another site | NOT blocked (executed: a click on an external link navigated away). The sandbox protects the user's wallet from your page; it is not a guarantee that a page cannot send data out |
 
 Consequences: bundle everything you use into the zip (no CDN, no web fonts from elsewhere, no analytics);

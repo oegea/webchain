@@ -12,7 +12,7 @@ Die Seite schreibt man wie jede andere, von Hand oder mit dem Framework deiner W
 - **Der Browser führt sie isoliert aus**, als käme sie von einem anderen Origin. Deshalb **hat sie weder `localStorage` noch Cookies**: Das verhindert, dass eine Anwendung die Wallets oder die Daten einer anderen liest. Was zwischen Besuchen erhalten bleiben soll, gehört in den Datenspeicher des Netzes.
 - **Sie kann nur Anfragen an den Knoten stellen, der sie ausliefert.** Sie kann weder Skripte noch Schriften noch Bilder von anderen Servern laden und keine Anfragen an sie stellen. Leg alles, was du verwendest, in den Ordner. Ein `fetch` auf eine eigene Datei, die es nicht gibt, ergibt kein 404: Es lehnt mit `TypeError` ab. Was die Isolierung **nicht** verhindert: eine andere Website zu verlinken oder zu öffnen oder ihr ein Formular zu schicken (und ihr damit Daten zu übergeben). Sie ist also keine Garantie dafür, dass eine Anwendung keine Daten nach außen tragen kann.
 - **Sie lässt sich nicht in einen Frame** einer anderen Seite **einbetten**.
-- Ein Pfad ohne Dateiendung, den es nicht als Datei gibt, liefert `index.html`, sodass Single-Page-Anwendungen mit eigenen Routen funktionieren.
+- Ein Pfad ohne Dateiendung, den es nicht als Datei gibt, liefert `index.html`, sodass Single-Page-Anwendungen mit eigenen Routen funktionieren. Achtung bei Safari: Weil die Seite isoliert läuft, lässt er den **Pfad** nicht mit `history.pushState` oder `replaceState` ändern (er wirft `SecurityError`); nur das `#Fragment` oder die `?…`-Parameter zu ändern funktioniert. Nimm Routen mit `#`, oder fang den Fehler ab und navigiere wirklich mit `location.assign(pfad)`.
 
 ## Die Client-Bibliothek
 

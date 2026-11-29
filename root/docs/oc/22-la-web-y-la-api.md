@@ -12,7 +12,7 @@ Era pagina s’escriu coma quinsevolha auta, a man o damb eth framework que t’
 - **Eth navegador l’execute isolada**, coma se venguesse d’un origen diferent. Per aquerò **non a `localStorage` ne cookies**: ei çò qu’empedís qu’ua aplicacion lieja es wallets o es donades d’ua auta. Çò que s’age de rebrembar entre visites va entath magasèm der hilat.
 - **Sonque pòt hèr peticions ath nòde que la servís.** Non pòt cargar scripts, hònts ne imatges d’auti servidors, ne hèr-les peticions. Met ena carpeta tot çò qu’utilizes. Un `fetch` a un fichèr tòn que non existís non da un 404: refuse damb `TypeError`. Çò qu’er isolament **non** empedís: ligar o daurir ua auta web, o enviar-li un formulari (e passar-li donades damb aquerò). Non ei, donc, ua garantia de qu’ua aplicacion non pogue trèir donades entà dehòra.
 - **Non se pòt incrustar en un marc** d’ua auta pagina.
-- Ua rota sense extension que non existisque coma fichèr torne `index.html`, atau qu’es aplicacions d’ua soleta pagina damb rotes pròpries foncionen.
+- Ua rota sense extension que non existisque coma fichèr torne `index.html`, atau qu’es aplicacions d’ua soleta pagina damb rotes pròpries foncionen. Atencion damb Safari: coma era pagina cor isolada, non dèishe cambiar era **rota** damb `history.pushState` o `replaceState` (lance `SecurityError`); cambiar sonque eth `#fragment` o es paramètres `?…` òc que foncione. Utiliza rotes damb `#`, o captura er error e navèga de vertat damb `location.assign(rota)`.
 
 ## Era libreria client
 

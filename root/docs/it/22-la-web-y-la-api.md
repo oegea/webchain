@@ -12,7 +12,7 @@ La pagina si scrive come qualsiasi altra, a mano o con il framework che preferis
 - **Il browser la esegue isolata**, come se venisse da un’origine diversa. Per questo **non ha `localStorage` né cookie**: è ciò che impedisce a un’applicazione di leggere i wallet o i dati di un’altra. Ciò che va ricordato da una visita all’altra va nell’archivio della rete.
 - **Può fare richieste solo al nodo che la serve.** Non può caricare script, font né immagini da altri server, né fare richieste verso di essi. Metti nella cartella tutto ciò che usi. Un `fetch` a un tuo file che non esiste non dà un 404: rifiuta con `TypeError`. Ciò che l’isolamento **non** impedisce: collegare o aprire un altro sito, o inviargli un modulo (e passargli dati in questo modo). Non è, quindi, una garanzia che un’applicazione non possa portare dati all’esterno.
 - **Non può essere incorporata in un frame** di un’altra pagina.
-- Un percorso senza estensione che non esiste come file restituisce `index.html`, quindi le applicazioni a pagina singola con percorsi propri funzionano.
+- Un percorso senza estensione che non esiste come file restituisce `index.html`, quindi le applicazioni a pagina singola con percorsi propri funzionano. Attenzione a Safari: poiché la pagina gira isolata, non lascia cambiare il **percorso** con `history.pushState` o `replaceState` (lancia `SecurityError`); cambiare solo il `#frammento` o i parametri `?…` invece funziona. Usa percorsi con `#`, oppure cattura l’errore e naviga davvero con `location.assign(percorso)`.
 
 ## La libreria client
 

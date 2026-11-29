@@ -12,7 +12,7 @@ The page is written like any other, by hand or with whichever framework you pref
 - **The browser runs it isolated**, as if it came from a different origin. That is why **it has no `localStorage` or cookies**: it is what prevents one application from reading the wallets or the data of another. Whatever must be remembered between visits goes in the network’s store.
 - **It can only make requests to the node that serves it.** It cannot load scripts, fonts or images from other servers, or make requests to them. Put everything you use in the folder. A `fetch` to a file of yours that does not exist does not give a 404: it rejects with `TypeError`. What the isolation does **not** prevent: linking to or opening another website, or submitting a form to it (and passing data to it that way). It is therefore not a guarantee that an application cannot take data outside.
 - **It cannot be embedded in a frame** of another page.
-- A path without an extension that does not exist as a file returns `index.html`, so single-page applications with their own routes work.
+- A path without an extension that does not exist as a file returns `index.html`, so single-page applications with their own routes work. Mind Safari: because the page runs isolated, it does not allow changing the **path** with `history.pushState` or `replaceState` (it throws `SecurityError`); changing only the `#fragment` or the `?…` parameters does work. Use `#` routes, or catch the error and navigate for real with `location.assign(path)`.
 
 ## The client library
 

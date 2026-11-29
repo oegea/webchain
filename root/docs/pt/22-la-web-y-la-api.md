@@ -12,7 +12,7 @@ A página escreve-se como qualquer outra, à mão ou com o framework que preferi
 - **O navegador executa-a isolada**, como se viesse de uma origem diferente. Por isso **não tem `localStorage` nem cookies**: é o que impede que uma aplicação leia as carteiras ou os dados de outra. O que tiver de ser lembrado entre visitas vai para o armazém da rede.
 - **Só pode fazer pedidos ao nó que a serve.** Não pode carregar scripts, tipos de letra nem imagens de outros servidores, nem fazer-lhes pedidos. Põe na pasta tudo o que usares. Um `fetch` a um ficheiro teu que não existe não dá um 404: rejeita com `TypeError`. O que o isolamento **não** impede: ligar para outro site ou abri-lo, ou enviar-lhe um formulário (e, com isso, passar-lhe dados). Não é, portanto, uma garantia de que uma aplicação não consiga levar dados para fora.
 - **Não pode ser incorporada numa moldura** de outra página.
-- Um caminho sem extensão que não exista como ficheiro devolve `index.html`, pelo que as aplicações de uma só página com caminhos próprios funcionam.
+- Um caminho sem extensão que não exista como ficheiro devolve `index.html`, pelo que as aplicações de uma só página com caminhos próprios funcionam. Atenção ao Safari: como a página corre isolada, não deixa mudar o **caminho** com `history.pushState` ou `replaceState` (lança `SecurityError`); mudar só o `#fragmento` ou os parâmetros `?…` funciona. Usa rotas com `#`, ou apanha o erro e navega a sério com `location.assign(caminho)`.
 
 ## A biblioteca cliente
 

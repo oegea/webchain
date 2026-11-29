@@ -12,7 +12,7 @@ La page s’écrit comme n’importe quelle autre, à la main ou avec le framewo
 - **Le navigateur l’exécute isolée**, comme si elle venait d’une origine différente. C’est pourquoi **elle n’a ni `localStorage` ni cookies** : c’est ce qui empêche une application de lire les portefeuilles ou les données d’une autre. Ce qui doit être retenu d’une visite à l’autre va dans l’espace de données du réseau.
 - **Elle ne peut faire de requêtes qu’au nœud qui la sert.** Elle ne peut charger ni scripts, ni polices, ni images d’autres serveurs, ni leur faire de requêtes. Mets dans le dossier tout ce que tu utilises. Un `fetch` vers un de tes fichiers qui n’existe pas ne donne pas un 404 : il rejette avec `TypeError`. Ce que l’isolement **n’empêche pas** : faire un lien vers un autre site ou l’ouvrir, ou lui envoyer un formulaire (et lui passer ainsi des données). Ce n’est donc pas une garantie qu’une application ne puisse pas faire sortir des données.
 - **Elle ne peut pas être intégrée dans un cadre** d’une autre page.
-- Un chemin sans extension qui n’existe pas comme fichier renvoie `index.html`, de sorte que les applications à page unique avec leurs propres routes fonctionnent.
+- Un chemin sans extension qui n’existe pas comme fichier renvoie `index.html`, de sorte que les applications à page unique avec leurs propres routes fonctionnent. Attention à Safari : comme la page tourne isolée, il ne laisse pas changer le **chemin** avec `history.pushState` ou `replaceState` (il lève `SecurityError`) ; changer seulement le `#fragment` ou les paramètres `?…` fonctionne. Utilise des routes avec `#`, ou attrape l’erreur et navigue pour de bon avec `location.assign(chemin)`.
 
 ## La bibliothèque cliente
 

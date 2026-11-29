@@ -12,7 +12,7 @@ La página se escribe como cualquier otra, a mano o con el framework que prefier
 - **El navegador la ejecuta aislada**, como si viniera de un origen distinto. Por eso **no tiene `localStorage` ni cookies**: es lo que impide que una aplicación lea las wallets o los datos de otra. Lo que deba recordarse entre visitas va al almacén de la red.
 - **Solo puede hacer peticiones al nodo que la sirve.** No puede cargar scripts, fuentes ni imágenes de otros servidores, ni hacer peticiones a ellos. Mete en la carpeta todo lo que uses. Un `fetch` a un fichero tuyo que no existe no da un 404: rechaza con `TypeError`. Lo que el aislamiento **no** impide: enlazar o abrir otra web, o enviarle un formulario (y pasarle datos con ello). No es, por tanto, una garantía de que una aplicación no pueda sacar datos fuera.
 - **No puede incrustarse en un marco** de otra página.
-- Una ruta sin extensión que no exista como fichero devuelve `index.html`, así que las aplicaciones de una sola página con rutas propias funcionan.
+- Una ruta sin extensión que no exista como fichero devuelve `index.html`, así que las aplicaciones de una sola página con rutas propias funcionan. Ojo con Safari: como la página corre aislada, no deja cambiar la **ruta** con `history.pushState` o `replaceState` (lanza `SecurityError`); cambiar solo el `#fragmento` o los parámetros `?…` sí funciona. Usa rutas con `#`, o captura el error y navega de verdad con `location.assign(ruta)`.
 
 ## La librería cliente
 

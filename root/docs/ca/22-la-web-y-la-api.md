@@ -12,7 +12,7 @@ La pàgina s’escriu com qualsevol altra, a mà o amb el framework que preferei
 - **El navegador l’executa aïllada**, com si vingués d’un origen diferent. Per això **no té `localStorage` ni galetes**: és el que impedeix que una aplicació llegeixi les wallets o les dades d’una altra. El que s’hagi de recordar entre visites va al magatzem de la xarxa.
 - **Només pot fer peticions al node que la serveix.** No pot carregar scripts, fonts ni imatges d’altres servidors, ni fer-los peticions. Posa a la carpeta tot el que facis servir. Un `fetch` a un fitxer teu que no existeix no dona un 404: rebutja amb `TypeError`. El que l’aïllament **no** impedeix: enllaçar o obrir una altra web, o enviar-li un formulari (i passar-li dades amb això). No és, per tant, una garantia que una aplicació no pugui treure dades a fora.
 - **No es pot incrustar en un marc** d’una altra pàgina.
-- Una ruta sense extensió que no existeixi com a fitxer retorna `index.html`, de manera que les aplicacions d’una sola pàgina amb rutes pròpies funcionen.
+- Una ruta sense extensió que no existeixi com a fitxer retorna `index.html`, de manera que les aplicacions d’una sola pàgina amb rutes pròpies funcionen. Compte amb Safari: com que la pàgina corre aïllada, no deixa canviar la **ruta** amb `history.pushState` o `replaceState` (llança `SecurityError`); canviar només el `#fragment` o els paràmetres `?…` sí que funciona. Fes servir rutes amb `#`, o captura l’error i navega de debò amb `location.assign(ruta)`.
 
 ## La llibreria client
 
