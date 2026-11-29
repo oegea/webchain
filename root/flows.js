@@ -9,7 +9,7 @@ import { nodeList } from './views-home.js';
 import { rootOffer, releaseRootBytes, protocolRule } from './offers.js';
 import { $, $$, html, icon, avatar, note, ask, closeDialog, copyText, download, raw } from './ui.js';
 import { ledgerSign, ledgerWizard, ledgerCheck } from './ledger-ui.js';
-import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, holdFor, feeQuote, feeDone, errOf, who, labelOf, directory, plain, contacts, setContact } from './state.js';
+import { th, appIcon, short, statementOf, splitStatement, node, st, RE, UNIT, sym, num, cred, money, when, parseAmount, feeHint, holdFor, feeQuote, feeDone, errOf, who, labelOf, directory, plain, contacts, setContact , setContacts, readContacts } from './state.js';
 
 export const cancel = () => new Error('cancel');
 export const keep = () => new Error('keep'); // la acción no cambió nada: no hace falta repintar
@@ -941,6 +941,37 @@ export const acts = {
     if (!v) throw cancel();
     setContact(address, clean(v.label));
     note('ok', t('contact.saved'));
+  },
+  // Añadir a mano o cambiar un contacto: nombre y dirección. Al cambiar la dirección, el contacto anterior desaparece.
+  async contactAdd({ address } = {}) {
+    const old = address && contacts()[address] ? address : null;
+    const v = await ask({
+      title: t(old ? 'contacts.edit' : 'contacts.add'), text: t('contact.text'), ok: t('common.save'),
+      fields: [{ name: 'label', label: t('common.name'), value: old ? contacts()[old] : '' }, { name: 'address', label: t('contacts.address'), value: old ?? '', placeholder: 'w…' }],
+      validate: (x) => { const a = x.address.trim().toLowerCase(); return !RE.wallet.test(a) ? t('contacts.bad_address') : V.wallets().some((w) => w.address === a) ? t('contacts.own') : !x.label.trim() ? t('contacts.no_name') : null; },
+    });
+    if (!v) throw cancel();
+    const a = v.address.trim().toLowerCase();
+    if (old && old !== a) setContact(old, null);
+    setContact(a, clean(v.label));
+    note('ok', t('contact.saved'));
+  },
+  contactEdit: ({ address }) => acts.contactAdd({ address }),
+  contactsExport() {
+    download(`webchain-contacts-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ type: 'webchain-contacts', version: 1, contacts: contacts() }, null, 2));
+    note('ok', t('export.done'));
+  },
+  // Cargar una copia SUSTITUYE la lista: se dice antes, con cuántos hay y cuántos trae el fichero.
+  async contactsImport() {
+    let incoming;
+    const v = await ask({
+      title: t('contacts.import'), text: t('contacts.import.text', { n: Object.keys(contacts()).length }), ok: t('contacts.import.ok'), danger: true,
+      fields: [{ name: 'file', label: t('importfile.file'), type: 'file', accept: '.json,application/json' }],
+      validate: async (x) => { try { if (x.file.size > 1_000_000) throw new Error('bad'); incoming = readContacts(await x.file.text()); return null; } catch { return t('contacts.import.bad'); } },
+    });
+    if (!v) throw cancel();
+    setContacts(incoming);
+    note('ok', t('contacts.imported', { n: Object.keys(incoming).length }));
   },
   uncontact: ({ address }) => { setContact(address, null); note('ok', t('contact.removed')); },
   newSeal: () => { V.newSeal(); note('ok', t('seal.changed')); },

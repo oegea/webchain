@@ -110,6 +110,27 @@ export function setContact(address, label) {
   if (label) all[address] = label; else delete all[address];
   try { localStorage.setItem('wc.contacts', JSON.stringify(all)); } catch { /* sin almacenamiento */ }
 }
+/** Sustituye la lista entera (al cargar una copia). */
+export function setContacts(all) { try { localStorage.setItem('wc.contacts', JSON.stringify(all)); } catch { /* sin almacenamiento */ } }
+/**
+ * Lee una copia de contactos y la exige en su forma exacta: un fichero ajeno es un dato, no algo de fiar.
+ * Devuelve { dirección: nombre } o lanza. Límites: 1 MB de fichero y 2000 contactos.
+ */
+export function readContacts(text) {
+  if (typeof text !== 'string' || text.length > 1_000_000) throw new Error('bad');
+  let j; try { j = JSON.parse(text); } catch { throw new Error('bad'); }
+  const c = j?.contacts;
+  if (j?.type !== 'webchain-contacts' || j.version !== 1 || !c || typeof c !== 'object' || Array.isArray(c)) throw new Error('bad');
+  const out = {};
+  const keys = Object.keys(c);
+  if (keys.length > 2000) throw new Error('bad');
+  for (const a of keys) {
+    const label = c[a];
+    if (!RE.wallet.test(a) || typeof label !== 'string' || !label.trim() || label.length > 30) throw new Error('bad');
+    out[a] = label.trim();
+  }
+  return out;
+}
 /** ¿Es una cuenta de Ledger de este navegador? Su clave está en el aparato. */
 export const isLedger = (a) => V.wallets().some((w) => w.address === a && w.origin === 'ledger');
 /** Distintivo que acompaña al nombre de una cuenta de Ledger allí donde aparece. */

@@ -185,7 +185,7 @@ const READING = new Set(['legal', 'help']);
 const MOVED = [[/^#\/help(\/faq)?\/?$/, ''], [/^#\/about\/?$/, '/01-que-es'], [/^#\/principles\/?$/, '/10b-libertades-y-limites'], [/^#\/tech\/?$/, '/11-como-funciona'],
   [/^#\/dev\/logic\/?$/, '/21-la-logica'], [/^#\/dev\/(web|ref|deploy)\/?$/, '/22-la-web-y-la-api'], [/^#\/dev\/recipes\/?$/, '/23-ejemplo-y-buenas-practicas'], [/^#\/dev(\/.*)?$/, '/20-desarrolladores']];
 const NAV = { app: 'apps', service: 'apps', store: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger', help: 'docs', api: 'docs' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', help: 'hw.help.title', domain: 'nav.names', legal: 'legal.title', find: 'find.title', api: 'api.title', docs: 'docs.title' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', help: 'hw.help.title', domain: 'nav.names', legal: 'legal.title', find: 'find.title', api: 'api.title', docs: 'docs.title', contacts: 'contacts.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a[data-nav]')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }

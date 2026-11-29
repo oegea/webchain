@@ -4,6 +4,7 @@
 //   SHOTS=./capturas npm run test:web   guarda capturas de cada pantalla
 // No forma parte de "npm test" porque necesita Chrome instalado.
 import { spawn, execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -291,6 +292,47 @@ try {
     await p.go(BASE + '/' + old); await p.until(`location.hash === ${JSON.stringify(now)} && document.querySelector(${JSON.stringify(now === '#/docs' ? '.docpart' : '.prose h1')})`, old + ' lleva a ' + now);
   }
   log('direcciones antiguas · llevan a la documentación');
+
+  // Contactos: una página para verlos, añadir a mano, cambiar, quitar, descargar una copia y subirla (sustituye).
+  {
+    const A1 = 'w' + 'a1'.repeat(32), A2 = 'w' + 'b2'.repeat(32), A3 = 'w' + 'c3'.repeat(32);
+    const saved = () => p.ev(`localStorage.getItem('wc.contacts')`).then((x) => JSON.parse(x ?? '{}'));
+    const pick = async (file, text) => {
+      fs.writeFileSync(`${S}/${file}`, text);
+      await p.click('[data-act=contactsImport]'); await p.dlgTitle('Subir copia');
+      await p.setFile('#dialog input[type=file]', `${S}/${file}`);
+      await p.ev(`(() => { const d = document.querySelector('#dialog'); d.querySelector('form').requestSubmit(d.querySelector('[data-ok]')); })()`);
+    };
+    await p.ev(`localStorage.removeItem('wc.contacts')`);
+    await p.go(BASE + '/#/wallets'); await p.until(`document.querySelector('a.option[href="#/contacts"]')`, 'entrada a Contactos desde Wallets');
+    await p.click('a.option[href="#/contacts"]'); await p.until(`location.hash === '#/contacts' && document.querySelector('#contacts .empty') && document.querySelector('.card.tip')?.innerText.includes('solo en este navegador')`, 'página de contactos vacía, con su aviso');
+    if (await p.ev(`!!document.querySelector('[data-act=contactsExport]')`)) throw new Error('se ofrece descargar una copia sin contactos');
+    await p.click('[data-act=contactAdd]'); await p.dlgTitle('Añadir contacto'); await p.dlg({ label: 'Marta', address: 'no-es-una-wallet' });
+    await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('no es una dirección')`, 'dirección inválida rechazada');
+    await p.dlg({ label: 'Marta', address: A1.toUpperCase().replace('W', 'w') });
+    await p.until(`document.querySelectorAll('#contacts tr').length === 2 && document.querySelector('#contacts').innerText.includes('Marta')`, 'contacto añadido a mano');
+    await p.click('[data-act=contactEdit]'); await p.dlgTitle('Editar contacto'); await p.dlg({ label: '<b>Marta 2</b>', address: A2 });
+    await p.until(`document.querySelector('#contacts').innerText.includes('<b>Marta 2</b>') && !document.querySelector('#contacts b')`, 'contacto cambiado; el nombre es texto, no HTML');
+    assert.deepEqual(await saved(), { [A2]: '<b>Marta 2</b>' }, 'al cambiar la dirección, la anterior desaparece');
+    await p.shot('C01-contactos');
+    await p.click('[data-act=contactsExport]'); await sleep(600);
+    const copia = fs.readdirSync(`${S}/dl`).find((x) => x.startsWith('webchain-contacts-'));
+    assert.deepEqual(JSON.parse(fs.readFileSync(`${S}/dl/${copia}`, 'utf8')), { type: 'webchain-contacts', version: 1, contacts: { [A2]: '<b>Marta 2</b>' } }, 'la copia descargada');
+    // Una copia mal formada no toca nada: otra cosa, una dirección que no lo es, un nombre que no es texto, una lista.
+    for (const mala of ['{}', JSON.stringify({ type: 'webchain-contacts', version: 1, contacts: { hola: 'x' } }), JSON.stringify({ type: 'webchain-contacts', version: 1, contacts: { [A3]: { a: 1 } } }),
+      JSON.stringify({ type: 'webchain-contacts', version: 1, contacts: [A3] }), JSON.stringify({ type: 'webchain-contacts', version: 2, contacts: { [A3]: 'x' } }), 'no es json']) {
+      await pick('mala.json', mala);
+      await p.until(`document.querySelector('#dialog .err:not([hidden])')?.textContent.includes('no es una copia de contactos')`, 'copia mal formada rechazada');
+      await p.click('#dialog [data-cancel]'); await p.until(`!document.querySelector('#dialog').open`, 'diálogo cerrado'); await sleep(300);
+      assert.deepEqual(await saved(), { [A2]: '<b>Marta 2</b>' }, 'una copia rechazada no cambia los contactos');
+    }
+    await pick('buena.json', JSON.stringify({ type: 'webchain-contacts', version: 1, contacts: { [A3]: 'Pau', [A1]: 'Ona' } }));
+    await p.until(`document.querySelectorAll('#contacts tr').length === 3 && !document.querySelector('#contacts').innerText.includes('Marta')`, 'la copia sustituye a los contactos');
+    assert.deepEqual(await saved(), { [A3]: 'Pau', [A1]: 'Ona' });
+    await p.click('[data-act=uncontact]'); await p.until(`document.querySelectorAll('#contacts tr').length === 2`, 'contacto quitado');
+    await p.ev(`localStorage.removeItem('wc.contacts')`);
+    log('contactos · añadir a mano, cambiar, quitar, copia descargada y subida (sustituye); 6 copias mal formadas rechazadas');
+  }
 
   // 8d · App de pago: la wallet enseña el cobro; la red lo verifica y la app desbloquea
   await p.go(BASE + '/#/apps'); await p.until(`document.querySelector('.drop .pick[multiple]')`, 'apps');

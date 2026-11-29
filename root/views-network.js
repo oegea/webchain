@@ -4,7 +4,7 @@ import { t } from './i18n.js';
 import { html, raw, icon, avatar } from './ui.js';
 import { rootOffer, protocolOffer, upgradeMatch, protocolPending } from './offers.js';
 import { holdings } from './views-home.js';
-import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound } from './state.js';
+import { node, st, sym, num, cred, amt, money, pct, plain, day, when, ago, feeHint, th, who, table, tabs, tiles, help, notFound, contacts } from './state.js';
 
 const head = (cur) => html`<h1>${t('nav.network')}</h1><p class="lead">${th('network.lead', { node: who(st.S.node) })}</p>
   ${tabs('network', cur, [['', t('network.tab.validators')], ['gov', t('network.tab.gov')], ['mod', t('network.tab.mod')], ['costs', t('network.tab.costs')]])}`;
@@ -279,6 +279,24 @@ export const views = {
       <div class="card"><p class="hint">${t('validators.add.1')}</p><pre>webchain join ${location.origin}\nwebchain start</pre><p class="hint">${t('validators.add.2')}</p></div>`;
   },
 
+  // Los contactos: nombres puestos a direcciones ajenas. Solo viven en este navegador; aquí se ven, se cambian y se copian.
+  async contacts() {
+    const list = Object.entries(contacts()).sort((a, b) => a[1].localeCompare(b[1]));
+    return html`
+      <div class="head"><div><h1>${t('contacts.title')}</h1><p class="lead">${t('contacts.lead')}</p></div><button class="primary" data-act="contactAdd">${icon('plus')} ${t('contacts.add')}</button></div>
+      <div class="card tip">${icon('shield')}<span>${t('contacts.local')}</span></div>
+      <div id="contacts">${table([t('common.name'), t('contacts.address'), ''], list.map(([a, label]) => [
+        html`<a class="person" href="#/address/${a}">${avatar(a)}<span>${label}</span></a>`,
+        html`<button class="addrline" data-act="copy" data-value="${a}" data-what="${t('common.address_copied')}" title="${t('common.copy_address')}"><code>${a.slice(0, 12)}…${a.slice(-6)}</code>${icon('copy')}</button>`,
+        html`<span class="tools"><button class="ghost small icon" data-act="contactEdit" data-address="${a}" title="${t('contacts.edit')}" aria-label="${t('contacts.edit')}">${icon('edit')}</button><button class="ghost small icon" data-act="uncontact" data-address="${a}" title="${t('contact.remove')}" aria-label="${t('contact.remove')}">${icon('trash')}</button></span>`,
+      ]), t('contacts.empty'))}</div>
+      <h2>${t('wallets.backup')}</h2>
+      <div class="options">
+        ${list.length ? html`<button class="option" data-act="contactsExport">${icon('down')}<b>${t('contacts.export')}</b><small>${t('contacts.export.help')}</small></button>` : ''}
+        <button class="option" data-act="contactsImport">${icon('file')}<b>${t('contacts.import')}</b><small>${t('contacts.import.help')}</small></button>
+      </div>`;
+  },
+
   async wallets(part) {
     const list = V.wallets();
     if (!list.length) { location.hash = '#/'; return html``; }
@@ -316,6 +334,8 @@ export const views = {
         <button class="option" data-act="ledgerSetup">${icon('ledger')}<b>${t('hw.opt.use')}</b><small>${t('hw.opt.use.help')}</small></button>
         ${hasLedger ? html`<button class="option" data-act="ledgerAdd">${icon('plus')}<b>${t('hw.opt.more')}</b><small>${t('hw.opt.more.help')}</small></button>` : ''}
       </div>
+      <h2>${t('contacts.title')}</h2>
+      <div class="options"><a class="option" href="#/contacts">${icon('users')}<b>${t('contacts.title')}</b><small>${t('contacts.open.help', { n: Object.keys(contacts()).length })}</small></a></div>
       <h2>${t('seal.title')}</h2>
       <div class="card row"><div class="seal big"><span>${V.mySeal()}</span></div><span class="grow hint">${t('seal.text')}</span><button class="ghost" data-act="newSeal">${t('seal.change')}</button></div>
       <h2>${t('wallets.backup')}</h2>
