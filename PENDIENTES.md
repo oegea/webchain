@@ -616,6 +616,17 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **El libro crece sobre todo por las versiones del programa del nodo**, y la poda solo limpia lo que ya entró. Dos
   cosas reducirían lo que entra y no están hechas: publicar versión solo a petición (hoy, una por cada subida a
   `main`) y no llevar la web dos veces en cada paquete (`root/` y `root.zip`), que lo dejaría en la mitad.
+- **Sincronizarse de un nodo podado es un tramo «todo o nada»** (ronda 25, medio, demostrado): desde el primer zip
+  retirado hasta la punta, sin guardar nada hasta el final, sin reintento dentro del tramo y con el nodo sin atender
+  mientras lo incorpora (unos 11 ms por bloque). Un par que corta al final mantiene al nodo nuevo en la altura 0.
+  Arreglo de fondo: cerrar el tramo en cuanto todos sus huecos estén justificados (la regla actual lo permite: se
+  justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
+- **Todos los nodos podan a la vez** tras una actualización automática (el temporizador diario cuenta desde el
+  arranque). Con libros de GB serían segundos de pausa simultánea. Arreglo: desfasarlo por nodo.
+- **La comprobación de la copia vuelve a interpretar** las líneas con fichas o propuestas, que son las que llevan los
+  zips conservados: más o menos una lectura extra de esos bloques en cada arranque. Sin medir con zips grandes.
+- Sin probar: matar el proceso a mitad de reescribir el libro; la actualización automática real con varias versiones
+  seguidas; un par que miente distinto cada vez; sincronizar de dos pares, uno podado y otro no.
 - **Un nodo con programa anterior no acepta una copia podada.** No hay aviso específico: dice que falta el código de
   una app sin orden de borrado.
 - **La web no dice que un zip se retiró por estar superado**: la ficha de la operación deja de mostrar su tamaño.

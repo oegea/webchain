@@ -23,8 +23,20 @@ export function declaredZip(tx) {
 export class Versions {
   /** `rootHash`: la huella del zip del root con el que nació la red (su versión 1, que no está en ninguna operación). */
   constructor(rootHash) {
-    this.hist = new Map([[K.ROOT, [{ v: 1, h: rootHash }]]]); // servicio → sus últimas versiones [{ v, h }]
-    this.open = new Map(); // propuesta de versión del root aún abierta → huella de su zip
+    this.hist = new Map(); // servicio → sus últimas versiones [{ v, h }]
+    this.open = new Map(); // quien más necesita un zip → su huella: cada propuesta de versión del root aún abierta, y la versión publicada del programa
+    this.refs = new Map(); // huella → cuántas veces hace falta (para responder sin recorrer todos los servicios)
+    this.hist.set(K.ROOT, [{ v: 1, h: rootHash }]);
+    this.#add(rootHash);
+  }
+
+  #add(h) { this.refs.set(h, (this.refs.get(h) ?? 0) + 1); }
+  #del(h, out) { const n = (this.refs.get(h) ?? 0) - 1; if (n > 0) this.refs.set(h, n); else this.refs.delete(h); out.add(h); }
+  #slot(id, h, out) {
+    const old = this.open.get(id);
+    if (old === h) return;
+    if (old !== undefined) this.#del(old, out);
+    if (h) { this.open.set(id, h); this.#add(h); } else this.open.delete(id);
   }
 
   /**
@@ -33,6 +45,7 @@ export class Versions {
    */
   note(writes) {
     const out = new Set();
+    const hash = (h) => (typeof h === 'string' && RE.hash.test(h) ? h : null);
     for (const w of writes) {
       const [k, v] = w;
       if (typeof k !== 'string' || !k.startsWith(K.ROOT + '/')) continue;
@@ -41,28 +54,25 @@ export class Versions {
         const id = name.slice(4);
         const rec = typeof v === 'string' ? JSON.parse(v) : null;
         const arr = this.hist.get(id) ?? [];
-        if (!rec || rec.erased) { for (const e of arr) out.add(e.h); this.hist.delete(id); continue; } // sin ficha o borrada por orden: nada que conservar
-        if (!Number.isSafeInteger(rec.version) || typeof rec.codeHash !== 'string' || !RE.hash.test(rec.codeHash)) throw new Error(`la ficha del servicio ${id} no tiene versión o huella`);
+        if (!rec || rec.erased) { for (const e of arr) this.#del(e.h, out); this.hist.delete(id); continue; } // sin ficha o borrada por orden: nada que conservar
+        if (!Number.isSafeInteger(rec.version) || !hash(rec.codeHash)) throw new Error(`la ficha del servicio ${id} no tiene versión o huella`);
         const last = arr.at(-1);
-        if (!last || last.v !== rec.version) arr.push({ v: rec.version, h: rec.codeHash });
-        else if (last.h !== rec.codeHash) { out.add(last.h); last.h = rec.codeHash; }
-        while (arr.length > KEEP) out.add(arr.shift().h);
+        if (!last || last.v !== rec.version) { arr.push({ v: rec.version, h: rec.codeHash }); this.#add(rec.codeHash); }
+        else if (last.h !== rec.codeHash) { this.#del(last.h, out); last.h = rec.codeHash; this.#add(rec.codeHash); }
+        while (arr.length > KEEP) this.#del(arr.shift().h, out);
         this.hist.set(id, arr);
       } else if (name.startsWith('prop:')) {
-        const id = name.slice(5);
         const rec = typeof v === 'string' ? JSON.parse(v) : null;
-        const h = rec?.kind === 'upgrade' && rec.status === 'open' && typeof rec.data?.codeHash === 'string' && RE.hash.test(rec.data.codeHash) ? rec.data.codeHash : null;
-        if (this.open.has(id) && this.open.get(id) !== h) out.add(this.open.get(id));
-        if (h) this.open.set(id, h); else this.open.delete(id);
+        this.#slot(name, rec?.kind === 'upgrade' && rec.status === 'open' ? hash(rec.data?.codeHash) : null, out);
+      } else if (name === 'release') {
+        // La versión del programa que los nodos instalan: su zip hace falta aunque la app que lo trae siga publicando.
+        const rec = typeof v === 'string' ? JSON.parse(v) : null;
+        this.#slot(name, hash(rec?.codeHash), out);
       }
     }
     return [...out].filter((h) => !this.live(h)); // se mira al final: en un mismo bloque una huella puede salir de un sitio y entrar en otro
   }
 
   /** ¿Hace falta todavía el zip de esta huella? */
-  live(h) {
-    for (const arr of this.hist.values()) for (const e of arr) if (e.h === h) return true;
-    for (const x of this.open.values()) if (x === h) return true;
-    return false;
-  }
+  live(h) { return this.refs.has(h); }
 }

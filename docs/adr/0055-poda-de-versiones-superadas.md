@@ -39,11 +39,21 @@ Ese mismo código se usa en los dos sitios, para que no haya dos reglas que pued
 
 - **Al podar**: el nodo lo alimenta con cada bloque que confirma.
 - **Al comprobar una copia** (al arrancar, y al sincronizar un tramo con huecos antes de incorporarlo): se crea una
-  instancia nueva y se alimenta con el libro entero que se está comprobando. Un zip que falta se acepta si lo ampara
-  una orden de borrado (como antes), si su operación falló, o si, visto ese libro entero, su huella no hace falta.
-  Si no, la copia no vale: el nodo no arranca con ella, o descarta al par que la sirve.
+  instancia nueva y se alimenta, bloque a bloque y en orden, con el libro que se está comprobando. Un zip que falta
+  se acepta si lo ampara una orden de borrado (como antes), si su operación falló, o si su huella **dejó de hacer
+  falta en algún momento a partir de su operación**. Si no, la copia no vale: el nodo no arranca con ella, o descarta
+  al par que la sirve.
 
 Es la frase del autor hecha regla: vale una orden de borrado o dos versiones posteriores publicadas.
+
+La condición es un hecho del pasado, no del presente, y eso es lo que la hace segura: es lo que la poda garantiza al
+quitar un zip, y una vez cierta lo es para siempre. Que la huella vuelva a hacer falta más adelante (otra app publica
+el mismo zip, se vuelve a proponer unas reglas rechazadas) no invalida el hueco antiguo: quien la trae de nuevo trae
+su zip, y a esa operación sí se le exige. La primera versión comparaba con el final del libro y la ronda 25 la
+rompió (ver «Revisión»).
+
+También cuenta como «hace falta» el zip de la versión publicada del programa del nodo (`root/release`), que es el
+que instalan los nodos.
 
 ### Cuándo se quita cada cosa
 
@@ -98,6 +108,22 @@ cambiar las reglas enteras por votación. El autor lo valoró y decidió incluir
 - La ficha de una operación en la web deja de decir cuánto ocupaba su zip cuando este se ha retirado (el tamaño
   declarado sigue en sus datos).
 - Entre podas, el fichero del libro puede tener hasta un día de zips que ya sobran.
+
+- **Sincronizarse de un nodo que ya podó es un tramo «todo o nada»** desde el primer zip retirado hasta la punta:
+  se comprueba entero antes de guardar nada, un corte lo tira entero y, mientras se incorpora, el nodo no atiende
+  (medido por el auditor: unos 11 ms por bloque). Antes solo pasaba tras un borrado ordenado; ahora le pasa a todo
+  nodo nuevo. Con la regla actual bastaría con llegar al bloque en que cada huella deja de hacer falta, no a la punta;
+  no está hecho, porque es tocar la sincronización y va aparte.
+- Tras una actualización automática todos los nodos podan en la misma ventana.
+
+## Revisión (2026-11-29, ronda 25): un hueco se justifica con un hecho pasado, no con el estado final
+
+La primera versión aceptaba un hueco si, al final del libro, su huella no hacía falta. La poda decide en el momento
+de podar; la comprobación decidía al final. Si la huella volvía a hacer falta, ningún nodo que hubiera podado
+arrancaba (demostrado con cuatro validadores y una wallet sin stake). Corregido como se describe arriba. Con ello se
+revisó lo que dependía de la misma idea: llevar la cuenta por huella (el coste crecía con el número de apps), que
+el borrado ordenado pregunte a lo mismo que la poda, comprobar la copia antes de podarla, y no podar con una
+reparación pendiente. Detalle en `docs/seguridad-lecciones.md`, ronda 25.
 
 ## Pruebas
 

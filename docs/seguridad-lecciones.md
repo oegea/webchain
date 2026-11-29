@@ -1204,3 +1204,51 @@ nombraría el servidor interno, y no hay WebKit en la batería.
 
 **Cómo puede repetirse.** Cualquier cabecera o API del navegador que se use para aislar (CSP, `sandbox`, permisos)
 probada en un solo motor. Y cualquier dato de la petición que acabe dentro de una cabecera de respuesta.
+
+## Ronda 25 · Poda de versiones superadas (ADR 0055): la misma pregunta hecha en dos momentos
+
+Un auditor, sobre copia congelada, solo este cambio.
+
+**Qué falló (grave, demostrado en red real).** La poda quita del libro el zip de una versión cuando «ya no hace
+falta», y al arrancar el nodo comprobaba que cada zip que falta «no hace falta». Era el mismo código, pero preguntado
+en dos momentos: la poda, cuando poda; la comprobación, al final del libro. Si una huella ya podada volvía a hacer
+falta (otra app publica el mismo zip; se vuelve a proponer unas reglas rechazadas, cosa que la web ofrece), el hueco
+antiguo pasaba a ser «injustificado» y **ningún nodo que hubiera podado volvía a arrancar**, ni un nodo nuevo podía
+sincronizarse de ellos. Con cuatro validadores, una wallet sin stake lo consiguió por 0,014 tokens; bastaba esperar
+un día (o a que una actualización automática reiniciara a todos).
+
+**Por qué no se vio antes.** El ADR decía «un solo camino para decidirlo, para que no haya dos reglas que puedan
+separarse», y era cierto para el código y falso para el dato: una decisión que depende del momento se había
+comprobado contra otro momento. Las pruebas propias solo movían las versiones hacia delante. Es una variante de
+«comprobar una lectura y usar otra».
+
+**El arreglo.** Un hueco vale si su huella dejó de hacer falta **en algún momento a partir de su operación**. Es
+exactamente lo que garantiza la poda al quitar un zip, y es una propiedad que, una vez cierta, lo es para siempre:
+ningún bloque posterior puede invalidar una copia que era válida. La comprobación recorre el libro en orden y va
+dando por buenos los huecos de cada huella cuando esa huella muere. Quien vuelve a traer la huella trae su zip, y a
+esa operación sí se le exige.
+
+**Lo demás que halló, y qué se hizo:**
+- *Coste que crecía con apps × huecos* (medido: 100.000 apps, cinco minutos solo en decidir). Decidir si una huella
+  hace falta recorría todos los servicios; ahora se lleva la cuenta por huella y es una consulta.
+- *El borrado ordenado y la poda discrepaban* sobre qué quitar de la carpeta de zips (el borrado solo respetaba la
+  versión vigente de otras apps). Ahora el borrado pregunta a lo mismo que la poda. De paso cierra un caso anterior
+  a este cambio: borrar una app cuyo zip era el de una propuesta de reglas abierta lo quitaba de memoria.
+- *La poda reescribía el libro antes de comprobarlo* al arrancar. Ahora primero se comprueba la copia.
+- *Una operación aceptada con un zip que no es de publicar ni de proponer* (solo posible antes de la versión 3) se
+  podaba y luego se rechazaba. Ahora no se toca.
+- *Dos versiones de una app en un bloque* dejaban la de en medio sin podar nunca. Ahora se quita.
+- *La versión publicada del programa* podía podarse si su app publicaba dos más sin anunciarlas. Ahora cuenta.
+- *Reparación pendiente*: no se poda mientras el último bloque pueda descartarse.
+
+**Lo que queda sin arreglar, en `PENDIENTES.md`:** sincronizarse de un par podado es un tramo «todo o nada» que antes
+solo ocurría tras un borrado y ahora le ocurre a todo nodo nuevo (un corte lo tira entero; el nodo no atiende
+mientras lo incorpora); todos los nodos podan a la vez tras una actualización.
+
+**Verificación.** Los cuatro guiones de red del auditor, repetidos contra el arreglo: los cuatro validadores
+arrancan, el nodo nuevo sincroniza, la propuesta repetida se aprueba y el nodo reinicia. Regresión en `test/poda.js`.
+
+**Cómo puede repetirse.** Cualquier justificación que dependa del estado («esto ya no hace falta», «esto ya caducó»,
+«este validador ya no está») evaluada en un momento distinto de aquel en que se actuó. La justificación de algo
+irreversible tiene que ser un hecho del pasado que el libro conserve, no una condición del presente.
+

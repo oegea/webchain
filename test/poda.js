@@ -61,6 +61,17 @@ step('Qué zips hacen falta (src/versions.js)');
   assert.deepEqual(v.note([['root/svc:sb', null]]).sort(), [h(5), h(6)].sort());
   assert.deepEqual(v.note([['sa/root/svc:x', '{}'], ['dabc/svc:sa', 'x'], ['root/other', '{'], ['root/svcx', 'x']]), [], 'solo cuentan las fichas del root');
   assert.throws(() => v.note([['root/svc:sc', JSON.stringify({ version: 'uno', codeHash: h(1) })]]), /no tiene versión o huella/);
+  // La versión publicada del programa del nodo: su zip hace falta aunque la app que lo trae siga publicando versiones.
+  {
+    const w = new Versions(h(0));
+    w.note([svc('sp', 1, h(1)), ['root/release', JSON.stringify({ codeHash: h(1), version: '0.1.1' })]]);
+    assert.deepEqual(w.note([svc('sp', 2, h(2))]), []); assert.deepEqual(w.note([svc('sp', 3, h(3))]), [], 'la versión 1 sale de la app, pero es la publicada');
+    assert.ok(w.live(h(1)));
+    assert.deepEqual(w.note([['root/release', JSON.stringify({ codeHash: h(3), version: '0.1.3' })]]), [h(1)]);
+    // Una huella que deja de hacer falta y vuelve a hacerla: cuenta lo que hay en cada momento.
+    assert.deepEqual(w.note([svc('sq', 1, h(1))]), []); assert.ok(w.live(h(1)));
+    assert.deepEqual(w.note([['root/svc:sq', null]]), [h(1)]); assert.ok(!w.live(h(1)));
+  }
   assert.equal(declaredZip({ service: 'root', method: 'deploy', args: { codeHash: h(1) } }), h(1));
   assert.equal(declaredZip({ service: 'root', method: 'propose', args: { kind: 'upgrade', data: { codeHash: h(2) } } }), h(2));
   for (const tx of [{ service: 'sabc', method: 'deploy', args: { codeHash: h(1) } }, { service: 'root', method: 'transfer', args: { codeHash: h(1) } }, { service: 'root', method: 'deploy', args: { codeHash: 'x' } },
@@ -104,7 +115,7 @@ let failed = false;
 try {
   const A = make('a', 1), B = make('b', 2);
   // Una app con lógica, en cuatro versiones (cada una responde con su número), y cuatro versiones de las reglas y web.
-  const appDir = (v) => { const d = path.join(TMP, 'app-v' + v); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'index.html'), `<h1>versión ${v}</h1>`);
+  const appDir = (v) => { const d = path.join(TMP, 'app-v' + v); if (fs.existsSync(d)) return d; fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'index.html'), `<h1>versión ${v}</h1>`);
     fs.writeFileSync(path.join(d, 'logic.js'), `export function put({ x }) { db.set('k', { x, v: ${v} }); return { v: ${v} }; }\n`); return d; };
   const rootDir = (v) => { const d = path.join(TMP, 'root-v' + v); fs.cpSync(path.join(REPO, 'root'), d, { recursive: true }); fs.appendFileSync(path.join(d, 'style.css'), `\n/* prueba de poda: versión ${v} */\n`); return d; };
 
@@ -130,7 +141,7 @@ try {
   assert.ok(ops.every((o) => o.has), 'mientras el nodo sigue en marcha, el fichero del libro no se reescribe');
   const [a1, a2, r2, a3, r3, a4, r4] = appZips;
   const genesisZip = sha256(Buffer.from(JSON.parse(fs.readFileSync(path.join(A.dir, 'genesis.json'), 'utf8')).rootBlob, 'base64'));
-  const keep = [a3, a4, r3, r4].sort();
+  let keep = [a3, a4, r3, r4].sort();
   assert.deepEqual(zipsOnDisk(A).filter((h) => h !== genesisZip), keep, 'la carpeta de zips se queda, en el momento, con las dos últimas versiones de cada servicio');
   assert.equal((await (await fetch(`${A.url}/${svc}/`)).text()), '<h1>versión 4</h1>');
   ok(`altura ${before.height}: 8 operaciones con zip en el libro (${Math.round(before.book.bytes / 1024)} KB); en disco solo quedan los zips de las dos últimas versiones de la app y de las reglas`);
@@ -159,6 +170,20 @@ try {
   assert.equal((await api(A, `store/${(await api(A, 'resolve/' + svc)).store}/k`)).value.x, 'tras la poda');
   ok('el nodo arranca con su libro podado (comprueba por su acta los bloques cuyo zip falta) y sigue confirmando bloques');
 
+  // El fallo de la ronda 25: una wallet cualquiera publica, como app nueva, el zip de una versión ya podada. La huella
+  // vuelve a hacer falta; el hueco antiguo sigue valiendo (dejó de hacer falta en su momento) y el nodo arranca.
+  step('Ataque (ronda 25): alguien vuelve a publicar un zip que ya se podó');
+  const again = cli(A, 'deploy', appDir(1)).match(/s[0-9a-f]{24}/)[0];
+  assert.notEqual(again, svc);
+  assert.deepEqual(zipOps(A).filter((o) => o.hash === a1).map((o) => o.has), [false, true], 'el zip está en la operación nueva; la antigua sigue con su huella');
+  keep.push(a1); keep.sort();
+  const mid = await api(A, 'status');
+  await stop(A); await start(A);
+  assert.equal((await api(A, 'status')).results, mid.results, 'el nodo vuelve a arrancar, con el mismo estado');
+  assert.equal((await (await fetch(`${A.url}/${again}/`)).text()), '<h1>versión 1</h1>');
+  assert.deepEqual(zipOps(A).filter((o) => o.has).map((o) => o.hash).sort(), keep);
+  ok('el nodo arranca: un hueco vale si su zip dejó de hacer falta en algún momento posterior, aunque después vuelva a hacerla');
+
   step('Un nodo nuevo se sincroniza desde la copia podada');
   cli(B, 'join', A.url, '--port', String(B.port));
   await start(B);
@@ -184,7 +209,7 @@ try {
     });
     fs.writeFileSync(file, out.join('\n') + '\n');
   };
-  for (const [what, hash] of [['el zip vigente de la app', a4], ['el de su versión anterior', a3], ['el de las reglas vigentes', r4], ['el de las reglas anteriores', r3]]) {
+  for (const [what, hash] of [['el zip vigente de la app', a4], ['el de su versión anterior', a3], ['el de las reglas vigentes', r4], ['el de las reglas anteriores', r3], ['el zip que volvió a publicarse', a1]]) {
     const dir = path.join(TMP, 'copia-' + hash.slice(0, 8));
     fs.cpSync(A.dir, dir, { recursive: true });
     strip(dir, hash);

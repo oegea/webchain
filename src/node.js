@@ -310,10 +310,15 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     block.txs.forEach((tx, i) => {
       if (typeof tx.blob !== 'string') return;
       const h = declaredZip(tx);
-      // El zip de una operación que falló no es versión de nada: sobra desde el principio.
-      if (!h || !exec.receipts[i]?.ok) spare.add(at); else push(carriers, h, at);
+      // El zip de una operación que falló no es versión de nada: sobra desde el principio. Una operación aceptada con
+      // un zip que no es de publicar ni de proponer versión (solo posible antes de la versión 3) no se toca nunca.
+      if (!exec.receipts[i]?.ok) spare.add(at); else if (h) push(carriers, h, at);
     });
-    for (const h of versions.note(exec.fx.writes)) {
+    const dead = versions.note(exec.fx.writes);
+    // También lo que este mismo bloque trajo y ya no hace falta al acabar (dos versiones de una app en un bloque: el
+    // acta solo dice la última, y la de en medio nunca «sale» de ningún sitio).
+    for (const tx of block.txs) { const h = typeof tx.blob === 'string' ? declaredZip(tx) : null; if (h && !versions.live(h)) dead.push(h); }
+    for (const h of dead) {
       for (const line of carriers.get(h) ?? []) spare.add(line);
       carriers.delete(h);
       if (h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
@@ -321,7 +326,8 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   }
   /** Quita del fichero del libro los zips que ya no hacen falta. Lo que hace falta se decide de nuevo, aquí, al quitar. */
   function compact(announce) {
-    if (!spare.size || loading || stretching) return;
+    // Con una reparación anotada (repair.js) el último bloque puede no ser definitivo: no se decide nada sobre él.
+    if (!spare.size || loading || stretching || repair.drop) return;
     const changes = new Map();
     let bytes = 0;
     for (const at of spare) {
@@ -330,8 +336,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       let dirty = false;
       rec.block.txs = rec.block.txs.map((tx, j) => {
         if (typeof tx.blob !== 'string' || tx.erased) return tx;
-        const h = declaredZip(tx);
-        if (h && rec.fx.receipts[j]?.ok && versions.live(h)) { push(carriers, h, at); return tx; } // ha vuelto a hacer falta
+        const h = declaredZip(tx), accepted = !!rec.fx.receipts[j]?.ok;
+        if (accepted && !h) return tx; // ver noteZips
+        if (accepted && versions.live(h)) { push(carriers, h, at); return tx; } // ha vuelto a hacer falta
         dirty = true; bytes += tx.blob.length;
         const { blob, ...rest } = tx;
         return { ...rest, blobHash: sha256(blob) };
@@ -391,9 +398,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       });
       if (dirty) changes.set(i, writeLine(rec.block, rec.commit, rec.fx));
     }
-    // Un zip solo desaparece si ninguna otra app viva usa exactamente el mismo.
-    for (const { value } of kernel.list(K.ROOT, 'svc:', 1e9)) if (!value.erased) gone.delete(value.codeHash);
-    for (const h of gone) { kernel.blobs.delete(h); blobStore.drop(h); }
+    // Un zip solo desaparece si ya no hace falta: lo decide lo mismo que decide la poda (ADR 0055), que cuenta la
+    // versión vigente y la anterior de cada app y las propuestas abiertas. Antes se miraba aquí solo la vigente.
+    for (const h of gone) if (!versions.live(h)) { kernel.blobs.delete(h); blobStore.drop(h); }
     if (changes.size) {
       lines.rewrite((i) => changes.get(i));
       if (announce) log(`borrado: contenido eliminado de este nodo por orden de los stakers (${changes.size} bloque(s) limpiados)`);
@@ -407,15 +414,18 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (k.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
     const ordered = (key) => { const i = key.indexOf('/'); const store = key.slice(0, i); return !!(k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`) ?? k.get(K.ROOT, `erased:store:${store}`)); };
     // Un zip también puede faltar porque su versión está superada (ADR 0055). Se decide con el mismo código que usa
-    // la poda, alimentado aquí con el libro entero que se está comprobando: no con lo que este nodo crea saber.
+    // la poda, alimentado aquí, bloque a bloque, con el libro que se está comprobando: no con lo que este nodo crea
+    // saber. Un hueco vale si su huella dejó de hacer falta EN ALGÚN MOMENTO a partir de su operación: es lo que
+    // garantiza la poda cuando quita un zip, y una vez cierto lo es para siempre (que la huella vuelva a hacer falta
+    // más adelante no lo cambia: quien la trae de nuevo trae su zip, y a ese sí se le exige).
     const seen = new Versions(sha256(Buffer.from(k.genesis.rootBlob, 'base64')));
-    const holes = [];
+    const waiting = new Map(); // huella → altura del primer hueco suyo que aún no ha dejado de hacer falta
     for (const line of recs) {
       const moves = line.includes('"root/svc:') || line.includes('"root/prop:');
       const gaps = line.includes('"erased":true') || line.includes('"blobHash"') || line.includes('{"h":"');
       if (!moves && !gaps) continue;
       const { block, fx } = JSON.parse(line);
-      if (moves) seen.note(fx.writes);
+      if (moves) for (const h of seen.note(fx.writes)) waiting.delete(h);
       if (!gaps) continue;
       for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !ordered(key)) return `bloque ${block.height}: falta el dato ${key} sin orden de borrado`;
       for (let j = 0; j < block.txs.length; j++) {
@@ -423,10 +433,14 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
         // Falta un zip. Vale si hay orden de borrado de esa app, si la operación falló (su zip no es versión de nada)
         // o si, visto el libro entero, esa versión está superada: se comprueba al final.
-        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`) && r.ok) holes.push({ height: block.height, zip: declaredZip(tx) });
+        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`) && r.ok) {
+          const zip = declaredZip(tx);
+          if (!zip) return `bloque ${block.height}: falta un zip que no es de ninguna versión, sin orden de borrado`;
+          if (seen.live(zip) && !waiting.has(zip)) waiting.set(zip, block.height); // tras anotar este bloque: si ya no hace falta, vale
+        }
       }
     }
-    for (const hole of holes) if (!hole.zip || seen.live(hole.zip)) return `bloque ${hole.height}: falta el zip de una versión que sigue haciendo falta, sin orden de borrado`;
+    for (const height of waiting.values()) return `bloque ${height}: falta el zip de una versión que sigue haciendo falta, sin orden de borrado`;
     return null;
   }
 
@@ -512,11 +526,11 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     loading = false;
     if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(`libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
     if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
-    compact(true); // y la poda: lo que quedara por quitar, incluido lo acumulado antes de que existiera
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
     // No se arranca con ella y no se borra: es del operador. Se dice exactamente qué hacer.
     if (why) throw new Error(`la copia del libro de este nodo no es válida: ${why}. A ${blocksFile} le falta contenido que ninguna orden de borrado de la red justifica (se sincronizó de un nodo que la servía recortada, con una versión del programa anterior a la que lo impide, o el fichero se ha tocado). El nodo no arranca con esa copia y no borra nada. Para recuperarlo, con el nodo parado: 1) aparta el fichero, sin borrarlo:  mv "${blocksFile}" "${blocksFile}.apartado"  2) arranca el nodo: volverá a pedir el libro entero a sus pares («peers» en config.json) y lo comprobará bloque a bloque. Hazlo solo si otros nodos de la red tienen el libro; si este fuera el único, restaura una copia de seguridad. Cuando esté al día, puedes borrar el fichero apartado.`);
+    compact(true); // la poda, ya con la copia dada por buena: lo que quedara por quitar, incluido lo acumulado antes de que existiera
   }
 
   let stakeCache = { height: -1, view: null };
