@@ -162,6 +162,14 @@ zip sin dejar su huella) y todos los nodos se detenían. Ahora al limpiar una op
 zip (`redactTx`), y una línea que no cuadre se deja sin limpiar y se avisa. Detalle en `docs/seguridad-lecciones.md`,
 ronda 28.
 
+## Revisión (2026-11-30, ronda 29): un bloque recibido que se aplica por su acta trae la forma exacta
+
+Con la poda, aplicar un bloque por su acta deja de ser raro: le pasa a todo nodo nuevo. Ese camino guardaba el bloque
+y su acta como llegaban, y ni la huella del bloque ni el resultado firmado miran los campos de más. Ahora, a un bloque
+recibido que va a aplicarse así se le exige exactamente la forma que el nodo escribiría, y si no la tiene se rechaza
+(`strangeForm`). Es la segunda y última cosa del núcleo que toca este ADR; no afecta a los bloques nuevos ni al
+consenso. Detalle en `docs/seguridad-lecciones.md`, ronda 29.
+
 ## Pruebas
 
 `test/poda.js` (en `npm test`): la decisión sola, caso a caso; y una red real con una app y las reglas en cuatro

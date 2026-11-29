@@ -1371,3 +1371,43 @@ Regresión en `test/poda.js`: limpiar una operación conserva la huella de su bl
 reaccione lanzando. Y cualquier «forma reducida» de un dato (limpiado, podado, resumido) que no se haya comparado,
 huella a huella, con el original.
 
+## Ronda 29 · Quinta sobre la poda, ejecutada caso a caso: nada grave; un bloque recibido se guardaba como llegaba
+
+Un auditor nuevo, con el encargo de EJECUTAR lo que la ronda 28 solo había leído: 117 alteraciones de un par
+malicioso (cada una aislada: nodo nuevo que sincroniza a través de él, dos reinicios, comparación de libros línea a
+línea y un tercer nodo que sincroniza del segundo), cinco contenidos distintos del bloque descartado en una
+reparación, segunda reparación, sin pares y sin lanzador, un validador minoritario proponiendo bloques raros, y un
+borrado ordenado mezclado con poda y con un bloque anterior a la versión 3.
+
+**Nada grave.** Ningún nodo honrado dejó de arrancar, se bifurcó, entró en bucle ni paró. Lo que toca la huella del
+bloque o el resultado firmado se rechaza; el validador malicioso no consiguió que nadie firmara sus bloques; la
+reparación descarta, aparta cuando debe (solo con un borrado en el bloque descartado) y se recupera, también sin
+pares y sin lanzador.
+
+**Un fallo medio, demostrado.** Un bloque que se aplica por su acta —tras la poda, casi todos los que publican algo—
+se guardaba con lo que traía. La huella del bloque y el resultado firmado no miran los campos de más de una operación
+ni los de un recibo, así que un par sin stake podía hacer que el nodo que sincronizaba de él guardara y sirviera
+datos que nadie firmó: un resultado inventado en un recibo, datos vueltos a meter en una operación borrada por
+orden, o megas de relleno (un libro de 7 MB guardado como 271 MB, tan grande que ese nodo ya no podía servir a otro).
+Saldos, stake y estado, intactos. Es la lección que ya estaba escrita («lo que se guarda lo escribe el nodo tras
+validarlo, no es copia de lo recibido»), incumplida en el único camino donde el nodo no vuelve a producir el dato.
+
+**El arreglo.** A un bloque RECIBIDO que va a aplicarse por su acta se le exige la forma exacta (`strangeForm`, en
+`Kernel.validate` con `received`): los campos de un bloque, los de una operación tal como se firmó (más la huella de
+su zip), los de una operación borrada, y los de un recibo entero o los de uno borrado; un recibo va sin su contenido
+solo si su operación también. Se rechaza, no se recorta: el par que lo sirve está mintiendo. Lo que queda dentro de
+esas formas sí lo cubren las huellas firmadas. El libro propio no pasa por esta comprobación (lo escribió este nodo).
+
+**Lo que queda, en `PENDIENTES.md`:** un `blob: ""` añadido a una operación sin zip se sigue guardando (nueve bytes,
+la huella lo trata como ausente, y no se puede rechazar sin rechazar también un caso legítimo); de una operación
+borrada, quién la envió y a qué servicio no lo cubre ninguna huella (es así desde el ADR 0036); los ficheros apartados
+tras una reparación no se limpian solos.
+
+**Verificación.** Los treinta casos que se incorporaban con diferencias, repetidos contra el arreglo: rechazados con
+su motivo; los que no cambian nada (claves en otro orden) siguen sincronizando al mismo estado. Regresión en
+`test/poda.js`.
+
+**Lo que enseña.** Pedir que se ejecute, caso por caso y con tabla, encontró en una ronda lo que cuatro rondas de
+«busca fallos» no habían mirado. Y un camino poco usado (aplicar por acta) que pasa a ser el normal hereda de golpe
+todas las comprobaciones que nunca le hicieron falta.
+

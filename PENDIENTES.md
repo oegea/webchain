@@ -623,9 +623,13 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
 - **Todos los nodos podan a la vez** tras una actualización automática (el temporizador diario cuenta desde el
   arranque). Con libros de GB serían segundos de pausa simultánea. Arreglo: desfasarlo por nodo.
-- **Lo nuevo de la ronda 27 no se ha atacado ejecutándolo.** La ronda 28 revisó leyendo el código, sin guiones, las
-  otras formas de dos bloques con la misma huella y el «apartar el libro y resincronizar» tras una reparación. No
-  encontró nada, pero no es lo mismo que haberlo intentado en red.
+- **Un `blob: ""` de más en una operación sin zip** de un bloque aplicado por su acta se guarda (ronda 29). La huella
+  lo trata como ausente y no añade más que nueve bytes; no se rechaza porque una publicación fallida de un zip vacío
+  lo lleva legítimamente.
+- **De una operación borrada por orden, quién la envió, a qué servicio y qué método no los cubre ninguna huella**: el
+  bloque solo encadena su huella. Un par puede servirla con otros. Es así desde el ADR 0036, no por la poda.
+- **Los ficheros apartados tras una reparación (`blocks.jsonl.apartado-…`) no se limpian solos.** Ocupan lo que el
+  libro; los quita el operador.
 - **Un borrado ordenado que no puede limpiar una línea** (porque dejaría de tener su huella) la deja como está y lo
   avisa solo en el registro del nodo. No debería ocurrir; si ocurre, nadie más se entera.
 - **Sin prueba en la batería** (lo ejecutaron los auditores de las rondas 25 y 26 con sus guiones, que no están en

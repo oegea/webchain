@@ -2,7 +2,7 @@
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
 import { runApp } from './vmhost.js';
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
-import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, jsonBytes, extraFields } from './crypto.js';
+import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, jsonBytes, extraFields, TX_FIELDS } from './crypto.js';
 import { parseBlob } from './blobs.js';
 import { runLogic } from './vm.js';
 
@@ -61,6 +61,44 @@ export const redactReceipt = (r) => (r.erased ? r : { ...accounting(r), moves: (
  */
 export const redactTx = (t) => (t.erased ? t : { from: t.from, service: t.service, method: t.method, nonce: t.nonce, ...(t.value ? { value: t.value } : {}), hash: txHash(t), erased: true,
   ...(t.blob ? { blobHash: sha256(t.blob) } : t.blobHash ? { blobHash: t.blobHash } : {}) });
+/**
+ * ¿Tiene un bloque RECIBIDO, que va a aplicarse por su acta, algún campo que el propio nodo no escribiría? Devuelve
+ * cuál, o null. Un bloque que se vuelve a ejecutar produce él mismo sus recibos y pasa cada operación por la puerta
+ * de siempre; uno que se aplica por su acta se guarda con lo que trajo, y lo que trajo solo está cubierto por firmas
+ * en parte: la huella del bloque y el resultado firmado no miran los campos de más. Un par sin stake los usaba para
+ * hacer guardar y servir a otro nodo datos que nadie firmó, o un libro cuarenta veces mayor (ronda 29). Aquí se
+ * exige la forma exacta: la de una operación tal como se firmó (más la huella de su zip, si se le quitó), la de una
+ * operación borrada, y las dos de un recibo. Lo que queda dentro de esas formas sí lo cubren las huellas firmadas.
+ */
+const BLOCK_KEY_SET = new Set(BLOCK_KEYS);
+const TX_KEYS = new Set([...TX_FIELDS, 'blobHash']);
+const TX_ERASED_KEYS = new Set(['from', 'service', 'method', 'nonce', 'value', 'hash', 'erased', 'blobHash']);
+const FX_KEYS = new Set(['writes', 'receipts', 'rewards', 'events']);
+const RECEIPT_KEYS = new Set(['tx', 'ok', 'gas', 'fee', 'burned', 'tip', 'w', 'result', 'events', 'error', 'detail']);
+const RECEIPT_ERASED_KEYS = new Set(['tx', 'ok', 'gas', 'fee', 'burned', 'tip', 'w', 'moves', 'c', 'erased']);
+export function strangeForm(block, fx) {
+  const extra = (o, allowed) => Object.keys(o).find((k) => !allowed.has(k));
+  let k = extra(block, BLOCK_KEY_SET);
+  if (k !== undefined) return `el bloque trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  for (const t of block.txs) {
+    if (t.erased !== undefined && t.erased !== true) return 'una operación trae la marca de borrada con un valor que no es el suyo';
+    if (t.blob !== undefined && typeof t.blob !== 'string') return 'una operación trae un zip que no es texto';
+    k = extra(t, t.erased ? TX_ERASED_KEYS : TX_KEYS);
+    if (k !== undefined) return `una operación trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  }
+  if (!fx || typeof fx !== 'object' || !Array.isArray(fx.receipts)) return null; // sin acta, o mal formada: lo dice #replay
+  k = extra(fx, FX_KEYS);
+  if (k !== undefined) return `el acta trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  for (const [i, r] of fx.receipts.entries()) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return 'el acta trae un recibo que no lo es';
+    // Un recibo solo va sin su contenido si su operación también: se limpian juntos, por la misma orden (`scrub`).
+    if (!!r.erased !== !!block.txs[i]?.erased) return 'un recibo y su operación no coinciden en si están borrados';
+    if (r.erased !== undefined && r.erased !== true) return 'un recibo trae la marca de borrado con un valor que no es el suyo';
+    k = extra(r, r.erased ? RECEIPT_ERASED_KEYS : RECEIPT_KEYS);
+    if (k !== undefined) return `un recibo trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  }
+  return null;
+}
 export const resultsOf = (prev, fx) => sha256(prev + canonical({
   writes: fx.writes.map(([k, v]) => [k, v === null ? null : typeof v === 'string' ? sha256(v) : v.h]),
   receipts: fx.receipts.map(receiptCommit), rewards: fx.rewards, events: fx.events,
@@ -773,7 +811,9 @@ export class Kernel {
   }
 
   /** Valida un bloque re-ejecutándolo. Lanza si no es exactamente lo que este nodo habría calculado. */
-  validate(block, { checkTime = true, fx, budgetMs = 0, blockBudgetMs = 0 } = {}) {
+  // `received`: el bloque llega de otro nodo (sincronización), no del libro propio: si hay que aplicarlo por su acta, se
+  // le exige además la forma exacta (`strangeForm`).
+  validate(block, { checkTime = true, fx, budgetMs = 0, blockBudgetMs = 0, received = false } = {}) {
     if (!block || block.chain !== this.chain) throw new Error('bloque de otra red');
     if (block.height !== this.height + 1 || block.prev !== this.lastHash) throw new Error('el bloque no encadena');
     if (!Number.isSafeInteger(block.time) || block.time <= this.time) throw new Error('hora de bloque inválida');
@@ -806,7 +846,9 @@ export class Kernel {
         return exec;
       } catch (e) { if (!e.needRecord) throw e; }
     }
-    return this.#replay(block, typeof fx === 'function' ? fx() : fx); // quien sincroniza trae el acta sin interpretar: solo se lee si hace falta
+    const acta = typeof fx === 'function' ? fx() : fx; // quien sincroniza trae el acta sin interpretar: solo se lee si hace falta
+    if (received) { const odd = strangeForm(block, acta); if (odd) throw new Error(`bloque ${block.height}: ${odd}`); }
+    return this.#replay(block, acta);
   }
 
   /** Aplica un bloque ya validado y firmado por más de 2/3 del stake. */

@@ -690,7 +690,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         for (; line && line.height === k.height + 1; line = reader.next()) {
           if (line.prev !== k.lastHash) throw junk(`su bloque ${line.height} no continúa su propio bloque ${line.height - 1}`);
           const { block, commit: cm } = authentic(line, k);
-          const exec = k.validate(block, { checkTime: false, fx: line.fx });
+          const exec = k.validate(block, { checkTime: false, fx: line.fx, received: true });
           k.commit(block, exec, cm);
           audit.feed(block, exec.fx);
           staged.append(writeLine(block, cm, exec.fx));
@@ -770,7 +770,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           if (line.height !== kernel.height + 1) { progressed = kernel.height + 1 !== asked; break; }
           if (line.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${line.height} no continúa el último de este nodo`); }
           const { block, commit: cm } = authentic(line, kernel);
-          const exec = kernel.validate(block, { checkTime: false, fx: line.fx });
+          const exec = kernel.validate(block, { checkTime: false, fx: line.fx, received: true });
           // No se ha podido volver a ejecutar: desde aquí es un tramo que se comprueba entero antes de guardar nada de
           // él (`takeStretch`), con estos mismos bytes y lo que siga. Después se continúa pidiendo desde donde quede.
           if (exec.replayed) { await takeStretch(peer, batch, line); progressed = true; break; }

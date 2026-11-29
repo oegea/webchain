@@ -84,7 +84,7 @@ export function jsonBytes(v) {
 // Los campos de una operación que alguien envía. Cualquier otro no forma parte de ella. (`erased` y `hash` solo
 // existen en una operación ya borrada que un nodo lee de su libro; en una que llega de fuera no son suyos: aceptarlos
 // hacía que el bloque que la llevase solo pudiera comprobarse con un acta que una propuesta no trae, y paraba la red.)
-const TX_FIELDS = ['service', 'method', 'args', 'from', 'nonce', 'value', 'sig', 'blob'];
+export const TX_FIELDS = ['service', 'method', 'args', 'from', 'nonce', 'value', 'sig', 'blob'];
 /** ¿Lleva la operación algún campo que no es suyo? */
 export const extraFields = (tx) => Object.keys(tx).some((k) => !TX_FIELDS.includes(k));
 /** La operación, solo con sus campos (los demás no están firmados: se descartan al recibirla). */

@@ -126,6 +126,30 @@ step('Qué zips hacen falta (src/versions.js)');
     assert.equal(z.verdict(() => false), null);
     ok('limpiar una operación conserva la huella de su bloque, también si traía un zip');
   }
+
+  // Ronda 29. Un bloque recibido que se aplica por su acta tiene que traer exactamente los campos que el nodo
+  // escribiría: ni uno más en el bloque, en una operación, en el acta o en un recibo.
+  {
+    const { strangeForm, redactTx, redactReceipt } = await import('../src/kernel.js');
+    const tx = { service: 'root', method: 'deploy', args: { codeHash: h(1), size: 3 }, from: 'w' + h(4), nonce: 1, sig: 'ff', blobHash: h(5) };
+    const app = { service: 'sabc', method: 'put', args: { x: 1 }, from: 'w' + h(4), nonce: 2, sig: 'ff', value: 5 };
+    const r1 = { tx: h(6), ok: true, result: { service: 'sabc', version: 1 }, events: [], gas: 1, fee: 2, burned: 1, tip: 1, w: [] };
+    const r2 = { tx: h(7), ok: false, error: 'x', detail: { a: 1 }, gas: 1, fee: 2, burned: 1, tip: 1, w: [] };
+    const blk = (txs, more = {}) => ({ chain: 'c', height: 2, prev: h(1), time: 5, proposer: 'w' + h(2), lastCommit: null, txs, results: h(3), hash: h(8), ...more });
+    const acta = (receipts, more = {}) => ({ writes: [], receipts, rewards: [], events: [], ...more });
+    assert.equal(strangeForm(blk([tx, app]), acta([r1, r2])), null, 'la forma que escribe el propio nodo');
+    assert.equal(strangeForm(blk([redactTx(app), redactTx({ ...app, blob: 'QUJD' })]), acta([redactReceipt(r1), redactReceipt(r2)])), null, 'y la de lo borrado por orden');
+    assert.equal(strangeForm(blk([tx]), null), null, 'sin acta lo dice quien la aplica, no esto');
+    for (const [what, b, a2] of [
+      ['campo en el bloque', blk([tx], { zz: 1 }), acta([r1])], ['campo en una operación', blk([{ ...tx, zz: 1 }]), acta([r1])], ['`hash` en una operación sin borrar', blk([{ ...app, hash: h(9) }]), acta([r2])],
+      ['`erased: false`', blk([{ ...app, erased: false }]), acta([r2])], ['`erased: 0`', blk([{ ...app, erased: 0 }]), acta([r2])], ['datos en una operación borrada', blk([{ ...redactTx(app), args: { x: 'reinsertado' } }]), acta([redactReceipt(r1)])],
+      ['firma en una operación borrada', blk([{ ...redactTx(app), sig: 'ff' }]), acta([redactReceipt(r1)])], ['campo en el acta', blk([tx]), acta([r1], { zz: 1 })], ['`moves` en un recibo sin borrar', blk([tx]), acta([{ ...r1, moves: [] }])],
+      ['`c` en un recibo sin borrar', blk([tx]), acta([{ ...r1, c: h(9) }])], ['resultado en un recibo borrado', blk([redactTx(app)]), acta([{ ...redactReceipt(r1), result: { v: 'falso' } }])],
+      ['error en un recibo borrado', blk([redactTx(app)]), acta([{ ...redactReceipt(r2), error: 'falso' }])], ['campo en un recibo', blk([tx]), acta([{ ...r1, zz: 1 }])], ['`erased: 1` en un recibo', blk([tx]), acta([{ ...r1, erased: 1 }])],
+      ['un recibo que no es un objeto', blk([tx]), acta([[]])], ['un recibo sin su contenido con la operación entera', blk([app]), acta([redactReceipt(r2)])],
+      ['una operación borrada con su recibo entero', blk([redactTx(app)]), acta([r2])], ['un zip que no es texto', blk([{ ...app, blob: null }]), acta([r2])]]) assert.equal(typeof strangeForm(b, a2), 'string', what + ': se rechaza');
+    ok('un bloque recibido que se aplica por su acta solo puede traer los campos que el nodo escribiría');
+  }
 }
 
 // ── En una red real ──
