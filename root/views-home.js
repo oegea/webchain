@@ -171,7 +171,7 @@ export const views = {
           <h1>${t('welcome.title')}</h1>
           <p class="lead">${t('welcome.lead')}</p>
           <div class="cta"><button class="primary big" data-act="create">${t('welcome.create')}</button><button class="ghost big" data-act="have">${t('welcome.have')}</button></div>
-          <small>${t('welcome.small')} <a href="#/principles">${t('welcome.principles')}</a></small>
+          <small>${t('welcome.small')} <a href="#/docs/10b-libertades-y-limites">${t('welcome.principles')}</a></small>
         </section>
         <h2>${t('welcome.how')}</h2>${steps3('welcome.step', { n: num(S.validators.length) })}
         <h2>${t('welcome.basis')}</h2>
@@ -181,7 +181,7 @@ export const views = {
           <div><b>${t('welcome.fact3.title', { fee: money(feeHint()) })}</b><span>${t('welcome.fact3.text')}</span></div>
         </div>
         <h2>${t('welcome.look')}</h2><p class="hint">${t('welcome.look_hint')}</p>${search}${appGrid}
-        <p class="hint"><a href="#/help/faq">${t('welcome.help')}</a> · <a href="#/about">${t('about.title')}</a></p>`;
+        <p class="hint"><a href="#/docs">${t('welcome.help')}</a></p>`;
     }
 
     const me = st.active;
@@ -229,10 +229,10 @@ export const views = {
     const apps = await directory();
     const mine = st.active ? apps.filter((a) => a.owner === st.active.address) : [];
     return html`
-      <div class="head"><div><h1>${t('nav.apps')}</h1><p class="lead">${t('apps.lead')}</p></div><a class="btn" href="#/dev">${icon('file')} ${t('apps.docs')}</a></div>
+      <div class="head"><div><h1>${t('nav.apps')}</h1><p class="lead">${t('apps.lead')}</p></div><a class="btn" href="#/docs/20-desarrolladores">${icon('file')} ${t('apps.docs')}</a></div>
       <h2>${t('apps.publish')}</h2>
       ${dropzone()}
-      <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/dev">${t('apps.docs_link')}</a>` })}</p>
+      <p class="hint">${th('apps.publish_hint', { price: money(st.S.params.storagePerKb), max: num(st.S.params.maxZipKb), docs: html`<a href="#/docs/20-desarrolladores">${t('apps.docs_link')}</a>` })}</p>
       ${mine.length ? html`<h2>${t('apps.yours')}</h2><div class="apps">${mine.map((a) => html`<a class="app solo" href="#/app/${a.id}">${appIcon(a.id, 'lg')}<span class="what"><b>${a.title ?? a.label}</b><small>${t('apps.version', { n: a.version })} · ${a.names.length ? `${location.host}/${a.names[0]}` : t('apps.name_it')}</small></span>${icon('gear')}</a>`)}</div>` : ''}
       ${mine.length ? html`<div class="card tip" id="newstore">${icon('grid')}<span><b>${t('store.create')}</b> ${t('store.create.help', { price: money(st.S.params.storeCreate) })}</span><button type="button" class="ghost" data-act="storeCreate">${icon('plus')} ${t('store.create')}</button></div>` : ''}
       <h2>${t('apps.all')}</h2>
@@ -256,7 +256,7 @@ export const views = {
       <div class="head"><div class="title">${appIcon(id, 'xl')}<div><h1>${isRoot ? t('app.root') : card.title ?? names[0] ?? t('app.unnamed')}</h1><p class="lead">${card.description ?? html`<span class="mono">${id}</span>`}</p></div></div>
         ${isRoot || gone ? '' : html`<a class="btn primary" href="${path}">${t('common.open')} ${icon('arrow')}</a>`}</div>
       ${gone ? html`<div class="card tip warn">${icon('shield')}<span>${t(v.erased ? 'erase.gone.app' : 'mod.gone.app')}</span><a class="btn" href="#/network/mod">${t('mod.see')}</a></div>` : ''}
-      ${mine && !card.title && !isRoot ? html`<div class="card tip">${icon('spark')}<span>${th('app.no_card', { file: html`<code>app.json</code>` })}</span><a class="btn" href="#/dev">${t('apps.docs')}</a></div>` : ''}
+      ${mine && !card.title && !isRoot ? html`<div class="card tip">${icon('spark')}<span>${th('app.no_card', { file: html`<code>app.json</code>` })}</span><a class="btn" href="#/docs/20-desarrolladores">${t('apps.docs')}</a></div>` : ''}
       ${mine && !names.length ? html`<div class="card tip">${icon('tag')}<span>${th('app.tip', { url: html`<code>${location.host}${path}</code>` })}</span><a class="btn" href="#/names">${t('app.rent_name')}</a></div>` : ''}
       <div class="card"><dl class="kv">
         ${isRoot ? '' : html`<dt>${t('app.address')}</dt><dd>${[...names, id].map((n) => html`<a href="/${n}/">${location.host}/${n}/</a><br>`)}</dd>`}

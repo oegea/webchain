@@ -162,10 +162,6 @@ al que también se conecta la herramienta oficial de Ledger, y en un aparato fí
 - **Ronda de ataque propia.** El cambio toca `src/node.js` (tipo de contenido de `.md` y la dirección `/llms.txt`) y
   añade a la web del root un conversor de Markdown (`root/md.js`) que inserta HTML en la página que tiene las
   wallets. Tiene pruebas escritas como ataque (`test/docs.js`), pero no ha pasado por un agente independiente.
-- **Solo existe en español.** En los otros doce idiomas se enseña la página española con un aviso. Las páginas
-  anteriores (`#/help/faq`, `#/principles`, `#/tech`, `#/dev`, `#/about`), que sí están traducidas, se retiran cuando
-  la documentación nueva lo esté; hasta entonces los enlaces de los flujos (`#/dev` desde Apps, `#/principles` y
-  `#/about` desde la portada, `#/help/faq` desde la bienvenida) siguen yendo a ellas.
 - **Números de cuatro cifras sin punto** en español («5000 unidades»), como en el resto de la web; `FUENTES.md`
   pedía separador de miles.
 - **La navegación principal (`<nav id="nav">`) y las migas no tienen `aria-label`**; las de la documentación, sí.

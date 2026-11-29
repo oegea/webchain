@@ -1,8 +1,7 @@
 // Explorador de la API del nodo: cada petición con sus parámetros, un botón para probarla y la respuesta real.
 import { t } from './i18n.js';
 import { html, icon } from './ui.js';
-import { node, st, th } from './state.js';
-import { docTabs } from './views-help.js';
+import { node, st, th, crumbs } from './state.js';
 
 // [método, ruta con {parámetros}, clave de la descripción, parámetros de consulta]
 // Los valores de ejemplo salen de la red en ese momento, para que "Probar" funcione sin escribir nada.
@@ -42,7 +41,7 @@ export const views = {
     const recent = (await node.api('activity').catch(() => ({ items: [] }))).items[0];
     const sample = { wallet: S.founder, store: 'root', key: 'supply', name: 'blog', domain: 'example.com', height: S.height, hash: recent?.hash ?? '', prefix: 'name:', limit: '5', before: '', address: S.founder, service: 'root', account: S.founder };
     return html`
-      ${docTabs('api')}
+      ${crumbs([[t('docs.title'), '#/docs'], [t('api.title')]])}
       <h1>${t('api.title')}</h1><p class="lead">${th('api.lead', { base: html`<code>${location.origin}/_/api/</code>` })}</p>
       <div id="endpoints">${ENDPOINTS.map(([verb, path, key, query = []], i) => {
     const params = [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);

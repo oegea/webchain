@@ -513,10 +513,6 @@ a.card:hover { text-decoration: none; }
 .dns { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .dns .kv { margin-top: 10px; gap: 8px 16px; }
 .dns code { word-break: break-all; }
-.terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-.term { margin: 0 !important; transition: transform .28s var(--ease), border-color .2s; }
-.term:hover { transform: translateY(-3px); border-color: var(--accent); }
-.term p { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
 ol.list { padding-left: 22px; }
 img.av { object-fit: cover; background: var(--soft); display: inline-block; }
 .card.sentence a { white-space: nowrap; }

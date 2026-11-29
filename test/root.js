@@ -7,7 +7,7 @@ import { newWallet, sign, signTx, sha256, jsonBytes } from '../src/crypto.js';
 import { zipDir, dirEntries, zipFiles } from '../src/blobs.js';
 import { K, DEFAULT_PARAMS, PARAMS_META } from '../src/params.js';
 import { zipSync, strToU8 } from 'fflate';
-import { LOGIC } from '../root/dev-examples.js';
+import { LOGIC } from './ejemplos-logica.js';
 
 const ok = (s) => console.log(`  ✓ ${s}`);
 const U = 1_000_000;

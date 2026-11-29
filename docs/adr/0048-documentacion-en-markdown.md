@@ -74,3 +74,16 @@ ahí. Retirarlas del todo, con sus textos de `root/i18n/`, queda pendiente.
 
 En la misma pasada se añade la página `10b-libertades-y-limites` (el nombre conserva el orden de lectura sin
 renumerar: `10-` < `10b-` < `11-`, que es lo que comprueba `test/docs.js`).
+
+## Revisión (2026-11-29): se retiran las páginas anteriores
+
+Las páginas de consulta anteriores (`#/help/faq`, `#/principles`, `#/tech`, `#/dev`, `#/about`) dejan de existir: se
+quitan sus vistas (`root/views-dev.js` y casi todo `root/views-help.js`), la barra de pestañas que las unía y sus
+387 textos por idioma. Causa: seguían enlazadas desde la portada, la bienvenida, Apps y el pie, de modo que la web
+enseñaba dos documentaciones, y la antigua ya no se mantenía.
+
+- Cada dirección antigua lleva a la página de la documentación que la sustituye (tabla `MOVED` en `root/app.js`),
+  para que un enlace guardado no acabe en «no encontrado».
+- Se quedan `#/help/ledger` (lleva un botón que abre el asistente), `#/legal` y `#/api` (el explorador), que no
+  son texto de consulta duplicado. La página de la API vuelve a la documentación con unas migas.
+- Las lógicas de ejemplo de la guía antigua pasan a `test/ejemplos-logica.js`: se siguen ejecutando contra las reglas.

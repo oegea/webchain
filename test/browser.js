@@ -285,19 +285,12 @@ try {
   log('filtro "internet libre": ' + (await p.ev(`[...document.querySelectorAll('.record')].filter((r) => !r.hidden).length`)) + ' de ' + (await p.ev(`document.querySelectorAll('.record').length`)) + ' entradas');
 
   // 8c · Guía para developers
-  // La guía: seis páginas, cada una con sus apartados y su código; ninguna desborda ni deja textos sin traducir.
-  const guide = [];
-  for (const page of ['', 'web', 'logic', 'recipes', 'deploy', 'ref']) {
-    await p.go(BASE + '/#/dev' + (page ? '/' + page : '')); await p.until(`document.querySelectorAll('.doc').length >= 4 && document.querySelector('.tabs .on')`, 'guía ' + page); await p.shot('M05-guia-' + (page || 'empezar'));
-    const raw = await p.ev(`[...document.querySelectorAll('.doc h2, .doc p, .doc li, .tabs a')].map((e) => e.innerText).filter((x) => /^dev\\.[a-z0-9.]+$/i.test(x.trim()))`);
-    if (raw.length) throw new Error('la guía muestra claves sin texto: ' + raw.join(', '));
-    if (await p.ev(`document.documentElement.scrollWidth > innerWidth + 1`)) throw new Error('la guía desborda en ' + page);
-    guide.push(`${await p.text('.tabs .on')}: ${await p.ev(`document.querySelectorAll('.doc').length`)} apartados, ${await p.ev(`document.querySelectorAll('pre.code').length`)} bloques de código`);
+  // Las páginas de consulta de antes ya no existen: cada dirección antigua lleva a la página de la documentación que la sustituye.
+  for (const [old, now] of [['#/dev', '#/docs/20-desarrolladores'], ['#/dev/logic', '#/docs/21-la-logica'], ['#/dev/web', '#/docs/22-la-web-y-la-api'], ['#/dev/recipes', '#/docs/23-ejemplo-y-buenas-practicas'], ['#/dev/deploy', '#/docs/22-la-web-y-la-api'],
+    ['#/help/faq', '#/docs'], ['#/about', '#/docs/01-que-es'], ['#/principles', '#/docs/10b-libertades-y-limites'], ['#/tech', '#/docs/11-como-funciona']]) {
+    await p.go(BASE + '/' + old); await p.until(`location.hash === ${JSON.stringify(now)} && document.querySelector(${JSON.stringify(now === '#/docs' ? '.docpart' : '.prose h1')})`, old + ' lleva a ' + now);
   }
-  log('guía · ' + guide.join(' ‖ '));
-  if (!(await p.ev(`[...document.querySelectorAll('pre.code')].length`))) throw new Error('la guía no tiene código');
-  await p.go(BASE + '/#/dev/deploy'); await p.until(`document.querySelector('#dev-ci')`, 'publicación automática');
-  log('publicar desde GitHub: ' + (await p.ev(`[...document.querySelectorAll('#dev-ci .step b')].map((b) => b.innerText).join(' → ')`)) + ' · workflow con secreto: ' + (await p.ev(`document.querySelector('#dev-ci').innerText.includes('secrets.WEBCHAIN_KEY')`)));
+  log('direcciones antiguas · llevan a la documentación');
 
   // 8d · App de pago: la wallet enseña el cobro; la red lo verifica y la app desbloquea
   await p.go(BASE + '/#/apps'); await p.until(`document.querySelector('.drop .pick[multiple]')`, 'apps');
@@ -384,11 +377,8 @@ try {
   await p.click('.domain [data-act=domainCheck]');
   await p.until(`!!document.querySelector('.domain .tag.ok')`, 'dominio en marcha', 300); await p.shot('N01-dominio');
   log('dominio alquilado: ' + (await p.ev(`document.querySelector('.domain .what').innerText.replace(/\\s+/g, ' ')`)) + ' · comprobaciones: ' + (await p.ev(`[...document.querySelectorAll('.domain .checks > li')].map((li) => (li.classList.contains('ok') ? '✓ ' : '· ') + li.querySelector('b').innerText).join(' ‖ ')`)));
-  await p.go(BASE + '/#/help/faq'); await p.until(`document.querySelectorAll('.term').length === 12`, 'ayuda'); await p.shot('N02-ayuda');
   log('ayuda: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · conceptos: ' + (await p.ev(`document.querySelectorAll('.term').length`)) + ' · preguntas: ' + (await p.ev(`document.querySelectorAll('.doc .help').length`)));
-  await p.go(BASE + '/#/principles'); await p.until(`document.querySelectorAll('.doc').length === 7`, 'página de principios'); await p.shot('T02-principios');
   log('principios: ' + (await p.ev(`[...document.querySelectorAll('.doc h2')].map((h) => h.innerText.replace(/^\\d+\\s*/, '')).join(' ‖ ')`)));
-  await p.go(BASE + '/#/tech'); await p.until(`document.querySelectorAll('.doc').length === 8`, 'página técnica'); await p.shot('N03-tecnico');
   log('técnico: ' + (await p.ev(`[...document.querySelectorAll('.doc > h2')].map((h) => h.innerText.replace(/\\s+/g, ' ')).join(' · ')`)) + ' · puntos de la API: ' + (await p.ev(`document.querySelectorAll('.doc:nth-of-type(5) table tr').length`)));
   // 9b · Documentación: se entra desde la cabecera; portada por públicos; páginas en Markdown con los valores vigentes
   // de la red, navegación lateral, índice de la página, anterior y siguiente; en móvil no desborda; llms.txt como texto.
@@ -904,11 +894,9 @@ try {
   // 10d · Pie reducido, documentación en el pie y en la cabecera, explorador de la API y declaración del operador en la página legal
   await p.go(BASE + '/#/'); await p.until(`document.querySelector('#foot a') && document.querySelector('#nav a[data-nav=docs]')`, 'pie y documentación');
   log('pie: ' + (await p.ev(`[...document.querySelectorAll('#foot a')].map((a) => a.innerText).join(' · ')`)) + ' · documentación en la cabecera: ' + (await p.ev(`document.querySelector('#nav a[data-nav=docs]').getAttribute('href')`)));
-  if ((await p.ev(`document.querySelectorAll('#foot a').length`)) !== 5 || (await p.ev(`[...document.querySelectorAll('#foot a')].slice(0, 2).map((a) => a.getAttribute('href')).join()`)) !== '#/legal,#/docs') throw new Error('el pie no empieza por Legal o tiene enlaces de más');
+  if ((await p.ev(`document.querySelectorAll('#foot a').length`)) !== 4 || (await p.ev(`[...document.querySelectorAll('#foot a')].slice(0, 2).map((a) => a.getAttribute('href')).join()`)) !== '#/legal,#/docs') throw new Error('el pie no empieza por Legal o tiene enlaces de más');
   await p.click('#foot a[href="#/docs"]'); await p.until(`location.hash === '#/docs' && document.querySelector('.dochome')`, 'documentación desde el pie');
-  await p.go(BASE + '/#/help/faq'); await p.until(`document.querySelector('.tabs a.on')?.getAttribute('href') === '#/help/faq' && document.querySelector('.tabs a').getAttribute('href') === '#/docs'`, 'ayuda anterior con pestañas');
-  log('pestañas de consulta: ' + (await p.ev(`[...document.querySelectorAll('.tabs a')].map((a) => a.innerText).join(', ')`)));
-  await p.go(BASE + '/#/api'); await p.until(`document.querySelectorAll('#endpoints .ep').length >= 16`, 'explorador de la API'); await p.shot('S01-api');
+  await p.go(BASE + '/#/api'); await p.until(`document.querySelectorAll('#endpoints .ep').length >= 16 && document.querySelector('.crumbs a')?.getAttribute('href') === '#/docs' && !document.querySelector('#view .tabs')`, 'explorador de la API, con vuelta a la documentación'); await p.shot('S01-api');
   await p.ev(`(() => { const ep = [...document.querySelectorAll('#endpoints .ep')].find((e) => e.dataset.path === 'account/{wallet}'); ep.open = true; ep.querySelector('[data-act=tryApi]').click(); })()`);
   await p.until(`[...document.querySelectorAll('.epout')].some((o) => !o.hidden && o.textContent.includes('"balance"'))`, 'respuesta de la API'); await p.shot('S02-api-respuesta');
   log('API: ' + (await p.ev(`document.querySelectorAll('#endpoints .ep').length`)) + ' peticiones · al probar account: ' + (await p.ev(`[...document.querySelectorAll('.epout')].find((o) => !o.hidden).textContent.split('\\n')[0]`)) + ' · ' + (await p.ev(`[...document.querySelectorAll('.epurl')].find((o) => o.textContent).textContent.replace(/w[0-9a-f]{60,}/, 'w…')`)));
@@ -1081,7 +1069,7 @@ try {
   // 10 · Móvil
   await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   const small = [];
-  for (const route of ['#/', '#/wallets', '#/apps', '#/find', '#/dev', '#/dev/recipes', '#/dev/deploy', '#/ledger', '#/ledger/supply', '#/network', '#/network/gov', '#/store/' + storeId]) {
+  for (const route of ['#/', '#/wallets', '#/apps', '#/find', '#/docs', '#/docs/20-desarrolladores', '#/api', '#/ledger', '#/ledger/supply', '#/network', '#/network/gov', '#/store/' + storeId]) {
     await p.go(BASE + '/' + route); await sleep(700);
     if (!(await p.ev(`document.documentElement.scrollWidth <= innerWidth`))) small.push(route);
     const bad = await p.ev(`[...document.querySelectorAll('.tile, .who, .eq, .big, .wallet, .record, .drop')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className)`);

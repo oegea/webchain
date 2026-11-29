@@ -9,13 +9,12 @@ import { forms, acts, signAndSend, sendMany, publishFiles, filesFromDrop, filesF
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
-import { views as dev } from './views-dev.js';
 import { views as helpViews } from './views-help.js';
 import { views as findViews } from './views-find.js';
 import { views as apiViews } from './views-api.js';
 import { views as docsViews } from './views-docs.js';
 
-const views = { ...home, ...ledger, ...network, ...dev, ...helpViews, ...findViews, ...apiViews, ...docsViews };
+const views = { ...home, ...ledger, ...network, ...helpViews, ...findViews, ...apiViews, ...docsViews };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
@@ -180,9 +179,13 @@ let news; // ¿hay un blog de novedades publicado en esta red?
 // El blog es una app aislada y no ve las preferencias guardadas: se le pasan en la dirección.
 const blogHref = (hash = '') => `/blog/?lang=${getLang()}${prefs.get('wc.theme') ? '&theme=' + prefs.get('wc.theme') : ''}${hash}`;
 window.blogHref = blogHref;
-const READING = new Set(['dev', 'legal', 'help', 'tech', 'about', 'principles']);
-const NAV = { app: 'apps', service: 'apps', store: 'apps', dev: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger', help: 'docs', tech: 'docs', principles: 'docs', api: 'docs' };
-const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', dev: 'dev.title', help: 'help.title', tech: 'tech.title', principles: 'prin.title', domain: 'nav.names', about: 'about.title', legal: 'legal.title', find: 'find.title', api: 'api.title', docs: 'docs.title' };
+const READING = new Set(['legal', 'help']);
+// Las páginas de consulta de antes ya no existen: sus direcciones llevan a la página de la documentación que las
+// sustituye (ADR 0048). «#/help/ledger» sigue siendo una página propia.
+const MOVED = [[/^#\/help(\/faq)?\/?$/, ''], [/^#\/about\/?$/, '/01-que-es'], [/^#\/principles\/?$/, '/10b-libertades-y-limites'], [/^#\/tech\/?$/, '/11-como-funciona'],
+  [/^#\/dev\/logic\/?$/, '/21-la-logica'], [/^#\/dev\/(web|ref|deploy)\/?$/, '/22-la-web-y-la-api'], [/^#\/dev\/recipes\/?$/, '/23-ejemplo-y-buenas-practicas'], [/^#\/dev(\/.*)?$/, '/20-desarrolladores']];
+const NAV = { app: 'apps', service: 'apps', store: 'apps', tx: 'ledger', block: 'ledger', address: 'ledger', help: 'docs', api: 'docs' };
+const TITLE = { '': 'nav.home', apps: 'nav.apps', names: 'nav.names', ledger: 'nav.ledger', network: 'nav.network', wallets: 'wallets.title', help: 'hw.help.title', domain: 'nav.names', legal: 'legal.title', find: 'find.title', api: 'api.title', docs: 'docs.title' };
 function paintChrome(view = paintChrome.view) {
   paintChrome.view = view;
   for (const a of $$('#nav a[data-nav]')) { a.textContent = t('nav.' + (a.dataset.nav || 'home')); a.classList.toggle('on', a.dataset.nav === (NAV[view] ?? view)); }
@@ -205,7 +208,7 @@ function paintChrome(view = paintChrome.view) {
   if (news) $('#nav').insertAdjacentHTML('beforeend', out(html`<a href="${blogHref()}" id="navnews">${t('foot.news')}</a>`));
   if (news === undefined) { news = false; node.api('resolve/blog').then((r) => { news = !!r.service && !r.hidden; if (news) paintChrome(); }).catch(() => {}); }
   $('#foot').innerHTML = out(html`<span>${t('foot.served', { chain: st.S.chain })}</span>
-    <a href="#/legal">${t('legal.title')}</a><a href="#/docs">${t('docs.title')}</a><a href="#/about">${t('about.title')}</a><a href="#/api">${t('api.title')}</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
+    <a href="#/legal">${t('legal.title')}</a><a href="#/docs">${t('docs.title')}</a><a href="#/api">${t('api.title')}</a><a href="#/app/root" title="${st.S.root.codeHash}">${t('foot.version', { n: st.S.root.version })}</a>`);
   const el = $('#who');
   el.classList.toggle('on', view === 'wallets');
   const me = st.active;
@@ -230,8 +233,8 @@ async function refresh(animate = true) {
   if (entering) document.body.classList.add('loading');
   try {
     st.S = await node.status();
-    // La ayuda de antes, sin más, es ahora la documentación. Sus subpáginas (#/help/ledger…) siguen donde estaban.
-    if (/^#\/help\/?$/.test(location.hash)) history.replaceState(null, '', '#/docs');
+    const moved = MOVED.find(([re]) => re.test(location.hash.split('?')[0]));
+    if (moved) history.replaceState(null, '', '#/docs' + moved[1]);
     const [, view = '', ...args] = location.hash.replace(/^#/, '').split('?')[0].split('/');
     let content;
     try { content = await (views[view] ?? notFound)(...args.map(decodeURIComponent)); } catch (e) { content = html`<div class="card tip warn">${icon('shield')}<span>${t('common.load_failed')} ${errOf(e)}</span></div>`; }

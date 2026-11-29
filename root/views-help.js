@@ -1,24 +1,12 @@
-// Ayuda para quien empieza (conceptos y preguntas frecuentes) y explicación técnica para quien quiere
-// saber cómo funciona por dentro, con la referencia de la API.
+// La ayuda del Ledger y el marco legal. El resto de páginas de consulta es la documentación (views-docs.js).
 import { t, getLang } from './i18n.js';
 import { html, icon } from './ui.js';
-import { node, st, money, num, pct, day, th, who, crumbs, help, feeHint, statementOf } from './state.js';
+import { node, st, money, num, pct, day, th, who, crumbs, help, notFound, feeHint, statementOf } from './state.js';
 import { installer } from './ledger-install.js';
 import { environment, uninstallCommand } from './ledger-ui.js';
 import { deviceArt } from './ledger-art.js';
 
 const REPO = 'https://github.com/oegea/webchain';
-const GLOSS = [['wallet', '#/wallets'], ['phrase', '#/wallets'], ['token', '#/ledger/supply'], ['fee', '#/network/costs'], ['app', '#/apps'], ['name', '#/names'],
-  ['domain', '#/names'], ['stake', '#/network'], ['validator', '#/network'], ['block', '#/ledger/blocks'], ['ledger', '#/ledger'], ['gov', '#/network/gov']];
-const FAQ = ['free', 'get', 'invest', 'lose', 'safe', 'undo', 'private', 'who', 'author', 'join', 'down'];
-const API = [
-  ['GET', 'status', 'status'], ['GET', 'supply', 'supply'], ['GET', 'account/<wallet>', 'account'], ['GET', 'store/<id>?prefix=', 'store'], ['GET', 'store/<id>/<clave>', 'key'],
-  ['GET', 'resolve/<nombre>', 'resolve'], ['GET', 'domain/<dominio>', 'domain'], ['GET', 'blocks?limit=&before=', 'blocks'], ['GET', 'block/<n>', 'block'],
-  ['GET', 'tx/<huella>', 'tx'], ['GET', 'activity?address=|service=', 'activity'], ['GET', 'ledger?account=&before=', 'ledger'], ['POST', 'tx', 'send'],
-];
-// Las páginas de consulta anteriores comparten una barra, que empieza por la vuelta a la documentación.
-// «#/help» a secas lleva a la documentación (app.js); la ayuda de antes queda en «#/help/faq».
-export const docTabs = (cur) => html`<div class="tabs">${[['docs', 'docs.title'], ['help', 'help.title', 'help/faq'], ['principles', 'prin.title'], ['tech', 'tech.title'], ['dev', 'dev.title'], ['api', 'api.title']].map(([id, key, to = id]) => html`<a href="#/${to}" class="${id === cur ? 'on' : ''}">${t(key)}</a>`)}</div>`;
 const sec = (n, title, body) => html`<section class="doc"><h2><span class="n">${n}</span>${title}</h2>${body}</section>`;
 const ps = (prefix, n, vars) => Array.from({ length: n }, (_, i) => html`<p>${th(`${prefix}.${i + 1}`, vars)}</p>`);
 const li = (prefix, n, vars) => html`<ul class="list">${Array.from({ length: n }, (_, i) => html`<li>${th(`${prefix}.${i + 1}`, vars)}</li>`)}</ul>`;
@@ -28,7 +16,6 @@ async function ledgerHelp() {
   const app = await installer.load().catch(() => null);
   const os = environment().os;
   return html`
-    ${docTabs('help')}
     ${crumbs([[t('docs.title'), '#/docs'], [t('hw.help.title')]])}
     <h1>${t('hw.help.title')}</h1><p class="lead">${t('hw.help.lead')}</p>
     <div class="card tip">${deviceArt('nanosp')}<span>${t('hw.help.start')}</span><button class="primary" data-act="ledgerSetup">${icon('ledger')} ${t('hw.opt.use')}</button></div>
@@ -42,39 +29,8 @@ async function ledgerHelp() {
 }
 
 export const views = {
-  async help(topic) {
-    const S = st.S;
-    if (topic === 'ledger') return ledgerHelp();
-    return html`
-      ${docTabs('help')}
-      <h1>${t('help.title')}</h1><p class="lead">${t('help.lead')}</p>
-      ${sec(1, t('help.basics'), html`<div class="steps3">${[1, 2, 3].map((n) => html`<div class="card"><span class="n">${n}</span><b>${t(`welcome.step.${n}.title`)}</b><p>${t(`welcome.step.${n}.text`, { n: num(S.validators.length) })}</p></div>`)}</div>`)}
-      ${sec(2, t('help.words'), html`<p class="hint">${t('help.words.hint')}</p>
-        <div class="terms">${GLOSS.map(([k, href]) => html`<a class="card term" href="${href}"><b>${t(`gloss.${k}.t`)}</b><p>${t(`gloss.${k}.d`, { fee: money(feeHint()), token: S.token.symbol })}</p></a>`)}</div>`)}
-      ${sec(3, t('help.faq'), html`${FAQ.map((k) => help('faq.' + k))}`)}
-      ${sec(4, t('help.more'), html`<div class="options">
-        <a class="option" href="#/about">${icon('users')}<b>${t('about.title')}</b><small>${t('help.more.about')}</small></a>
-        <a class="option" href="#/dev">${icon('grid')}<b>${t('dev.title')}</b><small>${t('help.more.dev')}</small></a>
-        <a class="option" href="#/tech">${icon('gear')}<b>${t('tech.title')}</b><small>${t('help.more.tech')}</small></a>
-        <a class="option" href="#/ledger">${icon('eye')}<b>${t('nav.ledger')}</b><small>${t('help.more.ledger')}</small></a>
-        <a class="option" href="#/help/ledger">${icon('ledger')}<b>${t('hw.help.title')}</b><small>${t('help.more.hw')}</small></a>
-      </div>`)}`;
-  },
-
-  // Qué es el proyecto, qué no es y quién está detrás.
-  async about() {
-    const S = st.S;
-    const author = html`<a href="https://github.com/oegea" target="_blank" rel="noopener">Oriol Egea</a>`;
-    return html`
-      <h1>${t('about.title')}</h1><p class="lead">${t('about.lead')}</p>
-      ${sec(1, t('about.what'), html`<p>${t('about.what.1')}</p><p>${t('about.what.2')}</p>`)}
-      ${sec(2, t('about.not'), li('about.not', 3))}
-      ${sec(3, t('about.token'), li('about.token', 3))}
-      ${sec(4, t('about.who'), html`<p>${th('about.who.1', { author })}</p><p>${t('about.who.2')}</p><p>${t('about.who.3')}</p>`)}
-      ${sec(5, t('about.join'), html`<p>${t('about.join.text')}</p>
-        <div class="cta"><a class="btn primary" href="${REPO}/issues" target="_blank" rel="noopener">${t('about.join.cta')}</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">${t('about.code')}</a></div>`)}
-      ${sec(6, t('about.notice'), html`<div class="card"><p class="hint" style="margin:0">${t('about.notice.text')}</p></div>`)}`;
-  },
+  // «#/help» a secas ya no existe (app.js la lleva a la documentación); queda la ayuda del Ledger.
+  async help(topic) { return topic === 'ledger' ? ledgerHelp() : notFound(); },
 
   // Marco legal: qué es la red, quién responde de qué, por qué el token no es un producto financiero,
   // qué no se tolera y cómo se retira contenido. Es parte del servicio root: solo cambia por votación.
@@ -116,7 +72,7 @@ export const views = {
       <section class="doc" id="legal-takedown"><h2><span class="n">6</span>${t('legal.takedown.title')}</h2>${ps('legal.takedown', 2)}
         <ol class="list">${[1, 2, 3, 4].map((i) => html`<li>${t(`legal.takedown.li${i}`, { deposit: money(S.params.reportDeposit ?? 1000000), days: S.params.flagDays ?? 3 })}</li>`)}</ol>
         ${ps('legal.takedown.more', 3)}
-        <h3 id="legal-levels">${t('legal.act.title')}</h3><p>${t('legal.act.0')}</p><p>${th('legal.act.why', { link: html`<a href="#/principles">${t('prin.title')}</a>` })}</p>
+        <h3 id="legal-levels">${t('legal.act.title')}</h3><p>${t('legal.act.0')}</p><p>${th('legal.act.why', { link: html`<a href="#/docs/10b-libertades-y-limites">${t('prin.title')}</a>` })}</p>
         ${[1, 2, 4, 3].map((i, n) => html`<h4>${n + 1}. ${t(`legal.act.${i}.title`)}</h4><p>${t(`legal.act.${i}.text`, { hours: S.params.haltHours ?? 2, extend: S.params.haltExtendHours ?? 24, factor: S.params.haltCooldownFactor ?? 3, days: S.params.flagDays ?? 3 })}</p>`)}
         <p>${t('legal.act.limits')}</p>
         ${cite('legal.takedown.cite')}
@@ -133,49 +89,5 @@ export const views = {
       <section class="doc" id="legal-warranty"><h2><span class="n">9</span>${t('legal.warranty.title')}</h2>${ps('legal.warranty', 3)}</section>
       <section class="doc" id="legal-changes"><h2><span class="n">10</span>${t('legal.changes.title')}</h2><p>${th('legal.changes.1', { v: S.root.version, gov: html`<a href="#/network/gov">${t('network.tab.gov')}</a>` })}</p></section>
     </div>`;
-  },
-
-  // La posición del proyecto sobre la libertad de expresión y sobre sus límites.
-  async principles() {
-    const S = st.S, p = S.params;
-    const vars = { hours: p.haltHours ?? 2, extend: p.haltExtendHours ?? 24, factor: p.haltCooldownFactor ?? 3 };
-    return html`
-      ${docTabs('principles')}
-      <h1>${t('prin.title')}</h1><p class="lead">${t('prin.lead')}</p>
-      ${sec(1, t('prin.side'), ps('prin.side', 3))}
-      ${sec(2, t('prin.why'), html`<p>${t('prin.why.0')}</p><ol class="list">${[1, 2, 3].map((i) => html`<li>${t(`prin.why.li${i}`)}</li>`)}</ol><p>${t('prin.why.end')}</p>`)}
-      ${sec(3, t('prin.never'), ps('prin.never', 2))}
-      ${sec(4, t('prin.levels'), html`<p>${t('prin.levels.0')}</p><ol class="list">${[1, 2, 4, 3].map((i) => html`<li><b>${t(`legal.act.${i}.title`)}.</b> ${t(`prin.levels.li${i}`, vars)}</li>`)}</ol>
-        <div class="cta"><a class="btn" href="#/legal">${t('prin.levels.more')}</a><a class="btn" href="#/network/mod">${t('legal.takedown.cta')}</a></div>`)}
-      ${sec(5, t('prin.laws'), ps('prin.laws', 3))}
-      ${sec(6, t('prin.lines'), ps('prin.lines', 2))}
-      ${sec(7, t('prin.guard'), html`<p>${t('prin.guard.0')}</p>${li('prin.guard', 5, vars)}`)}`;
-  },
-
-  async tech() {
-    const S = st.S;
-    const adr = (n, label) => html`<a href="${REPO}/blob/main/docs/adr/${n}.md" target="_blank" rel="noopener">${label}</a>`;
-    return html`
-      ${docTabs('tech')}
-      <h1>${t('tech.title')}</h1><p class="lead">${t('tech.lead')}</p>
-      ${sec(1, t('tech.parts'), html`<p>${t('tech.parts.1')}</p>
-        <div class="card flush"><table class="ref"><tr><td><b>${t('tech.kernel')}</b></td><td class="wrap">${t('tech.kernel.d')}</td></tr>
-          <tr><td><b>${t('tech.root')}</b></td><td class="wrap">${th('tech.root.d', { v: S.root.version, link: html`<a href="#/app/root">${t('tech.root.see')}</a>` })}</td></tr>
-          <tr><td><b>${t('tech.apps')}</b></td><td class="wrap">${t('tech.apps.d')}</td></tr></table></div>`)}
-      ${sec(2, t('tech.life'), html`<ol class="list">${[1, 2, 3, 4, 5, 6].map((i) => html`<li>${t(`tech.life.${i}`, { n: num(S.validators.length) })}</li>`)}</ol>`)}
-      ${sec(3, t('tech.same'), html`<p>${t('tech.same.0')}</p>${li('tech.same', 4, { gas: num(S.params.gasLimit) })}`)}
-      ${sec(4, t('tech.verify'), li('tech.verify', 4, { ledger: html`<a href="#/ledger/supply">${t('ledger.tab.supply')}</a>` }))}
-      ${sec(5, t('tech.erase'), html`${ps('tech.erase', 4)}<p class="hint">${adr('0036-borrado-de-contenido', t('tech.adr.erase'))} · ${adr('0035-parada-de-emergencia', t('tech.adr.halt'))}</p>`)}
-      ${sec(6, t('tech.api'), html`<p>${th('tech.api.0', { base: html`<code>${location.origin}/_/api/</code>` })}</p>
-        <div class="card flush"><table class="ref">${API.map(([verb, path, key]) => html`<tr><td><span class="tag">${verb}</span> ${verb === 'GET' && !path.includes('<') ? html`<a href="/_/api/${path.split('?')[0]}" target="_blank" rel="noopener"><code>${path}</code></a>` : html`<code>${path}</code>`}</td><td class="wrap">${t('tech.api.' + key)}</td></tr>`)}</table></div>
-        <p class="hint">${t('tech.api.note')}</p>`)}
-      ${sec(7, t('tech.limits'), html`<p>${t('tech.limits.0')}</p>${li('tech.limits', 5)}`)}
-      ${sec(8, t('tech.read'), html`<div class="options">
-        <a class="option" href="${REPO}/blob/main/docs/adr/README.md" target="_blank" rel="noopener">${icon('file')}<b>${t('tech.read.adr')}</b><small>${t('tech.read.adr.d')}</small></a>
-        <a class="option" href="${REPO}/blob/main/docs/adr/0018-riesgos-y-deuda.md" target="_blank" rel="noopener">${icon('shield')}<b>${t('tech.read.risks')}</b><small>${t('tech.read.risks.d')}</small></a>
-        <a class="option" href="${REPO}" target="_blank" rel="noopener">${icon('grid')}<b>${t('tech.read.code')}</b><small>${t('tech.read.code.d')}</small></a>
-        <a class="option" href="#/dev">${icon('up')}<b>${t('dev.title')}</b><small>${t('help.more.dev')}</small></a>
-      </div>
-      <p class="hint">${adr('0005-consenso-proof-of-stake', t('tech.adr.consensus'))} · ${adr('0003-interprete-quickjs-wasm', t('tech.adr.vm'))} · ${adr('0007-gobierno-por-stake', t('tech.adr.gov'))} · ${adr('0009-apps-por-ruta-aisladas', t('tech.adr.apps'))}</p>`)}`;
   },
 };
