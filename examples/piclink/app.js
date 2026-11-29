@@ -124,7 +124,9 @@ const parseCode = (code) => { const m = /^([pl])([0-9a-z]{1,10})$/.exec(code); c
 const urlOf = (route) => location.origin + BASE + route;
 const rootUrl = (hash) => wc.walletOrigin + '/' + hash;
 function go(route, replace = false) {
-  history[replace ? 'replaceState' : 'pushState'](null, '', BASE + route);
+  // Safari no deja a una página aislada (las apps lo están) cambiar la ruta sin recargar: se navega de verdad.
+  try { history[replace ? 'replaceState' : 'pushState'](null, '', BASE + route); }
+  catch { location[replace ? 'replace' : 'assign'](BASE + route); return; }
   render();
 }
 document.addEventListener('click', (ev) => {
