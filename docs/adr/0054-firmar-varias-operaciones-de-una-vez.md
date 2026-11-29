@@ -27,7 +27,7 @@ La librería cliente ofrece `wc.requestAll(ops)`.
   siguiente no se firma hasta que el nodo ha admitido la anterior (su `next` ya la cuenta). Hay como mucho 8 sin
   confirmar, por debajo del tope de 16 operaciones en espera por wallet.
 - **Si algo falla, se deja de enviar** y la app recibe los recibos que haya y el motivo. Lo ya enviado sigue su
-  curso: no hay «todo o nada». La app tiene que estar hecha para eso (en `examples/clip`, la ficha de la foto es la
+  curso: no hay «todo o nada». La app tiene que estar hecha para eso (en `examples/piclink`, la ficha de la foto es la
   última operación y la lógica la rechaza si falta alguna parte).
 - **Con un Ledger** cada operación se sigue confirmando en el aparato: ahí no hay contraseña que ahorrar.
 
@@ -45,4 +45,4 @@ La librería cliente ofrece `wc.requestAll(ops)`.
   máxima está a la vista y es lo que se exige tener libre.
 - No hay vuelta atrás de lo ya enviado si una operación posterior falla.
 - No tiene todavía una prueba permanente en la batería de navegador (anotado en `PENDIENTES.md`); se probó a mano
-  con `examples/clip`: 3 y 29 operaciones con una firma.
+  con `examples/piclink`: 3 y 29 operaciones con una firma.

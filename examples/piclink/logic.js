@@ -1,4 +1,4 @@
-// Clip · fotos y enlaces cortos. La ejecutan todos los validadores con cada operación.
+// PicLink · fotos y enlaces cortos. La ejecutan todos los validadores con cada operación.
 //
 // Idea central: lo grande (los bytes de la foto) NO se escribe en el almacén. Viaja en los datos de la operación,
 // que la red guarda en el libro de todos modos y cobra por tamaño. Aquí solo se anota una ficha pequeña que dice

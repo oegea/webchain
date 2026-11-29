@@ -611,4 +611,4 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **No probado:** disco lleno durante la reescritura del libro; apagón instalando una versión; el paso real 5→6 con
   nodos.
 
-- **Firma de varias operaciones (ADR 0054) sin prueba permanente.** `wc.requestAll` y el modo de varias operaciones de la ventana de firma se probaron a mano con `examples/clip` (3 y 29 operaciones, una contraseña). Falta un paso en `test/browser.js` que lo recorra, incluido el corte a mitad (saldo insuficiente en la operación k) y la firma con Ledger.
+- **Firma de varias operaciones (ADR 0054) sin prueba permanente.** `wc.requestAll` y el modo de varias operaciones de la ventana de firma se probaron a mano con `examples/piclink` (3 y 29 operaciones, una contraseña). Falta un paso en `test/browser.js` que lo recorra, incluido el corte a mitad (saldo insuficiente en la operación k) y la firma con Ledger.

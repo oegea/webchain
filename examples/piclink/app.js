@@ -1,4 +1,4 @@
-// Clip · la página. Casi toda la aplicación vive aquí: la lógica de la red (logic.js) solo anota fichas.
+// PicLink · la página. Casi toda la aplicación vive aquí: la lógica de la red (logic.js) solo anota fichas.
 //
 // Tres reglas que este fichero cumple siempre:
 //  1. Nada que haya escrito otra persona entra como HTML: todo va por textContent (función h).
@@ -11,8 +11,8 @@ import * as wc from '/_/client.js';
 // ── Textos ──────────────────────────────────────────────────────────────────
 const ES = {
   'nav.mine': 'Mis cosas', 'who.in': 'Entrar con mi wallet', 'who.out': 'Salir',
-  'foot.hosted': 'Clip se aloja en la red webchain: no tiene servidor propio.', 'foot.net': 'Abrir la web de la red', 'foot.doc': 'Qué es público y qué no',
-  'home.title': 'Sube una foto. Acorta un enlace.', 'home.lead': 'Clip se aloja en la red webchain. No hay cuentas ni contraseñas: cada subida la firmas con tu wallet y queda guardada en la red, a la vista de cualquiera.',
+  'foot.hosted': 'PicLink se aloja en la red webchain: no tiene servidor propio.', 'foot.net': 'Abrir la web de la red', 'foot.doc': 'Qué es público y qué no',
+  'home.title': 'Sube una foto. Acorta un enlace.', 'home.lead': 'PicLink se aloja en la red webchain. No hay cuentas ni contraseñas: cada subida la firmas con tu wallet y queda guardada en la red, a la vista de cualquiera.',
   'photo.h': 'Foto', 'photo.drop': 'Suelta aquí una imagen, pégala o', 'photo.pick': 'elige un fichero', 'photo.hint': 'JPEG, PNG, WebP o GIF. Por defecto se reduce a unos {kb} KB, y es lo más barato; si quieres más calidad, elígela: se firma igual, una sola vez.',
   'photo.quality': 'Calidad', 'photo.q0': 'Ligera · hasta {kb} KB', 'photo.q1': 'Buena · hasta {kb} KB', 'photo.q2': 'Alta · hasta {kb} KB', 'photo.q3': 'Muy alta · hasta {kb} KB', 'photo.q4': 'Máxima · hasta {kb} KB', 'photo.signs': '{n} operaciones, una sola firma',
   'v.partial': 'Subida incompleta: {have} de {total} partes.', 'd.ops': '{n} operaciones', 'd.parts': 'Las {n} operaciones de esta foto', 'd.parts.sub': 'Una foto grande ocupa varias operaciones. La retirada se pide operación a operación; sin la primera de la lista, la imagen ya no se puede mostrar.',
@@ -22,10 +22,10 @@ const ES = {
   'link.h': 'Enlace corto', 'link.url': 'Pega aquí una dirección larga', 'link.title': 'Nota (opcional)', 'link.send': 'Firmar y acortar', 'link.hint': 'Solo direcciones http y https. Quien abra el enlace corto verá a dónde lleva antes de salir.',
   'warn.h': 'Antes de firmar', 'warn.public': 'Lo que subes es público y, con carácter general, no se puede borrar: queda en el libro de la red, copiado en los nodos de personas distintas.',
   'warn.people': 'No subas fotos en las que salgan personas, ni nada con datos personales (caras, matrículas, documentos, direcciones, capturas con nombres), tuyos o de otros.',
-  'warn.illegal': 'Clip no admite contenido ilegal ni pornografía. Cualquiera puede pedir a la red que retire una subida, y tu wallet queda unida a ella.',
+  'warn.illegal': 'PicLink no admite contenido ilegal ni pornografía. Cualquiera puede pedir a la red que retire una subida, y tu wallet queda unida a ella.',
   'warn.more': 'Leer más: datos personales en la red', 'warn.ok': 'Lo he leído y lo que subo lo cumple.',
   'cost.est': 'Coste estimado', 'cost.max': 'Debes tener libres', 'cost.need': 'Hace falta una wallet con tokens.', 'cost.get': 'Crear una wallet o pedir tokens',
-  'how.h': 'Cómo funciona', 'how.1h': 'Sin servidor', 'how.1': 'La página y los datos los sirven los nodos de la red. Nadie puede apagar Clip por su cuenta.',
+  'how.h': 'Cómo funciona', 'how.1h': 'Sin servidor', 'how.1': 'La página y los datos los sirven los nodos de la red. Nadie puede apagar PicLink por su cuenta.',
   'how.2h': 'Con tu wallet', 'how.2': 'Ver es libre. Subir consume una comisión pequeña en tokens, que paga la wallet que firma.',
   'how.3h': 'Público y permanente', 'how.3': 'No hay nada privado. Cada subida muestra qué wallet la firmó, cuánto costó y cómo pedir su retirada.',
   'wait.sign': 'Confirma en la ventana de tu wallet…', 'done.photo': 'Foto subida.', 'done.link': 'Enlace creado.', 'copied': 'Copiado.',
@@ -38,14 +38,14 @@ const ES = {
   'd.link': 'Dirección corta', 'd.copy': 'Copiar', 'd.by': 'Subido por', 'd.when': 'Cuándo', 'd.block': 'Bloque', 'd.size': 'Tamaño', 'd.weight': 'Peso', 'd.op': 'Operación', 'd.kb': '{n} KB',
   'd.cost': 'Cuánto costó', 'd.base': 'Base fija', 'd.gas': 'Cómputo ({n} unidades)', 'd.space': 'Espacio en el libro ({n} KB)', 'd.total': 'Total pagado', 'd.split': 'Destruido {b} · al nodo que propuso el bloque {t}',
   'd.download': 'Descargar', 'd.report': 'Pedir la retirada', 'd.report.sub': 'Abre la ficha de esta operación en la web de la red, donde se pide y se vota.', 'd.ledger': 'Ver en el libro', 'd.all': 'Todo lo de esta wallet', 'd.remove': 'Quitar de las listas', 'd.remove.sub': 'No lo borra del libro.',
-  'l.leads': 'Este enlace corto lleva a', 'l.go': 'Continuar a {host}', 'l.care': 'Clip no revisa los destinos. Comprueba la dirección antes de continuar.', 'l.bad': 'El destino guardado no es una dirección web válida y no se abre.',
+  'l.leads': 'Este enlace corto lleva a', 'l.go': 'Continuar a {host}', 'l.care': 'PicLink no revisa los destinos. Comprueba la dirección antes de continuar.', 'l.bad': 'El destino guardado no es una dirección web válida y no se abre.',
   'm.h': 'Mis cosas', 'm.ask': 'Indica con qué wallet estás para ver lo que has subido. No se firma nada ni cuesta nada.', 'm.none': 'Esta wallet aún no ha subido nada.',
   'a.h': 'Todo lo subido', 'a.lead': 'Vista de revisión: todo lo que se ha subido, lo más reciente primero. Los datos son públicos; esta página solo los ordena.', 'a.photos': 'Fotos ({n})', 'a.links': 'Enlaces ({n})', 'a.wallet': 'Filtrar por wallet (w…)', 'a.filter': 'Filtrar', 'a.clear': 'Quitar filtro', 'a.more': 'Cargar más', 'a.badw': 'Eso no es una dirección de wallet.',
 };
 const EN = {
   'nav.mine': 'My stuff', 'who.in': 'Sign in with my wallet', 'who.out': 'Sign out',
-  'foot.hosted': 'Clip is hosted on the webchain network: it has no server of its own.', 'foot.net': 'Open the network site', 'foot.doc': 'What is public and what is not',
-  'home.title': 'Upload a photo. Shorten a link.', 'home.lead': 'Clip is hosted on the webchain network. No accounts, no passwords: you sign each upload with your wallet and it is stored on the network, visible to anyone.',
+  'foot.hosted': 'PicLink is hosted on the webchain network: it has no server of its own.', 'foot.net': 'Open the network site', 'foot.doc': 'What is public and what is not',
+  'home.title': 'Upload a photo. Shorten a link.', 'home.lead': 'PicLink is hosted on the webchain network. No accounts, no passwords: you sign each upload with your wallet and it is stored on the network, visible to anyone.',
   'photo.h': 'Photo', 'photo.drop': 'Drop an image here, paste it, or', 'photo.pick': 'choose a file', 'photo.hint': 'JPEG, PNG, WebP or GIF. By default it is shrunk to about {kb} KB, the cheapest option; pick a higher quality if you want: it is still signed once.',
   'photo.quality': 'Quality', 'photo.q0': 'Light · up to {kb} KB', 'photo.q1': 'Good · up to {kb} KB', 'photo.q2': 'High · up to {kb} KB', 'photo.q3': 'Very high · up to {kb} KB', 'photo.q4': 'Maximum · up to {kb} KB', 'photo.signs': '{n} operations, a single signature',
   'v.partial': 'Incomplete upload: {have} of {total} parts.', 'd.ops': '{n} operations', 'd.parts': 'The {n} operations of this photo', 'd.parts.sub': 'A large photo takes several operations. Withdrawal is requested operation by operation; without the first one in the list the image can no longer be shown.',
@@ -55,10 +55,10 @@ const EN = {
   'link.h': 'Short link', 'link.url': 'Paste a long address here', 'link.title': 'Note (optional)', 'link.send': 'Sign and shorten', 'link.hint': 'Only http and https addresses. Whoever opens the short link sees where it leads before leaving.',
   'warn.h': 'Before you sign', 'warn.public': 'What you upload is public and, as a general rule, cannot be deleted: it stays in the network ledger, copied on nodes run by different people.',
   'warn.people': 'Do not upload photos showing people, or anything with personal data (faces, number plates, documents, addresses, screenshots with names), yours or anyone else\'s.',
-  'warn.illegal': 'Clip does not accept illegal content or pornography. Anyone can ask the network to withdraw an upload, and your wallet stays linked to it.',
+  'warn.illegal': 'PicLink does not accept illegal content or pornography. Anyone can ask the network to withdraw an upload, and your wallet stays linked to it.',
   'warn.more': 'Read more: personal data on the network', 'warn.ok': 'I have read this and my upload complies.',
   'cost.est': 'Estimated cost', 'cost.max': 'You need available', 'cost.need': 'You need a wallet with tokens.', 'cost.get': 'Create a wallet or ask for tokens',
-  'how.h': 'How it works', 'how.1h': 'No server', 'how.1': 'The page and the data are served by the network nodes. Nobody can switch Clip off on their own.',
+  'how.h': 'How it works', 'how.1h': 'No server', 'how.1': 'The page and the data are served by the network nodes. Nobody can switch PicLink off on their own.',
   'how.2h': 'With your wallet', 'how.2': 'Viewing is free. Uploading uses a small fee in tokens, paid by the wallet that signs.',
   'how.3h': 'Public and permanent', 'how.3': 'Nothing is private. Every upload shows which wallet signed it, what it cost and how to ask for its withdrawal.',
   'wait.sign': 'Confirm in your wallet window…', 'done.photo': 'Photo uploaded.', 'done.link': 'Link created.', 'copied': 'Copied.',
@@ -71,7 +71,7 @@ const EN = {
   'd.link': 'Short address', 'd.copy': 'Copy', 'd.by': 'Uploaded by', 'd.when': 'When', 'd.block': 'Block', 'd.size': 'Size', 'd.weight': 'Weight', 'd.op': 'Operation', 'd.kb': '{n} KB',
   'd.cost': 'What it cost', 'd.base': 'Fixed base', 'd.gas': 'Computation ({n} units)', 'd.space': 'Space in the ledger ({n} KB)', 'd.total': 'Total paid', 'd.split': 'Destroyed {b} · to the node that proposed the block {t}',
   'd.download': 'Download', 'd.report': 'Ask for withdrawal', 'd.report.sub': 'Opens this operation on the network site, where withdrawals are requested and voted.', 'd.ledger': 'See in the ledger', 'd.all': 'Everything from this wallet', 'd.remove': 'Remove from the lists', 'd.remove.sub': 'It is not deleted from the ledger.',
-  'l.leads': 'This short link leads to', 'l.go': 'Continue to {host}', 'l.care': 'Clip does not review destinations. Check the address before continuing.', 'l.bad': 'The stored destination is not a valid web address and is not opened.',
+  'l.leads': 'This short link leads to', 'l.go': 'Continue to {host}', 'l.care': 'PicLink does not review destinations. Check the address before continuing.', 'l.bad': 'The stored destination is not a valid web address and is not opened.',
   'm.h': 'My stuff', 'm.ask': 'Tell us which wallet you are using to see what you have uploaded. Nothing is signed and it costs nothing.', 'm.none': 'This wallet has not uploaded anything yet.',
   'a.h': 'Everything uploaded', 'a.lead': 'Review view: everything uploaded, newest first. The data is public; this page only sorts it.', 'a.photos': 'Photos ({n})', 'a.links': 'Links ({n})', 'a.wallet': 'Filter by wallet (w…)', 'a.filter': 'Filter', 'a.clear': 'Clear filter', 'a.more': 'Load more', 'a.badw': 'That is not a wallet address.',
 };
@@ -117,7 +117,7 @@ async function copy(text) {
   toast(t('copied'));
 }
 
-// ── Rutas: un solo nivel (…/clip/p1z), para que ./style.css siga resolviendo bien ──
+// ── Rutas: un solo nivel (…/piclink/p1z), para que ./style.css siga resolviendo bien ──
 let BASE = '/';
 const codeOf = (kind, n) => kind + n.toString(36);
 const parseCode = (code) => { const m = /^([pl])([0-9a-z]{1,10})$/.exec(code); const n = m ? parseInt(m[2], 36) : 0; return m && n > 0 && Number.isSafeInteger(n) ? { kind: m[1], n } : null; };
@@ -410,7 +410,7 @@ async function item({ kind, n }) {
   }
   const shot = await picture(card, n);
   if (shot.why === 'hidden') return state(t('v.hidden'), t('v.hidden.sub'));
-  const name = `clip-${codeOf('p', n)}.${card.mime === 'image/jpeg' ? 'jpg' : String(card.mime).split('/')[1]}`;
+  const name = `piclink-${codeOf('p', n)}.${card.mime === 'image/jpeg' ? 'jpg' : String(card.mime).split('/')[1]}`;
   return h('section', { class: 'sheet photo' },
     h('figure', { class: 'card stage' }, shot.url ? h('img', { src: shot.url, alt: card.title || '', width: card.w, height: card.h }) : h('p', { class: 'bad' }, whyText(shot)), card.title ? h('figcaption', {}, card.title) : null),
     h('div', { class: 'card' }, facts(kind, n, card, shot.ops), actions(kind, n, card, shot.url ? [h('a', { class: 'btn', href: shot.url, download: name }, t('d.download'))] : [])));
@@ -504,7 +504,7 @@ async function render() {
 }
 
 const info = await wc.info();
-// Con dominio propio la app está en la raíz; si no, dentro de la ruta del nodo (…/clip/ o …/s1f…/).
+// Con dominio propio la app está en la raíz; si no, dentro de la ruta del nodo (…/piclink/ o …/s1f…/).
 BASE = info.name === location.host ? '/' : '/' + location.pathname.split('/')[1] + '/';
 S = await wc.status();
 for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
