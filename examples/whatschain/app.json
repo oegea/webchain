@@ -1,0 +1,6 @@
+{
+  "title": "WhatsChain",
+  "description": "Mensajes cifrados entre perfiles. Solo los lee quien los recibe; lo cifrado se guarda en la red.",
+  "icon": "icon.svg",
+  "color": "#4f46e5"
+}
