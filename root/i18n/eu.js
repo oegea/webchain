@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'Oraindik ez daukazu zorrorik nabigatzaile honetan.',
   'sign.create': 'Sortu minutu batean eta saiatu berriro.',
   'sign.waiting': 'Apparen zain…',
+  'sign.batch.title': '{n} eragiketa hauek sinatzen dituzu?',
+  'sign.batch.lead': '{app} aplikazioak {n} gauza gorde nahi ditu zure izenean, sinadura bakarrarekin. Hemen ikusten duzuna bakarrik egingo da; ireki lerro bakoitza bere datuak ikusteko.',
+  'sign.batch.progress': '{n} eragiketatik {i}.a bidaltzen…',
 
   // ── Sarearen erroreak (kode egonkorrak → testua) ──
   'err.insufficient_funds': 'saldo nahikorik ez: {missing} falta dira',

@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'Du hast in diesem Browser noch keine Wallet.',
   'sign.create': 'Erstelle sie in einer Minute und versuch es noch einmal.',
   'sign.waiting': 'Warte auf die App…',
+  'sign.batch.title': 'Diese {n} Vorgänge signieren?',
+  'sign.batch.lead': 'Die App {app} möchte {n} Dinge in deinem Namen speichern, mit einer einzigen Signatur. Es geschieht nur, was du hier siehst; öffne jede Zeile, um ihre Daten zu sehen.',
+  'sign.batch.progress': 'Vorgang {i} von {n} wird gesendet…',
 
   // ── Netzfehler (stabile Codes → Text) ──
   'err.insufficient_funds': 'Guthaben reicht nicht: Es fehlen {missing}',

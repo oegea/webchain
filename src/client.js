@@ -146,6 +146,19 @@ export async function request(method, args = {}, opts = {}) {
   return { ...r.receipt, from: r.from };
 }
 
+/**
+ * Pide al usuario que firme varias operaciones de una vez: una sola ventana y una sola contraseña (ADR 0054).
+ *   await wc.requestAll([{ method: 'part', args: { … } }, { method: 'photo', args: { … } }])
+ * La ventana enseña todas, con lo que consumen en total. Se envían en el orden dado. Devuelve
+ * { from, receipts, error }: los recibos de las que llegaron a confirmarse (en su posición) y, si se paró antes
+ * de acabar, el código del motivo. Una operación que la lógica rechaza no detiene las que ya estaban enviadas.
+ */
+export async function requestAll(ops, opts = {}) {
+  if (typeof opts === 'string') opts = { service: opts };
+  const r = await askWallet(async () => ({ type: 'webchain-sign', service: opts.service ?? (await info()).service, batch: ops.map((o) => ({ method: o.method, args: o.args ?? {}, value: o.value || undefined })) }));
+  return { from: r.from, receipts: r.receipts, error: r.error ?? null };
+}
+
 /** Pide al usuario que diga con qué wallet está. Devuelve { address }. No firma ni cuesta nada. */
 export async function account() {
   const r = await askWallet(async () => ({ type: 'webchain-account', service: (await info()).service }));

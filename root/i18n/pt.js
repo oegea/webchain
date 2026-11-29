@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'Ainda não tens carteira neste navegador.',
   'sign.create': 'Cria-a num minuto e tenta de novo.',
   'sign.waiting': 'À espera da app…',
+  'sign.batch.title': 'Assinas estas {n} operações?',
+  'sign.batch.lead': 'A app {app} quer guardar {n} coisas em teu nome, com uma só assinatura. Só se fará o que vês aqui; abre cada linha para ver os seus dados.',
+  'sign.batch.progress': 'A enviar a operação {i} de {n}…',
 
   // ── Erros da rede (códigos estáveis → texto) ──
   'err.insufficient_funds': 'saldo insuficiente: faltam {missing}',

@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'Tu n’as pas encore de portefeuille dans ce navigateur.',
   'sign.create': 'Crée-le en une minute et réessaie.',
   'sign.waiting': 'En attente de l’app…',
+  'sign.batch.title': 'Signer ces {n} opérations ?',
+  'sign.batch.lead': 'L’application {app} veut enregistrer {n} éléments en ton nom, avec une seule signature. Seul ce que tu vois ici sera fait ; ouvre chaque ligne pour voir ses données.',
+  'sign.batch.progress': 'Envoi de l’opération {i} sur {n}…',
 
   // ── Erreurs du réseau (codes stables → texte) ──
   'err.insufficient_funds': 'solde insuffisant : il manque {missing}',

@@ -27,6 +27,7 @@ import * as wc from '/_/client.js';
 | `wc.get(key, store?)` | Liest einen Schlüssel aus dem Datenspeicher deiner Anwendung. Gibt den Wert zurück, oder `null`, wenn es ihn nicht gibt. |
 | `wc.list(prefix, store?, limit?)` | Gibt `[{ key, value }]` mit den Einträgen zurück, deren Schlüssel mit dem Präfix beginnt, in alphabetischer Reihenfolge. Standardmäßig 200; höchstens 1.000. |
 | `wc.request(method, args, { value })` | Bittet die Wallet des Besuchers, einen Vorgang deiner Logik zu unterschreiben, optional mit beigefügter Zahlung. Gibt den Beleg zurück. |
+| `wc.requestAll(ops)` | Bittet darum, mehrere Vorgänge auf einmal zu signieren: ein einziges Fenster und ein einziges Passwort, alle sichtbar, mit dem, was sie insgesamt verbrauchen (bis zu 512). `ops` ist eine Liste von `{ method, args, value }`; sie werden in dieser Reihenfolge gesendet. Gibt `{ from, receipts, error }` zurück: die Belege der bestätigten, an ihrer Position, und den Grund, falls vorzeitig abgebrochen wurde. |
 | `wc.account()` | Bittet die Person anzugeben, welche Wallet sie benutzt. Gibt `{ address }` zurück. Unterschreibt nichts und kostet nichts. |
 | `wc.tokens(2.5)` | Rechnet Token in kleinste Einheiten um: `2500000`. |
 | `wc.UNIT` | `1000000`: Einheiten pro Token. |

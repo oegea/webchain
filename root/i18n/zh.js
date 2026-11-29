@@ -584,6 +584,9 @@ export default {
   'sign.no_wallet': '这个浏览器中还没有你的钱包。',
   'sign.create': '花一分钟创建一个，然后再试。',
   'sign.waiting': '正在等待应用…',
+  'sign.batch.title': '签署这 {n} 项操作？',
+  'sign.batch.lead': '应用 {app} 想以你的名义保存 {n} 项内容，只需一次签名。只会执行你在这里看到的内容；展开每一行可查看其数据。',
+  'sign.batch.progress': '正在发送第 {i} 项操作，共 {n} 项…',
 
   // ── 网络错误（稳定的代码 → 文本）──
   'err.insufficient_funds': '余额不足：还差 {missing}',

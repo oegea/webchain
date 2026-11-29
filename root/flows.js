@@ -88,6 +88,38 @@ export async function signAndSend(w, service, method, args = {}, blob, value) {
   return res;
 }
 
+/**
+ * Firma y envía varias operaciones seguidas de la misma wallet (ADR 0054). Cada una se firma con su número de
+ * orden y la siguiente no se firma hasta que el nodo ha admitido la anterior (su número ya cuenta en `next`): así
+ * llegan en orden sin esperar un bloque por cada una. Hay como mucho AHEAD sin confirmar, por debajo del tope de
+ * operaciones en espera por wallet. Devuelve { receipts, error }: si algo falla se deja de enviar, y lo ya enviado
+ * sigue su curso.
+ */
+const AHEAD = 8;
+export async function sendMany(w, service, ops, onStep = () => {}) {
+  const receipts = new Array(ops.length).fill(null);
+  const flying = [];
+  let error = null;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < ops.length && !error; i++) {
+    const { method, args, value } = ops[i];
+    let nonce, signed;
+    try {
+      nonce = (await node.account(w.address)).next;
+      signed = w.origin === 'ledger' ? await ledgerSign(w, { service, method, args, value }) : await wc.signTx(st.S.chain, { service, method, args, nonce, value }, w);
+      if (w.origin === 'ledger') closeDialog();
+    } catch (e) { error = e.message === 'cancel' ? 'not_signed' : e.code ?? e.message; break; }
+    onStep(i + 1);
+    let settled = false;
+    flying.push(node.api('tx', { tx: signed }).then((res) => { if (res.pending) error ??= 'pending'; else { receipts[i] = res.receipt; if (!res.receipt.ok) error ??= res.receipt.error; } }, (e) => { error ??= e.code ?? e.message; }).finally(() => { settled = true; }));
+    // Admitida: el número de orden siguiente ya es otro. (O ya se resolvió: confirmada o rechazada en la puerta.)
+    for (let k = 0; k < 120 && !settled && !error; k++) { if ((await node.account(w.address).catch(() => null))?.next > signed.nonce) break; await sleep(250); }
+    if (flying.length >= AHEAD) await flying.shift();
+  }
+  await Promise.all(flying);
+  return { receipts, error };
+}
+
 /** Firma con la wallet activa, envía y espera a que la red lo confirme. Devuelve el resultado de la operación. */
 export async function tx(service, method, args, blob) {
   const w = await ensureActive();

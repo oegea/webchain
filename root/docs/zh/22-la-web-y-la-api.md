@@ -27,6 +27,7 @@ import * as wc from '/_/client.js';
 | `wc.get(key, store?)` | 从你的应用的存储中读取一个键。返回它的值；如果不存在则返回 `null`。 |
 | `wc.list(prefix, store?, limit?)` | 返回 `[{ key, value }]`，即键以该前缀开头的各个条目，按字母顺序排列。默认 200 条；最多 1,000 条。 |
 | `wc.request(method, args, { value })` | 请访问者的钱包签署你逻辑中的一笔操作，可以附带一笔付款。返回回执。 |
+| `wc.requestAll(ops)` | 请求一次签署多项操作：只有一个窗口和一次密码，全部操作及其总消耗都会显示（最多 512 项）。`ops` 是 `{ method, args, value }` 的列表，按该顺序发送。返回 `{ from, receipts, error }`：已确认操作的回执（位于各自的位置），以及提前停止时的原因。 |
 | `wc.account()` | 请对方说明他用的是哪个钱包。返回 `{ address }`。不签署任何东西，也不花费任何东西。 |
 | `wc.tokens(2.5)` | 把代币换算成最小单位：`2500000`。 |
 | `wc.UNIT` | `1000000`：每个代币的单位数。 |

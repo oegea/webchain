@@ -1,4 +1,4 @@
-// Atajo · la página. Casi toda la aplicación vive aquí: la lógica de la red (logic.js) solo anota fichas.
+// Clip · la página. Casi toda la aplicación vive aquí: la lógica de la red (logic.js) solo anota fichas.
 //
 // Tres reglas que este fichero cumple siempre:
 //  1. Nada que haya escrito otra persona entra como HTML: todo va por textContent (función h).
@@ -11,21 +11,21 @@ import * as wc from '/_/client.js';
 // ── Textos ──────────────────────────────────────────────────────────────────
 const ES = {
   'nav.mine': 'Mis cosas', 'who.in': 'Entrar con mi wallet', 'who.out': 'Salir',
-  'foot.hosted': 'Atajo se aloja en la red webchain: no tiene servidor propio.', 'foot.net': 'Abrir la web de la red', 'foot.doc': 'Qué es público y qué no',
-  'home.title': 'Sube una foto. Acorta un enlace.', 'home.lead': 'Atajo se aloja en la red webchain. No hay cuentas ni contraseñas: cada subida la firmas con tu wallet y queda guardada en la red, a la vista de cualquiera.',
-  'photo.h': 'Foto', 'photo.drop': 'Suelta aquí una imagen, pégala o', 'photo.pick': 'elige un fichero', 'photo.hint': 'JPEG, PNG, WebP o GIF. Por defecto se reduce a unos {kb} KB, que es lo que cabe en una firma; si quieres más calidad, se reparte en varias.',
-  'photo.quality': 'Calidad', 'photo.q1': 'Ligera · 1 firma · hasta {kb} KB', 'photo.qn': 'Hasta {n} firmas · hasta {kb} KB', 'photo.signs': '{n} firmas', 'photo.next': 'Firmar la parte {i} de {n}', 'photo.keep': 'No cierres esta página: faltan {left} partes. Cada parte se firma y se paga por separado.',
-  'done.part': 'Parte {i} de {n} subida.', 'v.partial': 'Subida incompleta: {have} de {total} partes.', 'd.ops': '{n} operaciones', 'd.parts': 'Las {n} operaciones de esta foto', 'd.parts.sub': 'Una foto grande ocupa varias operaciones. La retirada se pide operación a operación; sin la primera, la imagen ya no se puede mostrar.',
-  'err.bad_part': 'Esa parte no corresponde a esta foto.', 'err.already_there': 'Esa parte ya estaba subida.',
+  'foot.hosted': 'Clip se aloja en la red webchain: no tiene servidor propio.', 'foot.net': 'Abrir la web de la red', 'foot.doc': 'Qué es público y qué no',
+  'home.title': 'Sube una foto. Acorta un enlace.', 'home.lead': 'Clip se aloja en la red webchain. No hay cuentas ni contraseñas: cada subida la firmas con tu wallet y queda guardada en la red, a la vista de cualquiera.',
+  'photo.h': 'Foto', 'photo.drop': 'Suelta aquí una imagen, pégala o', 'photo.pick': 'elige un fichero', 'photo.hint': 'JPEG, PNG, WebP o GIF. Por defecto se reduce a unos {kb} KB, y es lo más barato; si quieres más calidad, elígela: se firma igual, una sola vez.',
+  'photo.quality': 'Calidad', 'photo.q0': 'Ligera · hasta {kb} KB', 'photo.q1': 'Buena · hasta {kb} KB', 'photo.q2': 'Alta · hasta {kb} KB', 'photo.q3': 'Muy alta · hasta {kb} KB', 'photo.q4': 'Máxima · hasta {kb} KB', 'photo.signs': '{n} operaciones, una sola firma',
+  'v.partial': 'Subida incompleta: {have} de {total} partes.', 'd.ops': '{n} operaciones', 'd.parts': 'Las {n} operaciones de esta foto', 'd.parts.sub': 'Una foto grande ocupa varias operaciones. La retirada se pide operación a operación; sin la primera de la lista, la imagen ya no se puede mostrar.',
+  'err.bad_part': 'Esa parte no corresponde a esta foto.', 'err.already_there': 'Esa parte ya estaba subida.', 'err.missing_part': 'No llegaron todas las partes de la foto. Vuelve a subirla.', 'err.pending': 'La red tarda en confirmar. Mira en «Mis cosas» dentro de un momento.', 'err.not_signed': 'Cancelado.',
   'photo.working': 'Preparando la imagen…', 'photo.ready': 'Lista para subir', 'photo.was': 'Original: {w}×{h}, {kb} KB', 'photo.now': 'Se sube: {w}×{h}, {kb} KB',
   'photo.title': 'Título (opcional)', 'photo.change': 'Elegir otra', 'photo.send': 'Firmar y subir',
   'link.h': 'Enlace corto', 'link.url': 'Pega aquí una dirección larga', 'link.title': 'Nota (opcional)', 'link.send': 'Firmar y acortar', 'link.hint': 'Solo direcciones http y https. Quien abra el enlace corto verá a dónde lleva antes de salir.',
   'warn.h': 'Antes de firmar', 'warn.public': 'Lo que subes es público y, con carácter general, no se puede borrar: queda en el libro de la red, copiado en los nodos de personas distintas.',
   'warn.people': 'No subas fotos en las que salgan personas, ni nada con datos personales (caras, matrículas, documentos, direcciones, capturas con nombres), tuyos o de otros.',
-  'warn.illegal': 'Atajo no admite contenido ilegal ni pornografía. Cualquiera puede pedir a la red que retire una subida, y tu wallet queda unida a ella.',
+  'warn.illegal': 'Clip no admite contenido ilegal ni pornografía. Cualquiera puede pedir a la red que retire una subida, y tu wallet queda unida a ella.',
   'warn.more': 'Leer más: datos personales en la red', 'warn.ok': 'Lo he leído y lo que subo lo cumple.',
   'cost.est': 'Coste estimado', 'cost.max': 'Debes tener libres', 'cost.need': 'Hace falta una wallet con tokens.', 'cost.get': 'Crear una wallet o pedir tokens',
-  'how.h': 'Cómo funciona', 'how.1h': 'Sin servidor', 'how.1': 'La página y los datos los sirven los nodos de la red. Nadie puede apagar Atajo por su cuenta.',
+  'how.h': 'Cómo funciona', 'how.1h': 'Sin servidor', 'how.1': 'La página y los datos los sirven los nodos de la red. Nadie puede apagar Clip por su cuenta.',
   'how.2h': 'Con tu wallet', 'how.2': 'Ver es libre. Subir consume una comisión pequeña en tokens, que paga la wallet que firma.',
   'how.3h': 'Público y permanente', 'how.3': 'No hay nada privado. Cada subida muestra qué wallet la firmó, cuánto costó y cómo pedir su retirada.',
   'wait.sign': 'Confirma en la ventana de tu wallet…', 'done.photo': 'Foto subida.', 'done.link': 'Enlace creado.', 'copied': 'Copiado.',
@@ -38,27 +38,27 @@ const ES = {
   'd.link': 'Dirección corta', 'd.copy': 'Copiar', 'd.by': 'Subido por', 'd.when': 'Cuándo', 'd.block': 'Bloque', 'd.size': 'Tamaño', 'd.weight': 'Peso', 'd.op': 'Operación', 'd.kb': '{n} KB',
   'd.cost': 'Cuánto costó', 'd.base': 'Base fija', 'd.gas': 'Cómputo ({n} unidades)', 'd.space': 'Espacio en el libro ({n} KB)', 'd.total': 'Total pagado', 'd.split': 'Destruido {b} · al nodo que propuso el bloque {t}',
   'd.download': 'Descargar', 'd.report': 'Pedir la retirada', 'd.report.sub': 'Abre la ficha de esta operación en la web de la red, donde se pide y se vota.', 'd.ledger': 'Ver en el libro', 'd.all': 'Todo lo de esta wallet', 'd.remove': 'Quitar de las listas', 'd.remove.sub': 'No lo borra del libro.',
-  'l.leads': 'Este enlace corto lleva a', 'l.go': 'Continuar a {host}', 'l.care': 'Atajo no revisa los destinos. Comprueba la dirección antes de continuar.', 'l.bad': 'El destino guardado no es una dirección web válida y no se abre.',
+  'l.leads': 'Este enlace corto lleva a', 'l.go': 'Continuar a {host}', 'l.care': 'Clip no revisa los destinos. Comprueba la dirección antes de continuar.', 'l.bad': 'El destino guardado no es una dirección web válida y no se abre.',
   'm.h': 'Mis cosas', 'm.ask': 'Indica con qué wallet estás para ver lo que has subido. No se firma nada ni cuesta nada.', 'm.none': 'Esta wallet aún no ha subido nada.',
   'a.h': 'Todo lo subido', 'a.lead': 'Vista de revisión: todo lo que se ha subido, lo más reciente primero. Los datos son públicos; esta página solo los ordena.', 'a.photos': 'Fotos ({n})', 'a.links': 'Enlaces ({n})', 'a.wallet': 'Filtrar por wallet (w…)', 'a.filter': 'Filtrar', 'a.clear': 'Quitar filtro', 'a.more': 'Cargar más', 'a.badw': 'Eso no es una dirección de wallet.',
 };
 const EN = {
   'nav.mine': 'My stuff', 'who.in': 'Sign in with my wallet', 'who.out': 'Sign out',
-  'foot.hosted': 'Atajo is hosted on the webchain network: it has no server of its own.', 'foot.net': 'Open the network site', 'foot.doc': 'What is public and what is not',
-  'home.title': 'Upload a photo. Shorten a link.', 'home.lead': 'Atajo is hosted on the webchain network. No accounts, no passwords: you sign each upload with your wallet and it is stored on the network, visible to anyone.',
-  'photo.h': 'Photo', 'photo.drop': 'Drop an image here, paste it, or', 'photo.pick': 'choose a file', 'photo.hint': 'JPEG, PNG, WebP or GIF. By default it is shrunk to about {kb} KB, which is what fits in one signature; for more quality it is split across several.',
-  'photo.quality': 'Quality', 'photo.q1': 'Light · 1 signature · up to {kb} KB', 'photo.qn': 'Up to {n} signatures · up to {kb} KB', 'photo.signs': '{n} signatures', 'photo.next': 'Sign part {i} of {n}', 'photo.keep': 'Do not close this page: {left} parts to go. Each part is signed and paid separately.',
-  'done.part': 'Part {i} of {n} uploaded.', 'v.partial': 'Incomplete upload: {have} of {total} parts.', 'd.ops': '{n} operations', 'd.parts': 'The {n} operations of this photo', 'd.parts.sub': 'A large photo takes several operations. Withdrawal is requested operation by operation; without the first one the image can no longer be shown.',
-  'err.bad_part': 'That part does not belong to this photo.', 'err.already_there': 'That part was already uploaded.',
+  'foot.hosted': 'Clip is hosted on the webchain network: it has no server of its own.', 'foot.net': 'Open the network site', 'foot.doc': 'What is public and what is not',
+  'home.title': 'Upload a photo. Shorten a link.', 'home.lead': 'Clip is hosted on the webchain network. No accounts, no passwords: you sign each upload with your wallet and it is stored on the network, visible to anyone.',
+  'photo.h': 'Photo', 'photo.drop': 'Drop an image here, paste it, or', 'photo.pick': 'choose a file', 'photo.hint': 'JPEG, PNG, WebP or GIF. By default it is shrunk to about {kb} KB, the cheapest option; pick a higher quality if you want: it is still signed once.',
+  'photo.quality': 'Quality', 'photo.q0': 'Light · up to {kb} KB', 'photo.q1': 'Good · up to {kb} KB', 'photo.q2': 'High · up to {kb} KB', 'photo.q3': 'Very high · up to {kb} KB', 'photo.q4': 'Maximum · up to {kb} KB', 'photo.signs': '{n} operations, a single signature',
+  'v.partial': 'Incomplete upload: {have} of {total} parts.', 'd.ops': '{n} operations', 'd.parts': 'The {n} operations of this photo', 'd.parts.sub': 'A large photo takes several operations. Withdrawal is requested operation by operation; without the first one in the list the image can no longer be shown.',
+  'err.bad_part': 'That part does not belong to this photo.', 'err.already_there': 'That part was already uploaded.', 'err.missing_part': 'Not every part of the photo arrived. Upload it again.', 'err.pending': 'The network is slow to confirm. Check “My stuff” in a moment.', 'err.not_signed': 'Cancelled.',
   'photo.working': 'Preparing the image…', 'photo.ready': 'Ready to upload', 'photo.was': 'Original: {w}×{h}, {kb} KB', 'photo.now': 'Uploading: {w}×{h}, {kb} KB',
   'photo.title': 'Title (optional)', 'photo.change': 'Choose another', 'photo.send': 'Sign and upload',
   'link.h': 'Short link', 'link.url': 'Paste a long address here', 'link.title': 'Note (optional)', 'link.send': 'Sign and shorten', 'link.hint': 'Only http and https addresses. Whoever opens the short link sees where it leads before leaving.',
   'warn.h': 'Before you sign', 'warn.public': 'What you upload is public and, as a general rule, cannot be deleted: it stays in the network ledger, copied on nodes run by different people.',
   'warn.people': 'Do not upload photos showing people, or anything with personal data (faces, number plates, documents, addresses, screenshots with names), yours or anyone else\'s.',
-  'warn.illegal': 'Atajo does not accept illegal content or pornography. Anyone can ask the network to withdraw an upload, and your wallet stays linked to it.',
+  'warn.illegal': 'Clip does not accept illegal content or pornography. Anyone can ask the network to withdraw an upload, and your wallet stays linked to it.',
   'warn.more': 'Read more: personal data on the network', 'warn.ok': 'I have read this and my upload complies.',
   'cost.est': 'Estimated cost', 'cost.max': 'You need available', 'cost.need': 'You need a wallet with tokens.', 'cost.get': 'Create a wallet or ask for tokens',
-  'how.h': 'How it works', 'how.1h': 'No server', 'how.1': 'The page and the data are served by the network nodes. Nobody can switch Atajo off on their own.',
+  'how.h': 'How it works', 'how.1h': 'No server', 'how.1': 'The page and the data are served by the network nodes. Nobody can switch Clip off on their own.',
   'how.2h': 'With your wallet', 'how.2': 'Viewing is free. Uploading uses a small fee in tokens, paid by the wallet that signs.',
   'how.3h': 'Public and permanent', 'how.3': 'Nothing is private. Every upload shows which wallet signed it, what it cost and how to ask for its withdrawal.',
   'wait.sign': 'Confirm in your wallet window…', 'done.photo': 'Photo uploaded.', 'done.link': 'Link created.', 'copied': 'Copied.',
@@ -71,7 +71,7 @@ const EN = {
   'd.link': 'Short address', 'd.copy': 'Copy', 'd.by': 'Uploaded by', 'd.when': 'When', 'd.block': 'Block', 'd.size': 'Size', 'd.weight': 'Weight', 'd.op': 'Operation', 'd.kb': '{n} KB',
   'd.cost': 'What it cost', 'd.base': 'Fixed base', 'd.gas': 'Computation ({n} units)', 'd.space': 'Space in the ledger ({n} KB)', 'd.total': 'Total paid', 'd.split': 'Destroyed {b} · to the node that proposed the block {t}',
   'd.download': 'Download', 'd.report': 'Ask for withdrawal', 'd.report.sub': 'Opens this operation on the network site, where withdrawals are requested and voted.', 'd.ledger': 'See in the ledger', 'd.all': 'Everything from this wallet', 'd.remove': 'Remove from the lists', 'd.remove.sub': 'It is not deleted from the ledger.',
-  'l.leads': 'This short link leads to', 'l.go': 'Continue to {host}', 'l.care': 'Atajo does not review destinations. Check the address before continuing.', 'l.bad': 'The stored destination is not a valid web address and is not opened.',
+  'l.leads': 'This short link leads to', 'l.go': 'Continue to {host}', 'l.care': 'Clip does not review destinations. Check the address before continuing.', 'l.bad': 'The stored destination is not a valid web address and is not opened.',
   'm.h': 'My stuff', 'm.ask': 'Tell us which wallet you are using to see what you have uploaded. Nothing is signed and it costs nothing.', 'm.none': 'This wallet has not uploaded anything yet.',
   'a.h': 'Everything uploaded', 'a.lead': 'Review view: everything uploaded, newest first. The data is public; this page only sorts it.', 'a.photos': 'Photos ({n})', 'a.links': 'Links ({n})', 'a.wallet': 'Filter by wallet (w…)', 'a.filter': 'Filter', 'a.clear': 'Clear filter', 'a.more': 'Load more', 'a.badw': 'That is not a wallet address.',
 };
@@ -117,7 +117,7 @@ async function copy(text) {
   toast(t('copied'));
 }
 
-// ── Rutas: un solo nivel (…/atajo/p1z), para que ./style.css siga resolviendo bien ──
+// ── Rutas: un solo nivel (…/clip/p1z), para que ./style.css siga resolviendo bien ──
 let BASE = '/';
 const codeOf = (kind, n) => kind + n.toString(36);
 const parseCode = (code) => { const m = /^([pl])([0-9a-z]{1,10})$/.exec(code); const n = m ? parseInt(m[2], 36) : 0; return m && n > 0 && Number.isSafeInteger(n) ? { kind: m[1], n } : null; };
@@ -221,7 +221,7 @@ function picture(card, n) {
     let list = [];
     try {
       const total = card.parts ?? 1;
-      const rest = total > 1 ? await wc.list(`c:${pad(n)}:`, undefined, 1000) : [];
+      const rest = total > 1 ? await wc.list(`c:${card.by}:${card.up}:`, undefined, 1000) : [];
       list = await Promise.all([card.tx, ...rest.map((r) => r.value)].map((hash) => (typeof hash === 'string' ? opOf(hash) : null)));
       if (rest.some((r) => r.hidden) || list.some((op) => op?.hidden)) return { ops: list, why: 'hidden' };
       if (list.length < total) return { ops: list, why: 'partial', have: list.length, total };
@@ -293,40 +293,41 @@ function home() {
     h('span', { class: 'glyph' }, '↑'), h('span', {}, t('photo.drop') + ' ', h('u', {}, t('photo.pick'))));
     photoCard.replaceChildren(h('h2', {}, t('photo.h')), drop, input, h('p', { class: 'fine' }, t('photo.hint', { kb: Math.round(MAX_BYTES / 1024) })));
   };
-  const LEVELS = [1, 4, 12, 40, 400]; // hasta cuántas firmas se está dispuesto a dar por una foto
+  const LEVELS = [1, 4, 12, 40, 400]; // hasta cuántas operaciones puede ocupar la foto: a más, mejor calidad y más coste
   async function take(file, level = 1, keepTitle = '') {
     photoCard.replaceChildren(h('h2', {}, t('photo.h')), h('p', { class: 'busy' }, t('photo.working')));
     let ready;
     try { ready = await prepare(file, level); } catch (e) { toast(explain(e), true); return empty(); }
     const total = ready.chunks.length;
     const title = h('input', { type: 'text', maxLength: 80, placeholder: t('photo.title'), value: keepTitle });
-    const first = () => ({ data: ready.chunks[0], mime: ready.mime, w: ready.w, h: ready.h, ...(total > 1 ? { parts: total } : {}), ...(title.value.trim() ? { title: title.value.trim() } : {}) });
+    // Una foto grande son varias operaciones: primero las partes 2…N y al final la ficha, que lleva la parte 1.
+    const up = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const first = () => ({ data: ready.chunks[0], mime: ready.mime, w: ready.w, h: ready.h, ...(total > 1 ? { parts: total, up } : {}), ...(title.value.trim() ? { title: title.value.trim() } : {}) });
     const quality = h('select', { onchange: () => take(file, Number(quality.value), title.value) },
-      LEVELS.map((v) => h('option', { value: String(v), selected: v === level }, t(v === 1 ? 'photo.q1' : 'photo.qn', { n: v, kb: Math.round(v * MAX_BYTES / 1024) }))));
+      LEVELS.map((v, i) => h('option', { value: String(v), selected: v === level }, t('photo.q' + i, { kb: kb(v * MAX_BYTES) }))));
     const again = h('button', { type: 'button', class: 'ghost', onclick: empty }, t('photo.change'));
-    const progress = h('p', { class: 'progress', hidden: true });
-    let n = null, done = 0, accepted = false; // done: partes ya firmadas
     const send = h('button', { type: 'button', class: 'primary', disabled: true }, t('photo.send'));
-    // Cada parte es una operación y cada operación abre la ventana de la wallet, que solo puede abrirse desde un clic.
     send.onclick = async () => {
       send.disabled = true;
-      const receipt = done === 0 ? await sign('photo', first(), total > 1 ? t('done.part', { i: 1, n: total }) : t('done.photo'))
-        : await sign('part', { n, i: done + 1, data: ready.chunks[done] }, done + 1 === total ? t('done.photo') : t('done.part', { i: done + 1, n: total }));
-      if (receipt) {
-        if (done === 0) n = receipt.result.n;
-        done++;
-        if (done === total) return go(codeOf('p', n));
-        quality.disabled = title.disabled = true; again.hidden = true;
-        progress.hidden = false; progress.textContent = t('photo.keep', { left: total - done });
-        send.textContent = t('photo.next', { i: done + 1, n: total });
+      let receipt = null;
+      if (total === 1) receipt = await sign('photo', first(), t('done.photo'));
+      else {
+        toast(t('wait.sign'));
+        try { // una sola ventana y una sola contraseña para todas
+          const out = await wc.requestAll([...ready.chunks.slice(1).map((data, k) => ({ method: 'part', args: { up, i: k + 2, data } })), { method: 'photo', args: first() }]);
+          me = out.from; paintWho();
+          const last = out.receipts.at(-1);
+          if (last?.ok) { receipt = last; toast(t('done.photo')); } else toast(explain({ code: last?.error ?? out.error ?? 'pending' }), true);
+        } catch (e) { toast(explain(e), e.code !== 'cancelled'); }
       }
-      send.disabled = !accepted;
+      if (receipt) return go(codeOf('p', receipt.result.n));
+      send.disabled = false;
     };
     photoCard.replaceChildren(h('h2', {}, t('photo.h')),
       h('div', { class: 'preview' }, h('img', { src: URL.createObjectURL(ready.blob), alt: '' }),
-        h('div', {}, h('b', {}, t('photo.ready')), h('span', { class: 'fine' }, t('photo.was', { w: ready.from.w, h: ready.from.h, kb: kb(ready.from.bytes) })), h('span', { class: 'fine' }, t('photo.now', { w: ready.w, h: ready.h, kb: kb(ready.bytes) }) + (total > 1 ? ' · ' + t('photo.signs', { n: total }) : '')), again)),
+        h('div', {}, h('b', {}, t('photo.ready')), h('span', { class: 'fine' }, t('photo.was', { w: ready.from.w, h: ready.from.h, kb: kb(ready.from.bytes) })), h('span', { class: 'fine' }, t('photo.now', { w: ready.w, h: ready.h, kb: kb(ready.bytes) })), total > 1 ? h('span', { class: 'fine' }, t('photo.signs', { n: total })) : null, again)),
       h('label', { class: 'field' }, h('span', { class: 'fine' }, t('photo.quality')), quality),
-      title, warning((ok) => { accepted = ok; send.disabled = !ok; }), quoteBox(quote('photo', first(), total)), progress, send);
+      title, warning((ok) => { send.disabled = !ok; }), quoteBox(quote('photo', first(), total)), send);
   }
   empty();
   document.onpaste = (e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f && route() === '') { e.preventDefault(); take(f); } };
@@ -409,7 +410,7 @@ async function item({ kind, n }) {
   }
   const shot = await picture(card, n);
   if (shot.why === 'hidden') return state(t('v.hidden'), t('v.hidden.sub'));
-  const name = `atajo-${codeOf('p', n)}.${card.mime === 'image/jpeg' ? 'jpg' : String(card.mime).split('/')[1]}`;
+  const name = `clip-${codeOf('p', n)}.${card.mime === 'image/jpeg' ? 'jpg' : String(card.mime).split('/')[1]}`;
   return h('section', { class: 'sheet photo' },
     h('figure', { class: 'card stage' }, shot.url ? h('img', { src: shot.url, alt: card.title || '', width: card.w, height: card.h }) : h('p', { class: 'bad' }, whyText(shot)), card.title ? h('figcaption', {}, card.title) : null),
     h('div', { class: 'card' }, facts(kind, n, card, shot.ops), actions(kind, n, card, shot.url ? [h('a', { class: 'btn', href: shot.url, download: name }, t('d.download'))] : [])));
@@ -503,7 +504,7 @@ async function render() {
 }
 
 const info = await wc.info();
-// Con dominio propio la app está en la raíz; si no, dentro de la ruta del nodo (…/atajo/ o …/s1f…/).
+// Con dominio propio la app está en la raíz; si no, dentro de la ruta del nodo (…/clip/ o …/s1f…/).
 BASE = info.name === location.host ? '/' : '/' + location.pathname.split('/')[1] + '/';
 S = await wc.status();
 for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);

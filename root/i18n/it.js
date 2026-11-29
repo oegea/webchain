@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'Non hai ancora un wallet in questo browser.',
   'sign.create': 'Crealo in un minuto e riprova.',
   'sign.waiting': 'In attesa dell’app…',
+  'sign.batch.title': 'Firmi queste {n} operazioni?',
+  'sign.batch.lead': 'L’app {app} vuole salvare {n} cose a tuo nome, con una sola firma. Si farà solo ciò che vedi qui; apri ogni riga per vederne i dati.',
+  'sign.batch.progress': 'Invio dell’operazione {i} di {n}…',
 
   // ── Errori della rete (codici stabili → testo) ──
   'err.insufficient_funds': 'saldo insufficiente: mancano {missing}',

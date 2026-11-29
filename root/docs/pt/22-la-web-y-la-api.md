@@ -27,6 +27,7 @@ import * as wc from '/_/client.js';
 | `wc.get(key, store?)` | Lê uma chave do armazém da tua aplicação. Devolve o valor, ou `null` se não existir. |
 | `wc.list(prefix, store?, limit?)` | Devolve `[{ key, value }]` com as entradas cuja chave começa pelo prefixo, por ordem alfabética. Por predefinição, 200; no máximo, 1.000. |
 | `wc.request(method, args, { value })` | Pede à carteira de quem visita que assine uma operação da tua lógica, com um pagamento em anexo opcional. Devolve o recibo. |
+| `wc.requestAll(ops)` | Pede para assinar várias operações de uma vez: uma só janela e uma só palavra-passe, com todas à vista e o que consomem no total (até 512). `ops` é uma lista de `{ method, args, value }`; são enviadas por essa ordem. Devolve `{ from, receipts, error }`: os recibos das confirmadas, na sua posição, e o motivo se parou antes de terminar. |
 | `wc.account()` | Pede à pessoa que indique que carteira usa. Devolve `{ address }`. Não assina nada nem custa nada. |
 | `wc.tokens(2.5)` | Converte tokens em unidades mínimas: `2500000`. |
 | `wc.UNIT` | `1000000`: unidades por token. |

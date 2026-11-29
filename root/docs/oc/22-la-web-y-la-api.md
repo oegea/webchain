@@ -27,6 +27,7 @@ import * as wc from '/_/client.js';
 | `wc.get(key, store?)` | Lieg ua clau deth magasèm dera tua aplicacion. Torne era valor, o `null` se non existís. |
 | `wc.list(prefix, store?, limit?)` | Torne `[{ key, value }]` damb es entrades qu’era sua clau comence peth prefix, en orde alfabetic. Per defècte 200; coma maxim 1.000. |
 | `wc.request(method, args, { value })` | Demane ara wallet de qui visite que signe ua operacion dera tua logica, damb un pagament adjunt opcionau. Torne eth recebut. |
+| `wc.requestAll(ops)` | Demane de signar diuèrses operacions d’un còp: ua soleta hièstra e un solet senhau, damb totes ara vista e çò que consumissen en totau (enquia 512). `ops` ei ua lista de `{ method, args, value }`; s’envien en aguest orde. Torne `{ from, receipts, error }`: es recebuts des confirmades, ena sua posicion, e eth motiu se s’arturèc abans d’acabar. |
 | `wc.account()` | Demane ara persona qu’indique quina wallet utilize. Torne `{ address }`. Non signe arren ne còste arren. |
 | `wc.tokens(2.5)` | Convertís tokens a unitats minimes: `2500000`. |
 | `wc.UNIT` | `1000000`: unitats per token. |

@@ -5,7 +5,7 @@ import * as V from './vault.js';
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { $, $$, html, raw, out, icon, avatar, note, closeDialog, copyText, countUp } from './ui.js';
 import { when, node, st, RE, sym, num, cred, money, short, feeHint, holdFor, feeQuote, errOf, notFound, manifests, appIcon, hwTag } from './state.js';
-import { forms, acts, signAndSend, publishFiles, filesFromDrop, filesFromInput, lockIfExpired } from './flows.js';
+import { forms, acts, signAndSend, sendMany, publishFiles, filesFromDrop, filesFromInput, lockIfExpired } from './flows.js';
 import { views as home } from './views-home.js';
 import { views as ledger } from './views-ledger.js';
 import { views as network } from './views-network.js';
@@ -257,6 +257,7 @@ async function refresh(animate = true) {
 // ── Ventana de la wallet: una app pide una firma, un pago o saber quién eres ─
 // Las apps corren en un origen aislado y no pueden demostrar quiénes son, así que aquí se muestra
 // exactamente QUÉ se va a hacer (app, acción, datos y pago) y con qué wallet.
+const MAX_BATCH = 512; // operaciones que una app puede pedir firmar de una vez
 function signMode() {
   document.body.classList.add('popup');
   let req = null;
@@ -266,7 +267,10 @@ function signMode() {
     const d = ev.data;
     const identify = d.type === 'webchain-account';
     if (typeof d.service !== 'string') return;
-    if (!identify && (typeof d.method !== 'string' || !d.args || typeof d.args !== 'object' || (d.value !== undefined && (!Number.isSafeInteger(d.value) || d.value <= 0)))) return;
+    // Una petición lleva una operación, o varias de la misma app para firmarlas de una vez (`batch`, ADR 0054).
+    const badOp = (o) => !o || typeof o.method !== 'string' || !o.args || typeof o.args !== 'object' || Array.isArray(o.args) || (o.value !== undefined && (!Number.isSafeInteger(o.value) || o.value <= 0));
+    const batch = !identify && d.batch !== undefined ? d.batch : null;
+    if (batch ? !Array.isArray(batch) || !batch.length || batch.length > MAX_BATCH || batch.some(badOp) : !identify && badOp(d)) return;
     req = d;
     // Una app no puede pedir la firma de operaciones del servicio root (enviar tokens, stake, nombres, votos…): esas
     // solo se firman desde la web de la red, donde se ve entera lo que se hace. Una app cobra con el pago adjunto
@@ -289,41 +293,57 @@ function signMode() {
     const appName = req.service === 'root' ? 'root' : given ?? short(req.service);
     const list = V.wallets();
     const accounts = await Promise.all(list.map((w) => node.account(w.address)));
-    const value = req.value ?? 0;
+    // Con varias operaciones, todo lo que sigue (pago, comisión estimada, comisión máxima) es la suma de todas.
+    const many = batch ? batch.map((o) => ({ service: req.service, method: o.method, args: o.args, value: o.value ?? 0 })) : null;
+    const value = many ? many.reduce((a, o) => a + o.value, 0) : req.value ?? 0;
     // Lo que hay que tener libre para firmarla: el pago, la comisión máxima de esa operación y lo que ocupa en el libro.
-    const op = { service: req.service, method: req.method, args: req.args, value };
-    const need = value + holdFor(op); // con el número de orden más largo posible: para el aviso general
-    const needOf = (i) => value + holdFor({ ...op, from: list[i].address, nonce: accounts[i].next }); // exacto, wallet a wallet
+    const op = many ? many[0] : { service: req.service, method: req.method, args: req.args, value };
+    const hint = many ? many.reduce((a, o) => a + feeHint(o), 0) : feeHint(op);
+    const hold = many ? many.reduce((a, o) => a + holdFor(o), 0) : holdFor(op);
+    const need = value + hold; // con el número de orden más largo posible: para el aviso general
+    const needOf = (i) => (many ? need : value + holdFor({ ...op, from: list[i].address, nonce: accounts[i].next })); // exacto, wallet a wallet
     const pick = list.findIndex((w, i) => (identify || accounts[i].balance >= needOf(i)) && w.address === V.remembered());
     const first = pick >= 0 ? pick : list.findIndex((_, i) => identify || accounts[i].balance >= needOf(i));
     const chooser = html`<div class="choices">${list.map((w, i) => {
       const short_ = !identify && accounts[i].balance < needOf(i);
       return html`<label class="choice ${short_ ? 'off' : ''}"><input type="radio" name="address" value="${w.address}" ${i === first ? raw('checked') : ''} ${short_ ? raw('disabled') : ''} required>
         ${avatar(w.address, 'lg')}<span class="what"><b>${w.label}${hwTag(w.address)}</b><small>${short(w.address)}</small></span>
-        <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - feeHint(op))) })}</small>`}</span></label>`;
+        <span class="bal"><b>${cred(accounts[i].balance)} ${sym()}</b>${short_ ? html`<small class="neg">${t('sign.not_enough')}</small>` : identify ? '' : html`<small>${t('sign.left', { amount: cred(Math.max(0, accounts[i].balance - value - hint)) })}</small>`}</span></label>`;
     })}</div>`;
     const head = html`<div class="signhead">${appIcon(req.service, 'xl')}<div><small>${t('sign.app')}</small><b>${given ? `«${given}»` : appName}</b><code class="tiny" id="svcid">${req.service}</code>${given ? html`<small class="by">${t('sign.name_by')}</small>` : ''}</div></div>
       <div class="seal"><span>${V.mySeal()}</span><small>${t('seal.hint')}</small></div>`;
     const none = html`<div class="card tip">${icon('wallet')}<span>${t('sign.no_wallet')} <a href="/" target="_blank">${t('sign.create')}</a></span></div>`;
 
-    if (identify) {
+    const signForm = () => (list.length ? html`<form id="sign"><h2>${t('sign.with')}</h2>${chooser}
+          ${first < 0 ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.none_enough', { need: money(need) })}</span></div>` : html`
+          <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>
+          <p class="hint" id="hw-popup" hidden>${icon('ledger')} ${t('hw.sign.popup')}</p>`}
+          <p class="err" hidden></p>
+          <div class="actions"><button type="button" class="ghost" id="reject">${t('sign.no')}</button>${first < 0 ? '' : html`<button class="primary">${t(value ? 'sign.yes_pay' : 'sign.yes')}</button>`}</div></form>` : none);
+    const payCard = () => (value ? html`<div class="card pay"><small>${t('sign.you_pay')}</small><div class="big">${cred(value)} <small>${sym()}</small></div><small>${t('sign.pay_to', { app: appName })}</small></div>` : '');
+
+    if (many) {
+      // Varias operaciones: se enseñan todas, una por línea, y cada una se abre para ver sus datos enteros.
+      const kbOf = (o) => Math.ceil(new TextEncoder().encode(JSON.stringify(o.args)).length / 1024);
+      $('#view').innerHTML = out(html`${head}<h1>${t('sign.batch.title', { n: num(many.length) })}</h1>
+        <p class="lead">${t('sign.batch.lead', { app: appName, n: num(many.length) })}</p>${payCard()}
+        <div class="card"><div class="batch">${many.map((o, i) => html`<details data-op="${i}"><summary><b>${i + 1}.</b> <code>${o.method}</code> <small>${num(kbOf(o))} KB</small></summary><pre></pre></details>`)}</div>
+          ${feeQuote(many)}</div>
+        ${signForm()}`);
+      for (const el of $$('#view details[data-op]')) el.ontoggle = () => { if (el.open) el.querySelector('pre').textContent = JSON.stringify(many[Number(el.dataset.op)].args, null, 2); };
+    } else if (identify) {
       $('#view').innerHTML = out(html`${head}<h1>${t('signin.title')}</h1><p class="lead">${t('signin.lead', { app: appName })}</p>
         ${list.length ? html`<form id="sign">${chooser}<div class="actions"><button type="button" class="ghost" id="reject">${t('common.cancel')}</button><button class="primary">${t('signin.ok')}</button></div></form>` : none}`);
     } else {
       $('#view').innerHTML = out(html`${head}<h1>${t(value ? 'sign.title_pay' : 'sign.title')}</h1>
         <p class="lead">${t(value ? 'sign.lead_pay' : 'sign.lead', { app: appName })}</p>
-        ${value ? html`<div class="card pay"><small>${t('sign.you_pay')}</small><div class="big">${cred(value)} <small>${sym()}</small></div><small>${t('sign.pay_to', { app: appName })}</small></div>` : ''}
+        ${payCard()}
         <div class="card"><dl class="kv"><dt>${t('sign.action')}</dt><dd><code>${req.method}</code></dd>
           ${Object.keys(req.args).length ? html`<dt>${t('sign.data')}</dt><dd><pre>${JSON.stringify(req.args, null, 2)}</pre></dd>` : ''}
           <dt>${t('sign.cost')}</dt><dd>${value ? html`${t('sign.cost_pay', { pay: money(value), fee: money(feeHint(op)) })}<br><b>${t('sign.cost_total', { total: money(value + feeHint(op)) })}</b>` : html`<b>${t('common.about', { amount: money(feeHint(op)) })}</b>`}
             <small>${t('sign.cost_max', { max: money(holdFor(op)) })}</small></dd></dl>
           ${feeQuote(op)}</div>
-        ${list.length ? html`<form id="sign"><h2>${t('sign.with')}</h2>${chooser}
-          ${first < 0 ? html`<div class="card tip warn">${icon('shield')}<span>${t('sign.none_enough', { need: money(need) })}</span></div>` : html`
-          <label class="field"><span>${t('pw.master')}</span><input name="password" type="password" autocomplete="current-password" required autofocus></label>
-          <p class="hint" id="hw-popup" hidden>${icon('ledger')} ${t('hw.sign.popup')}</p>`}
-          <p class="err" hidden></p>
-          <div class="actions"><button type="button" class="ghost" id="reject">${t('sign.no')}</button>${first < 0 ? '' : html`<button class="primary">${t(value ? 'sign.yes_pay' : 'sign.yes')}</button>`}</div></form>` : none}`);
+        ${signForm()}`);
     }
     if (!list.length) return;
     $('#reject').onclick = () => reply(ev, { ok: false, error: 'not_signed' });
@@ -342,6 +362,12 @@ function signMode() {
       let wallet = list.find((x) => x.address === v.address);
       if (wallet.origin !== 'ledger') {
         try { wallet = (await V.open(v.password)).wallets.find((x) => x.address === v.address); } catch { err.textContent = t('pw.wrong'); err.hidden = false; e.submitter.disabled = false; return; }
+      }
+      if (many) {
+        // Una contraseña, todas las operaciones. Lo que falle a mitad se le dice a la app, con los recibos que haya.
+        const sent = await sendMany(wallet, req.service, many.map((o) => ({ method: o.method, args: o.args, value: o.value || undefined })), (i) => note('busy', t('sign.batch.progress', { i: num(i), n: num(many.length) })));
+        V.remember(v.address);
+        return reply(ev, { ok: true, receipts: sent.receipts, error: sent.error, from: v.address });
       }
       try {
         // La misma puerta que usa la web: con Ledger, el diálogo enseña qué debe verse en el aparato.

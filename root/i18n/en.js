@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'You have no wallet in this browser yet.',
   'sign.create': 'Create one in a minute and try again.',
   'sign.waiting': 'Waiting for the app…',
+  'sign.batch.title': 'Sign these {n} operations?',
+  'sign.batch.lead': 'The app {app} wants to save {n} things in your name, with a single signature. Only what you see here will be done; open each line to see its data.',
+  'sign.batch.progress': 'Sending operation {i} of {n}…',
 
   // ── Network errors (stable codes → text) ──
   'err.insufficient_funds': 'not enough balance: {missing} short',

@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'このブラウザーには、まだウォレットがありません。',
   'sign.create': '1 分で作成して、もう一度お試しください。',
   'sign.waiting': 'アプリを待っています…',
+  'sign.batch.title': 'この {n} 件の操作に署名しますか？',
+  'sign.batch.lead': 'アプリ {app} があなたの名前で {n} 件を保存しようとしています。署名は 1 回です。ここに表示された内容だけが実行されます。各行を開くとデータを確認できます。',
+  'sign.batch.progress': '{n} 件中 {i} 件目の操作を送信中…',
 
   // ── ネットワークのエラー(固定コード → テキスト) ──
   'err.insufficient_funds': '残高不足: {missing} 足りません',

@@ -61,6 +61,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0051](0051-la-frontera-mide-antes-de-interpretar.md) | La frontera de red mide antes de interpretar: el zip de una operación se aparta sin leerlo, una propuesta y un bloque ajeno se autentican antes de interpretarse, y toda respuesta tiene su tope | Vigente (rondas 22 y 23) |
 | [0052](0052-lo-que-se-comprueba-es-lo-que-se-guarda.md) | Lo que se comprueba es exactamente lo que se guarda: al sincronizar un tramo con contenido borrado no hay segunda descarga; se comprueba y se incorpora, de una vez, el mismo fichero | Vigente; pendiente de su ronda de ataque |
 | [0053](0053-el-paso-de-protocolo-depende-solo-de-la-hora.md) | El paso a una versión de protocolo depende solo de la hora: sin margen en bloques, con dos plazos votables (normal y urgente) que pueden valer 0 (protocolo 6) | Vigente; pendiente de su ronda de ataque |
+| [0054](0054-firmar-varias-operaciones-de-una-vez.md) | Una app puede pedir la firma de varias operaciones de una vez | Vigente |
 
 ## Cómo añadir uno
 

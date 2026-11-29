@@ -686,6 +686,7 @@ Asking the user's wallet (browser only; both open a pop-up window that belongs t
 
 ```js
 const receipt = await wc.request(method, args = {}, opts = {});
+const { from, receipts, error } = await wc.requestAll([{ method, args, value }, …]);   // several operations (up to 512), ONE wallet window and ONE password; sent in order; receipts[i] is null if that one was not confirmed
 //   opts.value    attached payment: a positive safe integer of UNITS (use wc.tokens)
 //   opts.service  target app id; default: this app. (opts may also be just the app id as a string.)
 const { address } = await wc.account();   // the user picks one of their wallets; nothing is signed, nothing is charged

@@ -27,6 +27,7 @@ import * as wc from '/_/client.js';
 | `wc.get(key, store?)` | Zure aplikazioaren biltegiko gako bat irakurtzen du. Balioa itzultzen du, edo `null` existitzen ez bada. |
 | `wc.list(prefix, store?, limit?)` | `[{ key, value }]` itzultzen du, gakoa aurrizkiaz hasten duten sarrerekin, ordena alfabetikoan. Berez 200; gehienez 1.000. |
 | `wc.request(method, args, { value })` | Bisitatzen duenaren zorroari eskatzen dio zure logikako eragiketa bat sina dezan, aukerako ordainketa bat erantsita. Ordezkagiria itzultzen du. |
+| `wc.requestAll(ops)` | Hainbat eragiketa batera sinatzeko eskatzen du: leiho bakarra eta pasahitz bakarra, denak agerian eta guztira kontsumitzen dutena (512 arte). `ops` `{ method, args, value }` zerrenda bat da; ordena horretan bidaltzen dira. `{ from, receipts, error }` itzultzen du: baieztatutakoen ordainagiriak, bere posizioan, eta arrazoia amaitu aurretik gelditu bada. |
 | `wc.account()` | Pertsonari eskatzen dio zer zorro erabiltzen duen adieraz dezan. `{ address }` itzultzen du. Ez du ezer sinatzen, eta ez du ezer kostatzen. |
 | `wc.tokens(2.5)` | Tokenak gutxieneko unitate bihurtzen ditu: `2500000`. |
 | `wc.UNIT` | `1000000`: unitateak token bakoitzeko. |

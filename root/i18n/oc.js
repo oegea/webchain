@@ -583,6 +583,9 @@ export default {
   'sign.no_wallet': 'Encara non as cap de wallet en aguest navegador.',
   'sign.create': 'Crea-la en ua menuta e torna-ac a sajar.',
   'sign.waiting': 'En tot demorar era app…',
+  'sign.batch.title': 'Signas aquestas {n} operacions?',
+  'sign.batch.lead': 'L’app {app} vòl gardar {n} causas en nòm tòn, damb ua soleta signatura. Sonque se harà çò que veses aciu; daurís cada linha entà veir es sues donades.',
+  'sign.batch.progress': 'Enviant era operacion {i} de {n}…',
 
   // ── Errors der hilat (còdis estables → tèxte) ──
   'err.insufficient_funds': 'sòlde insufisent: manquen {missing}',

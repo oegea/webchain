@@ -1,17 +1,17 @@
-// Atajo · fotos y enlaces cortos. La ejecutan todos los validadores con cada operación.
+// Clip · fotos y enlaces cortos. La ejecutan todos los validadores con cada operación.
 //
 // Idea central: lo grande (los bytes de la foto) NO se escribe en el almacén. Viaja en los datos de la operación,
 // que la red guarda en el libro de todos modos y cobra por tamaño. Aquí solo se anota una ficha pequeña que dice
 // en qué operación está (ctx.tx). La página lee la ficha y luego la operación (`/_/api/tx/<huella>`).
-// Una operación no pasa de 32 KB, así que una foto ligera es UNA firma y una foto grande se reparte en varias
-// operaciones («partes»), cada una con su firma y su comisión. Pedir la retirada de una operación retira justo ese
-// bloque de datos.
+// Una operación no pasa de 32 KB, así que una foto ligera es una operación y una foto grande se reparte en varias
+// («partes»), cada una con su comisión. La página las pide firmar todas de una vez (wc.requestAll): una sola ventana
+// y una sola contraseña. Pedir la retirada de una operación retira justo ese bloque de datos.
 //
 // Claves del almacén:
 //   n:p, n:l                 cuántas fotos y cuántos enlaces hay (el siguiente número de orden)
 //   p:00000042               ficha de la foto 42          l:00000042   ficha del enlace 42
 //   u:<wallet>:p:00000042    la misma ficha, para listar «lo mío» con un prefijo (lo mismo con :l:)
-//   c:00000042:0002          en qué operación está la parte 2 de la foto 42 (la parte 1 va en la propia ficha)
+//   c:<wallet>:<subida>:0002  en qué operación está la parte 2 de una subida de esa wallet (la parte 1 va en la ficha)
 //
 // Lo que esta lógica NO puede hacer: comprobar que los bytes son de verdad una imagen (no hay con qué abrirla, y
 // recorrerlos costaría más cómputo del que hay). Solo mira la cabecera. La página valida al subir y al mostrar.
@@ -37,7 +37,7 @@ function save(kind, n, card) {
   db.set('u:' + ctx.sender + ':' + kind + ':' + pad(n), card);
 }
 
-export function photo({ data, mime, w, h, title, parts }) {
+export function photo({ data, mime, w, h, title, parts, up }) {
   if (typeof data !== 'string' || !data) fail('no_photo');
   if (data.length > MAX_PHOTO) fail('too_big', { max: MAX_PHOTO });
   const head = HEAD[mime];
@@ -46,25 +46,31 @@ export function photo({ data, mime, w, h, title, parts }) {
   if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 8192 || h > 8192) fail('bad_size');
   if (parts === undefined) parts = 1;
   if (!Number.isInteger(parts) || parts < 1 || parts > MAX_PARTS) fail('bad_parts', { max: MAX_PARTS });
+  const card = { tx: ctx.tx, by: ctx.sender, time: ctx.time, mime, w, h, parts, title: note(title) };
+  if (parts > 1) {
+    // Una foto grande se anota al final, cuando sus demás partes ya están: así en las listas no hay fotos a medias.
+    if (!isUpload(up)) fail('bad_upload');
+    for (let i = 2; i <= parts; i++) if (!db.get(partKey(ctx.sender, up, i))) fail('missing_part', { i });
+    card.up = up;
+  }
   const n = next('p');
-  save('p', n, { tx: ctx.tx, by: ctx.sender, time: ctx.time, mime, w, h, chars: data.length, parts, title: note(title) });
+  save('p', n, card);
   return { n };
 }
 
-// Una parte más de una foto grande. Solo la añade quien empezó la foto, solo las partes que anunció, y cada una
-// una sola vez: nadie puede cambiar ni completar la foto de otro, ni sustituir una parte ya subida.
-export function part({ n, i, data }) {
-  if (!Number.isInteger(n) || n < 1 || !Number.isInteger(i)) fail('bad_number');
+// Una parte de una foto grande. La clave lleva la wallet que firma: nadie puede escribir una parte en la subida de
+// otro, porque no puede construir su clave. Y cada parte se escribe una sola vez.
+const isUpload = (up) => typeof up === 'string' && up.length === 16 && up.split('').every((c) => '0123456789abcdef'.includes(c));
+const partKey = (wallet, up, i) => 'c:' + wallet + ':' + up + ':' + String(i).padStart(4, '0');
+export function part({ up, i, data }) {
+  if (!isUpload(up)) fail('bad_upload');
+  if (!Number.isInteger(i) || i < 2 || i > MAX_PARTS) fail('bad_part');
   if (typeof data !== 'string' || !data) fail('no_photo');
   if (data.length > MAX_PHOTO) fail('too_big', { max: MAX_PHOTO });
-  const card = db.get('p:' + pad(n));
-  if (!card || card.gone) fail('not_found');
-  if (card.by !== ctx.sender) fail('not_yours');
-  if (i < 2 || i > (card.parts ?? 1)) fail('bad_part');
-  const key = 'c:' + pad(n) + ':' + String(i).padStart(4, '0');
+  const key = partKey(ctx.sender, up, i);
   if (db.get(key)) fail('already_there');
   db.set(key, ctx.tx);
-  return { n, i };
+  return { i };
 }
 
 export function link({ url, title }) {

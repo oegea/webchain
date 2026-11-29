@@ -27,6 +27,7 @@ import * as wc from '/_/client.js';
 | `wc.get(key, store?)` | Lit une clé de l’espace de données de ton application. Renvoie la valeur, ou `null` si elle n’existe pas. |
 | `wc.list(prefix, store?, limit?)` | Renvoie `[{ key, value }]` avec les entrées dont la clé commence par le préfixe, par ordre alphabétique. Par défaut 200 ; au plus 1 000. |
 | `wc.request(method, args, { value })` | Demande au portefeuille du visiteur de signer une opération de ta logique, avec un paiement joint facultatif. Renvoie le reçu. |
+| `wc.requestAll(ops)` | Demande de signer plusieurs opérations en une fois : une seule fenêtre et un seul mot de passe, toutes affichées avec ce qu’elles consomment au total (jusqu’à 512). `ops` est une liste de `{ method, args, value }` ; elles sont envoyées dans cet ordre. Renvoie `{ from, receipts, error }` : les reçus de celles confirmées, à leur position, et le motif si l’envoi s’est arrêté avant la fin. |
 | `wc.account()` | Demande à la personne d’indiquer quel portefeuille elle utilise. Renvoie `{ address }`. Ne signe rien et ne coûte rien. |
 | `wc.tokens(2.5)` | Convertit des jetons en unités minimales : `2500000`. |
 | `wc.UNIT` | `1000000` : unités par jeton. |

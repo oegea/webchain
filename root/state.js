@@ -55,8 +55,12 @@ const feeRow = (label, amount, cls = '') => html`<div class="feerow ${cls}"><spa
  * ocupa y el zip) y qué es un tope del que se devuelve lo no gastado (el cómputo). `zipBytes`: tamaño del .zip, si lleva.
  */
 export function feeQuote(op, { zipBytes = 0 } = {}) {
-  const q = F.quote(st.S, op, zipBytes);
-  const est = F.feeHint(st.S, op, zipBytes);
+  // Con varias operaciones (firma de una vez, ADR 0054) cada parte del desglose es la suma de la de todas.
+  const list = Array.isArray(op) ? op : [op];
+  const qs = list.map((o) => F.quote(st.S, o, zipBytes));
+  const add = (k) => qs.reduce((n, x) => n + (x[k] ?? 0), 0);
+  const q = list.length === 1 ? qs[0] : { ...qs[0], total: add('total'), base: add('base'), gasMax: add('gasMax'), size: add('size'), zip: add('zip'), kb: add('kb'), zipKb: add('zipKb'), gasUnits: qs.some((x) => x.gasUnits === null) ? null : add('gasUnits') };
+  const est = list.reduce((n, o) => n + F.feeHint(st.S, o, zipBytes), 0);
   return html`<div class="feebox" data-fee="quote" data-total="${q.total}" data-est="${est}" data-parts="${[q.base, q.gasMax, q.size, q.zip].join(' ')}">
     <div class="feetop">
       ${feeRow(t('fee.q.est'), est, 'est')}
