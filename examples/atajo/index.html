@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Atajo</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+<header class="top">
+  <a class="brand" href="./" data-go=""><img src="./icon.svg" alt="" width="28" height="28"><b>Atajo</b></a>
+  <nav>
+    <a href="./mio" data-go="mio" data-t="nav.mine"></a>
+    <button type="button" class="chip" id="who"></button>
+  </nav>
+</header>
+<main id="view" aria-live="polite"></main>
+<footer class="foot">
+  <span data-t="foot.hosted"></span>
+  <a id="foot-net" target="_blank" rel="noopener" data-t="foot.net"></a>
+  <a id="foot-doc" target="_blank" rel="noopener" data-t="foot.doc"></a>
+</footer>
+<div id="toast" role="status"></div>
+<script type="module" src="./app.js"></script>
+</html>
