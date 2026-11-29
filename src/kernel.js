@@ -778,6 +778,14 @@ export class Kernel {
     if (checkTime && block.time < Date.now() - K.MAX_BLOCK_AGE) throw new Error('bloque con hora atrasada');
     if (!this.validators.has(block.proposer)) throw new Error('el proponente no es validador');
     if (!Array.isArray(block.txs) || block.txs.length > K.MAX_BLOCK_TXS) throw new Error('lista de operaciones inválida');
+    // Una operación trae su zip (`blob`) o, si ya no lo tiene, su huella (`blobHash`): nunca las dos cosas, ni un zip
+    // en una operación borrada. La huella del bloque solo cubre una de las dos, así que un bloque servido con ambas
+    // pasaba por auténtico y dejaba en el libro de quien lo recibía un campo que nadie había firmado (ronda 27).
+    for (const t of block.txs) {
+      if (!t || typeof t !== 'object') throw new Error('lista de operaciones inválida');
+      if (t.blobHash !== undefined && (typeof t.blobHash !== 'string' || !RE.hash.test(t.blobHash))) throw new Error('operación con una huella de zip mal formada');
+      if (t.blob !== undefined && (t.blobHash !== undefined || t.erased !== undefined)) throw new Error('operación con un zip y, a la vez, con la marca de que no lo tiene');
+    }
     const oldForm = this.protocolAt(block.height, undefined, block.time) < 4; // antes de la versión 4 no se exigía la forma exacta de las firmas
     if (block.height === 1 ? block.lastCommit !== null : !this.verifyCommit(this.lastHash, this.height, block.lastCommit, this.prevValidators, oldForm)) {
       throw new Error('firmas del bloque anterior inválidas');

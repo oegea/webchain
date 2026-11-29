@@ -141,6 +141,19 @@ separaron: con tres validadores, una wallet sin stake los dejó sin arrancar. Se
 revisión anterior nunca llegaba a actuar; se cambia por no apoyarse nunca en el último bloque. Detalle en
 `docs/seguridad-lecciones.md`, ronda 26.
 
+## Revisión (2026-11-29, ronda 27): la forma de lo que llega, y la reparación
+
+- La huella de un bloque no distingue una operación «sin zip» de una «con un zip vacío». Un par servía los bloques
+  podados con `blob: ""` añadido; se aceptaban, y la poda del receptor pisaba la huella buena. Ahora una operación
+  trae su zip o la marca de que no lo tiene, nunca las dos (`Kernel.validate`: es la única línea del núcleo que toca
+  este ADR, y solo afecta a bloques que llegan por sincronización); quitar un zip lo hace una sola función, que no
+  toca uno vacío; y toda reescritura de una línea comprueba antes que el bloque conserva su huella.
+- «Nunca por lo que diga el último bloque» se cumplía en la poda del fichero, pero no en el borrado ordenado ni al
+  aceptar un hueco en una copia. Un borrado no se puede aplazar, así que se resuelve del otro lado: si una reparación
+  descarta el último bloque y la copia deja de valer, el nodo la aparta sin borrarla y vuelve a pedir el libro.
+
+Detalle en `docs/seguridad-lecciones.md`, ronda 27.
+
 ## Pruebas
 
 `test/poda.js` (en `npm test`): la decisión sola, caso a caso; y una red real con una app y las reglas en cuatro

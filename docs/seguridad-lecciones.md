@@ -1296,3 +1296,47 @@ resultó falsa dos veces. Y una guarda que se añade al final de un arreglo, sin
 **Cómo puede repetirse.** Cualquier prefiltro por texto delante de un intérprete; cualquier lista de «claves que
 importan» escrita en dos sitios; cualquier decisión irreversible tomada con el último bloque.
 
+## Ronda 27 · Tercera sobre la poda: un campo que ninguna huella cubre, y la punta otra vez
+
+Un auditor nuevo, sobre copia congelada. Dos fallos graves, demostrados en red real.
+
+**1. Un par sin stake estropeaba el libro de quien se sincronizaba con él.** La huella de un bloque añade, por cada
+operación, la huella de su zip si lo trae (`t.blob ? …`) o la que dejó al quitarlo (`blobHash`). La pregunta era de
+veracidad, y una cadena vacía es «falsa»: un bloque con `blob: ""` **y** `blobHash` tiene exactamente la misma huella
+que con solo `blobHash`. El par servía los bloques podados con ese campo añadido; pasaban por auténticos, se guardaban
+así, y la poda del nodo honrado —que veía «una cadena, luego hay zip»— sustituía la huella buena por la de la cadena
+vacía. El nodo seguía con el estado correcto, pero su libro ya no cuadraba: no volvía a arrancar y servía bloques
+inválidos. El descuido es anterior a la poda; el daño, no: antes ese campo de más no lo tocaba nadie.
+
+*Arreglo.* En la entrada: una operación trae su zip o la marca de que no lo tiene, nunca las dos cosas
+(`Kernel.validate`). Y dentro: quitar un zip lo hace una sola función, que no toca un zip vacío, y toda reescritura de
+una línea comprueba que el bloque sigue teniendo su huella antes de guardarla.
+
+**2. Una reparación podía dejar al nodo sin arrancar.** La ronda 26 puso «nunca por lo que diga el último bloque» en
+la poda del fichero, y solo ahí. El borrado ordenado limpia el disco en cuanto carga la orden, aunque venga en el
+último bloque; y la comprobación de una copia acepta un hueco cuya única justificación está en ese bloque. Si el nodo
+se repara y descarta ese bloque (`repair.js`), la justificación desaparece. El caso del borrado es anterior a la poda.
+
+*Arreglo.* No se puede aplazar un borrado ordenado hasta que haya otro bloque encima (en una red en reposo serían
+horas, y es lo único urgente de verdad), así que se arregla por el otro lado: si en un arranque se descarta el último
+bloque por reparación y la copia deja de valer, el nodo aparta su fichero, sin borrarlo, y vuelve a pedir el libro
+entero. Es justo la situación en la que hacerlo es seguro: la reparación solo ocurre cuando la red tiene otro bloque
+en esa altura, firmado por más de dos tercios y con otro encima.
+
+**Lo que aguantó.** Caos con hasta 16 nodos: poda cada 250 ms, publicaciones continuas (también tres versiones en un
+bloque), huellas que mueren y reviven, propuestas, borrados, apagones bruscos en bucle y nodos entrando a mitad. Todos
+convergen al mismo estado y arrancan dos veces. Y un nodo sincronizado desde una copia podada, convertido en único
+validador, aprueba él solo una propuesta de reglas abierta y sigue.
+
+**Verificación.** Los guiones del auditor repetidos contra el arreglo: el par malicioso es rechazado y el nodo
+sincroniza de uno honrado; tras la reparación, el nodo aparta su copia y vuelve a arrancar. Regresión en
+`test/poda.js` para el zip vacío. La de la reparación no está en la batería (ver `PENDIENTES.md`).
+
+**Lo que enseña.** Tres rondas, tres clases de fallo distintas: cuándo se decide, por dónde llegan los datos, y qué
+forma se le deja tener a lo que llega. La poda hizo que todo nodo nuevo pase por un camino (sincronizar con huecos)
+que antes solo se usaba tras un borrado, y ese camino tenía descuidos que nadie había pisado.
+
+**Cómo puede repetirse.** Cualquier `if (x)` sobre un dato firmado o encadenado donde `""`, `0` o `[]` signifiquen
+otra cosa que «no está». Cualquier campo que una huella no cubra y que el nodo guarde igualmente. Y toda acción
+irreversible tomada con el último bloque: o no se toma, o hay un camino de vuelta que no dependa de un operador.
+

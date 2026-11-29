@@ -129,3 +129,10 @@ y que una copia a la que le falta un dato sin orden, le falta un saldo o tiene u
 versión superada (o de una operación que falló) puede faltar sin orden. Lo decide el propio libro, con el mismo
 código al podar y al comprobar una copia. Ver [0055](0055-poda-de-versiones-superadas.md). Para los datos y las
 operaciones de las apps no cambia nada: siguen necesitando su orden.
+
+## Revisión (2026-11-29, ronda 27): un borrado en el último bloque y una reparación
+
+Si la orden de borrado estaba en el último bloque de un nodo y ese bloque se descartaba al repararse (`repair.js`), el
+nodo quedaba con el contenido ya limpiado y sin la orden que lo justificaba: no arrancaba. Ahora, en ese caso, aparta
+su fichero sin borrarlo y vuelve a pedir el libro a la red. Ver [0055](0055-poda-de-versiones-superadas.md).
+

@@ -282,6 +282,31 @@ try {
   }
   ok('sin el zip vigente o el anterior, de la app o de las reglas, el nodo se niega a arrancar con esa copia');
 
+  // Ronda 27. La huella de un bloque no distingue «sin zip» de «con un zip vacío»: una copia servida con `blob: ""`
+  // añadido a una operación podada pasaba por auténtica, y la poda del que la recibía pisaba la huella buena.
+  step('Ataque (ronda 27): una operación podada a la que se le añade un zip vacío');
+  {
+    const dir = path.join(TMP, 'copia-vacio');
+    fs.cpSync(A.dir, dir, { recursive: true });
+    const file = path.join(dir, 'blocks.jsonl');
+    let touched = 0;
+    const { blockHash } = await import('../src/kernel.js');
+    const out = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => {
+      const rec = JSON.parse(l);
+      if (touched || !rec.block.txs.some((tx) => tx.blobHash)) return l;
+      rec.block.txs = rec.block.txs.map((tx) => (tx.blobHash ? { ...tx, blob: '' } : tx));
+      assert.equal(blockHash(rec.block), rec.block.hash, 'la huella del bloque no cambia: por eso hay que rechazarlo por su forma');
+      touched += 1;
+      return writeLine(rec.block, rec.commit, rec.fx);
+    });
+    assert.equal(touched, 1);
+    fs.writeFileSync(file, out.join('\n') + '\n');
+    let res = '';
+    try { res = execFileSync('node', [BIN, 'start', '--dir', dir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }); } catch (e) { res = String(e.stdout) + String(e.stderr); }
+    assert.match(res, /con un zip y, a la vez, con la marca de que no lo tiene/);
+    ok('un bloque con una operación que trae zip y huella a la vez no se acepta, aunque su huella de bloque cuadre');
+  }
+
   step('Ataque: un nodo que sirve una copia a la que le falta un zip que hace falta');
   fs.rmSync(B.dir, { recursive: true, force: true });
   const evil = make('malo', 1); // ocupa el puerto de A, que está parado: B solo conoce esa dirección

@@ -728,7 +728,7 @@ async function main() {
 
   // Sincronizar un tramo con contenido borrado es todo o nada (ADR 0052). F se unió después del borrado: los bloques
   // con huecos y su orden le llegaron juntos, se comprobaron aparte y se incorporaron de una vez.
-  assert.match(F.log, /incorporados los bloques \d+ a \d+, con contenido borrado/, 'el nodo nuevo no pasó por la comprobación del tramo');
+  assert.match(F.log, /incorporados los bloques \d+ a \d+, a los que les falta contenido/, 'el nodo nuevo no pasó por la comprobación del tramo');
   await stop(F);
   const enteras = intacto.split('\n').filter(Boolean);
   const primerHueco = enteras.findIndex((l) => /"erased":true|"blobHash"|\{"h":"/.test(l));
