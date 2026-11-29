@@ -43,6 +43,16 @@ for (const f of files) {
 assert.deepEqual([...missing], [], 'claves usadas en el código que no están en el diccionario');
 ok('ningún texto del código se queda sin traducción');
 
+// Las ayudas desplegables componen su clave: help('grupo.algo') enseña 'grupo.algo.q' y 'grupo.algo.a'. La
+// comprobación de arriba no las ve si el grupo entero falta del diccionario (pasó al retirar las páginas antiguas).
+{
+  const used = new Set();
+  for (const f of files) for (const m of fs.readFileSync(root + f, 'utf8').matchAll(/\bhelp\('([a-z]+(?:\.[A-Za-z0-9_]+)+)'\)/g)) used.add(m[1]);
+  assert.ok(used.size >= 7, 'se encuentran las ayudas desplegables del código');
+  assert.deepEqual([...used].flatMap((k) => [k + '.q', k + '.a']).filter((k) => !(k in es)), [], 'ayudas desplegables sin texto');
+  ok(`las ${used.size} ayudas desplegables tienen pregunta y respuesta`);
+}
+
 // Claves que se construyen en tiempo de ejecución.
 const logic = fs.readdirSync(root + 'root/logic').map((f) => fs.readFileSync(root + 'root/logic/' + f, 'utf8')).join('\n');
 const codes = new Set([...logic.matchAll(/fail\('([a-z_]+)'/g)].map((m) => m[1]));
