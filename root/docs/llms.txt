@@ -834,6 +834,7 @@ Also served outside `/_/api/`: `GET /_/client.js` (the library) and `/_/p2p/…`
  "supply":{"total":99999998457146,"staked":10000000000,"circulating":99989998457146,"handout":0,"burned":1544459,
            "minted":{"genesis":100000000000000,"rewards":1605},"burnedBy":{"fees":13459,"services":1531000}},
  "counts":{"ops":41,"moves":118},
+ "book":{"bytes":183442},
  "params":{"baseFee":…,"gasPrice":…,"gasLimit":…,"burnPct":…,"rewardBps":…,"minStake":…,"maxValidators":…,
            "slashPct":…,"unstakeDays":…,"voteDays":…,"reportDeposit":…,"proposeShare":…,"domainCheckFee":…,
            "rewardMaxDays":…,"idleBlocks":…,"idleHours":…,"haltHours":…,"haltExtendHours":…,

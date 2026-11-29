@@ -781,6 +781,7 @@ export default {
   'ledger.t.block': '最新のブロック',
   'ledger.t.ops': '操作',
   'ledger.t.moves': 'トークンの移動',
+  'ledger.t.size': '台帳のサイズ',
   'ledger.t.supply': '現在の総量',
   'ledger.how': '台帳の読み方',
   'ledger.how.1.title': 'ブロック',

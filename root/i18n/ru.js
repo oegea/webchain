@@ -781,6 +781,7 @@ export default {
   'ledger.t.block': 'Последний блок',
   'ledger.t.ops': 'Операции',
   'ledger.t.moves': 'Движения токенов',
+  'ledger.t.size': 'Размер реестра',
   'ledger.t.supply': 'Существует сегодня',
   'ledger.how': 'Как читать реестр',
   'ledger.how.1.title': 'Блоки',

@@ -782,6 +782,7 @@ export default {
   'ledger.t.block': '最新区块',
   'ledger.t.ops': '操作',
   'ledger.t.moves': '代币流水',
+  'ledger.t.size': '账本大小',
   'ledger.t.supply': '当前存量',
   'ledger.how': '如何阅读账本',
   'ledger.how.1.title': '区块',

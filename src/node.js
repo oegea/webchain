@@ -1174,7 +1174,9 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
         // El programa de este nodo y lo que la red dice de sus versiones (docs/adr/0047).
         software: softwareVersion(), autoUpdate: !!updater && liveConfig()?.autoUpdate !== false,
         publisher: kernel.get(K.ROOT, 'publisher') ?? null, release: kernel.get(K.ROOT, 'release') ?? null,
-        halt: kernel.get(K.ROOT, 'halt') ?? null, handout: handout(), supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length }, params: kernel.params(), maxFee: kernel.maxFee(), fees: kernel.fees(), root: kernel.get(K.ROOT, 'svc:root'),
+        halt: kernel.get(K.ROOT, 'halt') ?? null, handout: handout(), supply: supply(), counts: { ops: index.recent.length, moves: index.ledger.length },
+        // Lo que ocupa en disco el fichero del libro de este nodo: un número que ya se lleva en memoria, no se mide nada.
+        book: { bytes: lines.size }, params: kernel.params(), maxFee: kernel.maxFee(), fees: kernel.fees(), root: kernel.get(K.ROOT, 'svc:root'),
       });
     }
     if (a === 'supply') return json(res, 200, supply());

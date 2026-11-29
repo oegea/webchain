@@ -16,6 +16,9 @@ const blockRows = (blocks) => table([t('col.block'), t('col.when'), t('block.pro
   b.height ? t('block.n_of_m', { n: b.signers.length, m: b.validators }) : '—', num(b.txs.length), b.summary.fees ? cred(b.summary.fees) : '—', b.summary.rewards ? cred(b.summary.rewards) : '—']));
 const section = (n, title, hint) => html`<h2 class="numbered"><span class="n">${n}</span>${title}</h2>${hint ? html`<p class="hint">${hint}</p>` : ''}`;
 
+// Bytes en la unidad que se lee mejor (de mil en mil).
+const diskSize = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1000 && i < u.length - 1) { b /= 1000; i += 1; } return `${num(i && b < 100 ? Math.round(b * 10) / 10 : Math.round(b))} ${u[i]}`; };
+
 export const views = {
   async ledger(tab = '', account) {
     const S = st.S;
@@ -71,7 +74,8 @@ export const views = {
     return html`${top('')}
       ${finder()}
       ${tiles([[t('ledger.t.block'), html`#${num(S.height)}`, '#/block/' + S.height], [t('ledger.t.ops'), num(S.counts.ops), '#/ledger/ops'], [t('ledger.t.moves'), num(S.counts.moves), '#/ledger/moves'],
-    [t('ledger.t.supply'), amt(S.supply.total), '#/ledger/supply'], [t('supply.staked'), amt(S.supply.staked), '#/network'], [t('validators.count'), num(S.validators.length), '#/network']])}
+    [t('ledger.t.supply'), amt(S.supply.total), '#/ledger/supply'], [t('supply.staked'), amt(S.supply.staked), '#/network'], [t('validators.count'), num(S.validators.length), '#/network'],
+        ...(Number.isSafeInteger(S.book?.bytes) ? [[t('ledger.t.size'), diskSize(S.book.bytes)]] : [])])}
       ${section(1, t('ledger.how'))}
       <div class="steps3">
         <a class="card" href="#/ledger/blocks"><b>${t('ledger.how.1.title')}</b><p>${t('ledger.how.1.text')}</p></a>

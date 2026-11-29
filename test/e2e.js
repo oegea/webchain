@@ -649,6 +649,12 @@ async function main() {
   const kept = entradas.find((x) => !JSON.stringify(x.value).includes(SECRET));
   assert.ok(victim && kept, 'hay un dato que borrar y otro que debe quedar');
   const book = (n) => fs.readFileSync(path.join(n.dir, 'blocks.jsonl'), 'utf8');
+  // El estado dice lo que ocupa el fichero del libro de ese nodo (entre dos bloques, exactamente lo que hay en disco).
+  {
+    let igual = false;
+    for (let i = 0; i < 40 && !igual; i++) { const bytes = (await api(A, 'status')).book.bytes; igual = Number.isSafeInteger(bytes) && bytes > 0 && bytes === fs.statSync(path.join(A.dir, 'blocks.jsonl')).size; if (!igual) await sleep(100); }
+    assert.ok(igual, 'el tamaño del libro que da el estado es el del fichero en disco');
+  }
   const clubZip = book(A).split('\n').filter(Boolean).map((l) => JSON.parse(l)).flatMap(({ block, fx }) => block.txs.filter((tx, i) => tx.blob && fx.receipts[i].result?.service === club)).map((tx) => tx.blob.slice(0, 300))[0];
   assert.ok(clubZip && todos.every((n) => book(n).includes(SECRET) && book(n).includes(clubZip)), 'antes del borrado, todos los nodos guardan el contenido');
   const clubHash = (await api(A, 'store/root/svc:' + club)).value.codeHash;
