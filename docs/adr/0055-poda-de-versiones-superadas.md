@@ -182,3 +182,13 @@ incluido que copiarla a mitad da lo mismo que alimentarla seguida.
 
 Sin prueba propia todavía (están en `PENDIENTES.md`): la poda diaria por temporizador, el borrado ordenado mezclado
 con poda (lo ejecutó el auditor, no la batería), y la reparación real con un bloque que mueve versiones.
+
+## Revisión (2026-11-30, ronda 31): empieza con la versión 7; «dos últimas», contadas por bloque
+
+- La poda no empieza con el arranque del programa que la trae, sino cuando la red pasa a la versión 7 del protocolo
+  (ADR 0056): quitar zips es irreversible y un programa anterior no sabe leer el resultado.
+- Las dos últimas versiones de un servicio son la vigente y la que lo era al acabar el último bloque anterior en que
+  cambió: la cuenta sale del acta, que trae el valor final de cada ficha por bloque. De varias publicadas en un
+  mismo bloque cuenta la última.
+- Una orden de borrado manda sobre todo: si la versión publicada del programa salía de la app borrada, su zip
+  tampoco se conserva, y ningún nodo la instala.

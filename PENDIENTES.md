@@ -481,7 +481,7 @@ Las cifras son de `test/frontera.js` (tiempo seguido que queda ocupado el hilo d
 - **Un validador puede hacer trabajar a los demás con propuestas inventadas para rondas futuras.** El consenso admite
   propuestas hasta 100 rondas por delante; quien tenga el turno en alguna puede enviar para ella un bloque inventado
   del tamaño máximo (90 ms de cada nodo por propuesta) o uno bien formado con zips, que se queda en memoria hasta que
-  cambie la altura. Es anterior a este cambio y exige ser validador (queda firmado). *Arreglo de fondo:* no admitir
+  cambie la altura (desde la ronda 31 es cierto también para sus zips: antes se quedaban para siempre). Es anterior a este cambio y exige ser validador (queda firmado). *Arreglo de fondo:* no admitir
   propuestas de rondas a las que este nodo aún no ha llegado más que de una en una, o pedirlas al llegar.
 - **El acta de un bloque con contenido borrado se interpreta sin medida propia.** Al sincronizar, el acta (`fx`) de
   otro nodo solo se interpreta si hace falta (a un bloque le falta contenido borrado, o lo lee), y solo después de
@@ -626,8 +626,24 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **Un `blob: ""` de más en una operación sin zip** de un bloque aplicado por su acta se guarda (ronda 29). La huella
   lo trata como ausente y no añade más que nueve bytes; no se rechaza porque una publicación fallida de un zip vacío
   lo lleva legítimamente.
-- **De una operación borrada por orden, quién la envió, a qué servicio y qué método no los cubre ninguna huella**: el
-  bloque solo encadena su huella. Un par puede servirla con otros. Es así desde el ADR 0036, no por la poda.
+- **De una operación borrada por orden hecha ANTES de la versión 7, su servicio, su método y su pago no los cubre
+  nada firmado** (ADR 0056): quien sirve una copia puede cambiarlos por otros con forma válida, e intercambiar entre
+  sí dos operaciones borradas de un mismo bloque. Remitente y número sí cuadran con el acta firmada. Desde la 7 los
+  cinco campos van en el recibo firmado. No se arregla sin reescribir bloques ya firmados.
+- **Un nodo atrasado que cruza un cambio de protocolo con pares ya podados no se actualiza solo** (ronda 31,
+  demostrado con un programa simulado). El zip de la versión del programa que hacía de puente puede no estar ya en
+  ningún par, y el tramo con huecos es todo o nada, así que tampoco llega al bloque que la anuncia. Se detiene con el
+  aviso de actualizar y lo actualiza su operador; no reintenta más que cada diez minutos. *Arreglo de fondo:*
+  conservar siempre el zip del programa vigente en cada cambio de protocolo, y que un tramo interrumpido por un
+  protocolo desconocido sirva, con su estado ya comprobado, para saber qué instalar. Mecanismo nuevo: va solo.
+- **Quien vuelve a escribir un contenido después de su orden de borrado lo deja de nuevo en la red** (ADR 0036,
+  revisión de 2026-11-30): una orden alcanza a lo anterior a ella. Hace falta otra orden. Bloquear una clave o un
+  almacén para siempre sería un mecanismo nuevo.
+- **El hueco de un zip por borrado de su app se justifica sin mirar cuándo fue la orden** (ronda 31, leído, no
+  ejecutado). No se ve explotable: una publicación sobre una app borrada falla, y el identificador de una app sale
+  de la huella de su operación, así que no se puede ordenar el borrado de una que aún no existe.
+- **Disco lleno al reescribir el libro** (ronda 31, leído): `rewrite` necesita sitio para una copia entera. Al
+  arrancar, si no se puede podar el nodo sigue; al limpiar un borrado ordenado en vivo, no está probado.
 - **Los ficheros apartados tras una reparación (`blocks.jsonl.apartado-…`) no se limpian solos.** Ocupan lo que el
   libro; los quita el operador.
 - **Un borrado ordenado que no puede limpiar una línea** (porque dejaría de tener su huella) la deja como está y lo
@@ -636,10 +652,12 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   `test/`): borrado ordenado mezclado con poda y zips compartidos; propuestas de reglas abiertas, rechazadas y
   repetidas con el stake repartido; la reparación (`repair.js`) con un último bloque que mueve versiones; la poda
   diaria por temporizador.
-- Sin probar: matar el proceso a mitad de reescribir el libro; la actualización automática real con varias versiones
-  seguidas; un par que miente distinto cada vez; sincronizar de dos pares, uno podado y otro no.
-- **Un nodo con programa anterior no acepta una copia podada.** No hay aviso específico: dice que falta el código de
-  una app sin orden de borrado.
+- Probado por los auditores de la ronda 31 con sus guiones (no están en `test/`): 30 apagones a mitad de reescribir
+  un libro de 71 MB; 640 patrones de zips quitados contra la comprobación; un par que alterna copias buenas y malas;
+  la reparación con un último bloque que mueve versiones. Sin probar: la actualización automática real con zips de
+  programa de verdad a través del paso a la versión 7.
+- **Un nodo con programa anterior no acepta una copia podada**, ni conoce la versión 7: por eso la poda empieza con
+  ella (ADR 0056). Su aviso es el de siempre: hay que actualizar el programa.
 - **La web no dice que un zip se retiró por estar superado**: la ficha de la operación deja de mostrar su tamaño.
 - No probado: una propuesta de versión que se queda abierta con su zip mientras se poda (solo en la prueba de la
   decisión, no en red, porque exige repartir el stake); un libro grande de verdad (cuánto tarda la reescritura).

@@ -103,6 +103,7 @@ Four things to bear in mind:
 | `events` | The notices emitted and the token movements (only if `ok`) |
 | `error`, `detail` | The reason for the rejection (only if not `ok`) |
 | `gas`, `fee`, `burned`, `tip` | The computation used, the fee charged, the part destroyed and the part that went to the proposer |
+| `op` | From protocol version 7: whose operation it is (`from`, `service`, `method`, `nonce` and, if any, `value`). It is signed with the block and kept even if the operation is erased |
 | `from` | The address that signed |
 
 ### With a payment attached

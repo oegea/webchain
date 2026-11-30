@@ -103,6 +103,7 @@ Quatre choses à garder à l’esprit :
 | `events` | Les notifications émises et les mouvements de jetons (seulement si `ok`) |
 | `error`, `detail` | Le motif du rejet (seulement si non `ok`) |
 | `gas`, `fee`, `burned`, `tip` | Le calcul utilisé, les frais prélevés, la part détruite et celle qui est allée au proposant |
+| `op` | Depuis la version 7 du protocole : à qui appartient l'opération (`from`, `service`, `method`, `nonce` et, s'il y en a eu, `value`). Signé avec le bloc et conservé même si l'opération est effacée |
 | `from` | L’adresse qui a signé |
 
 ### Avec un paiement joint

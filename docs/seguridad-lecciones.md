@@ -1486,3 +1486,41 @@ granularidad: bloque en uno, operación en otro. (b) Una justificación que mira
 camino de salida —un rechazo, un error— que deja a medias lo que el camino normal completa. Y la lección de método:
 seis rondas de ataque dirigidas no vieron el primero, que es el más grave; una batería generativa con nodos reales lo
 vio en una hora. Los caminos de excepción se prueban generando, no eligiendo casos.
+
+## Ronda 31 · Dos auditores sobre el borrado y la poda: la regla aguantó; lo que la rodea, no del todo
+
+Sobre la rama con la batería nueva y sus tres arreglos. Un auditor contra el borrado y la aplicación por acta; otro
+contra la poda, la sincronización y la actualización automática.
+
+**Lo que aguantó.** El alcance de una orden (24 combinaciones dirigidas y 12 libros generados con unas 130 órdenes,
+claves raras y almacenes compartidos); la comprobación de huecos (unas 50 copias manipuladas, todas rechazadas con su
+motivo, y las legítimas aceptadas); la aplicación por acta; la marcha atrás de operaciones rechazadas (321 rechazos
+en 200 bloques); la regla de la poda (640 patrones de zips quitados, ninguno aceptado al que le falte algo); 30
+apagones a mitad de reescribir un libro de 71 MB; la reparación.
+
+**Qué falló.**
+
+- *Grave, sin stake, anterior a la poda:* de una operación borrada, cinco campos (remitente, servicio, método, número,
+  pago) no los cubre ninguna huella. La defensa de la ronda 29 miraba que no hubiera campos de más, no qué había en
+  los permitidos: 5 MB en `method` convertían un libro de 14 KB en uno de 15 MB que se guardaba y se propagaba. Y,
+  visto al razonar el arreglo con el autor: se podía poner otra wallet como remitente. **Causa de fondo:** se
+  guardaban junto a algo firmado unos datos que nada firmado respaldaba, y la comprobación se hizo por nombres de
+  campo. **Arreglo:** forma exacta de cada campo; remitente y número contrastados con el acta firmada; y, desde la
+  versión 7, los cinco campos dentro del recibo firmado (ADR 0056).
+- *Medio, validador minoritario, anterior a la poda:* ejecutar un bloque guardaba sus zips en el núcleo en el acto,
+  fuera de las escrituras que se aplican al confirmar. El zip de cada propuesta válida y nunca confirmada se quedaba
+  en memoria para siempre, gratis. **Causa de fondo:** una escritura que no pasaba por el mismo camino que las demás.
+  **Arreglo:** los zips de un bloque se apuntan con él y entran al confirmarlo.
+- *Medio:* la poda empezaba en el primer arranque del programa nuevo y es irreversible: si esa versión fallaba, el
+  programa anterior no sabía leer el libro, y la vuelta atrás del lanzador dejaba el nodo parado. **Causa de fondo:**
+  un cambio de formato sin un momento acordado. **Arreglo:** la poda empieza con la versión 7, por votación.
+- *Condicionado a un cambio de protocolo futuro:* un nodo atrasado con pares podados no se actualiza solo al cruzar
+  el cambio. Se deja como límite conocido, con su arreglo de fondo descrito (`PENDIENTES.md`).
+- *Menores:* una orden de borrado no alcanzaba al zip de la versión publicada del programa (quedaba en disco en unos
+  nodos y en otros no); «las dos últimas versiones» cuenta por bloque, no por operación (el código era coherente, el
+  enunciado y la batería no); el acta guardada de un bloque re-ejecutado no la comprobaba nadie hasta que la poda la
+  volvía imprescindible. Los tres, arreglados.
+
+**Cómo puede repetirse.** Una comprobación de forma que enumera qué campos se admiten y no qué puede haber dentro.
+Un dato guardado «al lado» de lo firmado. Un efecto de ejecutar que no pasa por donde pasan los demás efectos. Y un
+cambio irreversible en disco que empieza cuando cada nodo quiere en vez de cuando la red lo acuerda.

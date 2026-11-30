@@ -103,6 +103,7 @@ Quatre coses a tenir en compte:
 | `events` | Els avisos emesos i els moviments de tokens (només si `ok`) |
 | `error`, `detail` | El motiu del rebuig (només si no `ok`) |
 | `gas`, `fee`, `burned`, `tip` | El còmput usat, la comissió cobrada, la part destruïda i la que ha anat al proposant |
+| `op` | Des de la versió 7 del protocol: de qui és l'operació (`from`, `service`, `method`, `nonce` i, si n'hi va haver, `value`). Va signat amb el bloc i es conserva encara que l'operació s'esborri |
 | `from` | L’adreça que ha signat |
 
 ### Amb un pagament adjunt
