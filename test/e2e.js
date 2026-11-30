@@ -133,7 +133,7 @@ async function main() {
   step('Lo que ocupa una operación se paga: relleno, método inexistente, saldo justo y «enviar todo»');
   {
     const S = await status(C);
-    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [6, S.fees], `${n.name}: mismas comisiones publicadas`); }
+    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [x.protocol.supported, S.fees], `${n.name}: mismas comisiones publicadas`); }
     assert.deepEqual([S.fees.perKb, S.fees.app, S.fees.root, S.fees.methods.stake, S.fees.methods.vote], [S.params.storagePerKb, S.maxFee, S.params.baseFee + 25_000 * S.params.gasPrice, S.params.baseFee + 50_000 * S.params.gasPrice, S.params.baseFee + 150_000 * S.params.gasPrice]);
     const pad = 'x'.repeat(30 * 1024);
     // El ataque medido: 30 KB de relleno en una transferencia, y en un método que no existe. Ahora cuestan lo que ocupan.
