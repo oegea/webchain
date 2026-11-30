@@ -103,6 +103,22 @@ export const resultsOf = (prev, fx) => sha256(prev + canonical({
   writes: fx.writes.map(([k, v]) => [k, v === null ? null : typeof v === 'string' ? sha256(v) : v.h]),
   receipts: fx.receipts.map(receiptCommit), rewards: fx.rewards, events: fx.events,
 }));
+/**
+ * Las escrituras de un bloque, con marcha atrás por operación: `begin()` empieza a apuntar el valor anterior de cada
+ * clave que se toque, y `undo()` las devuelve todas a ese valor. Todo lo que escribe en el bloque pasa por `set`.
+ */
+class Journal extends Map {
+  #before = null;
+  begin() { this.#before = new Map(); }
+  set(k, v) {
+    if (this.#before && !this.#before.has(k)) this.#before.set(k, super.has(k) ? [super.get(k)] : null);
+    return super.set(k, v);
+  }
+  undo() {
+    for (const [k, old] of this.#before) { if (old) super.set(k, old[0]); else super.delete(k); }
+    this.#before = new Map();
+  }
+}
 const needRecord = () => Object.assign(new Error('falta contenido para volver a ejecutar el bloque'), { needRecord: true });
 
 // ── Lo que cuesta ocupar el libro ───────────────────────────────────────────
@@ -524,7 +540,9 @@ export class Kernel {
   // un bloque ya decidido (sincronizar, recargar), donde el resultado tiene que ser el mismo en todos los nodos.
   #execute(block, txs, strict, budgetMs = 0, blockBudgetMs = 0) {
     let appMs = 0; // tiempo real gastado en operaciones de apps en este bloque
-    const W = new Map();
+    // Las escrituras del bloque. Lo que escribe una operación se apunta aparte mientras se ejecuta (`begin`), para
+    // poder deshacerlo entero (`undo`) si al final no entra en el bloque: ver el `catch` del bucle de operaciones.
+    const W = new Journal();
     this.need = false; // se activa si la ejecución toca un contenido borrado: entonces no vale re-ejecutar
     const read = (k) => {
       const v = W.has(k) ? W.get(k) ?? undefined : this.kv.get(k);
@@ -606,6 +624,7 @@ export class Kernel {
     const deferred = [];
     let claims = 0; // peticiones de tokens que han entrado en este bloque (versión 4): una como mucho
     for (const tx of txs) {
+      W.begin();
       try {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
         // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
@@ -746,9 +765,17 @@ export class Kernel {
         if (claimed) claims += 1;
       } catch (e) {
         if (strict || !e.invalidTx) throw e;
+        // Una operación que no entra en el bloque no deja NADA en él. Casi todos los rechazos ocurren antes de anotar
+        // nada, pero uno no: la operación de app que resulta demasiado lenta al proponer se descubre al ejecutarla,
+        // cuando ya se han anotado su número de operación y la comisión apartada. Antes se quedaban escritos, y el
+        // bloque propuesto llevaba un resultado que ningún nodo (ni el que lo proponía) obtenía al validarlo: esa
+        // ronda se perdía. La regla no es «deshacer esos dos apuntes»: es que el rechazo deshace todo lo escrito
+        // desde que empezó la operación, sea lo que sea.
+        W.undo();
         rejected.push(tx);
       }
     }
+    W.begin(); // lo que quede por escribir ya no es de ninguna operación
     const events = tick.ok ? tick.events : [];
     if (this.need) throw needRecord();
     const fx = { writes: [...W].sort(([a], [b]) => (a < b ? -1 : 1)), receipts, rewards, events };

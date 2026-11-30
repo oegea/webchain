@@ -372,14 +372,21 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   let loading = false; // mientras se carga el libro, los borrados se apuntan y se limpian juntos al terminar
   let stretching = false; // y mientras se incorpora un tramo sincronizado (ver `takeStretch`), lo mismo
   const pendingScrubs = [];
-  // batch: [{ targets, upTo }], donde upTo es el número de bloques a los que alcanza esa orden (los anteriores a ella).
+  // batch: [{ targets, upTo, pos }]. Una orden alcanza a lo escrito ANTES de ella, y nada más: los bloques anteriores
+  // al suyo enteros (`upTo` es el número de bloques hasta el suyo incluido) y, dentro del suyo, solo las operaciones
+  // que van delante (`pos` es el lugar de la orden en su bloque). Lo que se escribe después de la orden, aunque sea en
+  // su mismo bloque y sobre el mismo dato, es contenido nuevo y vivo: el núcleo no lo saca del estado, y este nodo no
+  // puede quitarlo de su libro. Antes se limpiaba el bloque de la orden entero: una operación que escribía sobre el
+  // dato señalado detrás de la orden, en su mismo bloque, quedaba limpiada en el libro y viva en el estado, y el nodo
+  // no volvía a arrancar («hay datos borrados sin una orden que lo justifique»). Cualquiera podía provocarlo
+  // enviando una escritura mientras la orden se votaba (lo encontró test/acta.js).
   function scrub(batch, announce) {
-    const jobs = batch.map(({ targets, upTo }) => {
+    const jobs = batch.map(({ targets, upTo, pos }) => {
       const keys = new Set(), stores = [], services = new Set();
       for (const t of targets) {
         if (t.kind === 'record') keys.add(`${t.id}/${t.key}`); else if (t.kind === 'store') stores.push(t.id + '/'); else if (t.kind === 'service') services.add(t.id);
       }
-      return { upTo, services, ids: [...new Set(targets.map((t) => t.id))], hit: (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x))) };
+      return { upTo, pos, services, ids: [...new Set(targets.map((t) => t.id))], hit: (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x))) };
     });
     const top = Math.min(lines.length, Math.max(0, ...jobs.map((j) => j.upTo)));
     const changes = new Map();
@@ -388,12 +395,18 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       const line = lines.get(i);
       const act = jobs.filter((j) => i < j.upTo && j.ids.some((id) => line.includes(id)));
       if (!act.length) continue;
-      const hit = (k) => act.some((j) => j.hit(k));
+      // Las órdenes que alcanzan a este bloque entero (es anterior al suyo) y las que solo alcanzan a su principio.
+      const whole = act.filter((j) => i < j.upTo - 1);
+      const hitWrite = (k) => whole.some((j) => j.hit(k));
+      const reaches = (j, at) => i < j.upTo - 1 || at < j.pos;
       const rec = JSON.parse(line);
       let dirty = false;
-      rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && hit(k) ? (dirty = true, [k, { h: sha256(v) }]) : [k, v]));
+      // El acta lleva el valor FINAL de cada dato en el bloque. En el bloque de la propia orden, un dato señalado que
+      // acaba con valor lo recibió después de ella (la orden lo dejó sin ninguno): no se toca.
+      rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && hitWrite(k) ? (dirty = true, [k, { h: sha256(v) }]) : [k, v]));
       rec.block.txs = rec.block.txs.map((tx, j) => {
         const r = rec.fx.receipts[j];
+        const hit = (k) => act.some((job) => reaches(job, j) && job.hit(k));
         if (!tx.erased && tx.service !== K.ROOT && (r.w ?? []).some(hit)) {
           dirty = true;
           rec.fx.receipts[j] = redactReceipt(r);
@@ -401,7 +414,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           if (seen) { seen.tx = redactTx(tx); seen.receipt = { ...rec.fx.receipts[j], events: rec.fx.receipts[j].moves }; }
           return redactTx(tx);
         }
-        if (hasZip(tx) && tx.service === K.ROOT && tx.method === 'deploy' && act.some((j2) => j2.services.has(r.result?.service))) {
+        if (hasZip(tx) && tx.service === K.ROOT && tx.method === 'deploy' && act.some((j2) => reaches(j2, j) && j2.services.has(r.result?.service))) {
           dirty = true;
           gone.add(tx.args.codeHash);
           return withoutZip(tx);
@@ -421,20 +434,36 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       if (announce) log(`borrado: contenido eliminado de este nodo por orden de los stakers (${changes.size} bloque(s) limpiados)`);
     }
   }
-  const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => e.targets) : []));
+  const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => ({ targets: e.targets, pos: i })) : []));
 
   // Lo que falta en la copia de este nodo tiene que estar justificado por una orden de borrado. Si no lo está, la
   // copia está incompleta o manipulada, y el nodo no la da por buena.
   function unjustified(k = kernel, recs = lines, audit = zips) {
     if (k.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
-    const ordered = (key) => { const i = key.indexOf('/'); const store = key.slice(0, i); return !!(k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`) ?? k.get(K.ROOT, `erased:store:${store}`)); };
+    // Un hueco lo justifica una orden POSTERIOR a él, la misma regla con la que se limpia (`scrub`): una orden alcanza
+    // a lo escrito antes de ella y a nada más. Antes bastaba con que existiera una orden sobre ese dato, de cuando
+    // fuera: tras una orden, una copia a la que le faltara contenido escrito DESPUÉS pasaba por buena. La orden deja
+    // anotada su hora, que es la de su bloque (root: `erased:…` = { case, time }); dos bloques nunca tienen la misma.
+    const orderTime = (key) => {
+      const i = key.indexOf('/'); const store = key.slice(0, i);
+      const times = [k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`), k.get(K.ROOT, `erased:store:${store}`)].map((f) => f?.time).filter(Number.isSafeInteger);
+      return times.length ? Math.max(...times) : -1;
+    };
+    // En el bloque de la propia orden: el lugar de la última operación que ordena borrar ese dato (-1 si ninguna).
+    const orderPos = (block, fx, key) => {
+      const i = key.indexOf('/'); const store = key.slice(0, i), rest = key.slice(i + 1);
+      let pos = -1;
+      fx.receipts.forEach((r, j) => { if (r?.ok && block.txs[j]?.service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'erase' && Array.isArray(e.targets) && e.targets.some((t) => t?.id === store && (t.kind === 'store' || (t.kind === 'record' && t.key === rest)))) pos = j; });
+      return pos;
+    };
     for (const line of recs) {
       if (!line.includes('"erased":true') && !line.includes('{"h":"')) continue;
       const { block, fx } = JSON.parse(line);
-      for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !ordered(key)) return `bloque ${block.height}: falta el dato ${key} sin orden de borrado`;
+      // El valor final de un dato en un bloque: en el de la propia orden, si acaba con valor es que se escribió después.
+      for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !(block.time < orderTime(key))) return `bloque ${block.height}: falta el dato ${key} sin una orden de borrado posterior`;
       for (let j = 0; j < block.txs.length; j++) {
         const tx = block.txs[j], r = fx.receipts[j];
-        if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
+        if (tx.erased && !(r.w ?? []).some((key) => { const t = orderTime(key); return block.time < t || (block.time === t && j < orderPos(block, fx, key)); })) return `bloque ${block.height}: falta una operación sin una orden de borrado posterior`;
       }
     }
     // Los zips que faltan (ADR 0055) no se buscan aquí releyendo el libro: los lleva contados `audit`, que se alimentó
@@ -464,8 +493,8 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
     }
     noteZips(block, exec);
-    for (const targets of eraseOrders(block, exec)) {
-      if (loading || stretching) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
+    for (const { targets, pos } of eraseOrders(block, exec)) {
+      if (loading || stretching) pendingScrubs.push({ targets, pos, upTo: lines.length }); else scrub([{ targets, pos, upTo: lines.length }], true);
     }
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }

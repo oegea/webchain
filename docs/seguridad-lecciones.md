@@ -1447,3 +1447,42 @@ sin nada grave.
 **Cómo puede repetirse.** Cualquier cambio que vuelva habitual un camino de excepción. Antes de hacerlo, ese camino
 necesita la misma batería que el camino normal, no solo las pruebas del cambio.
 
+
+## Fuera de ronda · La batería del camino del acta (`test/acta.js`): tres fallos anteriores a la poda, en lo publicado
+
+Tras la ronda 30 se escribió lo que faltaba: una batería propia de «quitar contenido del libro y aplicar bloques por
+su acta». No prueba combinaciones elegidas: genera libros enteros al azar (todas las operaciones de las reglas y de
+las apps, varias por bloque, versiones que se superan, órdenes de borrado, redes nacidas en versiones anteriores),
+los pasa por nodos de verdad a trozos y exige que el estado sea el de la red en cada punto. En su primera hora
+encontró tres fallos. **Ninguno es de la poda: los tres están en el programa publicado.**
+
+**1. Grave: una escritura detrás de una orden de borrado, en su mismo bloque, dejaba a todos los nodos sin arrancar.**
+La limpieza (`scrub`) alcanzaba al bloque de la orden ENTERO. El núcleo, en cambio, saca del estado lo que hay en el
+momento de la orden: una operación posterior del mismo bloque que escribe sobre el dato señalado deja contenido nuevo
+y vivo. El nodo lo limpiaba de su libro, y al recargar le quedaba un dato «borrado» que ninguna orden posterior
+retiraba: «hay datos borrados sin una orden que lo justifique», y no arrancaba; tampoco podía servir su copia a un
+nodo nuevo. Cualquiera podía provocarlo: basta enviar una escritura sobre el dato mientras la orden se vota.
+*Causa de fondo:* dos piezas (núcleo y nodo) con dos ideas distintas de a qué alcanza una orden. *Arreglo:* una
+sola regla, escrita en las dos: una orden alcanza a lo escrito ANTES de ella —los bloques anteriores enteros y, en
+el suyo, las operaciones que van delante— y a nada más.
+
+**2. La misma regla, en la comprobación de huecos.** Al razonar el arreglo anterior salió su reverso: `unjustified`
+daba por justificado cualquier hueco en un dato sobre el que existiera una orden, fuera de cuando fuera. Tras una
+orden, un nodo sin stake podía servir una copia sin contenido escrito DESPUÉS de ella (y luego sobrescrito) y pasaba
+por buena. Es el fallo de la ronda 25 con otro objeto: justificar con un hecho de otro momento. *Arreglo:* un hueco
+lo justifica una orden posterior a él (por la hora que la orden deja anotada, que es la de su bloque; en su mismo
+bloque, por su lugar). La batería lleva el ataque.
+
+**3. Menor: una operación de app lenta al proponer dejaba su rastro en el bloque.** La operación se descartaba al
+descubrir que tardaba demasiado, cuando ya se habían anotado su número de operación y la comisión apartada. El bloque
+propuesto llevaba un resultado que nadie obtenía al validarlo y esa ronda se perdía (con una app lenta a propósito,
+una ronda por validador cada diez minutos). Salió porque la batería corría con la máquina cargada. *Causa de fondo:*
+«rechazar» no deshacía lo escrito; se daba por hecho que todo rechazo ocurre antes de escribir. *Arreglo:* las
+escrituras de cada operación se apuntan con marcha atrás (`Journal`), y el rechazo las deshace todas, sean las que
+sean. No cambia el resultado de ningún bloque válido: solo afecta a lo que un nodo propone.
+
+**Cómo puede repetirse.** (a) Una regla de alcance («hasta dónde llega esto») escrita en dos sitios con distinta
+granularidad: bloque en uno, operación en otro. (b) Una justificación que mira si algo existe y no cuándo. (c) Un
+camino de salida —un rechazo, un error— que deja a medias lo que el camino normal completa. Y la lección de método:
+seis rondas de ataque dirigidas no vieron el primero, que es el más grave; una batería generativa con nodos reales lo
+vio en una hora. Los caminos de excepción se prueban generando, no eligiendo casos.

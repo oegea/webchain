@@ -136,3 +136,20 @@ Si la orden de borrado estaba en el último bloque de un nodo y ese bloque se de
 nodo quedaba con el contenido ya limpiado y sin la orden que lo justificaba: no arrancaba. Ahora, en ese caso, aparta
 su fichero sin borrarlo y vuelve a pedir el libro a la red. Ver [0055](0055-poda-de-versiones-superadas.md).
 
+
+## Revisión (2026-11-30): a qué alcanza una orden, y la batería de este camino
+
+Una orden de borrado alcanza a lo escrito **antes** de ella y a nada más: los bloques anteriores enteros y, dentro de
+su propio bloque, solo las operaciones que van delante. Es lo que hace el núcleo con el estado; el nodo limpiaba el
+bloque de la orden entero, y una escritura posterior en ese mismo bloque dejaba a los nodos sin arrancar (ver
+`docs/seguridad-lecciones.md`, «La batería del camino del acta»). La misma regla rige ahora la comprobación de
+huecos: un hueco solo lo justifica una orden **posterior** a él (hora del bloque de la orden, anotada por las reglas
+en `erased:…`; en el mismo bloque, el lugar de la operación).
+
+Consecuencia que se acepta: quien vuelva a escribir un contenido después de su orden lo deja de nuevo en la red, y
+hace falta otra orden. Es lo coherente con «la red no impide escribir»; lo contrario (bloquear para siempre una clave
+o un almacén) sería un mecanismo nuevo, que no se añade aquí.
+
+Este camino tiene desde hoy su batería (`test/acta.js`, dentro de `npm test`): libros generados al azar con todas las
+operaciones, pasados por tres nodos reales a trozos, con la exigencia de que el estado sea el de la red en cada punto,
+que nada de lo borrado quede en ningún libro, y que estén todos los zips que hacen falta y ninguno más.

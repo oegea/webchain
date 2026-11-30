@@ -86,7 +86,7 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 
 ## Pruebas
 
-- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada, el ataque de la ronda 21 contra 3 nodos y los servidores de dos caras de la ronda 23) y red real de 4 nodos. **Obligatoria antes de dar
+- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada, el ataque de la ronda 21 contra 3 nodos y los servidores de dos caras de la ronda 23) red real de 4 nodos, y la batería del borrado y la poda (`test/acta.js`: libros generados al azar, pasados por nodos reales; `ACTA_SEMILLAS=12` para una pasada larga). **Obligatoria antes de dar
   nada por hecho**: la validación es siempre con varios nodos.
 - `npm run test:web` — la web en navegador. No lanzarla a la vez que `npm test`.
 - Cada fallo corregido deja una prueba de regresión que reproduce el ataque, y el guion del atacante se vuelve a

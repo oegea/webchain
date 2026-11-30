@@ -1160,6 +1160,19 @@ export function relook({ n }) { const s = 'a'.repeat(n); let x = 0; for (;;) x +
   assert.equal(call(founder, 'text', {}, { service: svc }).error, 'not_included', 'apartada');
   assert.equal(call(founder, 'transfer', { to: node.address, amount: 1 }).ok, true, 'lo demás sigue');
   k.slowApps.clear();
+  // La operación lenta que no entra no deja NADA en el bloque. Antes dejaba anotados su número de operación y la
+  // comisión apartada: el bloque propuesto llevaba un resultado que nadie obtenía al validarlo (ni quien lo proponía),
+  // y esa ronda se perdía (lo encontró test/acta.js, con la máquina cargada).
+  {
+    const n0 = JSON.parse(k.kv.get('k/nonce:' + founder.address));
+    const slow = signTx('test', { service: svc, method: 'fill', args: { n: 500_000 }, nonce: n0 + 1 }, founder);
+    const after = signTx('test', { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 }, nonce: n0 + 2 }, founder);
+    const b = k.build([slow, after], node.address, k.time + 1000);
+    assert.deepEqual([b.exec.receipts.length, b.exec.rejected.length], [0, 2], 'ni la lenta ni la que venía detrás con el número siguiente');
+    assert.deepEqual(b.exec.fx.writes.filter(([key]) => key === 'k/nonce:' + founder.address || key === 'root/bal:' + founder.address), [], 'ni su número de operación ni su saldo se han tocado');
+    assert.equal(k.validate(b.block, { checkTime: false }).results, b.exec.results, 'el bloque propuesto valida');
+    k.slowApps.clear();
+  }
   // Un proponente que la incluye de todos modos: quien vota su propuesta la rechaza a tiempo; ya decidido el
   // bloque, se aplica sin reloj y con el mismo resultado para todos.
   const { K: KK } = await import('../src/params.js');
