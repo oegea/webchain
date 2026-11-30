@@ -18,11 +18,6 @@ Ninguno permite hoy crear, robar ni congelar fondos, ni provocar una penalizaci�
   retiró. Arreglo de fondo, a hacer solo y con su ronda: una cola de reenvío por par, con identidad de cada
   mensaje, carril propio para el consenso y prueba de que nada honrado se pierde ni se retrasa con operaciones
   grandes en vuelo; y contar como par solo a quien ha demostrado serlo.
-- **Sincronizarse de un nodo podado es un tramo «todo o nada»** (ronda 25, medio, demostrado): desde el primer zip
-  retirado hasta la punta, sin guardar nada hasta el final, sin reintento dentro del tramo y con el nodo sin atender
-  mientras lo incorpora (unos 11 ms por bloque). Un par que corta al final mantiene al nodo nuevo en la altura 0.
-  Arreglo de fondo: cerrar el tramo en cuanto todos sus huecos estén justificados (la regla actual lo permite: se
-  justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
 
 ## Perder un bloque ya decidido
 

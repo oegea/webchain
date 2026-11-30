@@ -361,6 +361,13 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **El libro crece sobre todo por las versiones del programa del nodo**, y la poda solo limpia lo que ya entró. Dos
   cosas reducirían lo que entra y no están hechas: publicar versión solo a petición (hoy, una por cada subida a
   `main`) y no llevar la web dos veces en cada paquete (`root/` y `root.zip`), que lo dejaría en la mitad.
+- **Sincronizarse de un nodo podado es un tramo «todo o nada»** (ronda 25, medio, demostrado): desde el primer zip
+  retirado hasta la punta, sin guardar nada hasta el final, sin reintento dentro del tramo y con el nodo sin atender
+  mientras lo incorpora (unos 11 ms por bloque). Un par que corta al final mantiene al nodo nuevo en la altura 0.
+  Arreglo de fondo: cerrar el tramo en cuanto todos sus huecos estén justificados (la regla actual lo permite: se
+  justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
+  Alcance: solo afecta al nodo que se está uniendo, no a la red; no altera nada; y con un par honrado en su lista
+  (el nodo por el que entró) acaba sincronizando, porque pregunta a sus pares por turnos. Por eso no es urgente.
 - **Todos los nodos podan a la vez** tras una actualización automática (el temporizador diario cuenta desde el
   arranque). Con libros de GB serían segundos de pausa simultánea. Arreglo: desfasarlo por nodo.
 - **Un `blob: ""` de más en una operación sin zip** de un bloque aplicado por su acta se guarda (ronda 29). La huella
