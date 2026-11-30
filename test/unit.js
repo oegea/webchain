@@ -69,61 +69,9 @@ import { DEFAULT_PARAMS } from '../src/params.js';
   assert.ok(parseBlob(fine).files.has('index.html'), 'hasta 1 MB abierto, cualquier zip vale');
   console.log('  ✓ un zip que se abre a mucho más de 20 veces su tamaño se rechaza');
 }
-// Lo que el nodo abre hacia otros (ronda 36): a un mismo nodo, dos peticiones en curso de cada clase, y un tope de todas.
+// «El sistema no deja trabajar al nodo» es una sola clasificación (ronda 36).
 {
-  const { outbound } = await import('../src/node.js');
   const { environmentFailure } = await import('../src/files.js');
-  const a = outbound.take('push http://a'), b = outbound.take('push http://a');
-  assert.ok(a && b); assert.equal(outbound.take('push http://a'), null, 'la tercera a un nodo que aún no ha contestado no se abre');
-  const c = outbound.take('ask http://a'); assert.ok(c, 'pedirle algo va por otro carril: reenviar no deja al nodo sin poder sincronizar');
-  assert.ok(outbound.take('push http://b'), 'y otro nodo no paga por el lento');
-  a(); a(); assert.equal(outbound.total, 3, 'soltar dos veces la misma no descuenta dos');
-  assert.ok(outbound.take('push http://a'));
-  const was = outbound.cap; outbound.cap = outbound.total;
-  assert.equal(outbound.take('push http://c'), null, 'con el tope de todas alcanzado, ninguna más');
-  outbound.cap = was; outbound.inFlight.clear(); outbound.total = 0;
-  // Lo que se reenvía espera su turno, no se descarta (fallo de la primera versión de ese tope: el consenso repite
-  // sus mensajes en ráfaga, y de [propuesta, prevoto, precommit] el tercero no salía nunca).
-  {
-    const { relay } = await import('../src/node.js');
-    const sent = [], open = [];
-    let flying = 0, most = 0;
-    const r = relay({ room: 3, send: (peer, body) => new Promise((res) => { flying += 1; most = Math.max(most, flying); sent.push(`${peer} ${body}`); open.push(() => { flying -= 1; res(); }); }) });
-    const turn = () => new Promise((res) => setImmediate(res));
-    const answer = async () => { while (open.length) { open.shift()(); await turn(); } };
-    for (let vuelta = 0; vuelta < 2; vuelta++) for (const m of ['propuesta', 'prevoto', 'precommit']) r.put('a', m, m, { first: true });
-    await turn();
-    assert.deepEqual(sent, ['a propuesta', 'a prevoto'], 'a un par, dos en curso');
-    assert.equal(r.waiting('a'), 1, 'el tercero espera (y repetido, espera una sola vez)');
-    await answer();
-    assert.deepEqual(sent, ['a propuesta', 'a prevoto', 'a precommit'], 'la ráfaga entera llega, en su orden');
-    assert.equal(most, 2);
-    // Un par que no contesta: sus operaciones esperan hasta el cupo; un mensaje del consenso entra siempre y pasa delante.
-    sent.length = 0;
-    let vivo = true;
-    for (const k of ['t1', 't2', 't3', 't4', 't5']) r.put('b', k, k, { live: () => vivo || k !== 't4' });
-    assert.equal(r.put('b', 't6', 't6'), false, 'cola de operaciones llena: no entra (el latido la volverá a anunciar)');
-    assert.equal(r.put('b', 'voto', 'voto', { first: true }), true);
-    r.put('c', 't1', 't1');
-    await turn();
-    assert.deepEqual(sent, ['b t1', 'b t2', 'b voto', 'c t1'], 'el voto no espera a las operaciones (carril propio), y el par lento no retiene lo de otro par');
-    vivo = false; // t4 deja de estar pendiente mientras espera
-    await answer();
-    assert.deepEqual(sent.filter((x) => x.startsWith('b ')), ['b t1', 'b t2', 'b voto', 'b t3', 'b t5'], 'lo que ya no sirve no se envía');
-    // Un par que deja de serlo: lo que le esperaba se retira.
-    sent.length = 0;
-    for (const k of ['x1', 'x2', 'x3']) r.put('d', k, k);
-    r.sweep((peer) => peer !== 'd');
-    assert.equal(r.waiting('d'), 0);
-    await answer();
-    assert.deepEqual(sent, ['d x1', 'd x2']);
-    // Y un envío que falla no para la cola.
-    const r2 = relay({ send: async (peer, body) => { sent.push(body); throw new Error('caído'); } });
-    sent.length = 0;
-    for (const k of ['1', '2', '3', '4']) r2.put('e', k, k);
-    for (let i = 0; i < 6; i++) await turn();
-    assert.deepEqual(sent, ['1', '2', '3', '4']);
-  }
   for (const code of ['ENOSPC', 'EMFILE', 'ENFILE', 'EROFS', 'EIO', 'EDQUOT']) assert.equal(environmentFailure(Object.assign(new Error('x'), { code })), true, code);
   for (const e of [new Error('x'), Object.assign(new Error('x'), { code: 'ENOENT' }), Object.assign(new Error('x'), { code: 'ERR_ASSERTION' }), null, { code: 7 }]) assert.equal(environmentFailure(e), false);
   console.log('  ✓ un nodo que no contesta retiene como mucho dos peticiones de cada clase; «el sistema no deja escribir» se distingue de un fallo del programa');

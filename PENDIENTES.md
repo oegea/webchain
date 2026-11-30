@@ -176,6 +176,17 @@ al que también se conecta la herramienta oficial de Ledger, y en un aparato fí
 
 ## 1. Problemas de diseño conocidos
 
+- **Las conexiones que el nodo abre hacia otros no tienen tope** (ronda 36; ADR 0057, última revisión). Cada
+  operación y cada mensaje del consenso se reenvía a cada par, y un par que no contesta retiene la conexión hasta
+  4 s. Quien se presenta como muchos pares que no contestan y envía operaciones puede dejar al nodo sin
+  descriptores de fichero; el nodo entonces se detiene (limpio: no deja nada a medias y retoma desde su libro al
+  arrancar). **Es de disponibilidad, no de integridad.** Se demostró con un límite de 4.096 descriptores; con el
+  habitual de un servicio (cientos de miles) no se alcanzó: por eso las instrucciones de instalación deben pedir un
+  límite alto. Está en lo publicado desde siempre. Un primer arreglo (dos en curso por par) perdía votos y se
+  retiró. Arreglo de fondo, a hacer solo y con su ronda: una cola de reenvío por par, con identidad de cada
+  mensaje, carril propio para el consenso y prueba de que nada honrado se pierde ni se retrasa con operaciones
+  grandes en vuelo; y contar como par solo a quien ha demostrado serlo.
+
 Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, robar ni congelar fondos.
 
 | Qué pasa | Cuándo importa | Arreglo de fondo |

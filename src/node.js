@@ -120,78 +120,7 @@ async function fetchPublicJson(url, timeout = 3000, maxBytes = 256 * 1024) {
 // nodo. Toda respuesta tiene un tope de bytes que se aplica MIENTRAS llega (antes se leía entera a memoria y se medía
 // después, y sin tamaño declarado no había tope), y lo que no se va a usar no se lee.
 const tooLong = () => Object.assign(new Error('respuesta demasiado grande'), { junk: true });
-// Y lo que este nodo ABRE hacia otros también ocupa descriptores. Un par que no contesta retiene cada conexión hasta
-// que vence su plazo; antes no había tope, y quien se presentaba como muchos pares que no contestan y enviaba
-// operaciones (cada una se reenvía a cada par) dejaba al nodo sin descriptores por este lado (ronda 36). La regla: a
-// un mismo nodo, como mucho DOS peticiones en curso de cada clase (pedirle algo, reenviarle algo). Así un par lento
-// no puede costar más que eso, y como los pares son 64 a lo sumo, el total queda acotado; además hay un tope de
-// todas, que fija el nodo al arrancar según sus descriptores. Una PETICIÓN que no cabe falla, y quien la hacía la
-// repite en su siguiente vuelta. Lo que se REENVÍA no se puede tratar así: va por `relay`, más abajo.
-export const outbound = {
-  inFlight: new Map(), total: 0, cap: 256, perPeer: 2,
-  take(key) {
-    const n = this.inFlight.get(key) ?? 0;
-    if (n >= this.perPeer || this.total >= this.cap) return null;
-    this.inFlight.set(key, n + 1); this.total += 1;
-    let done = false;
-    return () => { if (done) return; done = true; this.total -= 1; const m = this.inFlight.get(key) - 1; if (m > 0) this.inFlight.set(key, m); else this.inFlight.delete(key); };
-  },
-};
-async function fetchBytes(url, opts) {
-  let origin = url; try { origin = new URL(url).origin; } catch { /* lo dirá fetch */ }
-  const release = outbound.take(`${opts.lane ?? 'ask'} ${origin}`);
-  if (!release) throw new Error('ese nodo aún no ha contestado a lo anterior');
-  try { return await fetchNow(url, opts); } finally { release(); }
-}
-// Lo que este nodo reenvía a sus pares (operaciones y mensajes del consenso) espera su turno en una cola por par.
-// La primera versión del tope de arriba DESCARTABA lo que no cabía, contando con que «se volverá a anunciar». Pero
-// quien vuelve a anunciar lo hace en ráfaga: el consenso repite cada segundo todos sus mensajes de la altura en
-// curso, y de una ráfaga solo salían los dos primeros; el tercero (el precommit de quien propone) no se repetía
-// nunca, y de las 50 operaciones pendientes que repite el latido salían dos. Lo que faltaba no era un tope mayor,
-// sino orden: cada cosa una vez (por su firma), y a cada par a su ritmo. Los mensajes del consenso y las operaciones
-// van por carriles distintos, cada uno con sus dos en curso: una operación de megas no hace esperar a un voto. Lo que al llegarle el turno ya no sirve (`live`) no se envía; y la cola de operaciones tiene un cupo,
-// porque esas sí se vuelven a anunciar de 50 en 50. Los mensajes del consenso no lo necesitan: son los de la
-// altura en curso, y al cerrarse un bloque dejan de servir.
-export function relay({ send, width = 2, room = 256 }) {
-  const lanes = new Map(); // par → { first: Map, rest: Map, out: Set (en curso), flying }
-  const pump = (peer) => {
-    const q = lanes.get(peer);
-    if (!q) return;
-    for (const first of [true, false]) {
-      const from = first ? q.first : q.rest, n = first ? 0 : 1;
-      while (q.busy[n] < width) {
-        const next = from.entries().next().value;
-        if (!next) break;
-        from.delete(next[0]);
-        if (!next[1].live()) continue;
-        q.busy[n] += 1; q.flying += 1; q.out.add(next[0]);
-        Promise.resolve().then(() => send(peer, next[1].body, first)).catch(() => {}).finally(() => { q.busy[n] -= 1; q.flying -= 1; q.out.delete(next[0]); if (lanes.get(peer) === q) pump(peer); });
-      }
-    }
-    if (!q.flying && !q.first.size && !q.rest.size) lanes.delete(peer);
-  };
-  return {
-    /** Encola para un par. `first`: mensaje del consenso. Devuelve false si no ha entrado (ya esperaba o está saliendo, o no hay cupo). */
-    put(peer, key, body, { first = false, live = () => true } = {}) {
-      let q = lanes.get(peer);
-      if (!q) lanes.set(peer, q = { first: new Map(), rest: new Map(), out: new Set(), busy: [0, 0], flying: 0 });
-      const into = first ? q.first : q.rest;
-      if (q.first.has(key) || q.rest.has(key) || q.out.has(key) || (!first && into.size >= room)) { pump(peer); return false; }
-      into.set(key, { body, live });
-      pump(peer);
-      return true;
-    },
-    /** Retira lo que ya no sirve y lo de los pares que ya no lo son: no se guarda nada por si acaso. */
-    sweep(isPeer = () => true) {
-      for (const [peer, q] of lanes) {
-        if (!isPeer(peer)) { q.first.clear(); q.rest.clear(); if (!q.flying) lanes.delete(peer); continue; }
-        for (const m of [q.first, q.rest]) for (const [k, e] of m) if (!e.live()) m.delete(k);
-      }
-    },
-    waiting: (peer) => { const q = lanes.get(peer); return q ? q.first.size + q.rest.size : 0; },
-  };
-}
-async function fetchNow(url, { body, timeout = 4000, maxBytes, discard = false }) {
+async function fetchBytes(url, { body, timeout = 4000, maxBytes, discard = false }) {
   const res = await fetch(url, {
     redirect: 'error', // un nodo no sigue redirecciones: no se le puede llevar a otro destino
     signal: AbortSignal.timeout(timeout),
@@ -835,16 +764,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   // ── Red entre nodos (HTTP, mejor esfuerzo) ────────────────────────────────
   // El mensaje se escribe una vez para todos los pares, y su respuesta no se lee: no dice nada que haga falta.
-  // Cada par tiene su cola (`relay`): el mismo mensaje no espera dos veces, y lo que ya no sirve no se envía (una
-  // operación que ya no está pendiente; un mensaje del consenso de una altura ya cerrada).
-  const relays = relay({ send: (p, body, vote) => fetchBytes(`${p}/_/p2p/msg`, { body, discard: true, lane: vote ? 'vote' : 'push' }) });
-  const gossip = (msg, hash) => {
+  const gossip = (msg) => {
     if (!peers.size) return;
     const body = JSON.stringify(msg);
-    const isTx = msg.t === 'tx';
-    const key = (isTx ? hash ?? msg.tx?.sig : msg.sig) ?? body;
-    const live = isTx ? (hash ? () => pool.has(hash) : undefined) : () => !(msg.height <= kernel.height);
-    for (const p of peers) relays.put(p, key, body, { first: !isTx, live });
+    for (const p of peers) fetchBytes(`${p}/_/p2p/msg`, { body, discard: true }).catch(() => {});
   };
 
   let syncing = false;
@@ -1092,8 +1015,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     // Lo que siga pendiente se vuelve a anunciar: la entrega entre nodos no está garantizada, y una operación
     // recibida cuando aún no se conocía a nadie se quedaría esperando a que este nodo fuese proponente.
     let n = 0;
-    relays.sweep((p) => peers.has(p));
-    for (const [hash, tx] of pool) { if (n++ >= 50) break; gossip({ t: 'tx', tx }, hash); }
+    for (const tx of pool.values()) { if (n++ >= 50) break; gossip({ t: 'tx', tx }); }
   }
 
   // Si este nodo ve una doble firma, presenta la prueba a la red con una operación firmada por él.
@@ -1107,7 +1029,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     for (const x of pool.values()) if (x.from === wallet.address) pending += 1;
     try {
       const tx = signTx(kernel.chain, { service: K.ROOT, method: 'report', args: { a: vote(a), b: vote(b) }, nonce: kernel.nonce(wallet.address) + pending + 1 }, wallet);
-      const got = admit(tx); if (got.isNew) { gossip({ t: 'tx', tx }, got.hash); consensus.onTx(); }
+      if (admit(tx).isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
       log(`doble firma de ${a.from.slice(0, 12)}… en la altura ${a.height}: denunciada`);
     } catch (e) {
       log(`doble firma de ${a.from.slice(0, 12)}… detectada, pero no se pudo denunciar: ${e.code ?? e.message}`);
@@ -1301,7 +1223,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
         for (const x of pool.values()) if (x.from === wallet.address) pending += 1;
         try {
           const tx = signTx(kernel.chain, { service: K.ROOT, method: 'domain_attest', args: { domain, wallet: who, ok: txtWallets(seen).includes(who), seen }, nonce: kernel.nonce(wallet.address) + pending + 1 }, wallet);
-          const got = admit(tx); if (got.isNew) { gossip({ t: 'tx', tx }, got.hash); consensus.onTx(); }
+          if (admit(tx).isNew) { gossip({ t: 'tx', tx }); consensus.onTx(); }
         } catch (e) {
           log(`comprobación de ${domain}: no se pudo anotar el resultado (${e.code ?? e.message}). La wallet del nodo necesita algo de saldo para firmar.`);
         }
@@ -1436,7 +1358,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
         const kind = messageKind(buf);
         if (kind === 'tx') {
           if ((hits.get(strikes) ?? 0) > 200) return json(res, 429, { error: 'slow_down' }); // antes de interpretar nada
-          try { const tx = readTxBody(buf)?.tx; const got = admit(tx); if (got.isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }, got.hash); consensus.onTx(); } } catch (e) { if (e instanceof SyntaxError || ['bad_tx', 'bad_signature', 'tx_too_big', 'blob_too_big', 'body_too_big', 'bad_request', 'bad_json'].includes(e?.code)) hits.set(strikes, (hits.get(strikes) ?? 0) + 1); }
+          try { const tx = readTxBody(buf)?.tx; if (admit(tx).isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }); consensus.onTx(); } } catch (e) { if (e instanceof SyntaxError || ['bad_tx', 'bad_signature', 'tx_too_big', 'blob_too_big', 'body_too_big', 'bad_request', 'bad_json'].includes(e?.code)) hits.set(strikes, (hits.get(strikes) ?? 0) + 1); }
         } else {
           let msg = null, height;
           if (kind === 'proposal') {
@@ -1554,7 +1476,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
       // interpreta (src/wire.js).
       const tx = readTxBody(await readBody(req, 24 * 1024 * 1024))?.tx;
       const { hash, isNew } = admit(tx);
-      if (isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }, hash); consensus.onTx(); }
+      if (isNew) { gossip({ t: 'tx', tx: cleanTx(tx) }); consensus.onTx(); }
       if (!index.txs.has(hash)) {
         const dropped = await new Promise((resolve) => {
           push(waiters, hash, resolve);
@@ -1696,7 +1618,6 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
   // (Lo que el operador ponga a mano no puede pasar de eso: un tope mayor que los descriptores no protege de nada.)
   const half = Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2));
   const maxConnections = Math.max(16, Math.floor(Math.min(config.maxConnections ?? half, half) / servers));
-  outbound.cap = Math.max(16, Math.floor(Math.min(fdLimit, 8192) / 4)); // las salientes: como mucho, otro cuarto
   const perOrigin = Math.max(8, Math.floor(maxConnections / 8));
   const openFrom = new Map(); // origen → conexiones abiertas
   function bound(srv) {

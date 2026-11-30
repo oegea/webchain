@@ -131,9 +131,8 @@ mal formados; sus guiones no están en `test/`.
   reescritura deja el fichero nuevo abierto, y el de añadir en modo «añadir».
 - **«El tope de conexiones es del nodo entero».** Solo contaba las entrantes. Las que el nodo abre hacia sus pares
   no tenían tope: quien se presentaba como muchos pares que no contestan y enviaba operaciones (cada una se reenvía
-  a cada par) agotaba los descriptores por ese lado. Ahora, a un mismo nodo, dos peticiones en curso de cada clase
-  (pedir, reenviar) como mucho; lo que no cabe no se envía y el latido lo vuelve a anunciar. Los pares son 64 a lo
-  sumo, y además hay un tope de todas, un cuarto de los descriptores.
+  a cada par) agotaba los descriptores por ese lado. Se puso un tope (dos peticiones en curso por par) que **se
+  retiró después**: perdía votos. Queda como límite conocido; ver la revisión siguiente.
 - **«Detenerse no es que la versión esté rota».** Se cumplía en `halt`, no en el arranque: un nodo que no llega a
   ponerse en marcha porque el disco sigue lleno (no puede tomar el directorio, ni reescribir su registro de firmas)
   salía con 1, y a la tercera el lanzador marcaba la versión. La clasificación está ahora donde el lanzador la lee,
@@ -154,39 +153,31 @@ mal formados; sus guiones no están en `test/`.
   de un servicio (cientos de miles), no. Decirlo en las instrucciones de instalación.
 - El registro del nodo crece sin tope si pares falsos le provocan avisos (unos 70 MB al día medidos); no rota.
 
-## Revisión (2026-11-30, tras la ronda 36, antes de la 37): lo que se reenvía espera su turno; no se descarta
+## Revisión (2026-11-30, tras la ronda 36): el tope de conexiones salientes se retira
 
-El tope de conexiones salientes de la revisión anterior (dos peticiones en curso a cada par) **descartaba** lo que no
-cabía, con el argumento de que «el latido lo vuelve a anunciar». No lo encontró un auditor sino `npm test`
-(`test/actualizacion.js`), y la causa se vio leyendo el código:
+La revisión anterior añadió un tope a lo que el nodo abre hacia otros (dos peticiones en curso por par). **Se
+retira entero**: el envío entre nodos vuelve a ser el de la versión publicada (0.1.142).
 
-- quien «vuelve a anunciar» lo hace en ráfaga. El consenso repite cada segundo todos sus mensajes de la altura en
-  curso, uno detrás de otro; de `[propuesta, prevoto, precommit]` salían los dos primeros y el tercero no se repetía
-  **nunca**. Un precommit perdido en su primer envío (un par reiniciando, que es justo lo que pasa en una
-  actualización) ya no llegaba por ese camino;
-- de las 50 operaciones pendientes que el latido vuelve a anunciar salían dos.
+Por qué. El tope descartaba lo que no cabía, contando con que «se volverá a anunciar». Pero el consenso repite sus
+mensajes en ráfaga: de `[propuesta, prevoto, precommit]` el tercero no se repetía nunca. Lo encontró `npm test`
+(`test/actualizacion.js`), no un auditor. Se rehízo como una cola por par, y luego con un carril propio para los
+votos; `test/frontera.js` siguió fallando (un nodo un bloque por detrás; la red sin su ritmo). Tres versiones en
+unas horas de la pieza por la que viajan los votos es exactamente lo que la regla principal prohíbe: un cambio en
+una pieza central va solo, con su diseño, sus pruebas y su ronda, no dentro del lote de otra cosa.
 
-**Causa de fondo.** Se trató como una misma cosa pedir y reenviar. Una petición que no cabe puede fallar: quien la
-hace está esperando y la repite. Un reenvío no tiene quien lo espere; si se descarta, la entrega pasa a depender de
-que el siguiente intento caiga, por azar, en un hueco. El tope era correcto (acota descriptores); faltaba el orden.
+Lo que queda, como **límite conocido** (en `PENDIENTES.md`): quien se presenta como muchos pares que no contestan y
+envía operaciones hace que el nodo acumule conexiones salientes abiertas (cada una, hasta 4 s). Con un límite de
+descriptores bajo (se demostró con 4.096) el nodo se queda sin ellos y se detiene. Es un fallo de disponibilidad,
+no de integridad: el nodo se para por la salida única de este ADR, sin nada a medias, y al arrancar retoma desde su
+libro. Con el límite habitual de un servicio (cientos de miles) no se alcanzó. Es anterior a este trabajo: está en
+lo publicado.
 
-**Decisión.** Lo que se reenvía va por una cola por par (`relay`, `src/node.js`):
+Lo demás de la ronda 36 se mantiene: el libro abierto desde el arranque, la clasificación única de «el sistema no
+deja» (también al arrancar), «no hay hilo» distinto de «operación lenta», y el tope de conexiones **entrantes**.
 
-- cada cosa espera una sola vez (por su firma o su huella); repetirla mientras espera o sale no la duplica;
-- los mensajes del consenso pasan delante de las operaciones;
-- al llegarle el turno, lo que ya no sirve no se envía: una operación que ya no está pendiente, un mensaje de una
-  altura ya cerrada. El latido retira además lo caducado y lo de quien ya no es par: la cola no retiene nada más
-  allá de lo que el nodo ya guarda (su cola de operaciones y los mensajes de la altura en curso);
-- la cola de operaciones de cada par tiene un cupo (256); lo que no entra lo vuelve a anunciar el latido, que ahora
-  sí puede. Los mensajes del consenso no tienen cupo: son los de la altura en curso.
-
-El tope de dos en curso por par sigue siendo el único límite de descriptores; la cola no abre nada.
-
-**Descartado:** subir el tope a «lo que quepa en una ráfaga» (un número: la ráfaga crece con las rondas); un carril
-aparte sin tope para el consenso (vuelve a abrir el agotamiento de descriptores con un par que no contesta).
-
-**Pruebas:** `test/unit.js` (la ráfaga entera llega y en orden; dos en curso; el voto pasa delante; lo caducado no
-se envía; un par lento no retiene lo de otro; un envío que falla no para la cola).
+Para cuando se aborde: lo aprendido es que pedir y reenviar no son lo mismo (una petición que no cabe puede fallar,
+porque quien la hace la repite; un reenvío no tiene quien lo espere), que los votos no pueden esperar detrás de una
+operación de megas, y que todo límite que descarta necesita una prueba de quién reintenta.
 
 **Límite conocido que se anota:** instalar una versión copia ficheros sin soltar el hilo del nodo (segundos con el
 disco lento); mientras, el nodo no contesta ni vota. Es anterior a todo esto; `test/actualizacion.js` lo sufría como
