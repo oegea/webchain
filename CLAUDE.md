@@ -9,8 +9,10 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
   algo de ese documento, el fallo ya está descrito ahí.
 - **`COMO_PROBAR_SEGURIDAD.md`** — el método: rondas de ataque independiente hasta que salen limpias, cómo se
   redacta el encargo, qué se considera grave y qué se hace con cada hallazgo.
-- **`PENDIENTES.md`** — lo detectado y no hecho: problemas de diseño conocidos, mitigaciones que no son arreglo de
-  fondo, observaciones menores, lo no probado y lo aplazado. Si detectas algo y no lo arreglas, va ahí.
+- **`PENDIENTES.md`** — lo detectado y no hecho, repartido por gravedad: `PENDIENTES_URGENTE.md` (alterar o perder
+  datos, penalizar a inocentes, tumbar o ralentizar mucho un nodo), `PENDIENTES_MEDIO.md`, `PENDIENTES_LEVE.md` y
+  `PENDIENTES_RESUELTO.md`. Si detectas algo y no lo arreglas, va al de su gravedad. Lo que una ronda encuentre
+  fuera de lo que se está cerrando se anota ahí y no retiene la publicación de lo que sí se ha demostrado seguro.
 - **`docs/adr/`** — una decisión por documento, con contexto, alternativas descartadas y límites conocidos. Toda
   decisión nueva lleva su ADR; si corrige una anterior, se añade una sección «Revisión» a la anterior.
 
@@ -113,5 +115,5 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 
 ## Límites conocidos
 
-Están en `PENDIENTES.md`, con su arreglo de fondo. La primera versión se cierra sin tocarlos: se empieza con una red
+Están en `PENDIENTES.md` y sus ficheros por gravedad, con su arreglo de fondo. La primera versión se cierra sin tocarlos: se empieza con una red
 pequeña y se levantan, si hace falta, por versión de protocolo.
