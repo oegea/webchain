@@ -205,6 +205,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   };
   const waiters = new Map();
   const pool = new Map(); // cola de operaciones pendientes
+  let poolProtocol = null; // la versión de las reglas con la que se revisó la cola por última vez (ver `poolGate`)
   let claimNo = null; // último «no» de las reglas a una petición de tokens: { height, until, code, detail } (ver claimRefused)
   let consensus;
   let updater = null; // instala las versiones nuevas del software, si a este nodo lo lleva un lanzador
@@ -625,7 +626,6 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // nodo dejaba de admitir operaciones hasta reiniciar (ronda 33). La cola vuelve a pasar por su puerta cada vez que
   // cambia la versión que regirá en el bloque siguiente; se mira tras cada bloque, en cada latido (la versión
   // cambia por hora, también con la red en reposo) y al admitir.
-  let poolProtocol = null;
   function poolGate() {
     const p = kernel.nextProtocol();
     if (p === poolProtocol) return;
