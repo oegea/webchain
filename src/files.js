@@ -5,6 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
+ * ¿Es este error que el SISTEMA no deja escribir o abrir (sin sitio, sin descriptores, disco de solo lectura o que
+ * falla)? Entonces no es un fallo del programa ni de esta versión suya: el nodo se detiene diciéndolo y sale con 0
+ * («ha parado porque ha querido»), para que el lanzador ni lo relance en bucle ni dé la versión por rota. Vale lo
+ * mismo en marcha (`halt`, en node.js) que al arrancar (bin/webchain.js): es una sola clasificación, puesta donde el
+ * lanzador la lee, que es el código de salida del proceso.
+ */
+const ENVIRONMENT = new Set(['ENOSPC', 'EDQUOT', 'EMFILE', 'ENFILE', 'EROFS', 'EIO']);
+export const environmentFailure = (e) => typeof e?.code === 'string' && ENVIRONMENT.has(e.code);
+export const environmentHint = (e) => (e?.code === 'EMFILE' || e?.code === 'ENFILE' ? 'Al proceso no le quedan ficheros que abrir: sube su límite (ulimit -n) y vuelve a arrancarlo'
+  : 'Comprueba que el disco tiene sitio y se puede escribir en él, y vuelve a arrancarlo');
+
+/**
  * Escribe TODO en un fichero abierto, o lanza. `fs.writeSync` puede escribir menos de lo que se le pide SIN lanzar
  * (con el disco casi lleno escribe lo que cabe y devuelve cuánto): quien se fiaba de que no lanzó daba por guardada
  * media línea. Pasó en el libro (ronda 34) y se arregló allí; seguía pasando en el registro de firmas, donde media

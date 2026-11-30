@@ -122,3 +122,34 @@ volver sigue sin doble firma); la parada sale con 0. `test/unit.js`: `writeAll` 
 bytes, con media línea y «sin sitio», y con un disco que no avanza. La ronda 35 ejecutó además 44 fallos inyectados
 en una red de cuatro validadores, 41 al sincronizar y al arrancar, 57 llenados de un disco real y 223.000 mensajes
 mal formados; sus guiones no están en `test/`.
+
+## Revisión (2026-12-02, ronda 36): lo que la revisión anterior afirmaba y no era del todo cierto
+
+- **«En ficheros que ya están abiertos».** El registro de firmas sí; el libro se abría al añadir la primera línea
+  tras arrancar (y tras recortarlo). Un nodo recién reiniciado al que le agotaban los descriptores no podía guardar
+  su primer bloque y se detenía. Ahora el libro se abre al terminar de cargarlo (`Book.open`) y queda abierto; una
+  reescritura deja el fichero nuevo abierto, y el de añadir en modo «añadir».
+- **«El tope de conexiones es del nodo entero».** Solo contaba las entrantes. Las que el nodo abre hacia sus pares
+  no tenían tope: quien se presentaba como muchos pares que no contestan y enviaba operaciones (cada una se reenvía
+  a cada par) agotaba los descriptores por ese lado. Ahora, a un mismo nodo, dos peticiones en curso de cada clase
+  (pedir, reenviar) como mucho; lo que no cabe no se envía y el latido lo vuelve a anunciar. Los pares son 64 a lo
+  sumo, y además hay un tope de todas, un cuarto de los descriptores.
+- **«Detenerse no es que la versión esté rota».** Se cumplía en `halt`, no en el arranque: un nodo que no llega a
+  ponerse en marcha porque el disco sigue lleno (no puede tomar el directorio, ni reescribir su registro de firmas)
+  salía con 1, y a la tercera el lanzador marcaba la versión. La clasificación está ahora donde el lanzador la lee,
+  el código de salida del proceso, y es una sola (`environmentFailure`, `src/files.js`): sin sitio, sin descriptores,
+  disco de solo lectura o que falla → se dice y se sale con 0, en marcha y al arrancar.
+- **«No hay hilo» no es «operación lenta».** Sin descriptores el hilo que ejecuta las apps no arranca; se devolvía
+  «demasiado lenta», el nodo dejaba de votar ese bloque y apartaba la app. Ahora es un fallo del motor.
+
+### Límites que se añaden
+
+- Con un supervisor que relanza siempre (`Restart=always`), el nodo se relanza contra el disco lleno cada pocos
+  segundos: el código 0 evita el bucle del lanzador, no el de quien esté por encima. Cada vuelta termina enseguida y
+  no marca nada.
+- El lanzador ya publicado, si llega a marcar una versión con el disco casi lleno, puede dejar sus dos ficheros a
+  medias (no trata el fallo de escritura). No se puede arreglar en un lanzador que no se actualiza solo; el nodo
+  nuevo ya no le da motivo.
+- El límite de descriptores del proceso importa: con uno bajo (4096) estos ataques eran alcanzables; con el habitual
+  de un servicio (cientos de miles), no. Decirlo en las instrucciones de instalación.
+- El registro del nodo crece sin tope si pares falsos le provocan avisos (unos 70 MB al día medidos); no rota.

@@ -47,7 +47,7 @@ fs.writeSync = (fd, ...rest) => {
     const [buf, off = 0, len = buf.length - off] = rest;
     return write(fd, buf, off, Math.max(1, Math.floor(len / 2)));
   }
-  if (suffix && (names.get(fd) ?? '').endsWith(suffix)) throw nospc();
+  if (suffix && suffix.startsWith('~') ? (names.get(fd) ?? '').includes(suffix.slice(1)) : suffix && (names.get(fd) ?? '').endsWith(suffix)) throw nospc(); // «~texto»: el nombre lo contiene
   return write(fd, ...rest);
 };
 `);
@@ -155,6 +155,25 @@ try {
   assert.ok(s.height > tip && inOrder(A) && inOrder(B));
   assert.ok(!/doble firma/.test(A.log + B.log));
   ok('un voto que no cabe entero en el registro de firmas no sale del nodo: el validador se detiene, la red no recibe nada firmado a medias, y al volver sigue sin doble firma');
+
+  // 5) El disco sigue lleno cuando el operador vuelve a arrancar (ronda 36): el nodo ni llega a ponerse en marcha (no
+  //    puede reescribir su registro de firmas). También eso es «el sistema no deja», no «esta versión está rota»: sale
+  //    con 0, y el lanzador ni lo relanza ni marca la versión. Antes salía con 1, y a la tercera el lanzador daba por
+  //    fallida una versión buena.
+  await stop(A); A.log = '';
+  fs.writeFileSync(FAIL, '~votes.log.tmp'); // A es validador: al arrancar reescribe lo último que firmó
+  A.code = null;
+  A.proc = spawn('node', [BIN, 'start', '--dir', A.dir], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_OPTIONS: `--import ${pathToFileURL(SHIM).href}` } });
+  A.proc.stdout.on('data', (c) => { A.log += c; }); A.proc.stderr.on('data', (c) => { A.log += c; });
+  A.proc.once('exit', (code) => { A.code = code; });
+  await until(() => A.code !== null, 'A termina al no poder arrancar');
+  assert.match(A.log, /NODO DETENIDO: el sistema no deja trabajar al nodo .*No es un fallo de esta versión del programa/s);
+  assert.equal(A.code, 0, 'sale con 0 también cuando no llega a arrancar');
+  fs.rmSync(FAIL); A.proc = null; A.log = '';
+  await start(A);
+  cli(A, 'transfer', 'w' + 'd'.repeat(64), '1');
+  await same('A arranca en cuanto hay sitio y la red sigue');
+  ok('si el disco sigue lleno al volver a arrancar, el nodo lo dice y sale sin culpar a la versión; con sitio, arranca');
 } catch (e) {
   failed = true;
   console.error('\n✗ ' + (e.stack ?? e));

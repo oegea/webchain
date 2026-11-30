@@ -69,6 +69,23 @@ import { DEFAULT_PARAMS } from '../src/params.js';
   assert.ok(parseBlob(fine).files.has('index.html'), 'hasta 1 MB abierto, cualquier zip vale');
   console.log('  ✓ un zip que se abre a mucho más de 20 veces su tamaño se rechaza');
 }
+// Lo que el nodo abre hacia otros (ronda 36): a un mismo nodo, dos peticiones en curso de cada clase, y un tope de todas.
+{
+  const { outbound } = await import('../src/node.js');
+  const { environmentFailure } = await import('../src/files.js');
+  const a = outbound.take('push http://a'), b = outbound.take('push http://a');
+  assert.ok(a && b); assert.equal(outbound.take('push http://a'), null, 'la tercera a un nodo que aún no ha contestado no se abre');
+  const c = outbound.take('ask http://a'); assert.ok(c, 'pedirle algo va por otro carril: reenviar no deja al nodo sin poder sincronizar');
+  assert.ok(outbound.take('push http://b'), 'y otro nodo no paga por el lento');
+  a(); a(); assert.equal(outbound.total, 3, 'soltar dos veces la misma no descuenta dos');
+  assert.ok(outbound.take('push http://a'));
+  const was = outbound.cap; outbound.cap = outbound.total;
+  assert.equal(outbound.take('push http://c'), null, 'con el tope de todas alcanzado, ninguna más');
+  outbound.cap = was; outbound.inFlight.clear(); outbound.total = 0;
+  for (const code of ['ENOSPC', 'EMFILE', 'ENFILE', 'EROFS', 'EIO', 'EDQUOT']) assert.equal(environmentFailure(Object.assign(new Error('x'), { code })), true, code);
+  for (const e of [new Error('x'), Object.assign(new Error('x'), { code: 'ENOENT' }), Object.assign(new Error('x'), { code: 'ERR_ASSERTION' }), null, { code: 7 }]) assert.equal(environmentFailure(e), false);
+  console.log('  ✓ un nodo que no contesta retiene como mucho dos peticiones de cada clase; «el sistema no deja escribir» se distingue de un fallo del programa');
+}
 // Escribir entero o lanzar (src/files.js, `writeAll`): una escritura que se queda corta sin lanzar no da nada por guardado.
 {
   const fsx = await import('node:fs'); const osx = await import('node:os'); const px = await import('node:path');

@@ -12,7 +12,7 @@ import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, resultsOf, tx
 import { Consensus, VoteLog, messageForm } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
-import { writeAtomic, writeAll } from './files.js';
+import { writeAtomic, writeAll, environmentFailure, environmentHint } from './files.js';
 import { holdDirectory } from './control.js';
 import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
@@ -120,7 +120,29 @@ async function fetchPublicJson(url, timeout = 3000, maxBytes = 256 * 1024) {
 // nodo. Toda respuesta tiene un tope de bytes que se aplica MIENTRAS llega (antes se leía entera a memoria y se medía
 // después, y sin tamaño declarado no había tope), y lo que no se va a usar no se lee.
 const tooLong = () => Object.assign(new Error('respuesta demasiado grande'), { junk: true });
-async function fetchBytes(url, { body, timeout = 4000, maxBytes, discard = false }) {
+// Y lo que este nodo ABRE hacia otros también ocupa descriptores. Un par que no contesta retiene cada conexión hasta
+// que vence su plazo; antes no había tope, y quien se presentaba como muchos pares que no contestan y enviaba
+// operaciones (cada una se reenvía a cada par) dejaba al nodo sin descriptores por este lado (ronda 36). La regla: a
+// un mismo nodo, como mucho DOS peticiones en curso de cada clase (pedirle algo, reenviarle algo). Lo que no cabe no
+// se envía: el latido lo vuelve a anunciar. Así un par lento no puede costar más que eso, y como los pares son 64 a
+// lo sumo, el total queda acotado; además hay un tope de todas, que fija el nodo al arrancar según sus descriptores.
+export const outbound = {
+  inFlight: new Map(), total: 0, cap: 256, perPeer: 2,
+  take(key) {
+    const n = this.inFlight.get(key) ?? 0;
+    if (n >= this.perPeer || this.total >= this.cap) return null;
+    this.inFlight.set(key, n + 1); this.total += 1;
+    let done = false;
+    return () => { if (done) return; done = true; this.total -= 1; const m = this.inFlight.get(key) - 1; if (m > 0) this.inFlight.set(key, m); else this.inFlight.delete(key); };
+  },
+};
+async function fetchBytes(url, opts) {
+  let origin = url; try { origin = new URL(url).origin; } catch { /* lo dirá fetch */ }
+  const release = outbound.take(`${opts.lane ?? 'ask'} ${origin}`);
+  if (!release) throw new Error('ese nodo aún no ha contestado a lo anterior');
+  try { return await fetchNow(url, opts); } finally { release(); }
+}
+async function fetchNow(url, { body, timeout = 4000, maxBytes, discard = false }) {
   const res = await fetch(url, {
     redirect: 'error', // un nodo no sigue redirecciones: no se le puede llevar a otro destino
     signal: AbortSignal.timeout(timeout),
@@ -516,7 +538,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // avisar y no volvía a arrancar (ronda 34). Limpiar un borrado y podar NO son parte de guardar: reescriben el
   // fichero entero, pueden fallar sin que el bloque valga menos, y se reintentan (`runScrubs`, `compact`).
   function halt(what, e) {
-    log(`NODO DETENIDO: ${what} (${e?.message ?? e}). El nodo se para en vez de seguir con algo a medias. Comprueba que el disco tiene sitio y permisos, y vuelve a arrancarlo: retomará desde su libro.`);
+    log(`NODO DETENIDO: ${what} (${e?.message ?? e}). El nodo se para en vez de seguir con algo a medias. ${environmentHint(e)}: retomará desde su libro.`);
     // Sale con 0: «ha parado porque ha querido». El lanzador entonces ni lo relanza (sería un bucle contra un disco
     // lleno) ni culpa a la versión del programa. Con cualquier otro código, a poco de arrancar, el lanzador daba la
     // versión por rota y volvía a la anterior, que con el disco lleno no se detiene: se estropea (ronda 35). El
@@ -623,6 +645,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       if (!sound || !inLineForm(rec)) reformed.set(lineNo - 1, writeLine(block, cm, sound ? fx : exec.fx));
     });
     loading = false;
+    lines.open(); // abierto desde ahora y para siempre: guardar un bloque no abre nada
     if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(healed ? `libro: ${healed} bloque(s) tenían guardada un acta que no era la suya; se ha sustituido por la que este nodo acaba de calcular al volver a ejecutarlos` : `libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
     runScrubs(false); // también termina un borrado que quedó a medias
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
@@ -766,7 +789,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   const gossip = (msg) => {
     if (!peers.size) return;
     const body = JSON.stringify(msg);
-    for (const p of peers) fetchBytes(`${p}/_/p2p/msg`, { body, discard: true }).catch(() => {});
+    for (const p of peers) fetchBytes(`${p}/_/p2p/msg`, { body, discard: true, lane: 'push' }).catch(() => {});
   };
 
   let syncing = false;
@@ -1614,7 +1637,10 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
   // El tope es de TODAS las conexiones del nodo, no de cada servidor: con HTTPS propio hay dos (HTTP y HTTPS), y con
   // «la mitad de los descriptores» cada uno, entre los dos se los llevaban todos (ronda 35).
   const servers = config.https && !config.proxy ? 2 : 1;
-  const maxConnections = Math.max(16, Math.floor((config.maxConnections ?? Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2))) / servers));
+  // (Lo que el operador ponga a mano no puede pasar de eso: un tope mayor que los descriptores no protege de nada.)
+  const half = Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2));
+  const maxConnections = Math.max(16, Math.floor(Math.min(config.maxConnections ?? half, half) / servers));
+  outbound.cap = Math.max(16, Math.floor(Math.min(fdLimit, 8192) / 4)); // las salientes: como mucho, otro cuarto
   const perOrigin = Math.max(8, Math.floor(maxConnections / 8));
   const openFrom = new Map(); // origen → conexiones abiertas
   function bound(srv) {

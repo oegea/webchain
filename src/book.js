@@ -91,6 +91,16 @@ export class Book {
     this.len.length = n;
   }
 
+  /**
+   * Abre el fichero para leer y para añadir, y lo deja abierto. Se llama al arrancar, tras cargar: desde entonces
+   * guardar un bloque no abre nada. Antes se abría al añadir la primera línea, y un nodo recién arrancado al que le
+   * agotaban los descriptores desde fuera no podía guardar su primer bloque (ronda 36).
+   */
+  open() {
+    if (this.wfd == null) this.wfd = fs.openSync(this.file, 'a');
+    if (this.fd === null) this.fd = fs.openSync(this.file, 'r');
+  }
+
   /** Asegura en disco lo añadido con `append` (que no lo hace en cada línea). */
   flush() { if (this.wfd != null) fs.fsyncSync(this.wfd); }
 
@@ -144,13 +154,18 @@ export class Book {
     // hay ninguno libre, falla la reescritura (que se reintenta), no el siguiente bloque. Antes se cerraba todo y el
     // libro se volvía a abrir al añadir la línea siguiente: guardar un bloque dependía de que quedase un descriptor
     // libre en ese momento, y dejar a un nodo sin descriptores se puede hacer desde fuera (ronda 35).
-    let rd;
-    try { rd = fs.openSync(tmp, 'r'); } catch (e) { try { fs.closeSync(out); } catch { /* ya cerrado */ } fs.rmSync(tmp, { force: true }); throw e; }
-    try { fs.renameSync(tmp, this.file); } catch (e) { fs.closeSync(rd); fs.closeSync(out); fs.rmSync(tmp, { force: true }); throw e; }
+    // (El de añadir se abre en modo «añadir», como siempre: escribe al final del fichero pase lo que pase.)
+    let rd = null, ap = null;
+    try { rd = fs.openSync(tmp, 'r'); ap = fs.openSync(tmp, 'a'); fs.closeSync(out); fs.renameSync(tmp, this.file); } catch (e) {
+      for (const fd of [rd, ap]) if (fd !== null) try { fs.closeSync(fd); } catch { /* ya cerrado */ }
+      try { fs.closeSync(out); } catch { /* ya cerrado */ }
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
     if (this.fd !== null) fs.closeSync(this.fd);
     if (this.wfd != null) fs.closeSync(this.wfd);
     this.fd = rd;
-    this.wfd = out; // está al final de lo escrito: lo siguiente se añade ahí
+    this.wfd = ap;
     this.off = off;
     this.len = len;
     this.size = size;
@@ -208,8 +223,7 @@ export class BlobStore {
     if (!have || sha256(have) !== codeHash) {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       const tmp = file + '.tmp';
-      fs.writeFileSync(tmp, buf);
-      fs.renameSync(tmp, file);
+      try { fs.writeFileSync(tmp, buf); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; } // sin dejar el temporal
     }
     blob.files = new LazyFiles(file, codeHash, blob.files.keys());
     return true;

@@ -1656,3 +1656,29 @@ sin mirar si alguien de fuera puede sembrar la duda. Cambiar un código de salid
 otro programa que no se despliega a la vez. Y, de método: desde la ronda 32 la lógica de la poda, del borrado y de
 la versión 7 no ha dado un solo fallo; lo que sale es lo que hace el nodo cuando el sistema le falla, que nunca se
 había atacado. Cada arreglo ahí necesita su propia ronda.
+
+## Ronda 36 · Tres afirmaciones del ADR 0057 que no eran del todo ciertas
+
+La doble firma por disco lleno ya no sale (14 llenados de un disco real). El apagado con conexiones vacías, tampoco.
+Red viva de cuatro validadores, 4.002 bloques con 14 órdenes de borrado y 56 reescrituras del libro: sin un defecto,
+con los descriptores de cada nodo clavados en 25–27. Tres validadores en un mismo disco, 22 llenados reales: 0
+bloques distintos, 0 dobles firmas. El ensayo del paso real, limpio por quinta vez.
+
+**Qué falló: lo que el ADR decía y el código no hacía del todo.**
+
+- *Grave, sin stake (1 de 4 intentos, con límite de 4096 descriptores):* «la línea del libro va a un fichero ya
+  abierto» no valía para el primer bloque tras arrancar; y «el tope de conexiones es del nodo entero» no contaba las
+  salientes. Un extraño registrado como 59 pares que no contestan, más conexiones vacías, detuvo a un validador
+  recién reiniciado.
+- *Grave condicionado, anterior:* «detenerse no culpa a la versión» valía en marcha y no al arrancar. Con el disco
+  aún lleno al reiniciar, el lanzador marcó como fallida una versión buena (5 de 12 rearranques con tres nodos en un
+  disco). Lo vieron los dos auditores.
+- *Medio, anterior:* sin descriptores, el hilo de las apps no arranca y se tomaba por «operación lenta».
+
+**Causa de fondo.** Las tres veces, una regla enunciada en general y puesta en un sitio: en la escritura y no en la
+apertura; en las conexiones que llegan y no en las que salen; en la parada en marcha y no en la del arranque. Es
+«poner el control donde se vio el fallo y no en la frontera» por tercera ronda seguida en la misma pieza.
+
+**Cómo puede repetirse.** Escribir en un ADR una frase universal («ya está abierto», «del nodo entero», «no culpa a
+la versión») sin recorrer todos los sitios a los que alcanza. La prueba de una frase así no es el caso que la
+motivó: es buscar el caso que la desmiente.

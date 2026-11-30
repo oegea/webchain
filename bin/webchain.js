@@ -8,7 +8,7 @@ import { newWallet, signTx, sha256 } from '../src/crypto.js';
 import { walletFromSecret } from '../src/client.js';
 import { zipDir } from '../src/blobs.js';
 import { seal, unseal, isSealed, prepareRekey, finishRekey } from '../src/keystore.js';
-import { writeJson } from '../src/files.js';
+import { writeJson, environmentFailure, environmentHint } from '../src/files.js';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 import { protocolRule } from '../root/offers.js';
 import { softwareVersion, isNewer } from '../src/version.js';
@@ -278,9 +278,13 @@ if (!cmd || flags.help) {
   const { startNode } = await import('../src/node.js');
   // Un fichero del nodo dañado (libro, configuración, registro de firmas) no arranca: se dice cuál y por qué.
   // Si el nodo no puede guardar lo que firma o lo que decide (disco lleno, sin permiso), se detiene: es lo seguro.
-  process.on('uncaughtException', (e) => { if (process.env.WEBCHAIN_DEBUG) throw e; console.error(`NODO DETENIDO: ${e.message}`); process.exit(1); });
+  // Y si lo que falla es el SISTEMA (sin sitio, sin ficheros que abrir), también al arrancar: se dice y se sale con 0,
+  // igual que en marcha (ver `environmentFailure`, src/files.js). Con otro código, a poco de arrancar, el lanzador
+  // daba por rota una versión buena y la descartaba para siempre (ronda 36).
+  const environment = (e) => { if (!environmentFailure(e)) return; console.error(`NODO DETENIDO: el sistema no deja trabajar al nodo (${e.message}). No es un fallo de esta versión del programa. ${environmentHint(e)}.`); process.exit(0); };
+  process.on('uncaughtException', (e) => { if (process.env.WEBCHAIN_DEBUG) throw e; environment(e); console.error(`NODO DETENIDO: ${e.message}`); process.exit(1); });
   const nodeWallet = await loadWallet('node'); // la clave del nodo se abre aquí y solo vive en memoria
-  try { await startNode({ dir, wallet: nodeWallet, supervised: true }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
+  try { await startNode({ dir, wallet: nodeWallet, supervised: true }); } catch (e) { if (process.env.WEBCHAIN_DEBUG) throw e; environment(e); die(e instanceof SyntaxError ? `${file('config.json')}: ${e.message}` : e.message); }
 } else if (cmd === 'statement') {
   // Publica (o retira, con --remove) la declaración legal del operador de este nodo. La firma la wallet del nodo.
   if (!hasNode()) die(t('cli.https.no_node'));
