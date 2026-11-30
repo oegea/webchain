@@ -76,14 +76,14 @@ const TX_ERASED_KEYS = new Set(['from', 'service', 'method', 'nonce', 'value', '
 const FX_KEYS = new Set(['writes', 'receipts', 'rewards', 'events']);
 const RECEIPT_KEYS = new Set(['tx', 'ok', 'gas', 'fee', 'burned', 'tip', 'w', 'result', 'events', 'error', 'detail']);
 const RECEIPT_ERASED_KEYS = new Set(['tx', 'ok', 'gas', 'fee', 'burned', 'tip', 'w', 'moves', 'c', 'erased']);
-export function strangeForm(block, fx) {
+export function strangeForm(block, fx, oldTx = false) {
   const extra = (o, allowed) => Object.keys(o).find((k) => !allowed.has(k));
   let k = extra(block, BLOCK_KEY_SET);
   if (k !== undefined) return `el bloque trae un campo que no es suyo (${String(k).slice(0, 40)})`;
   for (const t of block.txs) {
     if (t.erased !== undefined && t.erased !== true) return 'una operación trae la marca de borrada con un valor que no es el suyo';
     if (t.blob !== undefined && typeof t.blob !== 'string') return 'una operación trae un zip que no es texto';
-    k = extra(t, t.erased ? TX_ERASED_KEYS : TX_KEYS);
+    k = oldTx && !t.erased ? undefined : extra(t, t.erased ? TX_ERASED_KEYS : TX_KEYS);
     if (k !== undefined) return `una operación trae un campo que no es suyo (${String(k).slice(0, 40)})`;
   }
   if (!fx || typeof fx !== 'object' || !Array.isArray(fx.receipts)) return null; // sin acta, o mal formada: lo dice #replay
@@ -840,14 +840,23 @@ export class Kernel {
     // Mientras se pueda, el bloque se vuelve a ejecutar entero: es la comprobación más fuerte. Solo si le falta un
     // contenido borrado, o lee uno, se recurre a su acta.
     if (block.txs.every((t) => !t.erased && !t.blobHash)) {
+      this.need = false;
       try {
         const exec = this.#execute(block, block.txs, true, budgetMs, blockBudgetMs);
         if (exec.results !== block.results) throw new Error('el resultado de ejecutar el bloque no coincide');
         return exec;
-      } catch (e) { if (!e.needRecord) throw e; }
+      } catch (e) {
+        // Si la ejecución tocó un contenido que falta (`need`), CUALQUIER fallo suyo puede venir de esa falta, no solo
+        // el aviso del final: una entrega de tokens con las reglas de entonces retiradas falla con «no_logic», y una
+        // operación que solo podía pagar gracias a otra cuya app ya no está, con «cannot_pay_fee». Antes solo se
+        // recurría al acta con el aviso del final, y esos bloques dejaban al nodo sin arrancar (ronda 30). El acta
+        // no es un atajo: se contrasta, huella a huella, con el resultado que firmó el bloque.
+        if (!e.needRecord && !this.need) throw e;
+      }
     }
     const acta = typeof fx === 'function' ? fx() : fx; // quien sincroniza trae el acta sin interpretar: solo se lee si hace falta
-    if (received) { const odd = strangeForm(block, acta); if (odd) throw new Error(`bloque ${block.height}: ${odd}`); }
+    // Antes de la versión 3 una operación podía llevar campos de más y era válida: a esos bloques no se les exige.
+    if (received) { const odd = strangeForm(block, acta, this.protocolAt(block.height, undefined, block.time) < 3); if (odd) throw new Error(`bloque ${block.height}: ${odd}`); }
     return this.#replay(block, acta);
   }
 

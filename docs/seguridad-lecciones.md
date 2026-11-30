@@ -1411,3 +1411,39 @@ su motivo; los que no cambian nada (claves en otro orden) siguen sincronizando a
 «busca fallos» no habían mirado. Y un camino poco usado (aplicar por acta) que pasa a ser el normal hereda de golpe
 todas las comprobaciones que nunca le hicieron falta.
 
+## Ronda 30 · Confirmación final de la poda: habría roto la red real. La poda NO se publica
+
+Un auditor nuevo, ejecutando: una red honrada con todos los tipos de operación, libros escritos por el programa
+anterior, la actualización automática real con varias versiones seguidas, y caos.
+
+**Qué falló (grave, demostrado; alcanzable en la red real).** Una entrega de tokens (`handout_claim`, gratuita, de uso
+normal) hecha con unas reglas que no son las del génesis, más dos versiones de reglas aprobadas después, más la poda:
+el bloque de la entrega no se puede volver a ejecutar porque faltan las reglas de entonces, y en vez de aplicarse por
+su acta lanzaba `no_logic`. Ningún nodo volvía a arrancar ni un nodo nuevo podía sincronizar. Con el lanzador y la
+actualización automática cayeron los tres validadores. La red real tiene entregas así en su libro.
+
+**La causa de fondo.** El núcleo decidía recurrir al acta al FINAL de la ejecución (un aviso que se lanza al acabar si
+se tocó algo que falta). Pero la ejecución puede abortar antes, y precisamente por lo que falta: la entrega gratuita
+convierte el fallo de la lógica en una operación inválida; una operación que solo podía pagar gracias a otra del
+mismo bloque, cuya app ya no está, falla por no poder pagar. Este segundo caso, con una orden de borrado, es anterior
+a la poda.
+
+**El arreglo (en la rama, sin publicar).** Si la ejecución tocó un contenido que falta, cualquier fallo suyo lleva al
+acta, que se contrasta con el resultado firmado. Y a los bloques anteriores a la versión 3 no se les exige la forma
+exacta de las operaciones (entonces un campo de más era válido).
+
+**Lo que salió bien.** Ningún libro honrado de esta versión trae nada que la comprobación de forma rechace (3.360
+líneas de 16 nodos, más las de la batería y el caos). Un libro del programa anterior arranca con el nuevo, poda y
+sirve a nodos nuevos. La actualización automática encadenada funciona sin entregas de por medio. El caos, limpio.
+
+**La decisión.** Seis rondas seguidas han encontrado algo grave, de seis clases distintas, y la última habría dejado
+la red real sin arrancar en su siguiente cambio de reglas. Cada arreglo es correcto y pequeño, pero el patrón es
+claro: la poda convierte en camino normal uno (aplicar un bloque por su acta, ejecutar con contenido que falta) que
+el núcleo solo recorría tras un borrado ordenado, y ese camino no está endurecido. Ganar 45 MB no vale ese riesgo. La
+poda se queda en la rama `poda-versiones`, con todo lo aprendido, y no se publica hasta que ese camino tenga su
+propia batería (todos los tipos de operación ejecutados con las reglas y las apps retiradas) y dos rondas seguidas
+sin nada grave.
+
+**Cómo puede repetirse.** Cualquier cambio que vuelva habitual un camino de excepción. Antes de hacerlo, ese camino
+necesita la misma batería que el camino normal, no solo las pruebas del cambio.
+

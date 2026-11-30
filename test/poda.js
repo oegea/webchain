@@ -148,6 +148,9 @@ step('Qué zips hacen falta (src/versions.js)');
       ['error en un recibo borrado', blk([redactTx(app)]), acta([{ ...redactReceipt(r2), error: 'falso' }])], ['campo en un recibo', blk([tx]), acta([{ ...r1, zz: 1 }])], ['`erased: 1` en un recibo', blk([tx]), acta([{ ...r1, erased: 1 }])],
       ['un recibo que no es un objeto', blk([tx]), acta([[]])], ['un recibo sin su contenido con la operación entera', blk([app]), acta([redactReceipt(r2)])],
       ['una operación borrada con su recibo entero', blk([redactTx(app)]), acta([r2])], ['un zip que no es texto', blk([{ ...app, blob: null }]), acta([r2])]]) assert.equal(typeof strangeForm(b, a2), 'string', what + ': se rechaza');
+    // Ronda 30: antes de la versión 3 una operación con un campo de más era válida; a esos bloques no se les exige.
+    assert.equal(strangeForm(blk([{ ...tx, memo: 'x' }]), acta([r1]), true), null);
+    assert.equal(typeof strangeForm(blk([{ ...redactTx(app), args: {} }]), acta([redactReceipt(r1)]), true), 'string', 'una operación borrada, sí');
     ok('un bloque recibido que se aplica por su acta solo puede traer los campos que el nodo escribiría');
   }
 }
