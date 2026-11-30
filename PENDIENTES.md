@@ -611,3 +611,37 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 
 - **Política de contenido de las apps y la cabecera Host (auditoría acotada tras el fallo de Safari).** La política nombra el servidor tal como llega en `Host`. Sin nada grave; queda anotado: (1) detrás de un proxy que no conserve el `Host` (nginx con `proxy_pass` por defecto), la política nombraría el servidor interno (p. ej. `127.0.0.1:8081`): Safari seguiría sin funcionar y la app podría pedir a ese puerto de la máquina del visitante; el Caddyfile que genera `webchain https --proxy` sí lo conserva. Arreglo de fondo: que el nodo conozca su nombre público y los dominios que sirve, y no dependa de la cabecera. (2) Con dos cabeceras `Host`, Node usa la primera; solo afecta a quien forja su propia petición. (3) Con `Host` en forma de IPv6 literal o con punto final se sirve la política sin nombre: en Safari esas direcciones siguen sin funcionar. (4) No hay WebKit en la batería de navegador: «las apps funcionan en Safari» se comprobó a mano con el WebKit de Playwright.
 
+## Poda de versiones superadas — aparcada en la rama `poda-versiones` (30 de noviembre de 2026)
+
+El libro guarda para siempre el zip de cada versión de cada app, de las reglas y del programa del nodo (65 MB con
+48 bloques en la red real; el uso, menos de 100 KB). Se implementó quitarlos conservando las dos últimas versiones
+(ADR 0055, en la rama) y **no se publica**: seis rondas de ataque seguidas (25 a 30) encontraron algo grave cada una, de
+seis clases distintas, y la última habría dejado la red real sin arrancar en su siguiente cambio de reglas (una
+entrega de tokens hecha con unas reglas después retiradas). La rama tiene todos los arreglos, el ADR y las seis rondas
+escritas en `docs/seguridad-lecciones.md`; pasa `npm test`.
+
+- **Por qué no basta con los arreglos.** La poda convierte en habitual un camino del núcleo que solo se recorría tras
+  un borrado ordenado: aplicar un bloque por su acta y ejecutar con contenido que falta. Ese camino no está endurecido.
+- **Qué haría falta para publicarla.** Una batería propia de ese camino (todos los tipos de operación, ejecutados con
+  las reglas y las apps de entonces ya retiradas, en re-ejecución y por acta) y dos rondas seguidas sin nada grave.
+- **Lo barato para frenar el crecimiento, sin tocar el nodo:** publicar versión del programa solo a petición (hoy,
+  una por cada subida a `main`) y no llevar la web dos veces en cada paquete (`root/` y `root.zip`).
+
+**Fallos anteriores a la poda que esas rondas destaparon. Están corregidos en la rama, NO en lo publicado:**
+
+- **Borrado ordenado en el último bloque + reparación** (ronda 27): si la orden de borrado está en el último bloque de
+  un nodo y ese bloque se descarta al repararse (`repair.js`), el nodo queda con el contenido limpiado y sin la orden
+  que lo justifica: no arranca hasta que el operador aparta el libro a mano.
+- **Borrado ordenado de una app que pagó a alguien en el mismo bloque en que ese alguien operó** (ronda 30): al recargar,
+  la operación de quien cobró no puede pagar su comisión y el núcleo lanza en vez de aplicar el bloque por su acta. El
+  bloque solo lo forma un proponente que lo arme así; la cola de un nodo honrado no.
+- **Una operación de app anterior a la versión 3 con un zip adjunto, limpiada por un borrado** (ronda 28): `redactTx`
+  quita el zip sin dejar su huella y el bloque limpiado ya no tiene la huella firmada. Solo en redes con bloques de
+  protocolo anterior a la 3.
+- **Un bloque que se aplica por su acta se guarda como llega** (rondas 27 y 29): un par sin stake puede hacer que quien
+  sincroniza de él guarde y sirva campos que ninguna firma cubre (`blob: ""` junto a `blobHash`, campos de más en una
+  operación o en un recibo, megas de relleno). Sin la poda solo afecta a bloques tocados por un borrado ordenado.
+
+Ninguno es alcanzable en la red real mientras no haya una orden de borrado. Si llega a hacer falta una, antes hay que
+traer de la rama esos cuatro arreglos (con su ronda).
+
