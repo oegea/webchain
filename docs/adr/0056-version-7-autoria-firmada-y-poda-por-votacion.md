@@ -47,6 +47,9 @@ ni de la carpeta de zips, ni del fichero del libro) mientras la red no esté en 
 
 «Estar en la 7» es un hecho del libro, no una previsión: hay un bloque ejecutado con ella y otro encima (para quitar,
 dos encima). El último bloque es el único que un nodo puede llegar a descartar, y nada irreversible se apoya en él.
+Cuál fue ese primer bloque lo anota la cuenta de los zips al verlo pasar (`Zips.since`), una vez y para siempre. No
+se lee de `root/protocol`, que dice cuándo empezó la versión *vigente*: con una versión 8 ese registro cambiaría, y un
+libro honrado y podado se habría rechazado mientras el primer bloque de la 8 fuese el último (ronda 33).
 
 La misma condición rige **al aceptar una copia** (revisión de la ronda 32): un hueco que solo la poda explica —el zip
 de una versión superada, o el de una operación fallida— vale únicamente en una copia que ya está en la 7. En la
@@ -57,7 +60,10 @@ copia, que es el primer patrón de la lista de CLAUDE.md. Un hueco amparado por 
 cualquier versión.
 
 Desde la 7, además, el servicio de una operación tiene que tener forma de servicio para entrar en un bloque: el
-recibo lo repite, y lo que va al recibo no lo cobra nadie.
+recibo lo repite, y lo que va al recibo no lo cobra nadie. Es la primera regla que deja sin validez operaciones ya
+admitidas en la cola de un nodo; por eso la cola vuelve a pasar entera por su puerta (`shape`, la misma que al
+admitir) cada vez que cambia la versión que regirá en el bloque siguiente, en todos los nodos y no solo en el que
+propone (ronda 33; `test/cola.js`).
 
 ## Alternativas descartadas
 

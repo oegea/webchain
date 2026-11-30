@@ -642,8 +642,16 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **El hueco de un zip por borrado de su app se justifica sin mirar cuándo fue la orden** (ronda 31, leído, no
   ejecutado). No se ve explotable: una publicación sobre una app borrada falla, y el identificador de una app sale
   de la huella de su operación, así que no se puede ordenar el borrado de una que aún no existe.
-- **Disco lleno al reescribir el libro** (ronda 31, leído): `rewrite` necesita sitio para una copia entera. Al
-  arrancar, si no se puede podar el nodo sigue; al limpiar un borrado ordenado en vivo, no está probado.
+- **Disco lleno al reescribir el libro** (rondas 31 y 33): `rewrite` necesita sitio para una copia entera. Si falla
+  ya no deja su fichero a medias, y ni al arrancar ni tras un tramo impide seguir. Pero un nodo con el disco lleno
+  muere igualmente poco después, al no poder guardar lo que firma (demostrado en la ronda 33 con una imagen de disco
+  pequeña): es lo seguro, y no hay prueba en `test/`. Al limpiar un borrado ordenado en vivo, no está probado.
+- **Un dato vuelto a escribir después de su orden de borrado queda en el estado pero la API no lo sirve** (ronda 33):
+  la orden deja además la marca de retirado, que no caduca. Quien lo reescribe no lo ve por la API. Es coherente con
+  lo que se quiere de un borrado; anotado porque nadie lo había decidido expresamente.
+- **Operaciones de app anteriores a la versión 3 con un zip** (ronda 33, leído, sin regresión): el servicio con que
+  se justifica su hueco lo dice el resultado de la app; y si se borran por orden, el programa anterior no lee el
+  libro que deja el nuevo. Solo en redes con bloques de protocolo 1 y 2.
 - **Los ficheros apartados tras una reparación (`blocks.jsonl.apartado-…`) no se limpian solos.** Ocupan lo que el
   libro; los quita el operador.
 - **Un borrado ordenado que no puede limpiar una línea** (porque dejaría de tener su huella) la deja como está y lo

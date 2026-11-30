@@ -1559,3 +1559,29 @@ nodos nuevos por pares podados y sin podar. Los arreglos de la ronda 31, verific
 **Cómo puede repetirse.** Atar una regla a una versión (o a cualquier condición) en el sitio que hace la cosa y no
 en todos los sitios por los que la cosa puede llegar hecha. Copiar a un sitio firmado un dato cuya forma nunca se
 exigió. Y escribir en un ADR «en cada…» cuando la prueba dice «en los seis primeros».
+
+## Ronda 33 · Confirmación que no confirmó del todo: el margen era un ajuste, y la cola solo pasaba por su puerta una vez
+
+Dos auditores nuevos. El ensayo del paso real salió limpio otra vez (83 MB → 21 MB, 12 nodos iguales; 132 copias
+recortadas rechazadas antes de la 7; seis reparaciones con bifurcación real; actas dañadas a mano repuestas; varias
+versiones de una app en un bloque). La batería generativa, con 156 libros más en el núcleo y 18 con nodos reales,
+limpia. Dos hallazgos, los dos en lo añadido en la ronda 32.
+
+- *Grave pero dormido (se demostró con una versión 8 simulada):* «estar en la 7» se leía de `root/protocol`, que dice
+  cuándo empezó la versión VIGENTE. Con una versión 8, durante su primer bloque, un libro honrado y podado se
+  rechazaba: los nodos no arrancaban ni podían sincronizar hasta que saliera otro bloque, y la red no produce bloques
+  en reposo. **Causa de fondo:** leer de un dato una propiedad que nadie garantiza; y el margen de un bloque añadido
+  en la ronda 32 era un número puesto sobre esa lectura, justo lo que la regla principal dice que no se haga.
+  **Arreglo:** el hecho se anota donde ocurre: la cuenta de los zips registra, al verlo pasar, el primer bloque de la
+  versión en que se poda, y no cambia.
+- *Medio-alto, usuario normal, en el momento del paso:* la regla nueva de la 7 (el servicio tiene forma de servicio)
+  deja sin validez operaciones ya admitidas. El nodo que propone las descarta; los demás se las quedaban para siempre.
+  Enviando muchas justo antes de la hora se llenaba gratis la cola de un nodo, que dejaba de admitir operaciones.
+  **Causa de fondo:** una puerta que solo se pasa al entrar, con las reglas de ese instante. **Arreglo:** la cola
+  vuelve a pasar entera por esa misma puerta cuando cambia la versión que regirá en el bloque siguiente.
+- *Menor:* una reescritura del libro que fallaba por disco lleno dejaba su fichero a medias ocupando lo que quedaba;
+  y tras incorporar un tramo, limpiar y podar iban antes de recolocar el consenso. Arreglados.
+
+**Cómo puede repetirse.** Una condición sobre el pasado («ya ocurrió X») leída de un registro que describe el
+presente. Un arreglo que añade un margen. Una regla nueva que invalida algo ya aceptado, sin volver a pasar lo
+aceptado por la puerta. La pregunta que faltó al añadir la regla del servicio: ¿qué pasa con lo que ya estaba dentro?

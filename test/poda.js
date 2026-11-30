@@ -110,6 +110,28 @@ step('Qué zips hacen falta (src/versions.js)');
     assert.equal(a.verdict(never), b.verdict(never)); assert.deepEqual([...a.versions.refs], [...b.versions.refs]); }
   ok('un hueco vale si su huella deja de hacer falta en su bloque o después; no por algo anterior ni por otra huella');
 
+  // Rondas 32 y 33. Un hueco que solo explica la poda vale únicamente en un libro que ya está en la versión en que se
+  // poda, con otro bloque encima. Y «desde cuándo se poda» es el primer bloque de esa versión, para siempre: una
+  // versión posterior no lo mueve (el registro `root/protocol` sí cambia, y dice otra cosa).
+  {
+    const proto = (height, version) => [{ height, txs: [] }, { writes: [['root/protocol', JSON.stringify({ version, since: height })]], receipts: [] }];
+    const failedHole = { tx: { service: 'root', method: 'deploy', args: { codeHash: h(1) }, blobHash: h(9) }, r: { ok: false }, w: null };
+    const z = run(blk(1, failedHole), blk(2, dep('sa', 1, h(2), true)), blk(3, dep('sa', 2, h(3))), blk(4, dep('sa', 3, h(4))));
+    assert.equal(z.since, null); assert.equal(z.prunes(4), false);
+    assert.match(z.verdict(never, z.prunes(4)), /bloque 1: .*aún no ha llegado a la versión en que se poda/, 'antes de la versión 7, ni el zip de una operación fallida');
+    z.feed(...proto(5, 6)); assert.equal(z.since, null, 'la 6 no es la versión en que se poda');
+    z.feed(...proto(6, 7));
+    assert.deepEqual([z.since, z.prunes(6), z.prunes(7), z.prunes(7, 1), z.prunes(8, 1)], [6, false, true, false, true], 'vale con un bloque encima; para quitar, con dos');
+    assert.equal(z.verdict(never, z.prunes(7)), null);
+    z.feed(...proto(9, 8));
+    assert.deepEqual([z.since, z.prunes(9), z.clone().since], [6, true, 6], 'con la versión 8 recién entrada, el libro podado sigue valiendo: la poda empezó en el bloque 6');
+    assert.equal(new Zips(h(0), 0).prunes(1), true, 'una red que nace en la 7 poda desde el principio');
+    // Un hueco de poda no pasa por uno de borrado: solo lo ampara la orden de borrado de SU app.
+    const z2 = run(blk(1, dep('sa', 1, h(1), true)), blk(2, dep('sa', 2, h(2))), blk(3, dep('sa', 3, h(3))));
+    assert.match(z2.verdict(never, false), /bloque 1: /); assert.equal(z2.verdict((id) => id === 'sa', false), null); assert.match(z2.verdict((id) => id === 'otra', false), /bloque 1: /);
+    ok('un hueco de poda solo vale en un libro que ya está en la versión 7 con otro bloque encima; y desde cuándo se poda no lo mueve una versión posterior');
+  }
+
   // Ronda 28. Limpiar una operación (borrado ordenado) no puede cambiar la huella de su bloque, traiga o no un zip.
   {
     const { blockHash, redactTx } = await import('../src/kernel.js');

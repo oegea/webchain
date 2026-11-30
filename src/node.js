@@ -18,7 +18,7 @@ import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import { createUpdater } from './update.js';
 import { softwareVersion } from './version.js';
-import { Zips, declaredZip } from './versions.js';
+import { Zips, declaredZip, PRUNE_FROM } from './versions.js';
 import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader, writeLine, inLineForm } from './wire.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
@@ -276,6 +276,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   function prune(block) {
     for (const tx of block.txs) pool.delete(txHash(tx));
+    poolGate();
     // Peticiones de tokens (versión 4): una petición solo existe mientras pueda prosperar. Tras cada bloque se vuelve
     // a comprobar la que haya en espera; si ya no prosperaría (otra entró antes, cambió un ajuste, se vació el fondo)
     // se descarta sin más: no deja rastro en el libro ni le cuesta nada a nadie.
@@ -308,7 +309,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   const withoutZip = (tx) => { const { blob, ...rest } = tx; return { ...rest, blobHash: sha256(blob) }; };
   // Y la comprobación que acompaña a toda reescritura de una línea: el bloque tiene que seguir teniendo su huella.
   const sameBlock = (block) => blockHash(block) === block.hash;
-  const zips = new Zips(genesisZip); // la cuenta de ESTE libro: se alimenta con cada bloque que se confirma, y con nada más
+  const zips = new Zips(genesisZip, (kernel.genesis.protocol ?? 1) >= PRUNE_FROM ? 0 : null); // la cuenta de ESTE libro: se alimenta con cada bloque que se confirma, y con nada más
   const carriers = new Map(); // huella de zip → líneas del libro con una operación aceptada que aún lo trae
   const spare = new Set();    // líneas del libro con algún zip que ya se puede quitar
   const diedAt = new Map();   // huella → altura del bloque en el que dejó de hacer falta por última vez
@@ -317,11 +318,11 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // y con un programa que ya lleva tiempo en marcha (docs/adr/0056). Hasta entonces la cuenta se lleva igual, y lo
   // que deja de hacer falta se apunta (`dead`, `spare`) sin quitar nada.
   // «En la 7» quiere decir que ya hay un bloque ejecutado con ella y OTRO encima: el último bloque es el único que
-  // un nodo puede llegar a descartar (repair.js), y nada irreversible se apoya en él.
+  // un nodo puede llegar a descartar (repair.js), y nada irreversible se apoya en él. Cuál fue ese bloque lo anota la
+  // cuenta de los zips al verlo pasar (`Zips.since`), no un registro del estado que una versión posterior reescribe.
   // Para QUITAR se exige un bloque más de margen que para ACEPTAR una copia ya podada: así, si este nodo descarta su
   // último bloque, lo que ya quitó sigue siendo aceptable para él mismo.
-  const prunes = (k, margin = 0) => { const p = k.get(K.ROOT, 'protocol'); return Number.isSafeInteger(p?.version) && p.version >= 7 && p.since < k.height - margin; };
-  const pruning = () => prunes(kernel, 1);
+  const pruning = () => zips.prunes(kernel.height, 1);
   const dead = new Set(); // huellas que dejaron de hacer falta y cuyo zip aún puede estar en memoria y en la carpeta de zips
   function sweep() {
     for (const h of dead) if (!zips.live(h) && h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
@@ -487,7 +488,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     // Los zips que faltan (ADR 0055) no se buscan aquí releyendo el libro: los lleva contados `audit`, que se alimentó
     // con cada bloque de ESTA copia al validarlo (`Zips.feed`). Un zip puede faltar si hay orden de borrado de su
     // app, si su operación falló, o si su huella dejó de hacer falta en ese bloque o después.
-    return audit.verdict((service) => typeof service === 'string' && !!k.get(K.ROOT, `erased:service:${service}`), prunes(k));
+    return audit.verdict((service) => typeof service === 'string' && !!k.get(K.ROOT, `erased:service:${service}`), audit.prunes(k.height));
   }
 
   function commit(block, exec, cm, persist = true) {
@@ -607,12 +608,35 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   let stakeCache = { height: -1, view: null };
   // ── Cola de operaciones ───────────────────────────────────────────────────
+  // La FORMA que tiene que tener una operación para estar en la cola: lo que depende solo de ella y de la versión de
+  // las reglas que regirá en el bloque siguiente. Devuelve el código del rechazo, o null. Es una sola puerta, y la
+  // cola la vuelve a pasar entera cuando esa versión cambia (`poolGate`).
+  function shape(tx) {
+    if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) return 'bad_tx';
+    if (tx.blob !== undefined && typeof tx.blob !== 'string') return 'bad_tx';
+    if (kernel.nextProtocol() >= 7 && !RE.service.test(tx.service)) return 'bad_tx'; // desde la 7, lo mismo que exige el núcleo para entrar en un bloque
+    if (tooDeep(tx.args, K.MAX_DEPTH)) return 'bad_tx'; // este nodo no admite ni difunde operaciones anidadas sin medida
+    if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) return 'bad_tx';
+    return null;
+  }
+  // Una versión nueva de las reglas puede dejar sin validez operaciones que ya estaban admitidas (la 7: un servicio
+  // sin forma de servicio). El nodo que propone las descarta al intentar meterlas en un bloque; los demás no proponen
+  // y se las quedaban para siempre: quien enviaba muchas justo antes de la hora llenaba su cola sin pagar nada, y el
+  // nodo dejaba de admitir operaciones hasta reiniciar (ronda 33). La cola vuelve a pasar por su puerta cada vez que
+  // cambia la versión que regirá en el bloque siguiente; se mira tras cada bloque, en cada latido (la versión
+  // cambia por hora, también con la red en reposo) y al admitir.
+  let poolProtocol = null;
+  function poolGate() {
+    const p = kernel.nextProtocol();
+    if (p === poolProtocol) return;
+    poolProtocol = p;
+    for (const [hash, tx] of pool) if (shape(tx) || kernel.tooBig(tx)) pool.delete(hash);
+  }
   function admit(tx) {
     tx = cleanTx(tx); // los campos que no son de la operación no van firmados: no se guardan ni se difunden
-    if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
-    if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
-    if (kernel.nextProtocol() >= 7 && !RE.service.test(tx.service)) throw fail(400, 'bad_tx'); // desde la 7, lo mismo que exige el núcleo para entrar en un bloque
-    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx'); // este nodo no admite ni difunde operaciones anidadas sin medida
+    poolGate();
+    const odd = shape(tx);
+    if (odd) throw fail(400, odd);
     // El orden es: forma (arriba) → MEDIDA → huella → firma → lo demás. La medida va antes que cualquier trabajo que
     // crezca con el tamaño: calcular la huella ordena todas las claves de la operación, y hacerlo antes de medirla
     // eran segundos de CPU por una petición sin firma (ronda 21). Lo que llega de la red ya viene acotado por la
@@ -621,7 +645,6 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (kernel.tooBig(tx)) throw fail(400, 'tx_too_big');
     if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
     if ((kernel.slowApps.get(tx.service) ?? 0) > Date.now()) throw fail(429, 'too_slow'); // esa app acaba de resultar demasiado lenta en este nodo
-    if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
     // La huella antes que la firma: incluye la firma, así que una operación con la misma huella que una ya admitida
     // es esa misma operación, ya comprobada, y no hay que volver a verificarla (los nodos se reenvían lo pendiente).
     const hash = txHash(tx);
@@ -781,9 +804,11 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         process.exit(75);
       } finally { stretching = false; }
       fs.rmSync(stretchMark, { force: true });
-      if (pendingScrubs.length) scrub(pendingScrubs.splice(0), true);
-      compact(true);
+      // El tramo ya está en el libro: el consenso se pone en la altura nueva ANTES de limpiar y podar, que reescriben
+      // el fichero y pueden fallar por el disco. Podar es ahorrar, no una condición para seguir.
       consensus.reset();
+      if (pendingScrubs.length) scrub(pendingScrubs.splice(0), true);
+      try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); }
       log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, a los que les falta contenido (borrado por orden de los stakers, o zips de versiones superadas), tras comprobar que cada hueco está justificado`);
     } finally {
       staged.close();
@@ -917,6 +942,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (beating || (nudged && Date.now() - lastBeat < 2000)) return;
     beating = true;
     lastBeat = Date.now();
+    poolGate();
     try { await beat(); } finally { beating = false; }
   }
   async function beat() {

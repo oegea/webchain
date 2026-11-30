@@ -128,7 +128,14 @@ export class Book {
         size += buf.length;
       }
       fs.fsyncSync(out);
-    } finally { fs.closeSync(out); }
+    } catch (e) {
+      // Si no se ha podido escribir entero (disco lleno), el fichero a medias no se queda: ocuparía justo el sitio
+      // que falta, y el libro de verdad no se ha tocado.
+      try { fs.closeSync(out); } catch { /* ya cerrado */ }
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
+    fs.closeSync(out);
     if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
     if (this.wfd != null) { fs.closeSync(this.wfd); this.wfd = null; }
     fs.renameSync(tmp, this.file);

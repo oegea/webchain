@@ -11,6 +11,7 @@
 // nueva alimentada con el libro entero, al comprobar que cada hueco de una copia está justificado.
 import { K, RE } from './params.js';
 
+export const PRUNE_FROM = 7; // la versión de protocolo desde la que los nodos podan (ADR 0056)
 const KEEP = 2; // versiones de cada servicio cuyo zip se conserva: la vigente y la inmediatamente anterior
 
 /** La huella del zip que una operación dice traer (publicar una app, o proponer una versión del root); null si no es de esas. */
@@ -118,8 +119,14 @@ export class Versions {
  * pasado: una vez cierto, lo es para siempre.
  */
 export class Zips {
-  constructor(rootHash) {
+  /** `since`: la altura desde la que esta red está en la versión en que se poda, si nació en ella (0); si no, null. */
+  constructor(rootHash, since = null) {
     this.versions = new Versions(rootHash);
+    // Desde qué bloque se poda en este libro: el primero ejecutado con la versión 7 o posterior (ADR 0056). Se anota
+    // UNA vez, al verlo pasar, y no vuelve a cambiar: es un hecho del pasado. No se lee de `root/protocol`, que dice
+    // cuándo empezó la versión VIGENTE: con una versión 8, ese registro dejaría de decir cuándo empezó la poda, y un
+    // libro honrado y podado se rechazaba mientras el primer bloque de la 8 fuese el último (ronda 33).
+    this.since = since;
     this.waiting = new Map(); // huella → huecos suyos que aún no han dejado de hacer falta: [{ height, service }]
     this.odd = [];            // huecos de operaciones aceptadas cuyo zip no es de publicar ni de proponer versión
     this.pruned = [];         // huecos que solo explica la poda: el zip de una operación fallida, o el de una versión superada
@@ -129,6 +136,7 @@ export class Zips {
 
   /** Anota un bloque con su acta. Devuelve las huellas que con él han dejado de hacer falta. */
   feed(block, fx) {
+    if (this.since === null) for (const [k, v] of fx.writes) if (k === `${K.ROOT}/protocol` && typeof v === 'string') { try { if (JSON.parse(v)?.version >= PRUNE_FROM) this.since = block.height; } catch { /* no se entiende: no mueve nada */ } }
     const dead = this.versions.note(fx.writes);
     // También lo que este mismo bloque trajo y no hace falta al acabar (dos versiones de una app en un bloque: el
     // acta solo dice la última, y la de en medio nunca «sale» de ningún sitio).
@@ -159,6 +167,9 @@ export class Zips {
   // explica la poda no vale: antes de la 7 ningún nodo honrado quita un zip, así que una copia que lo trae la ha
   // recortado quien la sirve. Sin esto, un par sin stake dejaba a un nodo con un libro que el programa anterior no
   // sabe leer ANTES de que la red hubiera votado nada, y la vuelta atrás del lanzador dejaba de funcionar (ronda 32).
+  /** ¿Hay en este libro un bloque de la versión en que se poda con `margin` + 1 bloques encima, contando hasta `height`? */
+  prunes(height, margin = 0) { return this.since !== null && this.since < height - margin; }
+
   verdict(erased, pruning = true) {
     if (!pruning) for (const hole of this.pruned) if (!erased(hole.service)) return `bloque ${hole.height}: falta un zip que solo la poda de versiones superadas justificaría, y esta red aún no ha llegado a la versión en que se poda`;
     for (const hole of this.odd) if (!erased(hole.service)) return `bloque ${hole.height}: falta un zip que no es de ninguna versión, sin orden de borrado`;
@@ -172,6 +183,7 @@ export class Zips {
     c.waiting = new Map([...this.waiting].map(([h, l]) => [h, [...l]]));
     c.odd = [...this.odd];
     c.pruned = [...this.pruned];
+    c.since = this.since;
     return c;
   }
 }

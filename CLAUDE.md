@@ -4,7 +4,7 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
 
 ## Antes de tocar nada: lee esto
 
-- **`docs/seguridad-lecciones.md`** — treinta y dos rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
+- **`docs/seguridad-lecciones.md`** — treinta y tres rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
   puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
   algo de ese documento, el fallo ya está descrito ahí.
 - **`COMO_PROBAR_SEGURIDAD.md`** — el método: rondas de ataque independiente hasta que salen limpias, cómo se
