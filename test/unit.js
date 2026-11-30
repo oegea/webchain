@@ -106,10 +106,10 @@ import { DEFAULT_PARAMS } from '../src/params.js';
     assert.equal(r.put('b', 'voto', 'voto', { first: true }), true);
     r.put('c', 't1', 't1');
     await turn();
-    assert.deepEqual(sent, ['b t1', 'b t2', 'c t1'], 'el par lento no retiene lo de otro par');
+    assert.deepEqual(sent, ['b t1', 'b t2', 'b voto', 'c t1'], 'el voto no espera a las operaciones (carril propio), y el par lento no retiene lo de otro par');
     vivo = false; // t4 deja de estar pendiente mientras espera
     await answer();
-    assert.deepEqual(sent.filter((x) => x.startsWith('b ')), ['b t1', 'b t2', 'b voto', 'b t3', 'b t5'], 'el voto pasa delante; lo que ya no sirve no se envía');
+    assert.deepEqual(sent.filter((x) => x.startsWith('b ')), ['b t1', 'b t2', 'b voto', 'b t3', 'b t5'], 'lo que ya no sirve no se envía');
     // Un par que deja de serlo: lo que le esperaba se retira.
     sent.length = 0;
     for (const k of ['x1', 'x2', 'x3']) r.put('d', k, k);

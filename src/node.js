@@ -148,30 +148,33 @@ async function fetchBytes(url, opts) {
 // quien vuelve a anunciar lo hace en ráfaga: el consenso repite cada segundo todos sus mensajes de la altura en
 // curso, y de una ráfaga solo salían los dos primeros; el tercero (el precommit de quien propone) no se repetía
 // nunca, y de las 50 operaciones pendientes que repite el latido salían dos. Lo que faltaba no era un tope mayor,
-// sino orden: cada cosa una vez (por su firma), los mensajes del consenso antes que las operaciones, y a cada par a
-// su ritmo. Lo que al llegarle el turno ya no sirve (`live`) no se envía; y la cola de operaciones tiene un cupo,
+// sino orden: cada cosa una vez (por su firma), y a cada par a su ritmo. Los mensajes del consenso y las operaciones
+// van por carriles distintos, cada uno con sus dos en curso: una operación de megas no hace esperar a un voto. Lo que al llegarle el turno ya no sirve (`live`) no se envía; y la cola de operaciones tiene un cupo,
 // porque esas sí se vuelven a anunciar de 50 en 50. Los mensajes del consenso no lo necesitan: son los de la
 // altura en curso, y al cerrarse un bloque dejan de servir.
 export function relay({ send, width = 2, room = 256 }) {
   const lanes = new Map(); // par → { first: Map, rest: Map, out: Set (en curso), flying }
   const pump = (peer) => {
     const q = lanes.get(peer);
-    while (q && q.flying < width) {
-      const from = q.first.size ? q.first : q.rest;
-      const next = from.entries().next().value;
-      if (!next) break;
-      from.delete(next[0]);
-      if (!next[1].live()) continue;
-      q.flying += 1; q.out.add(next[0]);
-      Promise.resolve().then(() => send(peer, next[1].body)).catch(() => {}).finally(() => { q.flying -= 1; q.out.delete(next[0]); if (lanes.get(peer) === q) pump(peer); });
+    if (!q) return;
+    for (const first of [true, false]) {
+      const from = first ? q.first : q.rest, n = first ? 0 : 1;
+      while (q.busy[n] < width) {
+        const next = from.entries().next().value;
+        if (!next) break;
+        from.delete(next[0]);
+        if (!next[1].live()) continue;
+        q.busy[n] += 1; q.flying += 1; q.out.add(next[0]);
+        Promise.resolve().then(() => send(peer, next[1].body, first)).catch(() => {}).finally(() => { q.busy[n] -= 1; q.flying -= 1; q.out.delete(next[0]); if (lanes.get(peer) === q) pump(peer); });
+      }
     }
-    if (q && !q.flying && !q.first.size && !q.rest.size) lanes.delete(peer);
+    if (!q.flying && !q.first.size && !q.rest.size) lanes.delete(peer);
   };
   return {
     /** Encola para un par. `first`: mensaje del consenso. Devuelve false si no ha entrado (ya esperaba o está saliendo, o no hay cupo). */
     put(peer, key, body, { first = false, live = () => true } = {}) {
       let q = lanes.get(peer);
-      if (!q) lanes.set(peer, q = { first: new Map(), rest: new Map(), out: new Set(), flying: 0 });
+      if (!q) lanes.set(peer, q = { first: new Map(), rest: new Map(), out: new Set(), busy: [0, 0], flying: 0 });
       const into = first ? q.first : q.rest;
       if (q.first.has(key) || q.rest.has(key) || q.out.has(key) || (!first && into.size >= room)) { pump(peer); return false; }
       into.set(key, { body, live });
@@ -834,7 +837,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // El mensaje se escribe una vez para todos los pares, y su respuesta no se lee: no dice nada que haga falta.
   // Cada par tiene su cola (`relay`): el mismo mensaje no espera dos veces, y lo que ya no sirve no se envía (una
   // operación que ya no está pendiente; un mensaje del consenso de una altura ya cerrada).
-  const relays = relay({ send: (p, body) => fetchBytes(`${p}/_/p2p/msg`, { body, discard: true, lane: 'push' }) });
+  const relays = relay({ send: (p, body, vote) => fetchBytes(`${p}/_/p2p/msg`, { body, discard: true, lane: vote ? 'vote' : 'push' }) });
   const gossip = (msg, hash) => {
     if (!peers.size) return;
     const body = JSON.stringify(msg);
