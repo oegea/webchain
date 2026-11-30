@@ -201,7 +201,7 @@ export const readProposal = (buf) => readMeasured(buf, WIRE.BLOCK_STEPS + 256);
 //     escritos y los nodos de la versión anterior sirven los bloques como los recibieron;
 //   · lo que se lee de los bytes solo decide SI se interpreta; una vez interpretado el bloque, quien sincroniza
 //     exige que diga lo mismo (src/node.js, `authentic`). No se puede autenticar un valor e interpretar otro.
-const RECEIPT_KEYS = new Set(['tx', 'ok', 'result', 'events', 'error', 'detail', 'gas', 'fee', 'burned', 'tip', 'w', 'moves', 'c', 'erased']);
+const RECEIPT_KEYS = new Set(['tx', 'ok', 'result', 'events', 'error', 'detail', 'gas', 'fee', 'burned', 'tip', 'w', 'op', 'moves', 'c', 'erased']);
 const FX_KEYS = ['writes', 'receipts', 'rewards', 'events'];
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const sameKeys = (o, keys) => { const k = Object.keys(o); return k.length === keys.length && k.every((x, i) => x === keys[i]); };

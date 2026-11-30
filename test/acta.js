@@ -75,8 +75,8 @@ function rng(seed) {
  */
 function makeBook(seed) {
   const R = rng(seed);
-  const start = [6, 2, 6, 4][seed % 4]; // la mayoría nace en la versión vigente; otras recorren las anteriores
-  const N = 70 + (6 - start) * 26;
+  const start = [K.PROTOCOL, 2, 6, 4][seed % 4]; // unas nacen en la versión vigente; otras recorren las anteriores hasta llegar a ella
+  const N = 70 + (K.PROTOCOL - start) * 26;
   const chain = 'acta-' + seed;
   const w = Object.fromEntries(['founder', 'V', 'N2', 'ana', 'bea', 'cid'].map((n) => [n, newWallet()]));
   const genesis = {
@@ -208,7 +208,9 @@ function makeBook(seed) {
   force(0.86, () => [eraseOrder('service')]);
   force(0.93, () => [eraseOrder(R.pick(['record', 'store', 'service']))]);
 
-  const sigs = (block) => [w.V, w.N2].filter((x) => k.validators.has(x.address) && (x === w.V || R.chance(0.7)))
+  // Firma siempre el nodo principal; el segundo, casi siempre, y siempre que sin él no se llegue a más de dos tercios.
+  const alone = () => 3 * (k.validators.get(w.V.address) ?? 0) > 2 * k.totalStake;
+  const sigs = (block) => [w.V, w.N2].filter((x) => k.validators.has(x.address) && (x === w.V || !alone() || R.chance(0.7)))
     .map((x) => ({ from: x.address, sig: sign(voteBody(chain, { t: 'precommit', height: block.height, round: 0, block: block.hash }), x) }));
 
   for (let i = 1; i <= N; i++) {
@@ -249,8 +251,9 @@ function makeBook(seed) {
       if (!r.ok) { if (r.error === 'halted') note.halts += 1; if (process.env.ACTA_ERRORES) console.log(`    ${name}: ${r.error} ${JSON.stringify(r.detail ?? '')}`); return; }
       if (tx.service !== 'root') { const a = apps.find((x) => x.id === tx.service); for (const key of r.w) { const [store, ...rest] = key.split('/'); if (store === a.store && rest.join('/').startsWith('r:')) a.keys.add(rest.join('/')); } return; }
       if (tx.method === 'deploy') {
-        if (tx.args.service) apps.find((a) => a.id === tx.args.service).hashes.push(tx.args.codeHash);
-        else apps.push({ id: r.result.service, store: r.result.store, owner: Object.values(w).find((x) => x.address === tx.from), hashes: [tx.args.codeHash], erased: false, keys: new Set() });
+        // (Las versiones se cuentan por bloque: de varias publicadas en uno, cuenta la última. Ver src/versions.js.)
+        if (tx.args.service) { const a = apps.find((x) => x.id === tx.args.service); if (a.at === block.height) a.hashes.pop(); a.hashes.push(tx.args.codeHash); a.at = block.height; }
+        else apps.push({ id: r.result.service, store: r.result.store, owner: Object.values(w).find((x) => x.address === tx.from), hashes: [tx.args.codeHash], at: block.height, erased: false, keys: new Set() });
       }
       if (tx.method === 'handout_claim') note.claims += 1;
       for (const e of r.events ?? []) if (e?.type === 'erase') for (const t of e.targets) {
@@ -267,11 +270,12 @@ function makeBook(seed) {
     const svcNow = k.get('root', 'svc:root');
     if (svcNow.codeHash !== rootHashes.at(-1)) rootHashes.push(svcNow.codeHash);
   }
+  assert.equal(proto(), K.PROTOCOL, 'el libro termina en la versión vigente (si no, sus nodos no podan y la prueba no prueba)');
   // Los zips que hacen falta al final, contados aquí por separado de src/versions.js: de cada app sin borrar y de
   // las reglas, sus dos últimas versiones; los de propuestas de versión aún abiertas; y la versión publicada del programa.
   const live = new Set([...rootHashes.slice(-2), ...apps.filter((a) => !a.erased).flatMap((a) => a.hashes.slice(-2))]);
   for (const p of openProps()) if (p.kind === 'upgrade') live.add(p.data.codeHash);
-  const rel = k.get('root', 'release'); if (rel?.codeHash) live.add(rel.codeHash);
+  const rel = k.get('root', 'release'); if (rel?.codeHash && !apps.find((a) => a.id === rel.service)?.erased) live.add(rel.codeHash);
   // Las marcas que se escribieron en una operación que NO salió bien no llegaron a ningún dato: la orden no las alcanza.
   const written = new Set(recs.flatMap(({ block, fx }) => block.txs.filter((tx, j) => fx.receipts[j].ok && tx.method === 'put').map((tx) => tx.args.v)));
   for (const text of [...note.erased]) if (!written.has(text)) note.erased.delete(text);
@@ -355,6 +359,25 @@ function checkNodeBook(n, book) {
   assert.equal(recs.length, book.N, `${n.name}: tiene todos los bloques`);
   // 1) Vale tal cual, recibido por otro: en el núcleo da el estado de la red, sin ningún dato a medio borrar.
   for (const received of [false, true]) { const again = reload(genesis, recs, received); sameState(again.k, k, `el libro de ${n.name}${received ? ', recibido de otro nodo' : ''}`); assert.equal(again.k.tombs(), 0); }
+  // 1b) De quién es una operación borrada no lo elige quien sirve la copia (ronda 31). Se le cambia cada campo, uno
+  //     a uno, y el libro deja de valer: desde la versión 7 lo dice el recibo firmado; antes, remitente y número
+  //     tienen que cuadrar con el acta, y los demás solo pueden tener su forma exacta.
+  const other = 'w' + sha256('otra wallet').slice(0, 64);
+  const tamper = (i, j, change) => recs.map((rec, x) => (x === i ? { ...rec, block: { ...rec.block, txs: rec.block.txs.map((tx, y) => (y === j ? { ...tx, ...change } : tx)) } } : rec));
+  const refused = (book2) => { try { reload(genesis, book2, true); return null; } catch (e) { return e.message; } };
+  let relabeled = 0, signedOnes = 0;
+  recs.forEach(({ block, fx }, i) => block.txs.forEach((tx, j) => {
+    if (!tx.erased || relabeled >= 6) return;
+    relabeled += 1;
+    const signed = fx.receipts[j].op !== undefined;
+    if (signed) signedOnes += 1;
+    for (const [what, change] of [['otro remitente', { from: other }], ['otro número', { nonce: tx.nonce + 1 }], ['un método de 2 MB', { method: 'm'.repeat(2_000_000) }], ['un campo de más', { args: {} }],
+      ...(signed ? [['otro método', { method: tx.method + 'x' }], ['otro servicio', { service: 's' + '0'.repeat(24) }], ['otro pago', { value: (tx.value ?? 0) + 1 }]] : [])]) {
+      const why = refused(tamper(i, j, change));
+      assert.ok(why, `${n.name}, bloque ${block.height}: una operación borrada con ${what} no se da por buena`);
+    }
+    assert.equal(blockHash({ ...block, txs: block.txs.map((t, y) => (y === j ? { ...t, from: other } : t)) }), block.hash, 'la huella del bloque no ve ese cambio: por eso hay que rechazarlo por otro lado');
+  }));
   // 2) Nada de lo borrado por orden sigue en él.
   for (const secret of note.erased) assert.ok(!text.includes(secret), `${n.name} sigue guardando un dato borrado por orden (${secret.slice(0, 24)})`);
   // 3) Los zips: están todos los que hacen falta, y ninguno más.
@@ -374,7 +397,7 @@ function checkNodeBook(n, book) {
   }
   for (const h of disk) assert.ok(live.has(h) || h === ROOTS[0].hash, `${n.name}: guarda en disco un zip que ya no hace falta (${h.slice(0, 12)})`);
   assert.ok(!/NODO DETENIDO|NO se ha podido limpiar|no se retira nada del bloque/.test(n.log), `${n.name} avisó de un problema:\n${n.log.split('\n').filter((l) => /NODO DETENIDO|NO se ha podido|no se retira/.test(l)).join('\n')}`);
-  return { holes: recs.filter(({ block, fx }) => block.txs.some((tx) => tx.erased || tx.blobHash) || fx.writes.some(([, v]) => v && typeof v === 'object')).length };
+  return { relabeled, signedOnes, holes: recs.filter(({ block, fx }) => block.txs.some((tx) => tx.erased || tx.blobHash) || fx.writes.some(([, v]) => v && typeof v === 'object')).length };
 }
 
 async function checkNodes(book, R) {
@@ -409,7 +432,8 @@ async function checkNodes(book, R) {
   // Los tres vuelven a arrancar dos veces con lo que les ha quedado.
   for (const vez of ['primera', 'segunda']) for (const n of [A, B, C]) { await stop(n); n.log = ''; await start(n); await at(n, N, `${vez} vez que vuelve a arrancar`); if (vez === 'segunda') assert.ok(!/retirados los zips|bloque\(s\) limpiados|reescritos/.test(n.log), `${n.name}: al segundo arranque ya no queda nada que quitar`); }
   for (const n of [A, B, C]) await stop(n);
-  const holes = [A, B, C].map((n) => checkNodeBook(n, book).holes);
+  const checked = [A, B, C].map((n) => checkNodeBook(n, book));
+  const holes = checked.map((c) => c.holes);
   // Ataque: a la copia de A se le quita un dato escrito DESPUÉS de la orden que borró ese mismo dato (y que más tarde
   // se volvió a escribir, así que al final no queda nada a medio borrar). Una orden no ampara lo posterior a ella.
   let attacked = 0;
@@ -434,12 +458,12 @@ async function checkNodes(book, R) {
     }
   }
   if (!KEEP) for (const n of [A, B, C]) fs.rmSync(n.dir, { recursive: true, force: true });
-  return { cuts, holes, attacked };
+  return { cuts, holes, attacked, relabeled: checked[0].relabeled, signedOnes: checked[0].signedOnes };
 }
 
 // ── La batería ──
 let failed = false;
-const total = {}, totals = { erased: 0, sameBlock: 0, eraseOrders: 0, byVote: 0, claims: 0, payThenSpend: 0, oldBlob: 0, extraField: 0, multi: 0, halts: 0, blocks: 0, replayed: 0, attacked: 0 };
+const total = {}, totals = { erased: 0, sameBlock: 0, eraseOrders: 0, byVote: 0, claims: 0, payThenSpend: 0, oldBlob: 0, extraField: 0, multi: 0, halts: 0, blocks: 0, replayed: 0, attacked: 0, relabeled: 0, signedOnes: 0 };
 try {
   console.log(`\n▸ Aplicar por acta, borrado y poda: ${SEEDS.length} libro(s) generados al azar`);
   for (const seed of SEEDS) {
@@ -453,7 +477,7 @@ try {
       for (const key of Object.keys(totals)) if (key in note) totals[key] += typeof note[key] === 'number' ? note[key] : note[key].size;
       totals.blocks += book.N; totals.replayed += kern.most;
       let line = `libro ${seed}: nace en la versión ${book.start}, ${book.N} bloques, ${book.recs.reduce((a, r) => a + r.block.txs.length, 0)} operaciones, ${kern.zips} zips, ${note.eraseOrders} borrados ordenados · sin zips, hasta ${kern.most} bloques por acta`;
-      if (!ONLY_KERNEL) { const net = await checkNodes(book, R); line += ` · 3 nodos, cortes en ${net.cuts.join(', ')}; bloques con huecos: ${net.holes.join('/')}${net.attacked ? ' · rechazada la copia sin un dato posterior a su orden' : ''}`; totals.attacked += net.attacked; }
+      if (!ONLY_KERNEL) { const net = await checkNodes(book, R); line += ` · 3 nodos, cortes en ${net.cuts.join(', ')}; bloques con huecos: ${net.holes.join('/')}${net.attacked ? ' · rechazada la copia sin un dato posterior a su orden' : ''}`; totals.attacked += net.attacked; totals.relabeled += net.relabeled; totals.signedOnes += net.signedOnes; }
       ok(line);
     } catch (e) {
       // El libro que falla se guarda entero, para poder repetirlo: las wallets son nuevas en cada ejecución.
@@ -474,6 +498,7 @@ try {
   assert.deepEqual(never(CORE), [], 'operaciones forzadas que no han salido bien ni una vez');
   for (const key of ['erased', 'sameBlock', 'eraseOrders', 'claims', 'payThenSpend', 'multi']) assert.ok(totals[key] > 0, `la batería no ha producido ni un caso de «${key}»`);
   if (!ONLY_KERNEL) assert.ok(totals.attacked > 0, 'ni un libro ha permitido probar la copia sin un dato posterior a su orden');
+  if (!ONLY_KERNEL) assert.ok(totals.relabeled > 0 && totals.signedOnes > 0, 'ni una operación borrada a la que cambiarle el remitente (con recibo firmado y sin él)');
   // …y lo que depende del azar, que con una docena de libros tiene que haber salido todo.
   if (SEEDS.length >= 12) {
     assert.deepEqual(never([...ROOT_OPS, ...APP_OPS]), [], 'operaciones que no han salido bien ni una vez en toda la batería');

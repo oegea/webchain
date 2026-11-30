@@ -2,7 +2,7 @@
 //
 // El libro guarda, dentro de la operación que lo publicó, el zip de cada versión de cada app, de las reglas y web de
 // la red (root) y del programa del nodo. De cada servicio solo se usan los de su versión vigente; aquí se decide
-// cuáles se conservan: los de las DOS últimas versiones de cada servicio y los de las propuestas de versión del root
+// cuáles se conservan: los de las DOS últimas versiones de cada servicio (contadas por bloque: ver `note`) y los de las propuestas de versión del root
 // que siguen abiertas (si se aprueban, harán falta). Los demás se pueden quitar: en su operación queda la huella.
 //
 // La decisión sale solo de lo que el propio libro dice: las escrituras de `root/svc:<id>` (la ficha de cada servicio,
@@ -26,6 +26,8 @@ export class Versions {
     this.hist = new Map(); // servicio → sus últimas versiones [{ v, h }]
     this.open = new Map(); // quien más necesita un zip → su huella: cada propuesta de versión del root aún abierta, y la versión publicada del programa
     this.refs = new Map(); // huella → cuántas veces hace falta (para responder sin recorrer todos los servicios)
+    this.gone = new Set(); // apps borradas por orden: nada suyo vuelve a hacer falta, lo pida quien lo pida
+    this.relSvc = null;    // la app de la que sale la versión publicada del programa
     this.hist.set(K.ROOT, [{ v: 1, h: rootHash }]);
     this.#add(rootHash);
   }
@@ -41,7 +43,9 @@ export class Versions {
 
   /**
    * Anota las escrituras de un bloque (`fx.writes`). Devuelve las huellas que con este bloque han dejado de hacer
-   * falta. Nunca lanza (se llama al confirmar cada bloque): una ficha que no se entiende no mueve nada, que es lo
+   * falta. El acta trae el valor FINAL de cada ficha en el bloque: si una app publica varias versiones en un mismo
+   * bloque, cuenta la última. «Las dos últimas versiones» son, con precisión, la vigente y la que lo era al acabar
+   * el último bloque anterior en que cambió. Todos los nodos lo cuentan igual, que es lo que importa. Nunca lanza (se llama al confirmar cada bloque): una ficha que no se entiende no mueve nada, que es lo
    * prudente: lo que ya se conservaba se sigue conservando.
    */
   note(writes) {
@@ -57,7 +61,15 @@ export class Versions {
         const rec = typeof v === 'string' ? read(v) : null;
         if (rec === undefined) continue;
         const arr = this.hist.get(id) ?? [];
-        if (!rec || rec.erased) { for (const e of arr) this.#del(e.h, out); this.hist.delete(id); continue; } // sin ficha o borrada por orden: nada que conservar
+        if (!rec || rec.erased) {
+          // Sin ficha o borrada por orden: nada que conservar. Una orden de borrado manda sobre todo lo demás: si la
+          // versión publicada del programa salía de esta app, su zip tampoco se conserva. Antes ese hueco no se
+          // enteraba, y el zip borrado seguía en el disco de los nodos que ya estaban y faltaba en los nuevos (ronda 31).
+          for (const e of arr) this.#del(e.h, out);
+          this.hist.delete(id);
+          if (rec?.erased) { this.gone.add(id); if (this.relSvc === id) { this.#slot('release', null, out); this.relSvc = null; } }
+          continue;
+        }
         if (!Number.isSafeInteger(rec.version) || !hash(rec.codeHash)) continue;
         const last = arr.at(-1);
         if (!last || last.v !== rec.version) { arr.push({ v: rec.version, h: rec.codeHash }); this.#add(rec.codeHash); }
@@ -72,7 +84,10 @@ export class Versions {
         // La versión del programa que los nodos instalan: su zip hace falta aunque la app que lo trae siga publicando.
         const rec = typeof v === 'string' ? read(v) : null;
         if (rec === undefined) continue;
-        this.#slot(name, hash(rec?.codeHash), out);
+        const from = typeof rec?.service === 'string' ? rec.service : null;
+        const dead = from !== null && this.gone.has(from); // publicada desde una app ya borrada por orden: no se conserva
+        this.#slot(name, dead ? null : hash(rec?.codeHash), out);
+        this.relSvc = dead ? null : from;
       }
     }
     return [...out].filter((h) => !this.live(h)); // se mira al final: en un mismo bloque una huella puede salir de un sitio y entrar en otro
@@ -86,6 +101,8 @@ export class Versions {
     c.hist = new Map([...this.hist].map(([id, arr]) => [id, arr.map((e) => ({ ...e }))]));
     c.open = new Map(this.open);
     c.refs = new Map(this.refs);
+    c.gone = new Set(this.gone);
+    c.relSvc = this.relSvc;
     return c;
   }
 }

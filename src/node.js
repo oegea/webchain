@@ -8,7 +8,7 @@ import dns from 'node:dns/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
-import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, txBytes } from './kernel.js';
+import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, resultsOf, txBytes } from './kernel.js';
 import { Consensus, VoteLog, messageForm } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
@@ -312,6 +312,16 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   const carriers = new Map(); // huella de zip → líneas del libro con una operación aceptada que aún lo trae
   const spare = new Set();    // líneas del libro con algún zip que ya se puede quitar
   const diedAt = new Map();   // huella → altura del bloque en el que dejó de hacer falta por última vez
+  // Podar es irreversible: lo quitado no vuelve, y un programa anterior no sabe leer un libro podado. Por eso no
+  // empieza cuando un nodo instala un programa, sino cuando la red pasa a la versión 7 por votación: todos a la vez
+  // y con un programa que ya lleva tiempo en marcha (docs/adr/0056). Hasta entonces la cuenta se lleva igual, y lo
+  // que deja de hacer falta se apunta (`dead`, `spare`) sin quitar nada.
+  const pruning = () => kernel.protocolAt(kernel.height + 1, undefined, kernel.time) >= 7;
+  const dead = new Set(); // huellas que dejaron de hacer falta y cuyo zip aún puede estar en memoria y en la carpeta de zips
+  function sweep() {
+    for (const h of dead) if (!zips.live(h) && h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
+    dead.clear();
+  }
   function noteZips(block, exec) {
     const at = block.height - 1; // la línea del libro de este bloque
     block.txs.forEach((tx, i) => {
@@ -325,8 +335,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       diedAt.set(h, block.height);
       for (const line of carriers.get(h) ?? []) spare.add(line);
       carriers.delete(h);
-      if (h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
+      dead.add(h);
     }
+    if (pruning()) sweep();
   }
   /**
    * Quita del fichero del libro los zips que ya no hacen falta. Lo que hace falta se decide de nuevo, aquí, al quitar.
@@ -335,7 +346,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
    * la punta se queda para la siguiente pasada.
    */
   function compact(announce) {
-    if (!spare.size || loading || stretching) return;
+    if (loading || stretching || !pruning()) return;
+    sweep();
+    if (!spare.size) return;
     const tip = kernel.height;
     const changes = new Map(), later = [];
     let bytes = 0;
@@ -543,18 +556,28 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     loading = true;
     let lineNo = 0;
     const reformed = new Map(); // líneas que no estaban en la forma única (un libro escrito por una versión anterior)
+    let healed = 0;             // y, de ellas, las que traían un acta que no era la de su bloque
     lines.load((text) => {
       lineNo += 1;
       let rec;
       try { rec = JSON.parse(text); } catch { throw new Error(`el libro de este nodo (${blocksFile}) tiene la línea ${lineNo} ilegible. No se arranca con un libro dañado: restaura una copia o borra el fichero para volver a sincronizar desde la red.`); }
       const { block, commit: cm, fx } = rec;
-      commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
+      const before = kernel.results;
+      const exec = kernel.validate(block, { checkTime: false, fx });
+      commit(block, exec, cm, false);
+      // El acta guardada de un bloque que se ha vuelto a ejecutar no la ha mirado nadie: lo comprobado es la
+      // ejecución. Pero el día que a ese bloque se le quite algo (un borrado, la poda), esa acta será lo único con
+      // que comprobarlo. Se contrasta ahora, mientras este nodo aún sabe calcular la buena: si no es la que firmó el
+      // bloque (disco dañado, o escrita por una versión con un fallo), se sustituye por la recién calculada.
+      let sound = true;
+      if (!exec.replayed) try { sound = resultsOf(before, fx) === block.results; } catch { sound = false; }
+      if (!sound) healed += 1;
       // Ya validada: si la escribió una versión que guardaba los bloques como los recibía y no está en la forma
       // única, se reescribe. Así lo que este nodo sirve a otros está siempre en esa forma.
-      if (!inLineForm(rec)) reformed.set(lineNo - 1, writeLine(block, cm, fx));
+      if (!sound || !inLineForm(rec)) reformed.set(lineNo - 1, writeLine(block, cm, sound ? fx : exec.fx));
     });
     loading = false;
-    if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(`libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
+    if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(healed ? `libro: ${healed} bloque(s) tenían guardada un acta que no era la suya; se ha sustituido por la que este nodo acaba de calcular al volver a ejecutarlos` : `libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
     if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
@@ -572,7 +595,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     }
     // No se arranca con ella y no se borra: es del operador. Se dice exactamente qué hacer.
     if (why) throw new Error(`la copia del libro de este nodo no es válida: ${why}. A ${blocksFile} le falta contenido que ninguna orden de borrado de la red justifica (se sincronizó de un nodo que la servía recortada, con una versión del programa anterior a la que lo impide, o el fichero se ha tocado). El nodo no arranca con esa copia y no borra nada. Para recuperarlo, con el nodo parado: 1) aparta el fichero, sin borrarlo:  mv "${blocksFile}" "${blocksFile}.apartado"  2) arranca el nodo: volverá a pedir el libro entero a sus pares («peers» en config.json) y lo comprobará bloque a bloque. Hazlo solo si otros nodos de la red tienen el libro; si este fuera el único, restaura una copia de seguridad. Cuando esté al día, puedes borrar el fichero apartado.`);
-    compact(true); // la poda, ya con la copia dada por buena: lo que quedara por quitar, incluido lo acumulado antes de que existiera
+    // La poda, ya con la copia dada por buena: lo que quedara por quitar. Si no se puede (disco lleno: reescribir
+    // necesita sitio para una copia), el nodo arranca igual: podar es ahorrar, no una condición para funcionar.
+    try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); }
   }
 
   let stakeCache = { height: -1, view: null };
@@ -816,6 +841,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       // a pedir en un minuto. Medir su respuesta es poco trabajo, pero no hay por qué repetirlo en cada latido. Un
       // corte de red o un nodo que va por otra rama no cuentan: eso le pasa también a un nodo honrado.
       if (e.junk || e instanceof SyntaxError) { if (distrust.size > 256) distrust.clear(); distrust.set(peer, Date.now() + 60_000); }
+      // La red va por una versión de las reglas que este programa no conoce: volver a pedir no lo arregla (solo
+      // actualizar el programa), y cada intento descarga y comprueba el mismo tramo. Se espera diez minutos.
+      if (e.unsupportedProtocol) { if (distrust.size > 256) distrust.clear(); distrust.set(peer, Date.now() + 10 * 60_000); }
     } finally {
       syncing = false;
     }

@@ -69,7 +69,13 @@ export const K = {
   //       regla está en root/logic/governance.js, que desde la 6 anota como altura la del bloque siguiente. El número
   //       sirve para que el cambio de régimen sea un paso votado y a la vez en todos los nodos, y para que un nodo
   //       cuyo software no conoce esos ajustes se detenga en vez de seguir (docs/adr/0053).
-  PROTOCOL: 6,
+  //   7 · el recibo de cada operación lleva, firmado con el resultado del bloque, de quién es: remitente, servicio,
+  //       método, número y pago (`op`). De una operación borrada por orden solo queda su huella, que sin sus datos no
+  //       se puede recalcular: hasta la 6, esos campos se guardaban sin que nada firmado los cubriera, y quien servía
+  //       una copia podía atribuir la operación a otra wallet. Y desde la 7 los nodos retiran de su libro los zips de
+  //       versiones superadas (ADR 0055): cambia de forma irreversible lo que cada nodo guarda y sirve, así que
+  //       empieza para todos a la vez, por votación, y no con el primer arranque de un programa (docs/adr/0056).
+  PROTOCOL: 7,
   MAX_DEPTH: 32, // niveles de anidamiento admitidos en los argumentos y el resultado de una operación (versión 3)
   ACC_SCALE: 10n ** 18n, // precisión del rendimiento acumulado por unidad de stake (igual que SCALE en root/logic/stake.js)
   MAX_BLOCK_AGE: 120_000, // un bloque propuesto no puede llevar una hora más antigua que esto (admite varias rondas)
