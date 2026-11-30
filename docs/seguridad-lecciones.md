@@ -1585,3 +1585,36 @@ limpia. Dos hallazgos, los dos en lo añadido en la ronda 32.
 **Cómo puede repetirse.** Una condición sobre el pasado («ya ocurrió X») leída de un registro que describe el
 presente. Un arreglo que añade un margen. Una regla nueva que invalida algo ya aceptado, sin volver a pasar lo
 aceptado por la puerta. La pregunta que faltó al añadir la regla del servicio: ¿qué pasa con lo que ya estaba dentro?
+
+## Ronda 34 · Lo de la 33 aguantó; con el disco lleno, guardar un bloque se quedaba a medias (anterior a todo, en lo publicado)
+
+Dos auditores. Uno contra los arreglos de la 33 y los arranques; otro, el ensayo completo del paso real por tercera
+vez. El ensayo, limpio (10 nodos iguales, unos 150 arranques sin un fallo, 108 copias recortadas rechazadas, 8
+reparaciones con bifurcación real, un validador sin actualizar al llegar la hora, una propuesta de reglas abierta
+durante la poda). La batería, con 124 libros más en el núcleo y 13 con nodos reales, limpia. `since`/`prunes`
+(1.217 copias contra un oráculo, la versión 8 simulada) y la revisión de la cola, sin fallo.
+
+**Qué falló (ADR 0057).** Se pidió expresamente provocar fallos de escritura, y con un disco lleno de verdad:
+
+- *Grave condicionado:* guardar un bloque eran varios pasos que podían lanzar, y quien atendía los mensajes de otros
+  nodos trataba cualquier fallo como «mensaje mal formado». El mismo bloque se confirmaba dos veces: línea repetida
+  en el libro, turno de proponer descuadrado, el nodo sin firmar y sin avisar, y sin poder arrancar después. El caso
+  más probable, una orden de borrado, que reescribe el libro en todos los nodos a la vez.
+- *Medio:* una limpieza de borrado fallida al ponerse al día no se reintentaba; el contenido seguía en disco y se
+  servía a otros nodos.
+- *Menores:* la revisión de la cola quitaba una operación y dejaba sin sitio a las que esa wallet tenía detrás hasta
+  el bloque siguiente (dos condiciones, dos sitios que las restablecían); un temporal huérfano no se retiraba al
+  arrancar; una escritura corta en el libro no se detectaba.
+
+**La causa de fondo.** Una operación con varios efectos sin una única salida para el fallo: cada llamador decidía,
+y uno decidía ignorar. Y dentro de «guardar» había trabajo que no era guardar (reescribir el libro entero), con sus
+propios motivos para fallar. **Arreglo:** una sola salida (parar y decirlo), el libro antes que el estado, y limpiar
+y podar fuera, como obligaciones que se apuntan y se reintentan.
+
+**Y un fallo mío, cazado antes de salir.** El arreglo de la cola de la ronda 33 usaba una variable antes de
+declararla en el camino de carga: un nodo con libro ya escrito no arrancaba. Lo vio `test/poda.js`. La prueba que
+escribí para ese arreglo (`test/cola.js`) arrancaba siempre con el libro vacío.
+
+**Cómo puede repetirse.** Un `catch` que da nombre a lo que espera («mensaje mal formado») y se traga lo demás.
+Una función que hace varias cosas con efectos y deja que cada llamador trate su fallo. Un cambio probado solo desde
+el estado inicial. Y, de método: los fallos de disco no los encuentra nadie que no los provoque.

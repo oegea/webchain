@@ -23,6 +23,8 @@ export class Book {
 
   /** Recorre el fichero existente, línea a línea y por partes, llamando a fn(texto) con cada bloque. */
   load(fn) {
+    // Un resto de una reescritura que no terminó (apagón): nunca es el libro, y ocupa hasta lo que él.
+    fs.rmSync(this.file + '.tmp', { force: true });
     if (!fs.existsSync(this.file)) return;
     const fd = fs.openSync(this.file, 'r');
     const chunk = Buffer.alloc(4 * 1024 * 1024);
@@ -67,7 +69,10 @@ export class Book {
     // El fichero se abre una vez y se deja abierto: guardar un bloque no puede depender de que al proceso le
     // quede un descriptor libre en ese momento (se los puede haber agotado el tráfico de fuera).
     if (this.wfd == null) this.wfd = fs.openSync(this.file, 'a');
-    fs.writeSync(this.wfd, buf);
+    // Entera o nada que cuente: una escritura puede quedarse corta sin lanzar, y media línea en mitad del libro lo
+    // deja ilegible. Se insiste hasta escribirla toda; si no se puede, lanza, y quien guarda un bloque se detiene
+    // (una última línea a medias se descarta al volver a cargar).
+    for (let done = 0; done < buf.length;) done += fs.writeSync(this.wfd, buf, done, buf.length - done);
     this.off.push(this.size);
     this.len.push(buf.length - 1);
     this.size += buf.length;

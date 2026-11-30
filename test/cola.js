@@ -52,8 +52,8 @@ try {
   await start(A);
   cli(A, 'autoupdate', 'off');
   const chain = (await api(A, 'status')).chain;
-  const user = newWallet(), honest = newWallet();
-  cli(A, 'transfer', user.address, '100'); cli(A, 'transfer', honest.address, '100');
+  const user = newWallet(), honest = newWallet(), mixed = newWallet();
+  cli(A, 'transfer', user.address, '100'); cli(A, 'transfer', honest.address, '100'); cli(A, 'transfer', mixed.address, '100');
   assert.match(cli(A, 'propose', 'params', '{"protocolHours":1}'), /passed|aprobad/i);
   assert.match(cli(A, 'propose', 'protocol', '7'), /passed|aprobad/i);
   cli(B, 'join', A.url, '--port', String(B.port));
@@ -66,7 +66,9 @@ try {
   const send = (w, nonce, service) => api(B, 'tx', { tx: signTx(chain, { service, method: 'algo', args: {}, nonce }, w), wait: false });
   for (let n = 1; n <= 8; n++) { const r = await send(user, n, 'un servicio sin forma ' + n); assert.ok(!r.error, `en la 6 se admite (${JSON.stringify(r).slice(0, 80)})`); }
   assert.ok(!(await send(honest, 1, 's' + '0'.repeat(24))).error);
-  assert.equal((await api(B, 'status')).pending, 9, 'las nueve esperan en la cola de B');
+  // Una wallet con una sin forma delante y dos normales detrás: al quitar la primera, las otras no pueden entrar.
+  assert.ok(!(await send(mixed, 1, 'sin forma, delante')).error); assert.ok(!(await send(mixed, 2, 's' + '1'.repeat(24))).error); assert.ok(!(await send(mixed, 3, 's' + '2'.repeat(24))).error);
+  assert.equal((await api(B, 'status')).pending, 12, 'las doce esperan en la cola de B');
   ok('en la versión 6, ocho operaciones a un servicio sin forma de servicio (y una normal) esperan en la cola de un nodo que no propone');
   // Pasa la hora: sin ningún bloque, la versión que regirá en el siguiente ya es la 7.
   fs.writeFileSync(AHEAD, String(2 * 3600_000));
@@ -76,6 +78,11 @@ try {
   const again = await send(user, 1, 'otro servicio sin forma');
   assert.equal(again.error, 'bad_tx', 'y ya no admite otra así');
   assert.equal((await api(B, 'status')).pending, 1, 'la operación normal sigue esperando');
+  // Ronda 34: las que quedaban detrás de una quitada salen con ella (ya no les toca ese número), y la wallet puede
+  // volver a operar en el acto, sin esperar a un bloque.
+  const retry = await send(mixed, 1, 's' + '1'.repeat(24));
+  assert.ok(!retry.error, `la wallet que tenía una sin forma delante vuelve a operar con su número (${JSON.stringify(retry).slice(0, 90)})`);
+  assert.equal((await api(B, 'status')).pending, 2);
   ok('cumplida la hora, sin ningún bloque, B las saca de su cola; la operación válida se queda y las nuevas sin forma se rechazan en la puerta');
 } catch (e) {
   failed = true;

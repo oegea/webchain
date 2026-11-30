@@ -642,10 +642,13 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **El hueco de un zip por borrado de su app se justifica sin mirar cuándo fue la orden** (ronda 31, leído, no
   ejecutado). No se ve explotable: una publicación sobre una app borrada falla, y el identificador de una app sale
   de la huella de su operación, así que no se puede ordenar el borrado de una que aún no existe.
-- **Disco lleno al reescribir el libro** (rondas 31 y 33): `rewrite` necesita sitio para una copia entera. Si falla
-  ya no deja su fichero a medias, y ni al arrancar ni tras un tramo impide seguir. Pero un nodo con el disco lleno
-  muere igualmente poco después, al no poder guardar lo que firma (demostrado en la ronda 33 con una imagen de disco
-  pequeña): es lo seguro, y no hay prueba en `test/`. Al limpiar un borrado ordenado en vivo, no está probado.
+- **Disco lleno** (rondas 31, 33 y 34; ADR 0057): si no se puede guardar un bloque, el nodo se detiene y lo dice;
+  si no se puede limpiar un borrado ordenado, sigue, avisa y lo reintenta (`test/disco.js`). Queda como límite: con
+  el disco lleno, el contenido de una orden de borrado sigue en el fichero de ese nodo, y lo entrega a quien le pida
+  esos bloques, hasta que haya sitio; el aviso solo sale en su registro. Y un nodo recarga a la carpeta de zips todo
+  lo que su libro trae al arrancar: con un libro sin podar y el disco justo, puede no arrancar por eso.
+- **Un nodo con el reloj atrasado respecto a sus pares reanuncia operaciones que ellos ya rechazan** al cruzar un
+  cambio de versión (ronda 34, leído): cuentan como faltas suyas hasta que su reloj llega o sale el primer bloque.
 - **Un dato vuelto a escribir después de su orden de borrado queda en el estado pero la API no lo sirve** (ronda 33):
   la orden deja además la marca de retirado, que no caduca. Quien lo reescribe no lo ve por la API. Es coherente con
   lo que se quiere de un borrado; anotado porque nadie lo había decidido expresamente.

@@ -277,7 +277,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   function prune(block) {
     for (const tx of block.txs) pool.delete(txHash(tx));
-    poolGate();
+    poolGate(true);
+  }
+  // Lo que tiene que cumplir la cola POR REMITENTE: números de operación seguidos desde el que toca, y saldo para
+  // todas. Va siempre detrás de la puerta de forma (`poolGate`): quitar una operación deja sin sitio a las que esa
+  // wallet tenía detrás.
+  function settlePool() {
     // Peticiones de tokens (versión 4): una petición solo existe mientras pueda prosperar. Tras cada bloque se vuelve
     // a comprobar la que haya en espera; si ya no prosperaría (otra entró antes, cambió un ajuste, se vació el fondo)
     // se descarta sin más: no deja rastro en el libro ni le cuesta nada a nadie.
@@ -392,6 +397,17 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   let loading = false; // mientras se carga el libro, los borrados se apuntan y se limpian juntos al terminar
   let stretching = false; // y mientras se incorpora un tramo sincronizado (ver `takeStretch`), lo mismo
   const pendingScrubs = [];
+  let scrubRetryAt = 0; // no antes de cuándo se reintenta una limpieza que falló
+  // Limpia lo que haya pendiente. Una orden de borrado es una obligación: si no se puede cumplir ahora (reescribir el
+  // libro necesita sitio para una copia), NO se pierde: sigue apuntada y se reintenta. Entretanto el contenido ya no
+  // está en el estado ni lo sirve la API; lo que falta es quitarlo del fichero de este nodo, y se dice.
+  function runScrubs(announce) {
+    if (!pendingScrubs.length) return;
+    try { scrub([...pendingScrubs], announce); pendingScrubs.length = 0; } catch (e) {
+      scrubRetryAt = Date.now() + 60_000;
+      log(`borrado: NO se ha podido limpiar de este nodo un contenido que los stakers ordenaron borrar (${e.message}). Sigue en el fichero del libro; se reintentará cada minuto y al arrancar. Comprueba que el disco tiene sitio.`);
+    }
+  }
   // batch: [{ targets, upTo, pos }]. Una orden alcanza a lo escrito ANTES de ella, y nada más: los bloques anteriores
   // al suyo enteros (`upTo` es el número de bloques hasta el suyo incluido) y, dentro del suyo, solo las operaciones
   // que van delante (`pos` es el lugar de la orden en su bloque). Lo que se escribe después de la orden, aunque sea en
@@ -492,11 +508,26 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     return audit.verdict((service) => typeof service === 'string' && !!k.get(K.ROOT, `erased:service:${service}`), audit.prunes(k.height));
   }
 
+  // Guardar un bloque no puede quedarse a medias. Son varios pasos (el libro, el estado, los índices, los zips), y si
+  // uno falla —el disco sin sitio— el proceso ya no sabe en qué punto está: lo único seguro es detenerse, SIEMPRE y
+  // por un solo sitio, lo llame quien lo llame. Al arrancar todo se rehace desde el libro. Antes el fallo subía a
+  // quien había llamado, y quien atiende los mensajes de otros nodos lo tomaba por «mensaje mal formado» y seguía: el
+  // consenso confirmaba otra vez el mismo bloque, la línea se escribía dos veces y el nodo dejaba de firmar sin
+  // avisar y no volvía a arrancar (ronda 34). Limpiar un borrado y podar NO son parte de guardar: reescriben el
+  // fichero entero, pueden fallar sin que el bloque valga menos, y se reintentan (`runScrubs`, `compact`).
+  function halt(what, e) {
+    log(`NODO DETENIDO: ${what} (${e?.message ?? e}). El nodo se para en vez de seguir con algo a medias. Comprueba que el disco tiene sitio y permisos, y vuelve a arrancarlo: retomará desde su libro.`);
+    process.exit(1);
+  }
   function commit(block, exec, cm, persist = true) {
-    kernel.commit(block, exec, cm);
+    try { store(block, exec, cm, persist); } catch (e) { halt(`no se ha podido guardar el bloque ${block.height}`, e); }
+  }
+  function store(block, exec, cm, persist) {
+    // El libro antes que el estado: si la línea no se puede escribir, en memoria no ha cambiado nada.
     // Lo que se guarda no es lo que llegó, sino el bloque ya validado, escrito por este nodo en la forma única de una
     // línea (src/wire.js, `writeLine`): ni el orden de las claves ni un campo de más los elige quien lo propuso.
     if (persist) lines.append(writeLine(block, cm, exec.fx)); // al cargar, la línea ya está en el fichero
+    kernel.commit(block, exec, cm);
     indexBlock(block, exec, cm);
     // Los zips de las apps publicadas en este bloque pasan a disco: en memoria queda solo su lógica.
     // Solo los de una publicación o una propuesta de versión (las únicas operaciones cuyo zip valida el núcleo), y
@@ -513,9 +544,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
     }
     noteZips(block, exec);
-    for (const { targets, pos } of eraseOrders(block, exec)) {
-      if (loading || stretching) pendingScrubs.push({ targets, pos, upTo: lines.length }); else scrub([{ targets, pos, upTo: lines.length }], true);
-    }
+    const orders = eraseOrders(block, exec);
+    for (const { targets, pos } of orders) pendingScrubs.push({ targets, pos, upTo: lines.length });
+    if (orders.length && !loading && !stretching) runScrubs(true); // al cargar y al incorporar un tramo, todas juntas al terminar
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
     if (persist) log(`bloque #${block.height} · ${block.txs.length} op · ronda ${cm.round} · ${cm.sigs.length}/${kernel.prevValidators.size} firmas`);
@@ -585,7 +616,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     });
     loading = false;
     if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(healed ? `libro: ${healed} bloque(s) tenían guardada un acta que no era la suya; se ha sustituido por la que este nodo acaba de calcular al volver a ejecutarlos` : `libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
-    if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
+    runScrubs(false); // también termina un borrado que quedó a medias
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
     // Si en este arranque se descartó el último bloque (reparación) y ahora la copia no vale, es que este nodo quitó
@@ -626,11 +657,16 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // nodo dejaba de admitir operaciones hasta reiniciar (ronda 33). La cola vuelve a pasar por su puerta cada vez que
   // cambia la versión que regirá en el bloque siguiente; se mira tras cada bloque, en cada latido (la versión
   // cambia por hora, también con la red en reposo) y al admitir.
-  function poolGate() {
+  // Es UNA revisión, con sus dos partes (forma y, por remitente, números y saldo), y se hace siempre entera: antes la
+  // forma se revisaba aquí y lo demás solo tras un bloque, y al quitar una operación las que esa wallet tenía detrás
+  // se quedaban sin poder entrar hasta el bloque siguiente (ronda 34). `always`: tras un bloque se revisa aunque la
+  // versión no haya cambiado, porque han cambiado números y saldos.
+  function poolGate(always = false) {
     const p = kernel.nextProtocol();
-    if (p === poolProtocol) return;
+    const changed = p !== poolProtocol;
     poolProtocol = p;
-    for (const [hash, tx] of pool) if (shape(tx) || kernel.tooBig(tx)) pool.delete(hash);
+    if (changed) for (const [hash, tx] of pool) if (shape(tx) || kernel.tooBig(tx)) pool.delete(hash);
+    if (changed || always) settlePool();
   }
   function admit(tx) {
     tx = cleanTx(tx); // los campos que no son de la operación no van firmados: no se guardan ni se difunden
@@ -807,7 +843,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       // El tramo ya está en el libro: el consenso se pone en la altura nueva ANTES de limpiar y podar, que reescriben
       // el fichero y pueden fallar por el disco. Podar es ahorrar, no una condición para seguir.
       consensus.reset();
-      if (pendingScrubs.length) scrub(pendingScrubs.splice(0), true);
+      runScrubs(true);
       try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); }
       log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, a los que les falta contenido (borrado por orden de los stakers, o zips de versiones superadas), tras comprobar que cada hueco está justificado`);
     } finally {
@@ -942,8 +978,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (beating || (nudged && Date.now() - lastBeat < 2000)) return;
     beating = true;
     lastBeat = Date.now();
-    poolGate();
-    try { await beat(); } finally { beating = false; }
+    try {
+      poolGate();
+      // Un borrado ordenado que no se pudo limpiar (el disco no dejó reescribir el libro) se reintenta, sin prisa.
+      if (pendingScrubs.length && !loading && !stretching && Date.now() >= scrubRetryAt) runScrubs(true);
+      await beat();
+    } finally { beating = false; }
   }
   async function beat() {
     for (const p of [...peers]) {
@@ -1319,7 +1359,9 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
           }
           let fresh = false;
           msg = messageForm(msg); // lo que se reenvía va en la forma única, no como llegó
-          try { fresh = msg ? consensus.handle(msg) : false; } catch { /* mensaje mal formado */ }
+          // Un mensaje mal formado se ignora. Un fallo del sistema al atenderlo (no poder escribir lo que este nodo
+          // firma) no es un mensaje mal formado: el nodo se detiene, por la misma salida que al guardar un bloque.
+          try { fresh = msg ? consensus.handle(msg) : false; } catch (e) { if (typeof e?.code === 'string' && /^E[A-Z0-9]+$/.test(e.code)) halt('no se ha podido escribir en disco al atender un mensaje del consenso', e); }
           if (fresh) gossip(msg);
           else if (Number.isSafeInteger(height) && height > kernel.height + 1) heartbeat(true);
         }
