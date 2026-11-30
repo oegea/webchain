@@ -19,6 +19,7 @@
 import crypto from 'node:crypto';
 import { K, PARAMS_META } from './params.js';
 import { blockForm, BLOCK_KEYS } from './kernel.js';
+import { TX_FIELDS } from './crypto.js';
 
 // `junk`: lo que llegó no es algo que un nodo honrado enviaría (src/node.js lo usa al sincronizar).
 const fail = (status, code) => Object.assign(new Error(code), { status, code, junk: true });
@@ -210,9 +211,15 @@ const sameKeys = (o, keys) => { const k = Object.keys(o); return k.length === ke
  * está aquí no lo comprueba ninguna huella (un campo de más en el bloque, en una firma, en un recibo o en un hueco
  * del acta), así que no llega al disco ni se sirve a nadie. Lo demás va tal cual: de ello responde una huella.
  */
+// De una operación se guarda lo que cubre su huella y nada más: sus campos firmados (y la huella de su zip, si se le
+// quitó), o los de una operación borrada. Desde la versión 3 un campo de más invalida la operación; antes era válido,
+// y esos bloques se guardaban con él: megas que ninguna huella cubría, servidos de nodo a nodo (ronda 32). Quitarlo no
+// cambia la huella de la operación ni la del bloque, ni lo que da volver a ejecutarlo.
+const TX_KEEP = new Set([...TX_FIELDS, 'blobHash']);
+const txForm = (t) => (isObj(t) && !t.erased && Object.keys(t).some((k) => !TX_KEEP.has(k)) ? Object.fromEntries(Object.entries(t).filter(([k]) => TX_KEEP.has(k))) : t);
 export function lineForm(block, commit, fx) {
   return {
-    block: blockForm(block),
+    block: { ...blockForm(block), txs: block.txs.map(txForm) },
     commit: { round: commit.round, sigs: commit.sigs.map(({ from, sig }) => ({ from, sig })) },
     fx: {
       writes: fx.writes.map(([k, v]) => [k, isObj(v) ? { h: v.h } : v]),
@@ -228,6 +235,7 @@ export function inLineForm(rec) {
   if (!isObj(rec) || !sameKeys(rec, ['block', 'commit', 'fx'])) return false;
   const { block, commit, fx } = rec;
   if (!isObj(block) || !sameKeys(block, BLOCK_KEYS.filter((k) => block[k] !== undefined))) return false;
+  if (!Array.isArray(block.txs) || block.txs.some((t) => txForm(t) !== t)) return false;
   if (!isObj(commit) || !sameKeys(commit, ['round', 'sigs']) || !Array.isArray(commit.sigs) || !commit.sigs.every((x) => isObj(x) && sameKeys(x, ['from', 'sig']))) return false;
   if (!isObj(fx) || !sameKeys(fx, FX_KEYS) || !Array.isArray(fx.writes) || !Array.isArray(fx.receipts)) return false;
   return fx.writes.every((w) => Array.isArray(w) && w.length === 2 && (!isObj(w[1]) || sameKeys(w[1], ['h']))) && fx.receipts.every((r) => isObj(r) && Object.keys(r).every((k) => RECEIPT_KEYS.has(k)));

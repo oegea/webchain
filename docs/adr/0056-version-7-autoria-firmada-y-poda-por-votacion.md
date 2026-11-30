@@ -43,8 +43,21 @@ Para las operaciones anteriores a la 7, y sin cambiar ningún resultado ya firma
 ### La poda empieza con la versión 7
 
 El programa lleva la cuenta de los zips desde el primer bloque, como hasta ahora, pero no quita nada (ni de memoria,
-ni de la carpeta de zips, ni del fichero del libro) mientras la red no esté en la versión 7. Aceptar una copia
-podada no depende de la versión: un hueco justificado lo está siempre.
+ni de la carpeta de zips, ni del fichero del libro) mientras la red no esté en la versión 7.
+
+«Estar en la 7» es un hecho del libro, no una previsión: hay un bloque ejecutado con ella y otro encima (para quitar,
+dos encima). El último bloque es el único que un nodo puede llegar a descartar, y nada irreversible se apoya en él.
+
+La misma condición rige **al aceptar una copia** (revisión de la ronda 32): un hueco que solo la poda explica —el zip
+de una versión superada, o el de una operación fallida— vale únicamente en una copia que ya está en la 7. En la
+primera redacción de esta decisión se dijo lo contrario («aceptar una copia podada no depende de la versión»), y un
+par sin stake podía, antes de que la red votase nada, dejar a un nodo con un libro que el programa anterior no sabe
+leer: perdía la vuelta atrás. La condición se puso donde se produce la poda y no en la frontera por la que entra una
+copia, que es el primer patrón de la lista de CLAUDE.md. Un hueco amparado por una orden de borrado vale en
+cualquier versión.
+
+Desde la 7, además, el servicio de una operación tiene que tener forma de servicio para entrar en un bloque: el
+recibo lo repite, y lo que va al recibo no lo cobra nadie.
 
 ## Alternativas descartadas
 
@@ -88,7 +101,11 @@ podada no depende de la versión: un hueco justificado lo está siempre.
 
 ## Pruebas
 
-`test/acta.js` (dentro de `npm test`): libros que nacen en las versiones 2, 4, 6 y 7 y llegan todos a la 7; en cada
-operación borrada se cambia, uno a uno, remitente, número, método, servicio y pago, y se le añade un campo y 2 MB de
-relleno: el libro deja de valer en todos los casos (los tres últimos cambios, solo donde hay recibo firmado).
+`test/acta.js` (dentro de `npm test`): libros que nacen en las versiones 2, 4, 6 y 7 y llegan todos a la 7. En las
+seis primeras operaciones borradas del libro de cada nodo se cambia, uno a uno, remitente, número, método, servicio y
+pago, y se les añade un campo y 2 MB de relleno, sobre el núcleo: el libro deja de valer en todos los casos (método,
+servicio y pago, solo donde hay recibo firmado). Y una copia con un zip quitado antes de llegar a la 7 no arranca.
+La ronda 32 lo ejecutó más a fondo con sus guiones, que no están en `test/`: 92 copias manipuladas sobre bloques de
+la 7, 12 con un servidor falso contra un nodo real, 6.000 mutaciones al azar y el paso entero 6→7 de una red como la
+real con actualización automática.
 `test/poda.js`: la red nace en la 7 y poda.

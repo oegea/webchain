@@ -122,6 +122,7 @@ export class Zips {
     this.versions = new Versions(rootHash);
     this.waiting = new Map(); // huella → huecos suyos que aún no han dejado de hacer falta: [{ height, service }]
     this.odd = [];            // huecos de operaciones aceptadas cuyo zip no es de publicar ni de proponer versión
+    this.pruned = [];         // huecos que solo explica la poda: el zip de una operación fallida, o el de una versión superada
   }
 
   live(h) { return this.versions.live(h); }
@@ -135,15 +136,17 @@ export class Zips {
       const h = tx.blob !== undefined || tx.blobHash !== undefined ? declaredZip(tx) : null;
       if (h && !this.versions.live(h) && !dead.includes(h)) dead.push(h);
     }
-    for (const h of dead) this.waiting.delete(h);
+    for (const h of dead) { for (const hole of this.waiting.get(h) ?? []) this.pruned.push(hole); this.waiting.delete(h); }
     block.txs.forEach((tx, i) => {
       const r = fx.receipts[i];
-      // El zip de una operación que falló no es versión de nada: puede faltar siempre. Y una operación borrada por orden
-      // ya se justifica por esa orden (la comprueba `unjustified`, en el nodo): aquí no cuenta.
-      if (tx.blobHash === undefined || tx.erased || !r?.ok) return;
+      // Una operación borrada por orden ya se justifica por esa orden (la comprueba `unjustified`, en el nodo): aquí
+      // no cuenta. El zip de una operación que falló no es versión de nada: puede faltar, pero solo por la poda.
+      if (tx.blobHash === undefined || tx.erased) return;
+      if (!r?.ok) { this.pruned.push({ height: block.height }); return; }
       const h = declaredZip(tx), hole = { height: block.height, service: r.result?.service };
       if (!h) this.odd.push(hole);
       else if (this.versions.live(h)) { const l = this.waiting.get(h); if (l) l.push(hole); else this.waiting.set(h, [hole]); }
+      else this.pruned.push(hole);
     });
     return dead;
   }
@@ -152,7 +155,12 @@ export class Zips {
    * El primer hueco sin justificar, dicho en una frase, o null si todos lo están. `erased(servicio)`: ¿hay una orden
    * de borrado de esa app? (la otra justificación de un zip que falta, ADR 0036).
    */
-  verdict(erased) {
+  // `pruning`: ¿está ya esta copia en la versión en que los nodos podan (la 7, ADR 0056)? Si no, un hueco que solo
+  // explica la poda no vale: antes de la 7 ningún nodo honrado quita un zip, así que una copia que lo trae la ha
+  // recortado quien la sirve. Sin esto, un par sin stake dejaba a un nodo con un libro que el programa anterior no
+  // sabe leer ANTES de que la red hubiera votado nada, y la vuelta atrás del lanzador dejaba de funcionar (ronda 32).
+  verdict(erased, pruning = true) {
+    if (!pruning) for (const hole of this.pruned) if (!erased(hole.service)) return `bloque ${hole.height}: falta un zip que solo la poda de versiones superadas justificaría, y esta red aún no ha llegado a la versión en que se poda`;
     for (const hole of this.odd) if (!erased(hole.service)) return `bloque ${hole.height}: falta un zip que no es de ninguna versión, sin orden de borrado`;
     for (const list of this.waiting.values()) for (const hole of list) if (!erased(hole.service)) return `bloque ${hole.height}: falta el zip de una versión que sigue haciendo falta, sin orden de borrado`;
     return null;
@@ -163,6 +171,7 @@ export class Zips {
     c.versions = this.versions.clone();
     c.waiting = new Map([...this.waiting].map(([h, l]) => [h, [...l]]));
     c.odd = [...this.odd];
+    c.pruned = [...this.pruned];
     return c;
   }
 }

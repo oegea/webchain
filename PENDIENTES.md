@@ -657,7 +657,16 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   la reparación con un último bloque que mueve versiones. Sin probar: la actualización automática real con zips de
   programa de verdad a través del paso a la versión 7.
 - **Un nodo con programa anterior no acepta una copia podada**, ni conoce la versión 7: por eso la poda empieza con
-  ella (ADR 0056). Su aviso es el de siempre: hay que actualizar el programa.
+  ella (ADR 0056). El que se queda rezagado justo antes del cambio se detiene con el aviso de actualizar. Pero el que
+  llega a una red YA podada con el programa anterior (0.1.142 o menos) no recibe ese aviso: se queda en una altura
+  baja con «sincronización fallida: no_logic», reintentando sin pausa, y sobre un libro podado muere con ese mismo
+  error (ronda 32, demostrado; es el fallo de la ronda 30, que el programa anterior aún tiene). No tiene arreglo en
+  un programa ya publicado: hay que instalar el nuevo a mano. Decirlo en las instrucciones de instalación.
+- **La línea guardada de un bloque aplicado por acta no es del todo «forma única»** (ronda 32, 28 de 6.000
+  mutaciones): `op` con sus claves en otro orden, o un recibo sin `w` o sin `events` cuando son listas vacías, se
+  aceptan y se guardan tal cual. Pocos bytes, sin efecto en estado ni en autoría.
+- **Si tras la 7 una versión nueva muere tres veces y la anterior tarda más de un minuto en morir**, la nueva queda
+  marcada como fallida (`bad.json`) aunque el problema fuese de la anterior (ronda 32, leído).
 - **La web no dice que un zip se retiró por estar superado**: la ficha de la operación deja de mostrar su tamaño.
 - No probado: una propuesta de versión que se queda abierta con su zip mientras se poda (solo en la prueba de la
   decisión, no en red, porque exige repartir el stake); un libro grande de verdad (cuánto tarda la reescritura).

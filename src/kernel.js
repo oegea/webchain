@@ -661,6 +661,9 @@ export class Kernel {
         if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1) || Array.isArray(tx.args))) throw invalid('bad_tx'); // lo mismo que exige la cola de un nodo
         // En cualquier versión: una operación marcada como borrada no se ejecuta (solo se reproduce desde su acta).
         if (tx.erased !== undefined || tx.hash !== undefined || tx.blobHash !== undefined) throw invalid('bad_tx');
+        // Desde la versión 7 el servicio tiene que tener forma de servicio. Antes bastaba que fuera texto (hasta 32 KB,
+        // y la operación fallaba con «no_service»); desde la 7 el recibo lo repite, y lo que va al recibo no lo cobra nadie.
+        if (protocol >= 7 && !RE.service.test(tx.service)) throw invalid('bad_tx');
         if (!strict && included.length >= K.MAX_BLOCK_TXS) break; // el resto, al siguiente bloque
         // Al proponer: agotado el tiempo del bloque para apps, las que quedan esperan al siguiente (siguen en la cola).
         if (!strict && blockBudgetMs && appMs >= blockBudgetMs && tx.service !== ROOT) { deferred.push(tx); continue; }

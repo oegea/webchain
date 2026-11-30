@@ -316,7 +316,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // empieza cuando un nodo instala un programa, sino cuando la red pasa a la versión 7 por votación: todos a la vez
   // y con un programa que ya lleva tiempo en marcha (docs/adr/0056). Hasta entonces la cuenta se lleva igual, y lo
   // que deja de hacer falta se apunta (`dead`, `spare`) sin quitar nada.
-  const pruning = () => kernel.protocolAt(kernel.height + 1, undefined, kernel.time) >= 7;
+  // «En la 7» quiere decir que ya hay un bloque ejecutado con ella y OTRO encima: el último bloque es el único que
+  // un nodo puede llegar a descartar (repair.js), y nada irreversible se apoya en él.
+  // Para QUITAR se exige un bloque más de margen que para ACEPTAR una copia ya podada: así, si este nodo descarta su
+  // último bloque, lo que ya quitó sigue siendo aceptable para él mismo.
+  const prunes = (k, margin = 0) => { const p = k.get(K.ROOT, 'protocol'); return Number.isSafeInteger(p?.version) && p.version >= 7 && p.since < k.height - margin; };
+  const pruning = () => prunes(kernel, 1);
   const dead = new Set(); // huellas que dejaron de hacer falta y cuyo zip aún puede estar en memoria y en la carpeta de zips
   function sweep() {
     for (const h of dead) if (!zips.live(h) && h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
@@ -482,7 +487,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     // Los zips que faltan (ADR 0055) no se buscan aquí releyendo el libro: los lleva contados `audit`, que se alimentó
     // con cada bloque de ESTA copia al validarlo (`Zips.feed`). Un zip puede faltar si hay orden de borrado de su
     // app, si su operación falló, o si su huella dejó de hacer falta en ese bloque o después.
-    return audit.verdict((service) => !!k.get(K.ROOT, `erased:service:${service}`));
+    return audit.verdict((service) => typeof service === 'string' && !!k.get(K.ROOT, `erased:service:${service}`), prunes(k));
   }
 
   function commit(block, exec, cm, persist = true) {
@@ -606,6 +611,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     tx = cleanTx(tx); // los campos que no son de la operación no van firmados: no se guardan ni se difunden
     if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
     if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
+    if (kernel.nextProtocol() >= 7 && !RE.service.test(tx.service)) throw fail(400, 'bad_tx'); // desde la 7, lo mismo que exige el núcleo para entrar en un bloque
     if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx'); // este nodo no admite ni difunde operaciones anidadas sin medida
     // El orden es: forma (arriba) → MEDIDA → huella → firma → lo demás. La medida va antes que cualquier trabajo que
     // crezca con el tamaño: calcular la huella ordena todas las claves de la operación, y hacerlo antes de medirla

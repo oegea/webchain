@@ -432,6 +432,26 @@ async function checkNodes(book, R) {
   // Los tres vuelven a arrancar dos veces con lo que les ha quedado.
   for (const vez of ['primera', 'segunda']) for (const n of [A, B, C]) { await stop(n); n.log = ''; await start(n); await at(n, N, `${vez} vez que vuelve a arrancar`); if (vez === 'segunda') assert.ok(!/retirados los zips|bloque\(s\) limpiados|reescritos/.test(n.log), `${n.name}: al segundo arranque ya no queda nada que quitar`); }
   for (const n of [A, B, C]) await stop(n);
+  // Ataque (ronda 32): una copia con un zip quitado ANTES de que la red llegue a la versión en que se poda. Ningún
+  // nodo honrado la produce; quien la aceptara se quedaría con un libro que el programa anterior no sabe leer.
+  let early = 0;
+  {
+    const first7 = recs.findIndex(({ fx }) => fx.receipts.some((r) => r.op !== undefined)); // el primer bloque de la 7 con operaciones
+    const upTo = first7 < 0 ? recs.length : first7 - 1;
+    const victim = carriers(recs.slice(0, Math.max(0, upTo - 1))).find(({ i, j }) => !recs[i].fx.receipts[j].ok) ?? carriers(recs.slice(0, Math.max(0, upTo - 1))).find(({ tx }) => !book.live.has(declared(tx)) && declared(tx));
+    if (book.start < K.PROTOCOL && victim && upTo > victim.i + 1) {
+      const evil = { name: 'adelantada', dir: path.join(TMP, `${seed}-adelantada`), log: '' };
+      fs.cpSync(A.dir, evil.dir, { recursive: true });
+      const cut = strip(recs.slice(0, upTo), [victim]);
+      fs.writeFileSync(bookFile(evil), cut.map((r) => writeLine(r.block, r.commit, r.fx)).join('\n') + '\n');
+      let out = '';
+      try { out = execFileSync('node', [BIN, 'start', '--dir', evil.dir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }); } catch (e) { out = String(e.stdout) + String(e.stderr); }
+      // (Si ese zip aún hacía falta en ese punto, se rechaza por eso; si ya no, o era de una operación fallida, por la versión.)
+      assert.match(out, /aún no ha llegado a la versión en que se poda|sigue haciendo falta/, `una copia podada antes de la versión 7 (zip del bloque ${victim.i + 1} quitado, libro hasta el ${upTo}) no se da por buena`);
+      if (/aún no ha llegado a la versión en que se poda/.test(out)) early = 1;
+      if (!KEEP) fs.rmSync(evil.dir, { recursive: true, force: true });
+    }
+  }
   const checked = [A, B, C].map((n) => checkNodeBook(n, book));
   const holes = checked.map((c) => c.holes);
   // Ataque: a la copia de A se le quita un dato escrito DESPUÉS de la orden que borró ese mismo dato (y que más tarde
@@ -458,12 +478,12 @@ async function checkNodes(book, R) {
     }
   }
   if (!KEEP) for (const n of [A, B, C]) fs.rmSync(n.dir, { recursive: true, force: true });
-  return { cuts, holes, attacked, relabeled: checked[0].relabeled, signedOnes: checked[0].signedOnes };
+  return { cuts, holes, attacked, early, relabeled: checked[0].relabeled, signedOnes: checked[0].signedOnes };
 }
 
 // ── La batería ──
 let failed = false;
-const total = {}, totals = { erased: 0, sameBlock: 0, eraseOrders: 0, byVote: 0, claims: 0, payThenSpend: 0, oldBlob: 0, extraField: 0, multi: 0, halts: 0, blocks: 0, replayed: 0, attacked: 0, relabeled: 0, signedOnes: 0 };
+const total = {}, totals = { erased: 0, sameBlock: 0, eraseOrders: 0, byVote: 0, claims: 0, payThenSpend: 0, oldBlob: 0, extraField: 0, multi: 0, halts: 0, blocks: 0, replayed: 0, attacked: 0, early: 0, relabeled: 0, signedOnes: 0 };
 try {
   console.log(`\n▸ Aplicar por acta, borrado y poda: ${SEEDS.length} libro(s) generados al azar`);
   for (const seed of SEEDS) {
@@ -477,7 +497,7 @@ try {
       for (const key of Object.keys(totals)) if (key in note) totals[key] += typeof note[key] === 'number' ? note[key] : note[key].size;
       totals.blocks += book.N; totals.replayed += kern.most;
       let line = `libro ${seed}: nace en la versión ${book.start}, ${book.N} bloques, ${book.recs.reduce((a, r) => a + r.block.txs.length, 0)} operaciones, ${kern.zips} zips, ${note.eraseOrders} borrados ordenados · sin zips, hasta ${kern.most} bloques por acta`;
-      if (!ONLY_KERNEL) { const net = await checkNodes(book, R); line += ` · 3 nodos, cortes en ${net.cuts.join(', ')}; bloques con huecos: ${net.holes.join('/')}${net.attacked ? ' · rechazada la copia sin un dato posterior a su orden' : ''}`; totals.attacked += net.attacked; totals.relabeled += net.relabeled; totals.signedOnes += net.signedOnes; }
+      if (!ONLY_KERNEL) { const net = await checkNodes(book, R); line += ` · 3 nodos, cortes en ${net.cuts.join(', ')}; bloques con huecos: ${net.holes.join('/')}${net.attacked ? ' · rechazada la copia sin un dato posterior a su orden' : ''}`; totals.attacked += net.attacked; totals.early += net.early; totals.relabeled += net.relabeled; totals.signedOnes += net.signedOnes; }
       ok(line);
     } catch (e) {
       // El libro que falla se guarda entero, para poder repetirlo: las wallets son nuevas en cada ejecución.
@@ -498,6 +518,7 @@ try {
   assert.deepEqual(never(CORE), [], 'operaciones forzadas que no han salido bien ni una vez');
   for (const key of ['erased', 'sameBlock', 'eraseOrders', 'claims', 'payThenSpend', 'multi']) assert.ok(totals[key] > 0, `la batería no ha producido ni un caso de «${key}»`);
   if (!ONLY_KERNEL) assert.ok(totals.attacked > 0, 'ni un libro ha permitido probar la copia sin un dato posterior a su orden');
+  if (!ONLY_KERNEL) assert.ok(totals.early > 0, 'ni un libro ha permitido probar la copia podada antes de la versión 7');
   if (!ONLY_KERNEL) assert.ok(totals.relabeled > 0 && totals.signedOnes > 0, 'ni una operación borrada a la que cambiarle el remitente (con recibo firmado y sin él)');
   // …y lo que depende del azar, que con una docena de libros tiene que haber salido todo.
   if (SEEDS.length >= 12) {

@@ -1524,3 +1524,38 @@ apagones a mitad de reescribir un libro de 71 MB; la reparación.
 **Cómo puede repetirse.** Una comprobación de forma que enumera qué campos se admiten y no qué puede haber dentro.
 Un dato guardado «al lado» de lo firmado. Un efecto de ejecutar que no pasa por donde pasan los demás efectos. Y un
 cambio irreversible en disco que empieza cuando cada nodo quiere en vez de cuando la red lo acuerda.
+
+## Ronda 32 · La versión 7 y el ensayo del paso real: aguantó; la condición estaba en un lado de la frontera
+
+Dos auditores sobre la versión 7 (ADR 0056). Uno contra la autoría firmada y los cambios del núcleo; otro ensayando,
+con el programa publicado y el nuevo, el paso entero de una red como la real.
+
+**Lo que aguantó.** La autoría de una operación borrada en la 7 (92 copias manipuladas en el núcleo, 12 con un
+servidor falso contra un nodo real, 6.000 mutaciones al azar de la línea recibida): nadie cambió remitente, servicio,
+método, número ni pago. La cuenta de números de operación no rechazó ningún libro honrado (nacidos en la 1 a la 7).
+La convivencia en la 6 del programa publicado y el nuevo (1.386 bloques propuestos y validados por turnos, idénticos;
+y con nodos reales). El ensayo completo: instalación automática del programa nuevo sin tocar el libro, vuelta atrás,
+votación, frontera con operaciones en cola, rezagados, poda (79 MB → 21 MB), 16 apagones durante la primera poda,
+nodos nuevos por pares podados y sin podar. Los arreglos de la ronda 31, verificados.
+
+**Qué falló.**
+
+- *Medio-grave, sin stake:* antes de la votación, un par podía servir una copia ya recortada (el zip de una operación
+  fallida, o una copia podada entera) y el nodo la incorporaba. Su estado era correcto, pero su libro ya no lo leía
+  el programa anterior: sin vuelta atrás, y sin haber votado nadie. **Causa de fondo:** la condición «solo desde la
+  7» se puso donde se produce la poda y no en la frontera por la que entra una copia; el propio ADR lo decía. Es el
+  primer patrón de la lista de CLAUDE.md, repetido. **Arreglo:** la misma condición al aceptar.
+- *Sospecha leída, cerrada:* con plazo 0 la poda podía empezar apoyándose en el último bloque. Ahora «estar en la 7»
+  exige un bloque de la 7 con otro encima.
+- *Medio, anterior a todo esto, solo en redes con bloques de protocolo 1 y 2:* una operación con un campo de más era
+  válida entonces, y el nodo la guardaba y la servía con él: megas que ninguna huella cubre. **Causa de fondo:** el
+  ADR 0051 afirmaba que de las operaciones «responde la huella», y de esos campos no. **Arreglo:** de una operación
+  se guarda lo que cubre su huella y nada más.
+- *Menor, introducido por la 7:* el recibo repetía un nombre de servicio que solo se exigía que fuera texto (32 KB),
+  sin que nadie lo pagase. **Arreglo:** desde la 7 el servicio tiene forma de servicio.
+- Un documento prometía un aviso que el programa anterior no da; corregido. Y el ADR 0056 afirmaba más de lo que su
+  prueba hacía; corregido.
+
+**Cómo puede repetirse.** Atar una regla a una versión (o a cualquier condición) en el sitio que hace la cosa y no
+en todos los sitios por los que la cosa puede llegar hecha. Copiar a un sitio firmado un dato cuya forma nunca se
+exigió. Y escribir en un ADR «en cada…» cuando la prueba dice «en los seis primeros».
