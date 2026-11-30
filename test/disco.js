@@ -31,12 +31,23 @@ fs.writeFileSync(AHEAD, '0');
 fs.writeFileSync(SHIM, `import fs from 'node:fs';
 const real = Date.now.bind(Date);
 Date.now = () => real() + Number(fs.readFileSync(${JSON.stringify(AHEAD)}, 'utf8'));
-const open = fs.openSync, write = fs.writeSync, close = fs.closeSync, names = new Map();
+const open = fs.openSync, write = fs.writeSync, close = fs.closeSync, names = new Map(), full = new Set();
 fs.openSync = (file, ...rest) => { const fd = open(file, ...rest); names.set(fd, String(file)); return fd; };
 fs.closeSync = (fd) => { names.delete(fd); return close(fd); };
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => { const r = rename(from, to); for (const [fd, name] of names) if (name === String(from)) names.set(fd, String(to)); return r; }; // un fichero abierto sigue siéndolo con su nombre nuevo
 fs.writeSync = (fd, ...rest) => {
   let suffix = null; try { suffix = fs.readFileSync(${JSON.stringify(FAIL)}, 'utf8').trim(); } catch { /* no hay fallo pedido */ }
-  if (suffix && (names.get(fd) ?? '').endsWith(suffix)) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC', errno: -28, syscall: 'write' });
+  const nospc = () => Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC', errno: -28, syscall: 'write' });
+  // «nombre:corto»: como un disco al que le cabe media línea: la primera escritura escribe la mitad SIN lanzar y
+  // devuelve cuánto; las siguientes ya no caben.
+  if (suffix && suffix.endsWith(':corto') && (names.get(fd) ?? '').endsWith(suffix.slice(0, -6))) {
+    if (full.has(fd)) throw nospc();
+    full.add(fd);
+    const [buf, off = 0, len = buf.length - off] = rest;
+    return write(fd, buf, off, Math.max(1, Math.floor(len / 2)));
+  }
+  if (suffix && (names.get(fd) ?? '').endsWith(suffix)) throw nospc();
   return write(fd, ...rest);
 };
 `);
@@ -115,7 +126,7 @@ try {
   cli(A, 'transfer', 'w' + 'b'.repeat(64), '1');
   await until(() => B.code !== null, 'B se detiene al no poder guardar el bloque');
   assert.match(B.log, /NODO DETENIDO: no se ha podido guardar el bloque \d+/);
-  assert.notEqual(B.code, 0);
+  assert.equal(B.code, 0, 'sale como «ha parado porque ha querido»: el lanzador ni lo relanza ni culpa a la versión');
   assert.ok(inOrder(B) && heights(B).length === before, 'su libro queda como estaba: ni línea repetida ni a medias');
   fs.rmSync(FAIL); B.proc = null; B.log = '';
   await start(B, true);
@@ -123,6 +134,27 @@ try {
   s = await same('tras volver a arrancar');
   assert.ok(inOrder(B) && heights(B).length === s.height);
   ok('si no se puede guardar un bloque, B se detiene y lo dice; su libro queda intacto y, con sitio, vuelve a arrancar y alcanza a la red');
+
+  // 4) El voto que no cabe entero (ronda 35). Al disco le cabe media línea del registro de firmas: el sistema escribe
+  //    lo que cabe y no avisa. Antes el voto se daba por apuntado y salía; al reiniciar, la línea a medias se
+  //    descartaba y el validador no recordaba haber firmado: podía firmar otra cosa en esa altura. Ahora no sale.
+  await stop(A); A.log = '';
+  await start(A, true);
+  const tip = (await same('antes del voto que no cabe')).height;
+  fs.writeFileSync(FAIL, 'votes.log:corto');
+  try { execFileSync('node', [BIN, '--dir', A.dir, 'transfer', 'w' + 'c'.repeat(64), '1'], { stdio: 'ignore', timeout: 30_000 }); } catch { /* el nodo se detiene antes de confirmarla */ }
+  await until(() => A.code !== null, 'A se detiene al no poder apuntar su voto');
+  assert.match(A.log, /NODO DETENIDO: no se ha podido apuntar en disco lo que este nodo iba a firmar/);
+  assert.equal(A.code, 0);
+  assert.equal((await api(B, 'status')).height, tip, 'la red no ha recibido ningún bloque: lo que no se pudo apuntar no se firmó');
+  assert.equal(heights(A).length, tip);
+  fs.rmSync(FAIL); A.proc = null; A.log = '';
+  await start(A);
+  cli(A, 'transfer', 'w' + 'c'.repeat(64), '1');
+  s = await same('tras volver el validador');
+  assert.ok(s.height > tip && inOrder(A) && inOrder(B));
+  assert.ok(!/doble firma/.test(A.log + B.log));
+  ok('un voto que no cabe entero en el registro de firmas no sale del nodo: el validador se detiene, la red no recibe nada firmado a medias, y al volver sigue sin doble firma');
 } catch (e) {
   failed = true;
   console.error('\n✗ ' + (e.stack ?? e));

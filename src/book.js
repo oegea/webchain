@@ -4,6 +4,7 @@
 // de lo que consumía un nodo; aquí solo se recuerda dónde empieza cada una y se leen del fichero cuando hacen falta
 // (al servir bloques a otro nodo, al limpiar un borrado, al comprobar la copia).
 import fs from 'node:fs';
+import { writeAll } from './files.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { parseBlob } from './blobs.js';
@@ -69,10 +70,9 @@ export class Book {
     // El fichero se abre una vez y se deja abierto: guardar un bloque no puede depender de que al proceso le
     // quede un descriptor libre en ese momento (se los puede haber agotado el tráfico de fuera).
     if (this.wfd == null) this.wfd = fs.openSync(this.file, 'a');
-    // Entera o nada que cuente: una escritura puede quedarse corta sin lanzar, y media línea en mitad del libro lo
-    // deja ilegible. Se insiste hasta escribirla toda; si no se puede, lanza, y quien guarda un bloque se detiene
-    // (una última línea a medias se descarta al volver a cargar).
-    for (let done = 0; done < buf.length;) done += fs.writeSync(this.wfd, buf, done, buf.length - done);
+    // Entera o lanza (`writeAll`): quien guarda un bloque se detiene, y una última línea a medias se descarta al
+    // volver a cargar.
+    writeAll(this.wfd, buf);
     this.off.push(this.size);
     this.len.push(buf.length - 1);
     this.size += buf.length;
@@ -127,7 +127,7 @@ export class Book {
     try {
       for (let i = 0; i < this.off.length; i++) {
         const buf = Buffer.from((fn(i) ?? this.get(i)) + '\n', 'utf8');
-        fs.writeSync(out, buf);
+        writeAll(out, buf);
         off.push(size);
         len.push(buf.length - 1);
         size += buf.length;
@@ -140,10 +140,17 @@ export class Book {
       fs.rmSync(tmp, { force: true });
       throw e;
     }
-    fs.closeSync(out);
-    if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
-    if (this.wfd != null) { fs.closeSync(this.wfd); this.wfd = null; }
-    fs.renameSync(tmp, this.file);
+    // El fichero nuevo queda ABIERTO, para leer y para seguir añadiendo, con descriptores que se toman ahora: si no
+    // hay ninguno libre, falla la reescritura (que se reintenta), no el siguiente bloque. Antes se cerraba todo y el
+    // libro se volvía a abrir al añadir la línea siguiente: guardar un bloque dependía de que quedase un descriptor
+    // libre en ese momento, y dejar a un nodo sin descriptores se puede hacer desde fuera (ronda 35).
+    let rd;
+    try { rd = fs.openSync(tmp, 'r'); } catch (e) { try { fs.closeSync(out); } catch { /* ya cerrado */ } fs.rmSync(tmp, { force: true }); throw e; }
+    try { fs.renameSync(tmp, this.file); } catch (e) { fs.closeSync(rd); fs.closeSync(out); fs.rmSync(tmp, { force: true }); throw e; }
+    if (this.fd !== null) fs.closeSync(this.fd);
+    if (this.wfd != null) fs.closeSync(this.wfd);
+    this.fd = rd;
+    this.wfd = out; // está al final de lo escrito: lo siguiente se añade ahí
     this.off = off;
     this.len = len;
     this.size = size;

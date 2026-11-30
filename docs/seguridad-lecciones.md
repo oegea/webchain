@@ -1618,3 +1618,41 @@ escribí para ese arreglo (`test/cola.js`) arrancaba siempre con el libro vacío
 **Cómo puede repetirse.** Un `catch` que da nombre a lo que espera («mensaje mal formado») y se traga lo demás.
 Una función que hace varias cosas con efectos y deja que cada llamador trate su fallo. Un cambio probado solo desde
 el estado inicial. Y, de método: los fallos de disco no los encuentra nadie que no los provoque.
+
+## Ronda 35 · El arreglo de la 34 aguantó por dentro y falló por los bordes: dos de los fallos los puse yo
+
+Un auditor inyectando fallos de escritura en cada punto; otro con una red viva de cuatro validadores bajo carga
+(4.975 bloques, 11.426 operaciones, unas 40 caídas provocadas, seis órdenes de borrado) y el ensayo del paso real
+por cuarta vez. La red viva y el ensayo, limpios: ni una línea repetida, ni un nodo que deje de firmar sin causa, ni
+una discrepancia entre libros. La convivencia con el programa publicado, 2.200 bloques idénticos.
+
+**Qué falló.**
+
+- *Grave, sin stake, introducido en la ronda 34:* «cualquier fallo al guardar detiene el nodo» incluía pasar un zip
+  a disco, que necesita un descriptor libre. Con conexiones vacías a los dos puertos de un nodo con HTTPS propio se
+  agotaban todos, y la siguiente publicación de app lo apagaba. **Causa de fondo:** una regla de parada sin
+  preguntarse quién más puede provocar lo que la dispara (punto 3 de la regla principal: «un cambio que relaja o
+  endurece algo exige preguntarse quién más puede usar ahora esa puerta»).
+- *Grave, por disco lleno, anterior:* el registro de firmas daba por apuntado un voto escrito a medias. Doble firma
+  y red parada, con un disco lleno de verdad (1 de 57 llenados). **Causa de fondo:** la escritura corta se arregló
+  en la ronda 34 donde se vio y no en cada sitio que no puede quedar a medias. Es el primer patrón de la lista, y
+  la segunda vez en tres rondas.
+- *Medio-alto, introducido en la ronda 34:* la parada salía con el código de «programa roto»; el lanzador marcaba
+  la versión nueva como fallida y volvía a la anterior, que con el disco lleno se estropea. Lo vieron los dos
+  auditores por separado. **Causa de fondo:** se cambió lo que hace un proceso sin mirar quién interpreta su salida,
+  y ese alguien (el lanzador) es la pieza que no se actualiza sola.
+- *Medios, anteriores:* la reescritura del libro tampoco comprobaba la escritura corta; y un fallo al quitar una
+  marca tras incorporar un tramo dejaba a un validador en marcha, al día y sin firmar.
+
+**Arreglo (ADR 0057, revisión).** Una función de escritura para todo lo que no puede quedar a medias. Detenerse solo
+por lo imprescindible (la línea del libro y el apunte del voto, en ficheros ya abiertos). Parar con el código que el
+lanzador publicado ya entiende.
+
+**Lo que queda como límite.** Si más de dos tercios no pueden guardar un mismo bloque y el único que lo guardó no
+está al volver, ese bloque se pierde: es el límite del compromiso no guardado en disco, ya escrito.
+
+**Cómo puede repetirse.** Arreglar en un sitio lo que es de una clase. Endurecer una regla («ante la duda, parar»)
+sin mirar si alguien de fuera puede sembrar la duda. Cambiar un código de salida, un mensaje o un formato que lee
+otro programa que no se despliega a la vez. Y, de método: desde la ronda 32 la lógica de la poda, del borrado y de
+la versión 7 no ha dado un solo fallo; lo que sale es lo que hace el nodo cuando el sistema le falla, que nunca se
+había atacado. Cada arreglo ahí necesita su propia ronda.

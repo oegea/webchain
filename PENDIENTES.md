@@ -642,7 +642,12 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
 - **El hueco de un zip por borrado de su app se justifica sin mirar cuándo fue la orden** (ronda 31, leído, no
   ejecutado). No se ve explotable: una publicación sobre una app borrada falla, y el identificador de una app sale
   de la huella de su operación, así que no se puede ordenar el borrado de una que aún no existe.
-- **Disco lleno** (rondas 31, 33 y 34; ADR 0057): si no se puede guardar un bloque, el nodo se detiene y lo dice;
+- **Si más de dos tercios del stake no pueden guardar un mismo bloque y el único que lo guardó no está al volver,
+  ese bloque se pierde** (ronda 35, demostrado; ADR 0057): es el límite del «apagón simultáneo», con un camino más.
+  Tres nodos en un mismo disco lo sufrirían a la vez. Arreglo de fondo: apuntar el bloque comprometido junto al voto.
+- **Una comprobación previa de espacio libre** (parar limpio antes de llegar al límite, y avisar de que no cabe una
+  limpieza de borrado) no está hecha: sería una ayuda, no la garantía, que viene de guardar antes de actuar.
+- **Disco lleno** (rondas 31, 33, 34 y 35; ADR 0057): si no se puede guardar un bloque, el nodo se detiene y lo dice;
   si no se puede limpiar un borrado ordenado, sigue, avisa y lo reintenta (`test/disco.js`). Queda como límite: con
   el disco lleno, el contenido de una orden de borrado sigue en el fichero de ese nodo, y lo entrega a quien le pida
   esos bloques, hasta que haya sitio; el aviso solo sale en su registro. Y un nodo recarga a la carpeta de zips todo

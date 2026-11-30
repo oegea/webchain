@@ -68,3 +68,57 @@ orden de borrado que no se puede limpiar no detiene el nodo ni se pierde, y se c
 también al arrancar; un bloque que no se puede guardar detiene el nodo con su aviso, deja el libro intacto y, con
 sitio, el nodo vuelve y alcanza a la red. La ronda 34 lo demostró además con una imagen de disco llena de verdad y
 con una red de cuatro validadores.
+
+## Revisión (2026-12-01, ronda 35): qué es «guardar», con qué código se para, y una sola función de escritura
+
+La primera redacción dejó tres cosas mal, y la ronda 35 las demostró.
+
+**«Guardar» era demasiado.** Se detenía el nodo ante cualquier fallo del guardado, y dentro iba pasar el zip de una
+app a la carpeta de zips. Eso necesita un descriptor libre, y dejar a un nodo sin descriptores se puede hacer desde
+fuera (conexiones vacías): un par sin stake apagaba un nodo con HTTPS propio. La regla correcta: **el nodo se detiene
+solo cuando falla lo que no puede faltar, y eso no depende de nada que un extraño pueda agotar.** Lo que no puede
+faltar es la línea del libro y el apunte de lo que se va a firmar; los dos se escriben en ficheros que ya están
+abiertos. La carpeta de zips es una copia de lo que el libro ya tiene: si no se puede escribir, el zip se queda en
+memoria y el nodo sigue. Una reescritura del libro deja el fichero nuevo ya abierto, con descriptores tomados en ese
+momento (si no hay, falla la reescritura, que se reintenta, y no el bloque siguiente). Y el tope de conexiones es del
+nodo entero, no de cada uno de sus dos servidores.
+
+**Guardar antes de actuar, y comprobar que se guardó.** Un voto no sale del nodo hasta que su línea está en el
+registro de firmas, entera y asegurada en disco. Eso ya era así, salvo por «entera»: con el disco casi lleno el
+sistema escribe lo que cabe y no lanza. El voto salía; al reiniciar, la media línea se descartaba y el validador no
+recordaba haber firmado: doble firma, reproducida con un disco lleno de verdad. La escritura corta se había
+arreglado en la ronda 34 donde se vio (el libro) y no en los demás sitios. Ahora hay **una función** (`writeAll`,
+`src/files.js`) que escribe todo o lanza, y la usa todo lo que no puede quedar a medias: el libro, sus reescrituras,
+el registro de firmas, `writeAtomic` y la marca de reparación. Si el voto no se puede apuntar, no sale y el nodo se
+detiene por `halt`.
+
+**Detenerse no es «esta versión está rota».** `halt` salía con código 1. A poco de arrancar, el lanzador lee eso
+como «la versión no arranca»: a la tercera la marcaba como fallida y volvía a la anterior, que con el disco lleno no
+se detiene sino que se estropea (libro con bloques saltados, y después no arranca). El lanzador en marcha es el del
+programa con que se instaló el nodo y no se actualiza solo, así que la parada tiene que decirse con un código que el
+lanzador ya publicado entienda: **0, «ha parado porque ha querido»**. Ni relanza ni culpa a la versión. Quien
+supervise el nodo desde fuera tiene que mirar el registro («NODO DETENIDO»), no el código de salida.
+
+Además: tras incorporar un tramo, el consenso se recoloca antes de cualquier operación de disco (un fallo al quitar
+la marca dejaba a un validador en marcha, al día y sin firmar).
+
+### Límites conocidos que se añaden
+
+- **Si más de dos tercios del stake no pueden guardar un mismo bloque y el único que lo guardó no está cuando
+  vuelven, ese bloque se pierde** (ronda 35, demostrado): los que vuelven deciden otro en esa altura, en otra ronda,
+  y nadie lo registra como doble firma. Quien lo guardó se repara solo al ver el siguiente. Es el límite ya escrito
+  en `PENDIENTES.md` («apagón simultáneo de todos los validadores»: el compromiso con un bloque no se guarda en
+  disco antes de firmarlo), al que la parada por disco da otro camino. Importa sobre todo si varios validadores
+  comparten disco. Arreglo de fondo: apuntar el bloque al que el nodo se ha comprometido junto con su voto, y
+  recuperarlo al arrancar. Es un cambio del consenso: va solo.
+- El aviso de parada va al registro del nodo, que está en el mismo disco.
+- Un nodo sin descriptores libres no puede pasar zips a disco ni reescribir su libro: los reintenta. El resto de
+  lo que hace con ficheros (certificados, configuración) no se ha revisado con ese criterio.
+
+### Pruebas que se añaden
+
+`test/disco.js`: un voto que no cabe entero no sale del nodo (el validador se detiene, la red no recibe nada, y al
+volver sigue sin doble firma); la parada sale con 0. `test/unit.js`: `writeAll` con escrituras de tres en tres
+bytes, con media línea y «sin sitio», y con un disco que no avanza. La ronda 35 ejecutó además 44 fallos inyectados
+en una red de cuatro validadores, 41 al sincronizar y al arrancar, 57 llenados de un disco real y 223.000 mensajes
+mal formados; sus guiones no están en `test/`.

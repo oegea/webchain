@@ -23,6 +23,7 @@
 // Qué no hace: no evita la bifurcación (eso exige un registro en disco de todos los mensajes de consenso; ver
 // PENDIENTES.md), y no decide nada si ninguna rama tiene 2/3.
 import fs from 'node:fs';
+import { writeAll } from './files.js';
 import path from 'node:path';
 
 /**
@@ -56,6 +57,6 @@ export function readRepair(dir) {
 export function writeRepair(dir, state) {
   const tmp = fileOf(dir) + '.tmp';
   const fd = fs.openSync(tmp, 'w', 0o600);
-  try { fs.writeSync(fd, JSON.stringify(state)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  try { writeAll(fd, JSON.stringify(state)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, fileOf(dir));
 }

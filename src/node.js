@@ -12,7 +12,7 @@ import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, resultsOf, tx
 import { Consensus, VoteLog, messageForm } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
-import { writeAtomic } from './files.js';
+import { writeAtomic, writeAll } from './files.js';
 import { holdDirectory } from './control.js';
 import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
@@ -331,7 +331,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   const pruning = () => zips.prunes(kernel.height, 1);
   const dead = new Set(); // huellas que dejaron de hacer falta y cuyo zip aún puede estar en memoria y en la carpeta de zips
   function sweep() {
-    for (const h of dead) if (!zips.live(h) && h !== genesisZip) { kernel.blobs.delete(h); blobStore.drop(h); } // el del génesis no está en el libro: vuelve a cargarse al arrancar
+    for (const h of dead) if (!zips.live(h) && h !== genesisZip) { kernel.blobs.delete(h); try { blobStore.drop(h); } catch { /* quitar el fichero es ahorro: si no se puede, se queda */ } } // el del génesis no está en el libro: vuelve a cargarse al arrancar
     dead.clear();
   }
   function noteZips(block, exec) {
@@ -517,7 +517,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   // fichero entero, pueden fallar sin que el bloque valga menos, y se reintentan (`runScrubs`, `compact`).
   function halt(what, e) {
     log(`NODO DETENIDO: ${what} (${e?.message ?? e}). El nodo se para en vez de seguir con algo a medias. Comprueba que el disco tiene sitio y permisos, y vuelve a arrancarlo: retomará desde su libro.`);
-    process.exit(1);
+    // Sale con 0: «ha parado porque ha querido». El lanzador entonces ni lo relanza (sería un bucle contra un disco
+    // lleno) ni culpa a la versión del programa. Con cualquier otro código, a poco de arrancar, el lanzador daba la
+    // versión por rota y volvía a la anterior, que con el disco lleno no se detiene: se estropea (ronda 35). El
+    // lanzador en marcha es el del programa con que se instaló el nodo y no se actualiza solo: la parada tiene que
+    // decirse con un código que ese ya entienda.
+    process.exit(0);
   }
   function commit(block, exec, cm, persist = true) {
     try { store(block, exec, cm, persist); } catch (e) { halt(`no se ha podido guardar el bloque ${block.height}`, e); }
@@ -535,7 +540,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     for (const tx of block.txs) {
       if (typeof tx.blob !== 'string' || tx.erased || tx.service !== K.ROOT) continue;
       const codeHash = tx.method === 'deploy' ? tx.args?.codeHash : tx.method === 'propose' && tx.args?.kind === 'upgrade' ? tx.args?.data?.codeHash : null;
-      if (typeof codeHash === 'string' && RE.hash.test(codeHash)) blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64'));
+      // No es parte de guardar el bloque: el zip ya está en la línea del libro, y esto es su copia en la carpeta de
+      // zips. Si no se puede escribir (sin sitio, sin descriptores libres: lo segundo se provoca desde fuera), se
+      // queda en memoria y se pasa a disco al arrancar; el nodo no se detiene por ello.
+      if (typeof codeHash === 'string' && RE.hash.test(codeHash)) try { blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64')); } catch (e) { log(`zips: no se ha podido pasar a disco el de ${codeHash.slice(0, 12)}… (${e.message}); se queda en memoria`); }
     }
     // Índice de dominios comprobados: se actualiza con lo que este bloque escribe.
     if (!loading) for (const [k, v] of exec.W) if (k.startsWith(DOMOK)) noteDomok(k.slice(DOMOK.length), v !== null && !(typeof v === 'string' && v.startsWith('\u0000')));
@@ -839,10 +847,11 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         log(`NODO DETENIDO: no se pudo incorporar un tramo ya comprobado (${e.message}). Al arrancar de nuevo descartará lo que quedó a medias y volverá a sincronizar.`);
         process.exit(75);
       } finally { stretching = false; }
-      fs.rmSync(stretchMark, { force: true });
-      // El tramo ya está en el libro: el consenso se pone en la altura nueva ANTES de limpiar y podar, que reescriben
-      // el fichero y pueden fallar por el disco. Podar es ahorrar, no una condición para seguir.
+      // El tramo ya está en el libro: el consenso se pone en la altura nueva ANTES de nada que toque el disco (quitar
+      // la marca, limpiar, podar). Si algo de eso fallaba antes, un validador se quedaba en marcha, al día y sin
+      // firmar (ronda 35). La marca, si no se puede quitar, la retira el siguiente arranque, que ve el tramo entero.
       consensus.reset();
+      try { fs.rmSync(stretchMark, { force: true }); } catch { /* ver arriba */ }
       runScrubs(true);
       try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); }
       log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, a los que les falta contenido (borrado por orden de los stakers, o zips de versiones superadas), tras comprobar que cada hueco está justificado`);
@@ -1047,7 +1056,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     loadVotes,
     // Se añade una línea a un fichero que ya está abierto y se asegura en disco: firmar no puede depender de que
     // quede un descriptor libre (ver Book.append). Lo vigente es la última línea completa.
-    (state) => { fs.writeSync(votesFd, JSON.stringify(state) + '\n'); fs.fsyncSync(votesFd); },
+    // Guardar ANTES de actuar: el voto no sale de este nodo hasta que su línea está escrita entera y asegurada en
+    // disco. Si no se puede, no sale, y el nodo se detiene: un validador parado, en el peor caso, detiene la red; uno
+    // que firma sin poder recordarlo puede firmar dos cosas distintas (ronda 35).
+    (state) => { try { writeAll(votesFd, JSON.stringify(state) + '\n'); fs.fsyncSync(votesFd); } catch (e) { halt('no se ha podido apuntar en disco lo que este nodo iba a firmar', e); } },
   );
   votes.mute = repair.floor; // en una altura que tuvo que reparar ya firmó otro bloque: ahí no vuelve a firmar
   consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
@@ -1599,7 +1611,10 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
   // mitad de los descriptores que tiene), ni muchas de un mismo origen, y cierra las que no dicen nada. Sin esto,
   // abrir conexiones vacías bastaba para dejar al nodo sin descriptores y pararlo.
   const fdLimit = (() => { try { const n = Number(execSync('ulimit -n', { shell: '/bin/sh', stdio: ['ignore', 'pipe', 'ignore'] }).toString()); return Number.isFinite(n) && n > 0 ? n : 1024; } catch { return 256; } })();
-  const maxConnections = config.maxConnections ?? Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2));
+  // El tope es de TODAS las conexiones del nodo, no de cada servidor: con HTTPS propio hay dos (HTTP y HTTPS), y con
+  // «la mitad de los descriptores» cada uno, entre los dos se los llevaban todos (ronda 35).
+  const servers = config.https && !config.proxy ? 2 : 1;
+  const maxConnections = Math.max(16, Math.floor((config.maxConnections ?? Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2))) / servers));
   const perOrigin = Math.max(8, Math.floor(maxConnections / 8));
   const openFrom = new Map(); // origen → conexiones abiertas
   function bound(srv) {
