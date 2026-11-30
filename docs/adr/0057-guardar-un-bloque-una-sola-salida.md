@@ -153,3 +153,41 @@ mal formados; sus guiones no están en `test/`.
 - El límite de descriptores del proceso importa: con uno bajo (4096) estos ataques eran alcanzables; con el habitual
   de un servicio (cientos de miles), no. Decirlo en las instrucciones de instalación.
 - El registro del nodo crece sin tope si pares falsos le provocan avisos (unos 70 MB al día medidos); no rota.
+
+## Revisión (2026-11-30, tras la ronda 36, antes de la 37): lo que se reenvía espera su turno; no se descarta
+
+El tope de conexiones salientes de la revisión anterior (dos peticiones en curso a cada par) **descartaba** lo que no
+cabía, con el argumento de que «el latido lo vuelve a anunciar». No lo encontró un auditor sino `npm test`
+(`test/actualizacion.js`), y la causa se vio leyendo el código:
+
+- quien «vuelve a anunciar» lo hace en ráfaga. El consenso repite cada segundo todos sus mensajes de la altura en
+  curso, uno detrás de otro; de `[propuesta, prevoto, precommit]` salían los dos primeros y el tercero no se repetía
+  **nunca**. Un precommit perdido en su primer envío (un par reiniciando, que es justo lo que pasa en una
+  actualización) ya no llegaba por ese camino;
+- de las 50 operaciones pendientes que el latido vuelve a anunciar salían dos.
+
+**Causa de fondo.** Se trató como una misma cosa pedir y reenviar. Una petición que no cabe puede fallar: quien la
+hace está esperando y la repite. Un reenvío no tiene quien lo espere; si se descarta, la entrega pasa a depender de
+que el siguiente intento caiga, por azar, en un hueco. El tope era correcto (acota descriptores); faltaba el orden.
+
+**Decisión.** Lo que se reenvía va por una cola por par (`relay`, `src/node.js`):
+
+- cada cosa espera una sola vez (por su firma o su huella); repetirla mientras espera o sale no la duplica;
+- los mensajes del consenso pasan delante de las operaciones;
+- al llegarle el turno, lo que ya no sirve no se envía: una operación que ya no está pendiente, un mensaje de una
+  altura ya cerrada. El latido retira además lo caducado y lo de quien ya no es par: la cola no retiene nada más
+  allá de lo que el nodo ya guarda (su cola de operaciones y los mensajes de la altura en curso);
+- la cola de operaciones de cada par tiene un cupo (256); lo que no entra lo vuelve a anunciar el latido, que ahora
+  sí puede. Los mensajes del consenso no tienen cupo: son los de la altura en curso.
+
+El tope de dos en curso por par sigue siendo el único límite de descriptores; la cola no abre nada.
+
+**Descartado:** subir el tope a «lo que quepa en una ráfaga» (un número: la ráfaga crece con las rondas); un carril
+aparte sin tope para el consenso (vuelve a abrir el agotamiento de descriptores con un par que no contesta).
+
+**Pruebas:** `test/unit.js` (la ráfaga entera llega y en orden; dos en curso; el voto pasa delante; lo caducado no
+se envía; un par lento no retiene lo de otro; un envío que falla no para la cola).
+
+**Límite conocido que se anota:** instalar una versión copia ficheros sin soltar el hilo del nodo (segundos con el
+disco lento); mientras, el nodo no contesta ni vota. Es anterior a todo esto; `test/actualizacion.js` lo sufría como
+una conexión cortada y ahora lo tolera en esa comprobación. Va a `PENDIENTES.md`.

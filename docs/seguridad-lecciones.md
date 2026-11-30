@@ -1682,3 +1682,15 @@ apertura; en las conexiones que llegan y no en las que salen; en la parada en ma
 **Cómo puede repetirse.** Escribir en un ADR una frase universal («ya está abierto», «del nodo entero», «no culpa a
 la versión») sin recorrer todos los sitios a los que alcanza. La prueba de una frase así no es el caso que la
 motivó: es buscar el caso que la desmiente.
+
+### Fuera de ronda · el arreglo de la 36 descartaba votos (lo encontró `npm test`, no un auditor)
+
+- **Qué falló.** El tope de conexiones salientes (dos en curso por par) descartaba lo que no cabía. El consenso
+  repite sus mensajes en ráfaga: de tres, el tercero —el precommit de quien propone— no se repetía nunca.
+- **Por qué pasó.** Un arreglo de «agotamiento» escrito mirando solo al atacante: se midió lo que cuesta un par que
+  no contesta y no lo que pierde un par honrado. Y la frase «se volverá a anunciar» no tenía una prueba con ese
+  enunciado (patrón ya listado en CLAUDE.md).
+- **Cómo puede repetirse.** Todo límite que *descarta* necesita que alguien demuestre quién reintenta y que ese
+  reintento no pasa por el mismo límite en las mismas condiciones. Si quien reintenta lo hace en ráfaga, un «N en
+  curso» deja pasar siempre a los N primeros y nunca al resto.
+- **Arreglo.** Cola por par con identidad y prioridad (ADR 0057, última revisión). Se envió a ronda con esto ya hecho.
