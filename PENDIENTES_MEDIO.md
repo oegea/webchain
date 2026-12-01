@@ -82,13 +82,6 @@ la pieza más sensible del proyecto. Los riesgos que el autor asume están en el
 - **Las redes ya creadas** no tienen `publisher` ni `release` hasta aprobar un `propose upgrade root` con estas reglas.
 - `bad.json` solo crece (una huella por versión fallida).
 
-- **Instalar una versión ocupa al nodo.** La instalación (`src/update.js`) lee el zip, escribe sus ficheros y copia
-  `node_modules` con llamadas que no sueltan el hilo: segundos con un disco lento. Mientras, el nodo no contesta ni
-  vota, y una conexión que esperaba puede cortarse. No rompe nada (la red tolera un validador callado unos segundos,
-  y los nodos no instalan todos a la vez por el retraso al azar), pero es trabajo largo en el hilo del nodo. Arreglo
-  de fondo: hacer la instalación en un proceso aparte, que el nodo solo espera. Detectado al depurar
-  `test/actualizacion.js` (ADR 0057, última revisión).
-
 ## 1. Problemas de diseño conocidos
 
 Se decidió cerrar la primera versión sin tocarlos. Ninguno permite crear, robar ni congelar fondos.

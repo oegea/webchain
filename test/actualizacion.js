@@ -820,10 +820,7 @@ fs.cpSync(${JSON.stringify(fs.realpathSync(path.join(REPO, 'node_modules')))}, p
     for (const nd of all) assert.equal((await offers(nd)).protocol, null, nd.name); // antes de publicarla, nadie lo ofrece
     const out = release();
     assert.equal(out.status, 0, out.out); assert.match(out.out, /Son las vigentes en la red/);
-    // Publicada pero aún sin instalar: el nodo todavía no lo entiende. Instalar ocupa al nodo (copia ficheros sin
-    // soltar el hilo) y acaba en un reinicio: si en ese momento no contesta, aquí no hay nada que mirar.
-    const early = await offers(A).catch(() => null);
-    if (early && early.S.software !== Vp) assert.equal(early.protocol, null);
+    assert.equal((await offers(A)).protocol, null); // publicada pero aún sin instalar: el nodo todavía no lo entiende
     await installed(Vp, 'A y B instalan la versión que entiende el protocolo nuevo');
     s = await converged(all, 'protocolo nuevo entendido');
     for (const nd of [A, B]) { const o = await offers(nd); assert.deepEqual([o.root, o.protocol], [null, { version: K.PROTOCOL + 1, supported: K.PROTOCOL + 1, current: K.PROTOCOL }], nd.name); }

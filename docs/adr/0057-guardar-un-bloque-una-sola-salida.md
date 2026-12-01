@@ -179,6 +179,7 @@ Para cuando se aborde: lo aprendido es que pedir y reenviar no son lo mismo (una
 porque quien la hace la repite; un reenvío no tiene quien lo espere), que los votos no pueden esperar detrás de una
 operación de megas, y que todo límite que descarta necesita una prueba de quién reintenta.
 
-**Límite conocido que se anota:** instalar una versión copia ficheros sin soltar el hilo del nodo (segundos con el
-disco lento); mientras, el nodo no contesta ni vota. Es anterior a todo esto; `test/actualizacion.js` lo sufría como
-una conexión cortada y ahora lo tolera en esa comprobación. Va a `PENDIENTES.md`.
+**Corrección (ronda 37).** Aquí se anotó como límite que «instalar una versión no suelta el hilo del nodo». Es
+falso: la instalación corre en un proceso aparte (`work()` en `src/update.js`), como señaló el auditor. La conexión
+cortada que vio `test/actualizacion.js` venía del tope retirado; la tolerancia que se añadió a la prueba se ha
+quitado y la prueba vuelve a exigir lo de siempre.
