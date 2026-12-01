@@ -1696,3 +1696,27 @@ motivó: es buscar el caso que la desmiente.
 - **Cómo puede repetirse.** Todo límite que *descarta* necesita que alguien demuestre quién reintenta y que ese
   reintento no pasa por el mismo límite en las mismas condiciones. Y un arreglo de una pieza central metido en el
   lote de otra cosa: si hay que rehacerlo dos veces, no es de ese lote.
+
+## Ronda 37 · Lo que se publica aguantó; lo más serio era anterior y estaba en el consenso
+
+Dos auditores sobre `daaedbf` (poda, borrado, versión 7, ADR 0057 sin el tope de salientes).
+
+- *Aguantó:* el plan entero 6 → votar la 7 → podar, con 24 apagones durante la primera poda, nodos nuevos desde
+  cero por pares podados, 20 vueltas de carga con apagones de validadores, fallos de disco inyectados con el
+  lanzador, 31 copias manipuladas contra un nodo real y la convivencia de los dos núcleos en la 6 (134
+  comprobaciones). El envío entre nodos es idéntico al publicado.
+- *Grave condicionado, del lote:* el programa nuevo rechaza libros que el publicado limpió «de más» tras una orden
+  de borrado. **Por qué pasó:** se endureció la regla con que se lee una copia sin pasar por ella lo que el
+  programa anterior ya había podido dejar en disco, y sin atarla a una versión de protocolo. Es la lección de la
+  ronda 33 (una regla nueva que invalida algo ya aceptado) aplicada al libro en vez de a la cola. **Cómo puede
+  repetirse:** todo cambio en «qué libro vale» necesita la prueba «un libro escrito por el programa anterior, en
+  el caso que el cambio corrige, arranca con el nuevo». Queda como límite con regla operativa (PENDIENTES_MEDIO).
+- *Grave condicionado, anterior (publicado):* el registro de firmas solo recuerda la altura en curso; un validador
+  cuyo libro retrocede vuelve a firmar alturas ya firmadas. Demostrado con multa a un validador honrado y con una
+  bifurcación permanente con un nodo dominante. **Por qué se pudo abusar:** el control estaba donde se vio el fallo
+  (`votes.mute` tras una reparación) y no en la frontera (`guard`); y el libro no se asegura en disco y el voto sí.
+  **Cómo puede repetirse:** cualquier registro «de la altura en curso» que proteja algo irreversible tiene que ser
+  monótono. No se arregla en este lote: va a PENDIENTES_URGENTE, solo y con su ronda.
+- *Corrección propia:* se había anotado que «instalar una versión ocupa el hilo del nodo»; es falso (proceso
+  aparte). Era una explicación sin prueba para un fallo de la prueba de actualización cuya causa era el tope
+  retirado: con la prueba en su forma estricta, 3 de 3.

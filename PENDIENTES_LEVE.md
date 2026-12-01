@@ -248,3 +248,20 @@ al que también se conecta la herramienta oficial de Ledger, y en un aparato fí
 - **Firma de varias operaciones (ADR 0054) sin prueba permanente.** `wc.requestAll` y el modo de varias operaciones de la ventana de firma se probaron a mano con `examples/piclink` (3 y 29 operaciones, una contraseña). Falta un paso en `test/browser.js` que lo recorra, incluido el corte a mitad (saldo insuficiente en la operación k) y la firma con Ledger.
 
 - **Política de contenido de las apps y la cabecera Host (auditoría acotada tras el fallo de Safari).** La política nombra el servidor tal como llega en `Host`. Sin nada grave; queda anotado: (1) detrás de un proxy que no conserve el `Host` (nginx con `proxy_pass` por defecto), la política nombraría el servidor interno (p. ej. `127.0.0.1:8081`): Safari seguiría sin funcionar y la app podría pedir a ese puerto de la máquina del visitante; el Caddyfile que genera `webchain https --proxy` sí lo conserva. Arreglo de fondo: que el nodo conozca su nombre público y los dominios que sirve, y no dependa de la cabecera. (2) Con dos cabeceras `Host`, Node usa la primera; solo afecta a quien forja su propia petición. (3) Con `Host` en forma de IPv6 literal o con punto final se sirve la política sin nombre: en Safari esas direcciones siguen sin funcionar. (4) No hay WebKit en la batería de navegador: «las apps funcionan en Safari» se comprobó a mano con el WebKit de Playwright.
+
+## Lo que dejó la ronda 37 (menor; anotado)
+
+- **Con el disco sin sitio, el nodo no arranca si su libro tiene una línea fuera de la forma única o un acta que no
+  es la suya**: la reescritura a la forma única tras cargar (`src/node.js`, `if (reformed.size) lines.rewrite`) es la
+  única del arranque sin «si falla, se reintenta». Parada limpia, nada corrompido; un libro del programa publicado
+  no lo dispara. Arreglo: tratarla como las de borrado y poda (ADR 0057, punto 3).
+- **Temporales huérfanos:** un apagón durante `writeAtomic` deja `votes.log.tmp.<pid>.<azar>` y nadie lo retira
+  (2 de 24 apagones). `Book.load` sí retira el suyo.
+- **Excepciones sin capturar (leído, sin camino para provocarlo):** los temporizadores del consenso y `onTx` llaman
+  a `kernel.build` sin `try`; `heartbeat` y `runAttests` son promesas sin `catch`. Una excepción ahí termina el nodo
+  con código 1, y el lanzador no lo relanza si lleva más de un minuto.
+- **Forma única de una línea aplicada por acta:** `error: null` / `detail: null` en un recibo también se aceptan y
+  se guardan tal cual (se suma a los casos ya anotados en la poda). Pocos bytes, sin efecto.
+- **No probado en la ronda 37:** la actualización automática real del programa publicado a este a través del paso a
+  la 7; disco lleno y corte de luz de verdad; particiones; un rezagado cuyo tramo pendiente tenga huecos; un
+  validador con programa anterior al llegar la hora; la poda diaria por temporizador; libros grandes.

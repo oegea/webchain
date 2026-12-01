@@ -4,7 +4,28 @@ Parte de `PENDIENTES.md` (léelo primero: dice qué va en cada fichero). Aquí v
 no puede esperar a «cuando toque»: lo que permite **alterar o perder datos**, **provocar penalizaciones a nodos
 inocentes**, **tumbar nodos** o **ralentizarlos muchísimo**. Cada punto dice quién puede provocarlo y qué exige.
 
-Ninguno permite hoy crear, robar ni congelar fondos, ni provocar una penalización a un tercero.
+Ninguno permite hoy crear, robar ni congelar fondos.
+
+## Penalizar a un validador honrado · el primero que hay que abordar
+
+- **Un validador cuyo libro queda por detrás de su registro de firmas vuelve a firmar en alturas donde ya firmó**
+  (ronda 37, demostrado con multa real en red de prueba; anterior: está en lo publicado). El registro de firmas
+  (`VoteLog.guard`, `src/consensus.js`) solo recuerda la altura en curso y trata cualquier otra como nueva, también
+  una menor. Y el libro puede quedar por detrás: la línea de un bloque no se asegura en disco (`fsync`) y cada voto
+  sí; además el nodo participa en el consenso desde que arranca, sin saber si está al día. Tres caminos:
+  - un corte de luz que se lleve los últimos bloques del libro y no el registro de firmas;
+  - el operador que sigue la instrucción del propio programa («aparta el libro y arranca») en un validador: vuelve
+    a proponer y prevotar en alturas antiguas mientras sincroniza (el camino automático tras una reparación no lo
+    sufre: ahí rige `votes.mute`);
+  - con más de 2/3 del stake en un nodo: decide otra historia y puede quedar una bifurcación permanente (demostrado
+    con dos bloques rehechos). Es el límite del «apagón simultáneo», más abajo, pero basta un solo nodo dominante.
+  Quien haya escuchado los votos originales puede denunciar y el validador pierde stake (5 % en la prueba). Con la
+  poda la ventana crece: resincronizar desde cero es un tramo largo con el consenso vivo en una altura vieja.
+  **Mientras no se arregle:** un validador que aparta su libro para resincronizar debe hacerlo sin stake que
+  valide, o con el nodo sin recibir operaciones hasta estar al día; y no poner varios validadores en un mismo disco.
+  *Arreglo de fondo:* que el registro de firmas sea monótono (nunca firmar por debajo de la mayor altura firmada,
+  sea cual sea el motivo del retroceso) y que la línea del bloque esté asegurada en disco antes de firmar la altura
+  siguiente; y no participar en el consenso hasta estar al día. Toca el consenso: va solo, con ADR y ronda.
 
 ## Tumbar o dejar fuera un nodo
 

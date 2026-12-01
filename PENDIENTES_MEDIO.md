@@ -361,6 +361,17 @@ recortada sin orden de borrado). **Pendiente de su propia ronda de ataque**: toc
   justifican con un hecho pasado) y reintentar dentro de él. Es tocar `takeStretch`: va solo, con su ronda.
   Alcance: solo afecta al nodo que se está uniendo, no a la red; no altera nada; y con un par honrado en su lista
   (el nodo por el que entró) acaba sincronizando, porque pregunta a sus pares por turnos. Por eso no es urgente.
+- **El programa nuevo no acepta un libro que el publicado (0.1.142 o anterior) haya limpiado «de más»** (ronda 37,
+  demostrado). El publicado, al cumplir una orden de borrado, limpia también lo escrito detrás de la orden en su
+  mismo bloque (fallo suyo, ya corregido aquí: revisión del ADR 0036). Si ese dato se pisa o se borra después, el
+  publicado reinicia sin problema; el nuevo exige «orden anterior al hueco» y rechaza ese libro: no arranca sobre
+  él, el lanzador marca la versión como fallida y vuelve a la anterior, y un nodo nuevo no sincroniza de pares
+  anteriores. La red seguiría viva con el programa anterior, sin divergencia, pero no podría llegar a la versión 7.
+  Hace falta una orden de borrado aprobada **mientras haya nodos con el programa anterior** (7 de 24 libros al azar
+  con órdenes). **Regla operativa hasta entonces: no aprobar ninguna orden de borrado hasta que todos los
+  validadores ejecuten el programa nuevo.** *Arreglo de fondo, si se quiere no depender de eso:* que la regla
+  estricta rija desde un hecho del libro (la versión 7) y que por debajo se admita lo que el programa anterior pudo
+  dejar; es tocar qué copias se aceptan: va solo, con su ronda.
 - **Todos los nodos podan a la vez** tras una actualización automática (el temporizador diario cuenta desde el
   arranque). Con libros de GB serían segundos de pausa simultánea. Arreglo: desfasarlo por nodo.
 - **Un `blob: ""` de más en una operación sin zip** de un bloque aplicado por su acta se guarda (ronda 29). La huella
