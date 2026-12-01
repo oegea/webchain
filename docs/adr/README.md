@@ -62,6 +62,7 @@ queda constancia de por qué se probó algo y por qué se abandonó.
 | [0052](0052-lo-que-se-comprueba-es-lo-que-se-guarda.md) | Lo que se comprueba es exactamente lo que se guarda: al sincronizar un tramo con contenido borrado no hay segunda descarga; se comprueba y se incorpora, de una vez, el mismo fichero | Vigente; pendiente de su ronda de ataque |
 | [0053](0053-el-paso-de-protocolo-depende-solo-de-la-hora.md) | El paso a una versión de protocolo depende solo de la hora: sin margen en bloques, con dos plazos votables (normal y urgente) que pueden valer 0 (protocolo 6) | Vigente; pendiente de su ronda de ataque |
 | [0054](0054-firmar-varias-operaciones-de-una-vez.md) | Una app puede pedir la firma de varias operaciones de una vez | Vigente |
+| [0055](0055-poda-de-versiones-superadas.md) | Poda de versiones superadas: del libro se quitan los zips que ya no hacen falta | Vigente |
 
 ## Cómo añadir uno
 

@@ -103,6 +103,7 @@ Vier Dinge, die zu beachten sind:
 | `events` | Die ausgegebenen Hinweise und die Token-Bewegungen (nur wenn `ok`) |
 | `error`, `detail` | Der Grund der Ablehnung (nur wenn nicht `ok`) |
 | `gas`, `fee`, `burned`, `tip` | Der verbrauchte Rechenaufwand, die erhobene Gebühr, der vernichtete Teil und der, der an den Vorschlagenden ging |
+| `op` | Ab Protokollversion 7: wem die Operation gehört (`from`, `service`, `method`, `nonce` und gegebenenfalls `value`). Wird mit dem Block signiert und bleibt erhalten, auch wenn die Operation gelöscht wird |
 | `from` | Die Adresse, die unterschrieben hat |
 
 ### Mit beigefügter Zahlung

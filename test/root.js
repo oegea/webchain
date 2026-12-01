@@ -477,7 +477,7 @@ console.log('\n▸ Versión de protocolo: cambiar las reglas del núcleo sin rom
   assert.equal(k.protocolAt(undefined, undefined, k.time), 3, 'la 3 sí la conoce este software');
   // …y así, de una en una, hasta la última que conoce.
   for (let v = 4; v <= K.PROTOCOL; v++) {
-    assert.equal(call(founder, 'propose', { kind: 'protocol', data: { version: v, height: k.height + 25 } }).result.status, 'passed');
+    assert.equal(call(founder, 'propose', { kind: 'protocol', data: v <= 6 ? { version: v, height: k.height + 25 } : { version: v } }).result.status, 'passed'); // desde la 6, sin altura
     for (let i = 0; i < 30; i++) assert.equal(call(other, 'transfer', { to: founder.address, amount: 1 }, { after: i === 0 ? 86_400_000 : 1000 }).ok, true);
     assert.equal(k.protocolAt(undefined, undefined, k.time), v, `la ${v} también`);
   }
@@ -1160,6 +1160,19 @@ export function relook({ n }) { const s = 'a'.repeat(n); let x = 0; for (;;) x +
   assert.equal(call(founder, 'text', {}, { service: svc }).error, 'not_included', 'apartada');
   assert.equal(call(founder, 'transfer', { to: node.address, amount: 1 }).ok, true, 'lo demás sigue');
   k.slowApps.clear();
+  // La operación lenta que no entra no deja NADA en el bloque. Antes dejaba anotados su número de operación y la
+  // comisión apartada: el bloque propuesto llevaba un resultado que nadie obtenía al validarlo (ni quien lo proponía),
+  // y esa ronda se perdía (lo encontró test/acta.js, con la máquina cargada).
+  {
+    const n0 = JSON.parse(k.kv.get('k/nonce:' + founder.address));
+    const slow = signTx('test', { service: svc, method: 'fill', args: { n: 500_000 }, nonce: n0 + 1 }, founder);
+    const after = signTx('test', { service: 'root', method: 'transfer', args: { to: node.address, amount: 1 }, nonce: n0 + 2 }, founder);
+    const b = k.build([slow, after], node.address, k.time + 1000);
+    assert.deepEqual([b.exec.receipts.length, b.exec.rejected.length], [0, 2], 'ni la lenta ni la que venía detrás con el número siguiente');
+    assert.deepEqual(b.exec.fx.writes.filter(([key]) => key === 'k/nonce:' + founder.address || key === 'root/bal:' + founder.address), [], 'ni su número de operación ni su saldo se han tocado');
+    assert.equal(k.validate(b.block, { checkTime: false }).results, b.exec.results, 'el bloque propuesto valida');
+    k.slowApps.clear();
+  }
   // Un proponente que la incluye de todos modos: quien vota su propuesta la rechaza a tiempo; ya decidido el
   // bloque, se aplica sin reloj y con el mismo resultado para todos.
   const { K: KK } = await import('../src/params.js');
@@ -2062,7 +2075,7 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
       ['un argumento', g.tx(a, 'handout_claim', { x: 1 }), /bad_tx/], ['un importe', g.tx(a, 'handout_claim', { amount: 99 * U }), /bad_tx/], ['un destinatario', g.tx(a, 'handout_claim', { to: founder.address }), /bad_tx/],
       ['argumentos en lista', g.tx(a, 'handout_claim', []), /bad_tx/], ['argumentos en lista con algo', g.tx(a, 'handout_claim', [1]), /bad_tx/],
       ['un pago adjunto', g.tx(a, 'handout_claim', {}, { value: 5 }), /bad_tx/], ['un zip adjunto', g.tx(a, 'handout_claim', {}, { blob: GUESTBOOK.toString('base64') }), /bad_tx/],
-      ['un zip vacío', { ...g.tx(a, 'handout_claim'), blob: '' }, /bad_tx/], ['la marca de borrada', g.tx(a, 'handout_claim', {}, { fields: { erased: true } }), /falta contenido/],
+      ['un zip vacío', { ...g.tx(a, 'handout_claim'), blob: '' }, /bad_tx/], ['la marca de borrada', g.tx(a, 'handout_claim', {}, { fields: { erased: true } }), /falta contenido|borrada mal formada/],
       ['una huella', g.tx(a, 'handout_claim', {}, { fields: { hash: 'a'.repeat(64) } }), /bad_tx/], ['un campo inventado', g.tx(a, 'handout_claim', {}, { fields: { nota: 'x'.repeat(2000) } }), /bad_tx/],
       ['un pago sin firmar', { ...g.tx(a, 'handout_claim'), value: 1 }, /bad_tx|bad_signature/], ['un nonce adelantado', g.tx(a, 'handout_claim', {}, { nonce: 2 }), /bad_nonce/],
       ['una firma ajena', { ...g.tx(a, 'handout_claim'), from: b.address }, /bad_signature/],
@@ -2144,7 +2157,7 @@ console.log('\n▸ Pedir tokens: el fondo de entregas (versión 4 del protocolo)
     for (const extra of [{ value: 5 }, { blob: GUESTBOOK.toString('base64') }, { fields: { erased: true } }, { fields: { hash: 'a'.repeat(64) } }, { fields: { blobHash: 'a'.repeat(64) } }, { fields: { nota: 1 } }]) {
       const t = g.tx(founder, 'handout_fund', { amount: U }, extra);
       assert.equal(g.block([t]).block, null, `dotación con ${JSON.stringify(Object.keys(extra))}: no entra en el bloque`);
-      g.refused([t], /bad_tx|falta contenido/); // (un bloque con una operación «borrada» solo se comprueba con un acta, que una propuesta no trae)
+      g.refused([t], /bad_tx|falta contenido|borrada mal formada/); // (un bloque con una operación «borrada» solo se comprueba con un acta, que una propuesta no trae)
       assert.equal(pool(), 3 * U); n += 1;
     }
     // Una wallet sin saldo no puede dotar (ni pagar la comisión): dotar no es gratis.
@@ -2709,7 +2722,11 @@ console.log('\n▸ Versión 6: el paso de protocolo depende solo de la hora, con
   const upgrade = (g) => assert.equal(g.call(g.founder, 'propose', { kind: 'upgrade', data: { codeHash: sha256(ROOT_ZIP), size: ROOT_ZIP.length } }, { blob: ROOT_ZIP.toString('base64') }).result?.status, 'passed');
   // Simular que este software conoce una versión más (la 7 no existe: no cambia nada en el núcleo).
   const knowing = (version, f) => { const was = K.PROTOCOL; K.PROTOCOL = version; try { return f(); } finally { K.PROTOCOL = was; } };
-  assert.deepEqual([K.PROTOCOL, PARAMS_META.protocolHours, PARAMS_META.protocolUrgentHours], [6, { def: 24, min: 0, max: 720, group: 'gov', kind: 'int' }, { def: 1, min: 0, max: 720, group: 'gov', kind: 'int' }]);
+  assert.deepEqual([K.PROTOCOL, PARAMS_META.protocolHours, PARAMS_META.protocolUrgentHours], [7, { def: 24, min: 0, max: 720, group: 'gov', kind: 'int' }, { def: 1, min: 0, max: 720, group: 'gov', kind: 'int' }]);
+  // Este grupo prueba el paso a la 6 y, desde ella, a «la siguiente, que este programa no conoce». Se escribió cuando la
+  // 6 era la última; se ejecuta así, como un programa que conoce hasta la 6 (lo que la 7 cambia se prueba en test/acta.js).
+  const REAL_PROTOCOL = K.PROTOCOL;
+  K.PROTOCOL = 6;
 
   // 1) Una red en la versión 5, con sus reglas de entonces y sin los ajustes nuevos, seguida por este software: el
   //    paso a la 6 se hace todavía con la regla anterior (altura votada con margen, y un día).
@@ -2858,5 +2875,6 @@ console.log('\n▸ Versión 6: el paso de protocolo depende solo de la hora, con
     assert.deepEqual([K.MAX_CLOCK_DRIFT, K.MAX_BLOCK_AGE], [10_000, 120_000], 'los márgenes que acotan lo que puede mover quien propone');
     ok('con el 23 % del stake no se aprueba, no se anula y no se cambia el plazo (la urgente exige el 80 %); quien propone un bloque no puede fecharlo en la hora de entrada: lo más que adelanta es el margen de reloj (10 s)');
   }
+  K.PROTOCOL = REAL_PROTOCOL;
 }
 console.log('');

@@ -182,7 +182,7 @@ Deseña pensando que a maioría dos teus visitantes só lerá.
 
 - **O código dunha aplicación publicada é público** e queda no libro coa súa pegada. Calquera pode comprobar que código exacto executa a rede.
 - **Só a wallet que publicou unha aplicación pode publicar unha versión nova.**
-- **Non existe unha operación para despublicar.** Podes publicar unha versión nova baleira de contido e deixar de apuntarlle o seu nome, pero as versións anteriores seguen no libro.
+- **Non existe unha operación para despublicar.** Podes publicar unha versión nova baleira de contido e deixar de apuntarlle o seu nome, pero as versións anteriores seguen no libro. Os nodos conservan o zip da versión vixente e o da anterior; das máis antigas gardan só a pegada. Non o tomes como un borrado: quen copiou o libro antes pode conservalas.
 - **A rede pode retirar ou borrar contido.** Os que teñen stake poden votar que unha aplicación ou un dato seu deixe de servirse, e en casos graves que se borre. A túa aplicación ten que toleralo; explícase en [A web, a sinatura e a API](22-la-web-y-la-api.md). O porqué está en [Por que existe e que defende](10-valores.md).
 - **Os axustes da rede cambian.** As comisións, os prezos e varios límites pode cambialos unha votación. Non os escribas á man no teu código: leos do nodo (`wc.status()` devolve os vixentes en `params`).
 - **É software experimental.** Non constrúas sobre el nada que non poidas permitirte perder.

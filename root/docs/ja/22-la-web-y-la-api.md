@@ -103,6 +103,7 @@ button.onclick = async () => {                   // must start from a click: it 
 | `events` | 発行された通知と、トークンの動き(`ok` の場合のみ) |
 | `error`, `detail` | 拒否の理由(`ok` でない場合のみ) |
 | `gas`, `fee`, `burned`, `tip` | 使った計算量、徴収された手数料、バーンされた分、提案者に渡った分 |
+| `op` | プロトコルのバージョン 7 以降：その操作が誰のものか（`from`、`service`、`method`、`nonce`、あれば `value`）。ブロックとともに署名され、操作が消去されても保持されます |
 | `from` | 署名したアドレス |
 
 ### 支払いを添える場合

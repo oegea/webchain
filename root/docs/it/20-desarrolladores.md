@@ -182,7 +182,7 @@ Progetta pensando che la maggior parte dei tuoi visitatori leggerà soltanto.
 
 - **Il codice di un’applicazione pubblicata è pubblico** e resta nel registro con la sua impronta. Chiunque può verificare quale codice esatto esegue la rete.
 - **Solo il wallet che ha pubblicato un’applicazione può pubblicarne una nuova versione.**
-- **Non esiste un’operazione per ritirare una pubblicazione.** Puoi pubblicare una nuova versione vuota di contenuto e smettere di puntarvi il suo nome, ma le versioni precedenti restano nel registro.
+- **Non esiste un’operazione per ritirare una pubblicazione.** Puoi pubblicare una nuova versione vuota di contenuto e smettere di puntarvi il suo nome, ma le versioni precedenti restano nel registro. I nodi conservano lo zip della versione in vigore e quello della precedente; delle più vecchie tengono solo l’impronta. Non prenderlo per una cancellazione: chi ha copiato il registro prima può averle ancora.
 - **La rete può rimuovere o cancellare contenuti.** Chi ha stake può votare perché un’applicazione o un suo dato smetta di essere servito, e nei casi gravi perché venga cancellato. La tua applicazione deve tollerarlo; è spiegato in [Il sito, la firma e l’API](22-la-web-y-la-api.md). Il perché si trova in [Perché esiste e che cosa difende](10-valores.md).
 - **Le impostazioni della rete cambiano.** Le commissioni, i prezzi e vari limiti possono essere cambiati da una votazione. Non scriverli a mano nel tuo codice: leggili dal nodo (`wc.status()` restituisce quelli in vigore in `params`).
 - **È software sperimentale.** Non costruirci sopra niente che tu non possa permetterti di perdere.

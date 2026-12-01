@@ -4,13 +4,15 @@ Red PoS (consenso estilo Tendermint) que aloja apps web y se gobierna por stake.
 
 ## Antes de tocar nada: lee esto
 
-- **`docs/seguridad-lecciones.md`** — veinticuatro rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
+- **`docs/seguridad-lecciones.md`** — treinta y siete rondas de ataque independiente: qué falló, por qué se pudo abusar y cómo
   puede repetirse. Es de lectura obligada antes de cambiar núcleo, nodo, sandbox o reglas. Si un cambio se parece a
   algo de ese documento, el fallo ya está descrito ahí.
 - **`COMO_PROBAR_SEGURIDAD.md`** — el método: rondas de ataque independiente hasta que salen limpias, cómo se
   redacta el encargo, qué se considera grave y qué se hace con cada hallazgo.
-- **`PENDIENTES.md`** — lo detectado y no hecho: problemas de diseño conocidos, mitigaciones que no son arreglo de
-  fondo, observaciones menores, lo no probado y lo aplazado. Si detectas algo y no lo arreglas, va ahí.
+- **`PENDIENTES.md`** — lo detectado y no hecho, repartido por gravedad: `PENDIENTES_URGENTE.md` (alterar o perder
+  datos, penalizar a inocentes, tumbar o ralentizar mucho un nodo), `PENDIENTES_MEDIO.md`, `PENDIENTES_LEVE.md` y
+  `PENDIENTES_RESUELTO.md`. Si detectas algo y no lo arreglas, va al de su gravedad. Lo que una ronda encuentre
+  fuera de lo que se está cerrando se anota ahí y no retiene la publicación de lo que sí se ha demostrado seguro.
 - **`docs/adr/`** — una decisión por documento, con contexto, alternativas descartadas y límites conocidos. Toda
   decisión nueva lleva su ADR; si corrige una anterior, se añade una sección «Revisión» a la anterior.
 
@@ -86,7 +88,7 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 
 ## Pruebas
 
-- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada, el ataque de la ronda 21 contra 3 nodos y los servidores de dos caras de la ronda 23) y red real de 4 nodos. **Obligatoria antes de dar
+- `npm test` — unitarias, instalador del Ledger, órdenes de operador, reglas, peor caso de cómputo, idiomas, frontera de red (peor caso de cada entrada, el ataque de la ronda 21 contra 3 nodos y los servidores de dos caras de la ronda 23) red real de 4 nodos, y la batería del borrado y la poda (`test/acta.js`: libros generados al azar, pasados por nodos reales; `ACTA_SEMILLAS=12` para una pasada larga). **Obligatoria antes de dar
   nada por hecho**: la validación es siempre con varios nodos.
 - `npm run test:web` — la web en navegador. No lanzarla a la vez que `npm test`.
 - Cada fallo corregido deja una prueba de regresión que reproduce el ataque, y el guion del atacante se vuelve a
@@ -113,5 +115,5 @@ Las reglas del núcleo que cambian el resultado de un bloque van siempre detrás
 
 ## Límites conocidos
 
-Están en `PENDIENTES.md`, con su arreglo de fondo. La primera versión se cierra sin tocarlos: se empieza con una red
+Están en `PENDIENTES.md` y sus ficheros por gravedad, con su arreglo de fondo. La primera versión se cierra sin tocarlos: se empieza con una red
 pequeña y se levantan, si hace falta, por versión de protocolo.

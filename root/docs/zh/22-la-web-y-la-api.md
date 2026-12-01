@@ -103,6 +103,7 @@ button.onclick = async () => {                   // must start from a click: it 
 | `events` | 发出的通知和代币的变动（仅当 `ok` 时） |
 | `error`, `detail` | 被拒绝的原因（仅当不 `ok` 时） |
 | `gas`, `fee`, `burned`, `tip` | 所用的计算量、收取的手续费、被销毁的部分，以及归提议者的部分 |
+| `op` | 自协议第 7 版起：该操作属于谁（`from`、`service`、`method`、`nonce`，如有则含 `value`）。它随区块一同签名，即使操作被删除也会保留 |
 | `from` | 签名的地址 |
 
 ### 附带付款

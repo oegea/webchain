@@ -588,7 +588,8 @@ All fixed limits in one place:
 nothing runs at deploy time, and the new logic must read every shape older versions wrote. Convert lazily,
 when a record is next touched (executed, section 11.7). There is no rollback other than publishing the old zip
 again as a newer version. There is no "unpublish": you can publish an empty page and stop pointing names at
-the app, but earlier versions remain in the ledger.
+the app, but earlier versions remain in the ledger. (Nodes keep the zip of the current version and of the
+one before it; of older versions they keep only the hash. That is housekeeping, not a deletion guarantee.)
 
 Known limit to tell your users about: an operation does not pin the code version. The owner can publish new
 logic between the moment a user signs and the moment the operation executes.
@@ -937,6 +938,7 @@ the key `a/b c?d#e%f` → `store/<id>/a%2Fb%20c%3Fd%23e%25f`. Unencoded, `store/
                       {"type":"move","from":"s1c9942452cdaad97313a4223","to":"we3b6…95c3","amount":50000,"why":"app"},
                       {"type":"tip","to":"w624c…97bc","amount":950000,"n":1}],
             "gas":1196,"fee":1296,"burned":648,"tip":648,
+            "op":{"from":"w30b6…40e7","service":"s1c9942452cdaad97313a4223","method":"tip","nonce":12,"value":1000000},
             "w":["d0d3ca6844ceff5af6f02f274/tip:w624c…97bc:00000001","d1c9942452cdaad97313a4223/creator:w624c…97bc",
                  "d1c9942452cdaad97313a4223/due:w624c…97bc","d1c9942452cdaad97313a4223/held","d1c9942452cdaad97313a4223/log"]},
  "moves":[{"i":85,"height":29,"time":1795831097415,"tx":"8dc68…4cfd","from":"w30b6…40e7","to":"burn","amount":648,"why":"fee"},

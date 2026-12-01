@@ -122,3 +122,34 @@ desde el acta. Con el libro al día no puede quedar ninguna lápida.
 `test/e2e.js` publica un dato y una app, para la red, ordena el borrado y comprueba en seis nodos que el contenido
 desaparece de su disco, que los nodos reinician, que un nodo nuevo reconstruye el mismo estado sin haberlo visto,
 y que una copia a la que le falta un dato sin orden, le falta un saldo o tiene una cifra cambiada, no arranca.
+
+## Revisión (2026-11-29): un zip también puede faltar por estar superado
+
+«Todo lo que falta tiene que estar amparado por una orden de borrado» deja de ser cierto para un caso: el zip de una
+versión superada (o de una operación que falló) puede faltar sin orden. Lo decide el propio libro, con el mismo
+código al podar y al comprobar una copia. Ver [0055](0055-poda-de-versiones-superadas.md). Para los datos y las
+operaciones de las apps no cambia nada: siguen necesitando su orden.
+
+## Revisión (2026-11-29, ronda 27): un borrado en el último bloque y una reparación
+
+Si la orden de borrado estaba en el último bloque de un nodo y ese bloque se descartaba al repararse (`repair.js`), el
+nodo quedaba con el contenido ya limpiado y sin la orden que lo justificaba: no arrancaba. Ahora, en ese caso, aparta
+su fichero sin borrarlo y vuelve a pedir el libro a la red. Ver [0055](0055-poda-de-versiones-superadas.md).
+
+
+## Revisión (2026-11-30): a qué alcanza una orden, y la batería de este camino
+
+Una orden de borrado alcanza a lo escrito **antes** de ella y a nada más: los bloques anteriores enteros y, dentro de
+su propio bloque, solo las operaciones que van delante. Es lo que hace el núcleo con el estado; el nodo limpiaba el
+bloque de la orden entero, y una escritura posterior en ese mismo bloque dejaba a los nodos sin arrancar (ver
+`docs/seguridad-lecciones.md`, «La batería del camino del acta»). La misma regla rige ahora la comprobación de
+huecos: un hueco solo lo justifica una orden **posterior** a él (hora del bloque de la orden, anotada por las reglas
+en `erased:…`; en el mismo bloque, el lugar de la operación).
+
+Consecuencia que se acepta: quien vuelva a escribir un contenido después de su orden lo deja de nuevo en la red, y
+hace falta otra orden. Es lo coherente con «la red no impide escribir»; lo contrario (bloquear para siempre una clave
+o un almacén) sería un mecanismo nuevo, que no se añade aquí.
+
+Este camino tiene desde hoy su batería (`test/acta.js`, dentro de `npm test`): libros generados al azar con todas las
+operaciones, pasados por tres nodos reales a trozos, con la exigencia de que el estado sea el de la red en cada punto,
+que nada de lo borrado quede en ningún libro, y que estén todos los zips que hacen falta y ninguno más.

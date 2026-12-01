@@ -103,6 +103,7 @@ Quatro coisas a ter em conta:
 | `events` | Os avisos emitidos e os movimentos de tokens (só se `ok`) |
 | `error`, `detail` | O motivo da rejeição (só se não `ok`) |
 | `gas`, `fee`, `burned`, `tip` | A computação usada, a comissão cobrada, a parte destruída e a que foi para o proponente |
+| `op` | Desde a versão 7 do protocolo: de quem é a operação (`from`, `service`, `method`, `nonce` e, se houve, `value`). Vai assinado com o bloco e conserva-se mesmo que a operação seja apagada |
 | `from` | O endereço que assinou |
 
 ### Com um pagamento em anexo

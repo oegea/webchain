@@ -69,6 +69,37 @@ import { DEFAULT_PARAMS } from '../src/params.js';
   assert.ok(parseBlob(fine).files.has('index.html'), 'hasta 1 MB abierto, cualquier zip vale');
   console.log('  ✓ un zip que se abre a mucho más de 20 veces su tamaño se rechaza');
 }
+// «El sistema no deja trabajar al nodo» es una sola clasificación (ronda 36).
+{
+  const { environmentFailure } = await import('../src/files.js');
+  for (const code of ['ENOSPC', 'EMFILE', 'ENFILE', 'EROFS', 'EIO', 'EDQUOT']) assert.equal(environmentFailure(Object.assign(new Error('x'), { code })), true, code);
+  for (const e of [new Error('x'), Object.assign(new Error('x'), { code: 'ENOENT' }), Object.assign(new Error('x'), { code: 'ERR_ASSERTION' }), null, { code: 7 }]) assert.equal(environmentFailure(e), false);
+  console.log('  ✓ un nodo que no contesta retiene como mucho dos peticiones de cada clase; «el sistema no deja escribir» se distingue de un fallo del programa');
+}
+// Escribir entero o lanzar (src/files.js, `writeAll`): una escritura que se queda corta sin lanzar no da nada por guardado.
+{
+  const fsx = await import('node:fs'); const osx = await import('node:os'); const px = await import('node:path');
+  const { writeAll, writeAtomic } = await import('../src/files.js');
+  const dir = fsx.mkdtempSync(px.join(osx.tmpdir(), 'wc-escribir-'));
+  const real = fsx.default.writeSync;
+  const fd = fsx.openSync(px.join(dir, 'a'), 'w');
+  let calls = 0;
+  fsx.default.writeSync = (f, buf, off = 0, len = buf.length - off) => { calls += 1; return real(f, buf, off, Math.min(len, 3)); }; // de tres en tres bytes
+  try { writeAll(fd, 'línea entera con ñ y 日本\n'); writeAtomic(px.join(dir, 'b'), 'otra línea entera\n'); } finally { fsx.default.writeSync = real; }
+  fsx.closeSync(fd);
+  assert.deepEqual([fsx.readFileSync(px.join(dir, 'a'), 'utf8'), fsx.readFileSync(px.join(dir, 'b'), 'utf8'), calls > 10], ['línea entera con ñ y 日本\n', 'otra línea entera\n', true]);
+  // Media línea y después «sin sitio»: lanza, no devuelve como si hubiera escrito.
+  const fd2 = fsx.openSync(px.join(dir, 'c'), 'w');
+  let n = 0;
+  fsx.default.writeSync = (f, buf, off = 0, len = buf.length - off) => { if (n++) throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); return real(f, buf, off, Math.floor(len / 2)); };
+  try { assert.throws(() => writeAll(fd2, 'una línea que no cabe\n'), /ENOSPC/); } finally { fsx.default.writeSync = real; }
+  // Y un disco que acepta la llamada pero no escribe nada: no se queda esperando para siempre.
+  fsx.default.writeSync = () => 0;
+  try { assert.throws(() => writeAll(fd2, 'x'), /no avanza/); } finally { fsx.default.writeSync = real; }
+  fsx.closeSync(fd2);
+  fsx.rmSync(dir, { recursive: true, force: true });
+  console.log('  ✓ lo que no puede quedar a medias se escribe entero o lanza: una escritura corta sin error no da nada por guardado');
+}
 const ok = (s) => console.log(`  ✓ ${s}`);
 const ctx = { sender: null, time: 1_700_000_000_000, height: 1, proposer: null, tx: 'ab'.repeat(32), seed: 'cd'.repeat(32), store: 's', stores: ['s'] };
 const run = (code, gasLimit = 100_000) => runLogic({ code, method: 'f', args: {}, ctx, stores: ['s'], read: () => undefined, gasLimit });

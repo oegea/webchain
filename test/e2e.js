@@ -133,7 +133,7 @@ async function main() {
   step('Lo que ocupa una operación se paga: relleno, método inexistente, saldo justo y «enviar todo»');
   {
     const S = await status(C);
-    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [6, S.fees], `${n.name}: mismas comisiones publicadas`); }
+    for (const n of all) { const x = await status(n); assert.deepEqual([x.protocol.version, x.fees], [x.protocol.supported, S.fees], `${n.name}: mismas comisiones publicadas`); }
     assert.deepEqual([S.fees.perKb, S.fees.app, S.fees.root, S.fees.methods.stake, S.fees.methods.vote], [S.params.storagePerKb, S.maxFee, S.params.baseFee + 25_000 * S.params.gasPrice, S.params.baseFee + 50_000 * S.params.gasPrice, S.params.baseFee + 150_000 * S.params.gasPrice]);
     const pad = 'x'.repeat(30 * 1024);
     // El ataque medido: 30 KB de relleno en una transferencia, y en un método que no existe. Ahora cuestan lo que ocupan.
@@ -728,7 +728,7 @@ async function main() {
 
   // Sincronizar un tramo con contenido borrado es todo o nada (ADR 0052). F se unió después del borrado: los bloques
   // con huecos y su orden le llegaron juntos, se comprobaron aparte y se incorporaron de una vez.
-  assert.match(F.log, /incorporados los bloques \d+ a \d+, con contenido borrado/, 'el nodo nuevo no pasó por la comprobación del tramo');
+  assert.match(F.log, /incorporados los bloques \d+ a \d+, a los que les falta contenido/, 'el nodo nuevo no pasó por la comprobación del tramo');
   await stop(F);
   const enteras = intacto.split('\n').filter(Boolean);
   const primerHueco = enteras.findIndex((l) => /"erased":true|"blobHash"|\{"h":"/.test(l));

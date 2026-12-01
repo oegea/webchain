@@ -8,16 +8,17 @@ import dns from 'node:dns/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, RE } from './params.js';
-import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, txBytes } from './kernel.js';
+import { Kernel, blockHash, protectedKey, redactReceipt, redactTx, resultsOf, txBytes } from './kernel.js';
 import { Consensus, VoteLog, messageForm } from './consensus.js';
 import { startHttps } from './https.js';
 import { sha256, txHash, verifyTx, signTx, tooDeep, parseJson, cleanTx } from './crypto.js';
-import { writeAtomic } from './files.js';
+import { writeAtomic, writeAll, environmentFailure, environmentHint } from './files.js';
 import { holdDirectory } from './control.js';
 import { Book, BlobStore } from './book.js';
 import { repairVerdict, readRepair, writeRepair } from './repair.js';
 import { createUpdater } from './update.js';
 import { softwareVersion } from './version.js';
+import { Zips, declaredZip, PRUNE_FROM } from './versions.js';
 import { WIRE, readMeasured, readTxBody, messageKind, proposalEnvelope, readProposal, blockReader, writeLine, inLineForm } from './wire.js';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
@@ -204,6 +205,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   };
   const waiters = new Map();
   const pool = new Map(); // cola de operaciones pendientes
+  let poolProtocol = null; // la versión de las reglas con la que se revisó la cola por última vez (ver `poolGate`)
   let claimNo = null; // último «no» de las reglas a una petición de tokens: { height, until, code, detail } (ver claimRefused)
   let consensus;
   let updater = null; // instala las versiones nuevas del software, si a este nodo lo lleva un lanzador
@@ -275,6 +277,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
 
   function prune(block) {
     for (const tx of block.txs) pool.delete(txHash(tx));
+    poolGate(true);
+  }
+  // Lo que tiene que cumplir la cola POR REMITENTE: números de operación seguidos desde el que toca, y saldo para
+  // todas. Va siempre detrás de la puerta de forma (`poolGate`): quitar una operación deja sin sitio a las que esa
+  // wallet tenía detrás.
+  function settlePool() {
     // Peticiones de tokens (versión 4): una petición solo existe mientras pueda prosperar. Tras cada bloque se vuelve
     // a comprobar la que haya en espera; si ya no prosperaría (otra entró antes, cambió un ajuste, se vació el fondo)
     // se descarta sin más: no deja rastro en el libro ni le cuesta nada a nadie.
@@ -293,6 +301,94 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     }
   }
 
+  // ── Poda de versiones superadas (ADR 0055) ────────────────────────────────
+  // De cada servicio (apps, reglas y web de la red, programa del nodo) se conservan los zips de sus dos últimas
+  // versiones y los de las propuestas de versión aún abiertas (src/versions.js). Los demás se quitan de este nodo: de
+  // la memoria y de la carpeta de zips en cuanto dejan de hacer falta (es barato), y del fichero del libro cuando toca
+  // (`compact`: al arrancar, tras sincronizar un tramo y una vez al día), porque reescribir el libro cuesta lo que
+  // ocupa y no puede pagarse con cada publicación. En la operación queda la huella del zip (`blobHash`), con la que
+  // el bloque se sigue comprobando por su acta, igual que tras un borrado ordenado.
+  const genesisZip = sha256(Buffer.from(kernel.genesis.rootBlob, 'base64'));
+  // Quitar el zip de una operación: el ÚNICO sitio que lo hace (lo usan la poda y el borrado ordenado). Un zip vacío
+  // no se toca: la huella del bloque lo trata como «sin zip», y cambiarlo por su huella cambiaría la del bloque.
+  const hasZip = (tx) => typeof tx.blob === 'string' && tx.blob !== '' && !tx.erased && tx.blobHash === undefined;
+  const withoutZip = (tx) => { const { blob, ...rest } = tx; return { ...rest, blobHash: sha256(blob) }; };
+  // Y la comprobación que acompaña a toda reescritura de una línea: el bloque tiene que seguir teniendo su huella.
+  const sameBlock = (block) => blockHash(block) === block.hash;
+  const zips = new Zips(genesisZip, (kernel.genesis.protocol ?? 1) >= PRUNE_FROM ? 0 : null); // la cuenta de ESTE libro: se alimenta con cada bloque que se confirma, y con nada más
+  const carriers = new Map(); // huella de zip → líneas del libro con una operación aceptada que aún lo trae
+  const spare = new Set();    // líneas del libro con algún zip que ya se puede quitar
+  const diedAt = new Map();   // huella → altura del bloque en el que dejó de hacer falta por última vez
+  // Podar es irreversible: lo quitado no vuelve, y un programa anterior no sabe leer un libro podado. Por eso no
+  // empieza cuando un nodo instala un programa, sino cuando la red pasa a la versión 7 por votación: todos a la vez
+  // y con un programa que ya lleva tiempo en marcha (docs/adr/0056). Hasta entonces la cuenta se lleva igual, y lo
+  // que deja de hacer falta se apunta (`dead`, `spare`) sin quitar nada.
+  // «En la 7» quiere decir que ya hay un bloque ejecutado con ella y OTRO encima: el último bloque es el único que
+  // un nodo puede llegar a descartar (repair.js), y nada irreversible se apoya en él. Cuál fue ese bloque lo anota la
+  // cuenta de los zips al verlo pasar (`Zips.since`), no un registro del estado que una versión posterior reescribe.
+  // Para QUITAR se exige un bloque más de margen que para ACEPTAR una copia ya podada: así, si este nodo descarta su
+  // último bloque, lo que ya quitó sigue siendo aceptable para él mismo.
+  const pruning = () => zips.prunes(kernel.height, 1);
+  const dead = new Set(); // huellas que dejaron de hacer falta y cuyo zip aún puede estar en memoria y en la carpeta de zips
+  function sweep() {
+    for (const h of dead) if (!zips.live(h) && h !== genesisZip) { kernel.blobs.delete(h); try { blobStore.drop(h); } catch { /* quitar el fichero es ahorro: si no se puede, se queda */ } } // el del génesis no está en el libro: vuelve a cargarse al arrancar
+    dead.clear();
+  }
+  function noteZips(block, exec) {
+    const at = block.height - 1; // la línea del libro de este bloque
+    block.txs.forEach((tx, i) => {
+      if (!hasZip(tx)) return;
+      const h = declaredZip(tx);
+      // El zip de una operación que falló no es versión de nada: sobra desde el principio. Una operación aceptada con
+      // un zip que no es de publicar ni de proponer versión (solo posible antes de la versión 3) no se toca nunca.
+      if (!exec.receipts[i]?.ok) spare.add(at); else if (h) push(carriers, h, at);
+    });
+    for (const h of zips.feed(block, exec.fx)) {
+      diedAt.set(h, block.height);
+      for (const line of carriers.get(h) ?? []) spare.add(line);
+      carriers.delete(h);
+      dead.add(h);
+    }
+    if (pruning()) sweep();
+  }
+  /**
+   * Quita del fichero del libro los zips que ya no hacen falta. Lo que hace falta se decide de nuevo, aquí, al quitar.
+   * Nunca se apoya en el último bloque: es el único que este nodo puede llegar a descartar (repair.js), y un zip
+   * quitado por algo que ese bloque decía dejaría, sin él, un hueco que nada justifica (ronda 26). Lo que dependa de
+   * la punta se queda para la siguiente pasada.
+   */
+  function compact(announce) {
+    if (loading || stretching || !pruning()) return;
+    sweep();
+    if (!spare.size) return;
+    const tip = kernel.height;
+    const changes = new Map(), later = [];
+    let bytes = 0;
+    for (const at of spare) {
+      if (at >= lines.length) continue;
+      if (at + 1 >= tip) { later.push(at); continue; } // el propio bloque de la punta
+      const rec = JSON.parse(lines.get(at));
+      let dirty = false;
+      rec.block.txs = rec.block.txs.map((tx, j) => {
+        if (!hasZip(tx)) return tx;
+        const h = declaredZip(tx), accepted = !!rec.fx.receipts[j]?.ok;
+        if (accepted && !h) return tx; // ver noteZips
+        if (accepted && zips.live(h)) { push(carriers, h, at); return tx; } // ha vuelto a hacer falta
+        if (accepted && !(diedAt.get(h) < tip)) { later.push(at); return tx; } // dejó de hacer falta en la punta: aún no
+        dirty = true; bytes += tx.blob.length;
+        return withoutZip(tx);
+      });
+      if (!dirty) continue;
+      if (!sameBlock(rec.block)) { log(`libro: no se retira nada del bloque ${rec.block.height}: al quitarle un zip dejaría de tener su huella`); continue; }
+      changes.set(at, writeLine(rec.block, rec.commit, rec.fx));
+    }
+    spare.clear();
+    for (const at of later) spare.add(at);
+    if (!changes.size) return;
+    lines.rewrite((i) => changes.get(i));
+    if (announce) log(`libro: retirados los zips de versiones superadas de ${changes.size} bloque(s) (${Math.round(bytes / 1024)} KB); queda su huella`);
+  }
+
   // ── Borrado: limpiar el disco ─────────────────────────────────────────────
   // Cuando los stakers ordenan borrar un contenido, el núcleo lo saca del estado. Aquí se elimina de todo lo demás
   // que guarda este nodo: de las actas de los bloques anteriores, de las operaciones que lo escribieron y, si es
@@ -301,14 +397,32 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   let loading = false; // mientras se carga el libro, los borrados se apuntan y se limpian juntos al terminar
   let stretching = false; // y mientras se incorpora un tramo sincronizado (ver `takeStretch`), lo mismo
   const pendingScrubs = [];
-  // batch: [{ targets, upTo }], donde upTo es el número de bloques a los que alcanza esa orden (los anteriores a ella).
+  let scrubRetryAt = 0; // no antes de cuándo se reintenta una limpieza que falló
+  // Limpia lo que haya pendiente. Una orden de borrado es una obligación: si no se puede cumplir ahora (reescribir el
+  // libro necesita sitio para una copia), NO se pierde: sigue apuntada y se reintenta. Entretanto el contenido ya no
+  // está en el estado ni lo sirve la API; lo que falta es quitarlo del fichero de este nodo, y se dice.
+  function runScrubs(announce) {
+    if (!pendingScrubs.length) return;
+    try { scrub([...pendingScrubs], announce); pendingScrubs.length = 0; } catch (e) {
+      scrubRetryAt = Date.now() + 60_000;
+      log(`borrado: NO se ha podido limpiar de este nodo un contenido que los stakers ordenaron borrar (${e.message}). Sigue en el fichero del libro; se reintentará cada minuto y al arrancar. Comprueba que el disco tiene sitio.`);
+    }
+  }
+  // batch: [{ targets, upTo, pos }]. Una orden alcanza a lo escrito ANTES de ella, y nada más: los bloques anteriores
+  // al suyo enteros (`upTo` es el número de bloques hasta el suyo incluido) y, dentro del suyo, solo las operaciones
+  // que van delante (`pos` es el lugar de la orden en su bloque). Lo que se escribe después de la orden, aunque sea en
+  // su mismo bloque y sobre el mismo dato, es contenido nuevo y vivo: el núcleo no lo saca del estado, y este nodo no
+  // puede quitarlo de su libro. Antes se limpiaba el bloque de la orden entero: una operación que escribía sobre el
+  // dato señalado detrás de la orden, en su mismo bloque, quedaba limpiada en el libro y viva en el estado, y el nodo
+  // no volvía a arrancar («hay datos borrados sin una orden que lo justifique»). Cualquiera podía provocarlo
+  // enviando una escritura mientras la orden se votaba (lo encontró test/acta.js).
   function scrub(batch, announce) {
-    const jobs = batch.map(({ targets, upTo }) => {
+    const jobs = batch.map(({ targets, upTo, pos }) => {
       const keys = new Set(), stores = [], services = new Set();
       for (const t of targets) {
         if (t.kind === 'record') keys.add(`${t.id}/${t.key}`); else if (t.kind === 'store') stores.push(t.id + '/'); else if (t.kind === 'service') services.add(t.id);
       }
-      return { upTo, services, ids: [...new Set(targets.map((t) => t.id))], hit: (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x))) };
+      return { upTo, pos, services, ids: [...new Set(targets.map((t) => t.id))], hit: (k) => !protectedKey(k) && (keys.has(k) || stores.some((x) => k.startsWith(x))) };
     });
     const top = Math.min(lines.length, Math.max(0, ...jobs.map((j) => j.upTo)));
     const changes = new Map();
@@ -317,12 +431,18 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       const line = lines.get(i);
       const act = jobs.filter((j) => i < j.upTo && j.ids.some((id) => line.includes(id)));
       if (!act.length) continue;
-      const hit = (k) => act.some((j) => j.hit(k));
+      // Las órdenes que alcanzan a este bloque entero (es anterior al suyo) y las que solo alcanzan a su principio.
+      const whole = act.filter((j) => i < j.upTo - 1);
+      const hitWrite = (k) => whole.some((j) => j.hit(k));
+      const reaches = (j, at) => i < j.upTo - 1 || at < j.pos;
       const rec = JSON.parse(line);
       let dirty = false;
-      rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && hit(k) ? (dirty = true, [k, { h: sha256(v) }]) : [k, v]));
+      // El acta lleva el valor FINAL de cada dato en el bloque. En el bloque de la propia orden, un dato señalado que
+      // acaba con valor lo recibió después de ella (la orden lo dejó sin ninguno): no se toca.
+      rec.fx.writes = rec.fx.writes.map(([k, v]) => (typeof v === 'string' && hitWrite(k) ? (dirty = true, [k, { h: sha256(v) }]) : [k, v]));
       rec.block.txs = rec.block.txs.map((tx, j) => {
         const r = rec.fx.receipts[j];
+        const hit = (k) => act.some((job) => reaches(job, j) && job.hit(k));
         if (!tx.erased && tx.service !== K.ROOT && (r.w ?? []).some(hit)) {
           dirty = true;
           rec.fx.receipts[j] = redactReceipt(r);
@@ -330,49 +450,89 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           if (seen) { seen.tx = redactTx(tx); seen.receipt = { ...rec.fx.receipts[j], events: rec.fx.receipts[j].moves }; }
           return redactTx(tx);
         }
-        if (tx.blob && tx.service === K.ROOT && tx.method === 'deploy' && act.some((j2) => j2.services.has(r.result?.service))) {
+        if (hasZip(tx) && tx.service === K.ROOT && tx.method === 'deploy' && act.some((j2) => reaches(j2, j) && j2.services.has(r.result?.service))) {
           dirty = true;
           gone.add(tx.args.codeHash);
-          const { blob, ...rest } = tx;
-          return { ...rest, blobHash: sha256(blob) };
+          return withoutZip(tx);
         }
         return tx;
       });
+      // Esto corre al confirmar un bloque: no puede detener el nodo. Si una línea dejara de tener su huella al
+      // limpiarla, se deja como está y se avisa: es preferible un contenido sin limpiar a un libro que no cuadra.
+      if (dirty && !sameBlock(rec.block)) { log(`borrado: NO se ha podido limpiar el bloque ${rec.block.height} de este nodo (al limpiarlo dejaría de tener su huella); su contenido sigue en el fichero del libro`); continue; }
       if (dirty) changes.set(i, writeLine(rec.block, rec.commit, rec.fx));
     }
-    // Un zip solo desaparece si ninguna otra app viva usa exactamente el mismo.
-    for (const { value } of kernel.list(K.ROOT, 'svc:', 1e9)) if (!value.erased) gone.delete(value.codeHash);
-    for (const h of gone) { kernel.blobs.delete(h); blobStore.drop(h); }
+    // Un zip solo desaparece si ya no hace falta: lo decide lo mismo que decide la poda (ADR 0055), que cuenta la
+    // versión vigente y la anterior de cada app y las propuestas abiertas. Antes se miraba aquí solo la vigente.
+    for (const h of gone) if (!zips.live(h)) { kernel.blobs.delete(h); blobStore.drop(h); }
     if (changes.size) {
       lines.rewrite((i) => changes.get(i));
       if (announce) log(`borrado: contenido eliminado de este nodo por orden de los stakers (${changes.size} bloque(s) limpiados)`);
     }
   }
-  const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => e.targets) : []));
+  const eraseOrders = (block, exec) => exec.receipts.flatMap((r, i) => (r.ok && block.txs[i].service === K.ROOT ? (r.events ?? []).filter((e) => e?.type === 'erase' && Array.isArray(e.targets)).map((e) => ({ targets: e.targets, pos: i })) : []));
 
   // Lo que falta en la copia de este nodo tiene que estar justificado por una orden de borrado. Si no lo está, la
   // copia está incompleta o manipulada, y el nodo no la da por buena.
-  function unjustified(k = kernel, recs = lines) {
+  function unjustified(k = kernel, recs = lines, audit = zips) {
     if (k.tombs() > 0) return 'hay datos borrados sin una orden que lo justifique';
-    const ordered = (key) => { const i = key.indexOf('/'); const store = key.slice(0, i); return !!(k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`) ?? k.get(K.ROOT, `erased:store:${store}`)); };
+    // Un hueco lo justifica una orden POSTERIOR a él, la misma regla con la que se limpia (`scrub`): una orden alcanza
+    // a lo escrito antes de ella y a nada más. Antes bastaba con que existiera una orden sobre ese dato, de cuando
+    // fuera: tras una orden, una copia a la que le faltara contenido escrito DESPUÉS pasaba por buena. La orden deja
+    // anotada su hora, que es la de su bloque (root: `erased:…` = { case, time }); dos bloques nunca tienen la misma.
+    const orderTime = (key) => {
+      const i = key.indexOf('/'); const store = key.slice(0, i);
+      const times = [k.get(K.ROOT, `erased:record:${store}:${key.slice(i + 1)}`), k.get(K.ROOT, `erased:store:${store}`)].map((f) => f?.time).filter(Number.isSafeInteger);
+      return times.length ? Math.max(...times) : -1;
+    };
+    // En el bloque de la propia orden: el lugar de la última operación que ordena borrar ese dato (-1 si ninguna).
+    const orderPos = (block, fx, key) => {
+      const i = key.indexOf('/'); const store = key.slice(0, i), rest = key.slice(i + 1);
+      let pos = -1;
+      fx.receipts.forEach((r, j) => { if (r?.ok && block.txs[j]?.service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'erase' && Array.isArray(e.targets) && e.targets.some((t) => t?.id === store && (t.kind === 'store' || (t.kind === 'record' && t.key === rest)))) pos = j; });
+      return pos;
+    };
     for (const line of recs) {
-      if (!line.includes('"erased":true') && !line.includes('"blobHash"') && !line.includes('{"h":"')) continue;
+      if (!line.includes('"erased":true') && !line.includes('{"h":"')) continue;
       const { block, fx } = JSON.parse(line);
-      for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !ordered(key)) return `bloque ${block.height}: falta el dato ${key} sin orden de borrado`;
+      // El valor final de un dato en un bloque: en el de la propia orden, si acaba con valor es que se escribió después.
+      for (const [key, v] of fx.writes) if (v && typeof v === 'object' && !(block.time < orderTime(key))) return `bloque ${block.height}: falta el dato ${key} sin una orden de borrado posterior`;
       for (let j = 0; j < block.txs.length; j++) {
         const tx = block.txs[j], r = fx.receipts[j];
-        if (tx.erased && !(r.w ?? []).some(ordered)) return `bloque ${block.height}: falta una operación sin orden de borrado`;
-        if (tx.blobHash && !k.get(K.ROOT, `erased:service:${r.result?.service}`)) return `bloque ${block.height}: falta el código de una app sin orden de borrado`;
+        if (tx.erased && !(r.w ?? []).some((key) => { const t = orderTime(key); return block.time < t || (block.time === t && j < orderPos(block, fx, key)); })) return `bloque ${block.height}: falta una operación sin una orden de borrado posterior`;
       }
     }
-    return null;
+    // Los zips que faltan (ADR 0055) no se buscan aquí releyendo el libro: los lleva contados `audit`, que se alimentó
+    // con cada bloque de ESTA copia al validarlo (`Zips.feed`). Un zip puede faltar si hay orden de borrado de su
+    // app, si su operación falló, o si su huella dejó de hacer falta en ese bloque o después.
+    return audit.verdict((service) => typeof service === 'string' && !!k.get(K.ROOT, `erased:service:${service}`), audit.prunes(k.height));
   }
 
+  // Guardar un bloque no puede quedarse a medias. Son varios pasos (el libro, el estado, los índices, los zips), y si
+  // uno falla —el disco sin sitio— el proceso ya no sabe en qué punto está: lo único seguro es detenerse, SIEMPRE y
+  // por un solo sitio, lo llame quien lo llame. Al arrancar todo se rehace desde el libro. Antes el fallo subía a
+  // quien había llamado, y quien atiende los mensajes de otros nodos lo tomaba por «mensaje mal formado» y seguía: el
+  // consenso confirmaba otra vez el mismo bloque, la línea se escribía dos veces y el nodo dejaba de firmar sin
+  // avisar y no volvía a arrancar (ronda 34). Limpiar un borrado y podar NO son parte de guardar: reescriben el
+  // fichero entero, pueden fallar sin que el bloque valga menos, y se reintentan (`runScrubs`, `compact`).
+  function halt(what, e) {
+    log(`NODO DETENIDO: ${what} (${e?.message ?? e}). El nodo se para en vez de seguir con algo a medias. ${environmentHint(e)}: retomará desde su libro.`);
+    // Sale con 0: «ha parado porque ha querido». El lanzador entonces ni lo relanza (sería un bucle contra un disco
+    // lleno) ni culpa a la versión del programa. Con cualquier otro código, a poco de arrancar, el lanzador daba la
+    // versión por rota y volvía a la anterior, que con el disco lleno no se detiene: se estropea (ronda 35). El
+    // lanzador en marcha es el del programa con que se instaló el nodo y no se actualiza solo: la parada tiene que
+    // decirse con un código que ese ya entienda.
+    process.exit(0);
+  }
   function commit(block, exec, cm, persist = true) {
-    kernel.commit(block, exec, cm);
+    try { store(block, exec, cm, persist); } catch (e) { halt(`no se ha podido guardar el bloque ${block.height}`, e); }
+  }
+  function store(block, exec, cm, persist) {
+    // El libro antes que el estado: si la línea no se puede escribir, en memoria no ha cambiado nada.
     // Lo que se guarda no es lo que llegó, sino el bloque ya validado, escrito por este nodo en la forma única de una
     // línea (src/wire.js, `writeLine`): ni el orden de las claves ni un campo de más los elige quien lo propuso.
     if (persist) lines.append(writeLine(block, cm, exec.fx)); // al cargar, la línea ya está en el fichero
+    kernel.commit(block, exec, cm);
     indexBlock(block, exec, cm);
     // Los zips de las apps publicadas en este bloque pasan a disco: en memoria queda solo su lógica.
     // Solo los de una publicación o una propuesta de versión (las únicas operaciones cuyo zip valida el núcleo), y
@@ -380,7 +540,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     for (const tx of block.txs) {
       if (typeof tx.blob !== 'string' || tx.erased || tx.service !== K.ROOT) continue;
       const codeHash = tx.method === 'deploy' ? tx.args?.codeHash : tx.method === 'propose' && tx.args?.kind === 'upgrade' ? tx.args?.data?.codeHash : null;
-      if (typeof codeHash === 'string' && RE.hash.test(codeHash)) blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64'));
+      // No es parte de guardar el bloque: el zip ya está en la línea del libro, y esto es su copia en la carpeta de
+      // zips. Si no se puede escribir (sin sitio, sin descriptores libres: lo segundo se provoca desde fuera), se
+      // queda en memoria y se pasa a disco al arrancar; el nodo no se detiene por ello.
+      if (typeof codeHash === 'string' && RE.hash.test(codeHash)) try { blobStore.offload(kernel.blobs.get(codeHash), codeHash, () => Buffer.from(tx.blob, 'base64')); } catch (e) { log(`zips: no se ha podido pasar a disco el de ${codeHash.slice(0, 12)}… (${e.message}); se queda en memoria`); }
     }
     // Índice de dominios comprobados: se actualiza con lo que este bloque escribe.
     if (!loading) for (const [k, v] of exec.W) if (k.startsWith(DOMOK)) noteDomok(k.slice(DOMOK.length), v !== null && !(typeof v === 'string' && v.startsWith('\u0000')));
@@ -388,9 +551,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (persist && Date.now() - block.time < 600_000) {
       exec.receipts.forEach((r, i) => { if (r.ok && block.txs[i].service === K.ROOT) for (const e of r.events ?? []) if (e?.type === 'domcheck' && typeof e.domain === 'string') onDomainCheck(e.domain, e.wallet); });
     }
-    for (const targets of eraseOrders(block, exec)) {
-      if (loading || stretching) pendingScrubs.push({ targets, upTo: lines.length }); else scrub([{ targets, upTo: lines.length }], true);
-    }
+    noteZips(block, exec);
+    const orders = eraseOrders(block, exec);
+    for (const { targets, pos } of orders) pendingScrubs.push({ targets, pos, upTo: lines.length });
+    if (orders.length && !loading && !stretching) runScrubs(true); // al cargar y al incorporar un tramo, todas juntas al terminar
     prune(block);
     for (const r of exec.receipts) { waiters.get(r.tx)?.forEach((fn) => fn()); waiters.delete(r.tx); }
     if (persist) log(`bloque #${block.height} · ${block.txs.length} op · ronda ${cm.round} · ${cm.sigs.length}/${kernel.prevValidators.size} firmas`);
@@ -402,6 +566,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   {
     const rootZip = Buffer.from(kernel.genesis.rootBlob, 'base64');
     blobStore.offload(kernel.blobs.get(sha256(rootZip)), sha256(rootZip), () => rootZip);
+    let droppedTip = false; // en este arranque se ha descartado el último bloque del libro (reparación)
     // Reparación anotada antes de apagarse (ver repair.js): se quita del libro el último bloque, si sigue siendo
     // ese, antes de cargar nada. El tope (`floor`) se conserva para siempre.
     if (repair.drop) {
@@ -411,6 +576,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       let last = null;
       try { last = JSON.parse(lastLine).block; } catch { /* libro vacío o ilegible: lo dirá la carga normal */ }
       if (last && last.height === repair.drop && last.hash === repair.hash) {
+        droppedTip = true;
         probe.dropLast();
         log(`reparación: descartado el bloque ${repair.drop} de este nodo, que la red no siguió; se vuelve a sincronizar`);
       }
@@ -436,32 +602,86 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     loading = true;
     let lineNo = 0;
     const reformed = new Map(); // líneas que no estaban en la forma única (un libro escrito por una versión anterior)
+    let healed = 0;             // y, de ellas, las que traían un acta que no era la de su bloque
     lines.load((text) => {
       lineNo += 1;
       let rec;
       try { rec = JSON.parse(text); } catch { throw new Error(`el libro de este nodo (${blocksFile}) tiene la línea ${lineNo} ilegible. No se arranca con un libro dañado: restaura una copia o borra el fichero para volver a sincronizar desde la red.`); }
       const { block, commit: cm, fx } = rec;
-      commit(block, kernel.validate(block, { checkTime: false, fx }), cm, false);
+      const before = kernel.results;
+      const exec = kernel.validate(block, { checkTime: false, fx });
+      commit(block, exec, cm, false);
+      // El acta guardada de un bloque que se ha vuelto a ejecutar no la ha mirado nadie: lo comprobado es la
+      // ejecución. Pero el día que a ese bloque se le quite algo (un borrado, la poda), esa acta será lo único con
+      // que comprobarlo. Se contrasta ahora, mientras este nodo aún sabe calcular la buena: si no es la que firmó el
+      // bloque (disco dañado, o escrita por una versión con un fallo), se sustituye por la recién calculada.
+      let sound = true;
+      if (!exec.replayed) try { sound = resultsOf(before, fx) === block.results; } catch { sound = false; }
+      if (!sound) healed += 1;
       // Ya validada: si la escribió una versión que guardaba los bloques como los recibía y no está en la forma
       // única, se reescribe. Así lo que este nodo sirve a otros está siempre en esa forma.
-      if (!inLineForm(rec)) reformed.set(lineNo - 1, writeLine(block, cm, fx));
+      if (!sound || !inLineForm(rec)) reformed.set(lineNo - 1, writeLine(block, cm, sound ? fx : exec.fx));
     });
     loading = false;
-    if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(`libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
-    if (pendingScrubs.length) scrub(pendingScrubs.splice(0), false); // también termina un borrado que quedó a medias
+    lines.open(); // abierto desde ahora y para siempre: guardar un bloque no abre nada
+    if (reformed.size) { lines.rewrite((i) => reformed.get(i)); log(healed ? `libro: ${healed} bloque(s) tenían guardada un acta que no era la suya; se ha sustituido por la que este nodo acaba de calcular al volver a ejecutarlos` : `libro: ${reformed.size} bloque(s) reescritos en la forma única (los guardó una versión anterior tal como le llegaron)`); }
+    runScrubs(false); // también termina un borrado que quedó a medias
     for (const { key } of kernel.list(K.ROOT, 'domok:', 1e9)) noteDomok(key.slice(6), true); // un solo recorrido, al arrancar
     const why = unjustified();
+    // Si en este arranque se descartó el último bloque (reparación) y ahora la copia no vale, es que este nodo quitó
+    // algo apoyándose en ese bloque: un borrado ordenado que venía en él, o un zip que con él dejaba de hacer falta
+    // (ronda 27). Lo quitado no se puede rehacer aquí, pero la red lo tiene: hay un bloque distinto en esa altura,
+    // firmado por más de dos tercios y con otro encima, que es por lo que se reparó. Se aparta el fichero, sin
+    // borrarlo, y se vuelve a pedir el libro entero: lo mismo que el mensaje de abajo le pide al operador.
+    if (why && droppedTip) {
+      const aside = `${blocksFile}.apartado-${Date.now()}`;
+      lines.close();
+      fs.renameSync(blocksFile, aside);
+      log(`reparación: tras descartar el último bloque, la copia de este nodo ya no es válida (${why}). Se aparta en ${aside}, sin borrarla, y se vuelve a pedir el libro entero a la red.`);
+      process.exit(75);
+    }
     // No se arranca con ella y no se borra: es del operador. Se dice exactamente qué hacer.
     if (why) throw new Error(`la copia del libro de este nodo no es válida: ${why}. A ${blocksFile} le falta contenido que ninguna orden de borrado de la red justifica (se sincronizó de un nodo que la servía recortada, con una versión del programa anterior a la que lo impide, o el fichero se ha tocado). El nodo no arranca con esa copia y no borra nada. Para recuperarlo, con el nodo parado: 1) aparta el fichero, sin borrarlo:  mv "${blocksFile}" "${blocksFile}.apartado"  2) arranca el nodo: volverá a pedir el libro entero a sus pares («peers» en config.json) y lo comprobará bloque a bloque. Hazlo solo si otros nodos de la red tienen el libro; si este fuera el único, restaura una copia de seguridad. Cuando esté al día, puedes borrar el fichero apartado.`);
+    // La poda, ya con la copia dada por buena: lo que quedara por quitar. Si no se puede (disco lleno: reescribir
+    // necesita sitio para una copia), el nodo arranca igual: podar es ahorrar, no una condición para funcionar.
+    try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); }
   }
 
   let stakeCache = { height: -1, view: null };
   // ── Cola de operaciones ───────────────────────────────────────────────────
+  // La FORMA que tiene que tener una operación para estar en la cola: lo que depende solo de ella y de la versión de
+  // las reglas que regirá en el bloque siguiente. Devuelve el código del rechazo, o null. Es una sola puerta, y la
+  // cola la vuelve a pasar entera cuando esa versión cambia (`poolGate`).
+  function shape(tx) {
+    if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) return 'bad_tx';
+    if (tx.blob !== undefined && typeof tx.blob !== 'string') return 'bad_tx';
+    if (kernel.nextProtocol() >= 7 && !RE.service.test(tx.service)) return 'bad_tx'; // desde la 7, lo mismo que exige el núcleo para entrar en un bloque
+    if (tooDeep(tx.args, K.MAX_DEPTH)) return 'bad_tx'; // este nodo no admite ni difunde operaciones anidadas sin medida
+    if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) return 'bad_tx';
+    return null;
+  }
+  // Una versión nueva de las reglas puede dejar sin validez operaciones que ya estaban admitidas (la 7: un servicio
+  // sin forma de servicio). El nodo que propone las descarta al intentar meterlas en un bloque; los demás no proponen
+  // y se las quedaban para siempre: quien enviaba muchas justo antes de la hora llenaba su cola sin pagar nada, y el
+  // nodo dejaba de admitir operaciones hasta reiniciar (ronda 33). La cola vuelve a pasar por su puerta cada vez que
+  // cambia la versión que regirá en el bloque siguiente; se mira tras cada bloque, en cada latido (la versión
+  // cambia por hora, también con la red en reposo) y al admitir.
+  // Es UNA revisión, con sus dos partes (forma y, por remitente, números y saldo), y se hace siempre entera: antes la
+  // forma se revisaba aquí y lo demás solo tras un bloque, y al quitar una operación las que esa wallet tenía detrás
+  // se quedaban sin poder entrar hasta el bloque siguiente (ronda 34). `always`: tras un bloque se revisa aunque la
+  // versión no haya cambiado, porque han cambiado números y saldos.
+  function poolGate(always = false) {
+    const p = kernel.nextProtocol();
+    const changed = p !== poolProtocol;
+    poolProtocol = p;
+    if (changed) for (const [hash, tx] of pool) if (shape(tx) || kernel.tooBig(tx)) pool.delete(hash);
+    if (changed || always) settlePool();
+  }
   function admit(tx) {
     tx = cleanTx(tx); // los campos que no son de la operación no van firmados: no se guardan ni se difunden
-    if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object' || Array.isArray(tx.args)) throw fail(400, 'bad_tx');
-    if (tx.blob !== undefined && typeof tx.blob !== 'string') throw fail(400, 'bad_tx');
-    if (tooDeep(tx.args, K.MAX_DEPTH)) throw fail(400, 'bad_tx'); // este nodo no admite ni difunde operaciones anidadas sin medida
+    poolGate();
+    const odd = shape(tx);
+    if (odd) throw fail(400, odd);
     // El orden es: forma (arriba) → MEDIDA → huella → firma → lo demás. La medida va antes que cualquier trabajo que
     // crezca con el tamaño: calcular la huella ordena todas las claves de la operación, y hacerlo antes de medirla
     // eran segundos de CPU por una petición sin firma (ronda 21). Lo que llega de la red ya viene acotado por la
@@ -470,7 +690,6 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (kernel.tooBig(tx)) throw fail(400, 'tx_too_big');
     if ((tx.blob?.length ?? 0) > kernel.params().maxZipKb * 1024 * 1.4) throw fail(400, 'blob_too_big');
     if ((kernel.slowApps.get(tx.service) ?? 0) > Date.now()) throw fail(429, 'too_slow'); // esa app acaba de resultar demasiado lenta en este nodo
-    if (tx.value !== undefined && (!Number.isSafeInteger(tx.value) || tx.value <= 0 || tx.service === K.ROOT)) throw fail(400, 'bad_tx');
     // La huella antes que la firma: incluye la firma, así que una operación con la misma huella que una ya admitida
     // es esa misma operación, ya comprobada, y no hay que volver a verificarla (los nodos se reenvían lo pendiente).
     const hash = txHash(tx);
@@ -590,6 +809,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
   async function takeStretch(peer, batch, first) {
     const base = kernel.height;
     const k = kernel.fork();
+    const audit = zips.clone(); // la cuenta de los zips: la del libro propio, y encima cada bloque del tramo
     fs.rmSync(stretchFile, { force: true });
     const staged = new Book(stretchFile);
     try {
@@ -598,8 +818,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         for (; line && line.height === k.height + 1; line = reader.next()) {
           if (line.prev !== k.lastHash) throw junk(`su bloque ${line.height} no continúa su propio bloque ${line.height - 1}`);
           const { block, commit: cm } = authentic(line, k);
-          const exec = k.validate(block, { checkTime: false, fx: line.fx });
+          const exec = k.validate(block, { checkTime: false, fx: line.fx, received: true });
           k.commit(block, exec, cm);
+          audit.feed(block, exec.fx);
           staged.append(writeLine(block, cm, exec.fx));
           got = true;
         }
@@ -607,7 +828,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         reader = await askBlocks(peer, k.height + 1); // lo que sigue: alturas que aún no se le han pedido
         line = reader.next();
       }
-      const why = unjustified(k, (function* all() { yield* lines; yield* staged; })());
+      const why = unjustified(k, (function* all() { yield* lines; yield* staged; })(), audit);
       if (why) { peers.delete(peer); throw new Error(`su copia tiene huecos sin orden de borrado (${why}); se descarta y se deja de sincronizar con él`); }
       // Mientras llegaba el resto, el consenso puede haber confirmado un bloque: lo comprobado ya no parte de donde
       // está este nodo. No se incorpora nada; el latido siguiente vuelve a empezar.
@@ -627,10 +848,14 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
         log(`NODO DETENIDO: no se pudo incorporar un tramo ya comprobado (${e.message}). Al arrancar de nuevo descartará lo que quedó a medias y volverá a sincronizar.`);
         process.exit(75);
       } finally { stretching = false; }
-      fs.rmSync(stretchMark, { force: true });
-      if (pendingScrubs.length) scrub(pendingScrubs.splice(0), true);
+      // El tramo ya está en el libro: el consenso se pone en la altura nueva ANTES de nada que toque el disco (quitar
+      // la marca, limpiar, podar). Si algo de eso fallaba antes, un validador se quedaba en marcha, al día y sin
+      // firmar (ronda 35). La marca, si no se puede quitar, la retira el siguiente arranque, que ve el tramo entero.
       consensus.reset();
-      log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, con contenido borrado por orden de los stakers, tras comprobar que cada hueco tiene su orden`);
+      try { fs.rmSync(stretchMark, { force: true }); } catch { /* ver arriba */ }
+      runScrubs(true);
+      try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); }
+      log(`sincronización: incorporados los bloques ${base + 1} a ${kernel.height}, a los que les falta contenido (borrado por orden de los stakers, o zips de versiones superadas), tras comprobar que cada hueco está justificado`);
     } finally {
       staged.close();
       fs.rmSync(stretchFile, { force: true });
@@ -676,7 +901,7 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
           if (line.height !== kernel.height + 1) { progressed = kernel.height + 1 !== asked; break; }
           if (line.prev !== kernel.lastHash) { await considerRepair(peer); throw new Error(`su bloque ${line.height} no continúa el último de este nodo`); }
           const { block, commit: cm } = authentic(line, kernel);
-          const exec = kernel.validate(block, { checkTime: false, fx: line.fx });
+          const exec = kernel.validate(block, { checkTime: false, fx: line.fx, received: true });
           // No se ha podido volver a ejecutar: desde aquí es un tramo que se comprueba entero antes de guardar nada de
           // él (`takeStretch`), con estos mismos bytes y lo que siga. Después se continúa pidiendo desde donde quede.
           if (exec.replayed) { await takeStretch(peer, batch, line); progressed = true; break; }
@@ -693,6 +918,9 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
       // a pedir en un minuto. Medir su respuesta es poco trabajo, pero no hay por qué repetirlo en cada latido. Un
       // corte de red o un nodo que va por otra rama no cuentan: eso le pasa también a un nodo honrado.
       if (e.junk || e instanceof SyntaxError) { if (distrust.size > 256) distrust.clear(); distrust.set(peer, Date.now() + 60_000); }
+      // La red va por una versión de las reglas que este programa no conoce: volver a pedir no lo arregla (solo
+      // actualizar el programa), y cada intento descarga y comprueba el mismo tramo. Se espera diez minutos.
+      if (e.unsupportedProtocol) { if (distrust.size > 256) distrust.clear(); distrust.set(peer, Date.now() + 10 * 60_000); }
     } finally {
       syncing = false;
     }
@@ -760,7 +988,12 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     if (beating || (nudged && Date.now() - lastBeat < 2000)) return;
     beating = true;
     lastBeat = Date.now();
-    try { await beat(); } finally { beating = false; }
+    try {
+      poolGate();
+      // Un borrado ordenado que no se pudo limpiar (el disco no dejó reescribir el libro) se reintenta, sin prisa.
+      if (pendingScrubs.length && !loading && !stretching && Date.now() >= scrubRetryAt) runScrubs(true);
+      await beat();
+    } finally { beating = false; }
   }
   async function beat() {
     for (const p of [...peers]) {
@@ -824,7 +1057,10 @@ export async function startNode({ dir, log = console.log, wallet: opened, superv
     loadVotes,
     // Se añade una línea a un fichero que ya está abierto y se asegura en disco: firmar no puede depender de que
     // quede un descriptor libre (ver Book.append). Lo vigente es la última línea completa.
-    (state) => { fs.writeSync(votesFd, JSON.stringify(state) + '\n'); fs.fsyncSync(votesFd); },
+    // Guardar ANTES de actuar: el voto no sale de este nodo hasta que su línea está escrita entera y asegurada en
+    // disco. Si no se puede, no sale, y el nodo se detiene: un validador parado, en el peor caso, detiene la red; uno
+    // que firma sin poder recordarlo puede firmar dos cosas distintas (ronda 35).
+    (state) => { try { writeAll(votesFd, JSON.stringify(state) + '\n'); fs.fsyncSync(votesFd); } catch (e) { halt('no se ha podido apuntar en disco lo que este nodo iba a firmar', e); } },
   );
   votes.mute = repair.floor; // en una altura que tuvo que reparar ya firmó otro bloque: ahí no vuelve a firmar
   consensus = new Consensus({ kernel, wallet, mempool, send: gossip, commit, onEvidence, votes, log });
@@ -1136,7 +1372,9 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
           }
           let fresh = false;
           msg = messageForm(msg); // lo que se reenvía va en la forma única, no como llegó
-          try { fresh = msg ? consensus.handle(msg) : false; } catch { /* mensaje mal formado */ }
+          // Un mensaje mal formado se ignora. Un fallo del sistema al atenderlo (no poder escribir lo que este nodo
+          // firma) no es un mensaje mal formado: el nodo se detiene, por la misma salida que al guardar un bloque.
+          try { fresh = msg ? consensus.handle(msg) : false; } catch (e) { if (typeof e?.code === 'string' && /^E[A-Z0-9]+$/.test(e.code)) halt('no se ha podido escribir en disco al atender un mensaje del consenso', e); }
           if (fresh) gossip(msg);
           else if (Number.isSafeInteger(height) && height > kernel.height + 1) heartbeat(true);
         }
@@ -1374,7 +1612,12 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
   // mitad de los descriptores que tiene), ni muchas de un mismo origen, y cierra las que no dicen nada. Sin esto,
   // abrir conexiones vacías bastaba para dejar al nodo sin descriptores y pararlo.
   const fdLimit = (() => { try { const n = Number(execSync('ulimit -n', { shell: '/bin/sh', stdio: ['ignore', 'pipe', 'ignore'] }).toString()); return Number.isFinite(n) && n > 0 ? n : 1024; } catch { return 256; } })();
-  const maxConnections = config.maxConnections ?? Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2));
+  // El tope es de TODAS las conexiones del nodo, no de cada servidor: con HTTPS propio hay dos (HTTP y HTTPS), y con
+  // «la mitad de los descriptores» cada uno, entre los dos se los llevaban todos (ronda 35).
+  const servers = config.https && !config.proxy ? 2 : 1;
+  // (Lo que el operador ponga a mano no puede pasar de eso: un tope mayor que los descriptores no protege de nada.)
+  const half = Math.max(32, Math.floor(Math.min(fdLimit, 8192) / 2));
+  const maxConnections = Math.max(16, Math.floor(Math.min(config.maxConnections ?? half, half) / servers));
   const perOrigin = Math.max(8, Math.floor(maxConnections / 8));
   const openFrom = new Map(); // origen → conexiones abiertas
   function bound(srv) {
@@ -1407,5 +1650,7 @@ footer{padding:14px 26px;border-top:1px solid var(--line);font-size:13px;color:v
   log(`Apps:  ${myUrl}/<nombre>/`);
   heartbeat();
   setInterval(heartbeat, 3000).unref();
+  // La poda del fichero del libro, una vez al día si hay algo que quitar (ADR 0055).
+  setInterval(() => { try { compact(true); } catch (e) { log(`libro: no se pudieron retirar los zips de versiones superadas (${e.message}); se reintentará`); } }, 24 * 3600_000).unref();
   return { kernel, server, wallet, secure };
 }

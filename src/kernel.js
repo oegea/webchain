@@ -2,7 +2,7 @@
 // firmas, cobro del cómputo, ejecución de lógica y validación de bloques.
 import { runApp } from './vmhost.js';
 import { K, DEFAULT_PARAMS, DEFAULT_TOKEN, PARAMS_META, RE } from './params.js';
-import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, jsonBytes, extraFields } from './crypto.js';
+import { sha256, canonical, verify, verifyTx, isSig, txHash, tooDeep, jsonSize, jsonBytes, extraFields, TX_FIELDS } from './crypto.js';
 import { parseBlob } from './blobs.js';
 import { runLogic } from './vm.js';
 
@@ -49,17 +49,99 @@ export const protectedKey = (k) => k.startsWith(ROOT + '/') || k.startsWith('k/'
 export const txId = (t) => (t.erased ? t.hash : txHash(t));
 const isMove = (e) => e?.type === 'move';
 const contentHash = (r) => sha256(canonical({ result: r.result ?? null, events: (r.events ?? []).filter((e) => !isMove(e)), error: r.error ?? null, detail: r.detail ?? null }));
-const accounting = (r) => ({ tx: r.tx, ok: r.ok, gas: r.gas, fee: r.fee, burned: r.burned, tip: r.tip, w: r.w ?? [] });
+// `op` (desde la versión 7): de quién es la operación. Va en la parte contable: se firma y no se borra nunca.
+const accounting = (r) => ({ tx: r.tx, ok: r.ok, gas: r.gas, fee: r.fee, burned: r.burned, tip: r.tip, w: r.w ?? [], ...(r.op !== undefined ? { op: r.op } : {}) });
+const OP_KEYS = ['from', 'service', 'method', 'nonce', 'value'];
+/** Lo que el recibo dice de su operación: quién la envió, a qué servicio y método, con qué número y qué pago adjunto. */
+const opOf = (tx) => ({ from: tx.from, service: tx.service, method: tx.method, nonce: tx.nonce, ...(tx.value !== undefined ? { value: tx.value } : {}) });
 /** Lo que el bloque firma de un recibo: su parte contable, sus movimientos de tokens y la huella de lo demás. */
 export const receiptCommit = (r) => ({ ...accounting(r), moves: r.erased ? r.moves : (r.events ?? []).filter(isMove), c: r.erased ? r.c : contentHash(r) });
 /** Un recibo sin su contenido: conserva la contabilidad y los movimientos. */
 export const redactReceipt = (r) => (r.erased ? r : { ...accounting(r), moves: (r.events ?? []).filter(isMove), c: contentHash(r), erased: true });
-/** Una operación sin su contenido: quién la firmó, a qué servicio y su huella. */
-export const redactTx = (t) => (t.erased ? t : { from: t.from, service: t.service, method: t.method, nonce: t.nonce, ...(t.value ? { value: t.value } : {}), hash: txHash(t), erased: true });
+/**
+ * Una operación sin su contenido: quién la firmó, a qué servicio y su huella. Si traía un zip, queda la huella del zip:
+ * la del bloque la incluye (`blockForm`), y sin ella el bloque limpiado dejaría de ser el que se firmó (ronda 28;
+ * solo una operación de app anterior a la versión 3 podía traer un zip).
+ */
+export const redactTx = (t) => (t.erased ? t : { from: t.from, service: t.service, method: t.method, nonce: t.nonce, ...(t.value ? { value: t.value } : {}), hash: txHash(t), erased: true,
+  ...(t.blob ? { blobHash: sha256(t.blob) } : t.blobHash ? { blobHash: t.blobHash } : {}) });
+/**
+ * ¿Tiene un bloque RECIBIDO, que va a aplicarse por su acta, algún campo que el propio nodo no escribiría? Devuelve
+ * cuál, o null. Un bloque que se vuelve a ejecutar produce él mismo sus recibos y pasa cada operación por la puerta
+ * de siempre; uno que se aplica por su acta se guarda con lo que trajo, y lo que trajo solo está cubierto por firmas
+ * en parte: la huella del bloque y el resultado firmado no miran los campos de más. Un par sin stake los usaba para
+ * hacer guardar y servir a otro nodo datos que nadie firmó, o un libro cuarenta veces mayor (ronda 29). Aquí se
+ * exige la forma exacta: la de una operación tal como se firmó (más la huella de su zip, si se le quitó), la de una
+ * operación borrada, y las dos de un recibo. Lo que queda dentro de esas formas sí lo cubren las huellas firmadas.
+ */
+const BLOCK_KEY_SET = new Set(BLOCK_KEYS);
+const TX_KEYS = new Set([...TX_FIELDS, 'blobHash']);
+const TX_ERASED_KEYS = new Set(['from', 'service', 'method', 'nonce', 'value', 'hash', 'erased', 'blobHash']);
+const FX_KEYS = new Set(['writes', 'receipts', 'rewards', 'events']);
+const RECEIPT_KEYS = new Set(['tx', 'ok', 'gas', 'fee', 'burned', 'tip', 'w', 'op', 'result', 'events', 'error', 'detail']);
+const RECEIPT_ERASED_KEYS = new Set(['tx', 'ok', 'gas', 'fee', 'burned', 'tip', 'w', 'op', 'moves', 'c', 'erased']);
+/**
+ * ¿Tiene una operación BORRADA exactamente la forma que escribe `redactTx`? Devuelve qué le sobra o le falla, o null.
+ * De una operación borrada la huella del bloque solo cubre `hash` (y `blobHash`): los demás campos no los firma
+ * nadie, así que lo único que se puede exigir de ellos aquí es su forma exacta, la misma que tuvieron que cumplir
+ * para entrar en un bloque. Sin esto, un par sin stake servía una operación borrada con 5 MB en `method` y el nodo
+ * que sincronizaba lo guardaba y lo volvía a servir (ronda 31). Que además digan la verdad lo comprueba `#replay`.
+ */
+export function erasedForm(t) {
+  const k = Object.keys(t).find((key) => !TX_ERASED_KEYS.has(key));
+  if (k !== undefined) return `trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  if (t.erased !== true) return 'trae la marca de borrada con un valor que no es el suyo';
+  if (typeof t.hash !== 'string' || !RE.hash.test(t.hash)) return 'no trae su huella';
+  if (typeof t.from !== 'string' || !RE.wallet.test(t.from)) return 'su remitente no es una wallet';
+  if (typeof t.service !== 'string' || !RE.service.test(t.service)) return 'su servicio no es un servicio';
+  if (typeof t.method !== 'string' || !RE.method.test(t.method)) return 'su método no es un nombre de método';
+  if (!Number.isSafeInteger(t.nonce) || t.nonce < 1) return 'su número de operación no es un número';
+  if (t.value !== undefined && (!Number.isSafeInteger(t.value) || t.value <= 0)) return 'su pago no es un importe';
+  return null;
+}
+export function strangeForm(block, fx, oldTx = false) {
+  const extra = (o, allowed) => Object.keys(o).find((k) => !allowed.has(k));
+  let k = extra(block, BLOCK_KEY_SET);
+  if (k !== undefined) return `el bloque trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  for (const t of block.txs) {
+    if (t.erased !== undefined && t.erased !== true) return 'una operación trae la marca de borrada con un valor que no es el suyo';
+    if (t.blob !== undefined && typeof t.blob !== 'string') return 'una operación trae un zip que no es texto';
+    k = oldTx && !t.erased ? undefined : extra(t, t.erased ? TX_ERASED_KEYS : TX_KEYS);
+    if (k !== undefined) return `una operación trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  }
+  if (!fx || typeof fx !== 'object' || !Array.isArray(fx.receipts)) return null; // sin acta, o mal formada: lo dice #replay
+  k = extra(fx, FX_KEYS);
+  if (k !== undefined) return `el acta trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  for (const [i, r] of fx.receipts.entries()) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return 'el acta trae un recibo que no lo es';
+    // Un recibo solo va sin su contenido si su operación también: se limpian juntos, por la misma orden (`scrub`).
+    if (!!r.erased !== !!block.txs[i]?.erased) return 'un recibo y su operación no coinciden en si están borrados';
+    if (r.erased !== undefined && r.erased !== true) return 'un recibo trae la marca de borrado con un valor que no es el suyo';
+    k = extra(r, r.erased ? RECEIPT_ERASED_KEYS : RECEIPT_KEYS);
+    if (k !== undefined) return `un recibo trae un campo que no es suyo (${String(k).slice(0, 40)})`;
+  }
+  return null;
+}
 export const resultsOf = (prev, fx) => sha256(prev + canonical({
   writes: fx.writes.map(([k, v]) => [k, v === null ? null : typeof v === 'string' ? sha256(v) : v.h]),
   receipts: fx.receipts.map(receiptCommit), rewards: fx.rewards, events: fx.events,
 }));
+/**
+ * Las escrituras de un bloque, con marcha atrás por operación: `begin()` empieza a apuntar el valor anterior de cada
+ * clave que se toque, y `undo()` las devuelve todas a ese valor. Todo lo que escribe en el bloque pasa por `set`.
+ */
+class Journal extends Map {
+  #before = null;
+  begin() { this.#before = new Map(); }
+  set(k, v) {
+    if (this.#before && !this.#before.has(k)) this.#before.set(k, super.has(k) ? [super.get(k)] : null);
+    return super.set(k, v);
+  }
+  undo() {
+    for (const [k, old] of this.#before) { if (old) super.set(k, old[0]); else super.delete(k); }
+    this.#before = new Map();
+  }
+}
 const needRecord = () => Object.assign(new Error('falta contenido para volver a ejecutar el bloque'), { needRecord: true });
 
 // ── Lo que cuesta ocupar el libro ───────────────────────────────────────────
@@ -340,12 +422,12 @@ export class Kernel {
    * Ejecuta una petición de tokens contra `read` sin aplicar nada. Devuelve el resultado de las reglas si prospera;
    * si no, lanza el motivo como operación inválida. Solo la llama #execute: es el único sitio donde se decide.
    */
-  #claim(tx, read, list, ctx, hash, prev) {
+  #claim(tx, read, list, ctx, hash, prev, fresh) {
     // Lo que se firma es exactamente { service, method, args: {}, from, nonce }: sin argumentos, sin pago y sin zip.
     if (tx.value !== undefined || tx.blob !== undefined || Array.isArray(tx.args) || Object.keys(tx.args).length) throw invalid('bad_tx');
     const halt = JSON.parse(read(`${ROOT}/halt`) ?? 'null');
     if (halt && halt.until > ctx.time) throw invalid('halted', { until: halt.until });
-    const r = this.#call(read, { list, service: ROOT, method: tx.method, args: tx.args, gasLimit: K.HANDOUT_GAS, v5: ctx.protocol >= 5, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(prev + hash), value: 0 } });
+    const r = this.#call(read, { list, fresh, service: ROOT, method: tx.method, args: tx.args, gasLimit: K.HANDOUT_GAS, v5: ctx.protocol >= 5, ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(prev + hash), value: 0 } });
     if (r.ok && tooDeep([r.result, r.events], K.MAX_DEPTH + 2)) throw invalid('value_too_big');
     if (!r.ok) throw invalid(typeof r.error === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(r.error) ? r.error : 'handout_failed', r.detail);
     return r;
@@ -370,13 +452,13 @@ export class Kernel {
     }
   }
 
-  #call(read, { service, method, args, ctx, gasLimit, system, list, hard, v5, budgetMs }) {
+  #call(read, { service, method, args, ctx, gasLimit, system, list, hard, v5, budgetMs, fresh }) {
     const none = (error) => ({ ok: false, error, gas: 0, writes: new Map(), events: [] });
     const raw = read(`${ROOT}/svc:${service}`);
     if (raw === undefined) return none('no_service');
     const svc = JSON.parse(raw);
     if (svc.erased) return none('erased'); // su código se borró por orden de los stakers
-    const blob = this.blobs.get(svc.codeHash);
+    const blob = fresh?.get(svc.codeHash) ?? this.blobs.get(svc.codeHash); // `fresh`: los zips que trae este mismo bloque
     if (!blob) { this.need = true; return none('no_logic'); } // el zip ya no está: este bloque no se puede re-ejecutar
     const code = blob.logic;
     if (!code) return none('no_logic');
@@ -409,7 +491,7 @@ export class Kernel {
     return verify(voteBody(this.chain, a), a.sig, a.from, lenient) && verify(voteBody(this.chain, b), b.sig, b.from, lenient);
   }
 
-  #checkBlob(tx, spec, p, staged, exact = true) {
+  #checkBlob(tx, spec, p, staged, exact = true, fresh) {
     const { codeHash, size } = spec;
     if (typeof tx.blob !== 'string') return 'blob_missing';
     if (!RE.hash.test(codeHash) || !Number.isSafeInteger(size)) return 'blob_mismatch';
@@ -420,7 +502,7 @@ export class Kernel {
     // El texto tiene que ser exactamente la forma canónica de sus bytes: así lo guardado es lo firmado y lo cobrado.
     if (exact && buf.toString('base64') !== tx.blob) return 'blob_mismatch';
     if (size > p.maxZipKb * 1024) return 'blob_too_big';
-    if (this.blobs.has(codeHash)) return null;
+    if (this.blobs.has(codeHash) || fresh?.has(codeHash)) return null;
     // El zip se abre para comprobarlo, pero NO se guarda todavía: solo si la operación que lo trae sale bien (ver
     // #execute). Antes se guardaba aquí, y una operación que fallaba dejaba su zip en la memoria de cada nodo.
     try { staged.set(codeHash, parseBlob(buf)); } catch (e) { return /^[a-z_]+$/.test(e.message) ? e.message : 'bad_zip'; }
@@ -481,7 +563,15 @@ export class Kernel {
   // un bloque ya decidido (sincronizar, recargar), donde el resultado tiene que ser el mismo en todos los nodos.
   #execute(block, txs, strict, budgetMs = 0, blockBudgetMs = 0) {
     let appMs = 0; // tiempo real gastado en operaciones de apps en este bloque
-    const W = new Map();
+    // Las escrituras del bloque. Lo que escribe una operación se apunta aparte mientras se ejecuta (`begin`), para
+    // poder deshacerlo entero (`undo`) si al final no entra en el bloque: ver el `catch` del bucle de operaciones.
+    const W = new Journal();
+    // Los zips que trae este bloque. Como las escrituras, NO entran en el núcleo al ejecutar sino al confirmar
+    // (`commit`): ejecutar un bloque es también lo que hace un nodo para votar una propuesta, y una propuesta que no
+    // llega a confirmarse no puede dejar nada. Antes se guardaban aquí mismo, y el zip de cada propuesta válida y
+    // nunca confirmada (hasta 10 MB, gratis para un validador con poco stake) se quedaba en memoria para siempre
+    // (ronda 31). Lo que el propio bloque publica y usa a continuación lo encuentra aquí.
+    const fresh = new Map();
     this.need = false; // se activa si la ejecución toca un contenido borrado: entonces no vale re-ejecutar
     const read = (k) => {
       const v = W.has(k) ? W.get(k) ?? undefined : this.kv.get(k);
@@ -553,7 +643,7 @@ export class Kernel {
     // Desde la versión 2, el mantenimiento sabe quién firmó el bloque anterior y quién debía: con eso aparta a los
     // nodos que llevan muchos bloques sin firmar.
     const tickArgs = protocol >= 2 && block.lastCommit ? { signers: block.lastCommit.sigs.map((x) => x.from), validators: [...this.prevValidators.keys()] } : {};
-    const tick = this.#call(read, { list, service: ROOT, method: '_tick', args: tickArgs, system: true, gasLimit: K.SYSTEM_GAS, ctx: { ...ctx, sender: null, tx: block.prev, seed: block.prev } });
+    const tick = this.#call(read, { list, fresh, service: ROOT, method: '_tick', args: tickArgs, system: true, gasLimit: K.SYSTEM_GAS, ctx: { ...ctx, sender: null, tx: block.prev, seed: block.prev } });
     if (tick.ok) merge(tick);
 
     // 3) Operaciones
@@ -563,6 +653,7 @@ export class Kernel {
     const deferred = [];
     let claims = 0; // peticiones de tokens que han entrado en este bloque (versión 4): una como mucho
     for (const tx of txs) {
+      W.begin();
       try {
         if (!tx || typeof tx !== 'object' || !RE.wallet.test(tx.from) || !RE.method.test(tx.method) || typeof tx.service !== 'string' || !tx.args || typeof tx.args !== 'object') throw invalid('bad_tx');
         // Desde la versión 3, una operación con argumentos anidados sin medida, o con campos que no son suyos (no van
@@ -570,6 +661,9 @@ export class Kernel {
         if (protocol >= 3 && (extraFields(tx) || tooDeep(tx, K.MAX_DEPTH + 1) || Array.isArray(tx.args))) throw invalid('bad_tx'); // lo mismo que exige la cola de un nodo
         // En cualquier versión: una operación marcada como borrada no se ejecuta (solo se reproduce desde su acta).
         if (tx.erased !== undefined || tx.hash !== undefined || tx.blobHash !== undefined) throw invalid('bad_tx');
+        // Desde la versión 7 el servicio tiene que tener forma de servicio. Antes bastaba que fuera texto (hasta 32 KB,
+        // y la operación fallaba con «no_service»); desde la 7 el recibo lo repite, y lo que va al recibo no lo cobra nadie.
+        if (protocol >= 7 && !RE.service.test(tx.service)) throw invalid('bad_tx');
         if (!strict && included.length >= K.MAX_BLOCK_TXS) break; // el resto, al siguiente bloque
         // Al proponer: agotado el tiempo del bloque para apps, las que quedan esperan al siguiente (siguen en la cola).
         if (!strict && blockBudgetMs && appMs >= blockBudgetMs && tx.service !== ROOT) { deferred.push(tx); continue; }
@@ -598,7 +692,7 @@ export class Kernel {
         if (protocol >= 4 && Kernel.isClaim(tx)) {
           if (claims > 0) throw invalid('handout_taken');
           // (Un fallo del motor no es un resultado: al proponer, la petición no entra; al validar, sigue hacia arriba.)
-          try { claimed = this.#claim(tx, read, list, ctx, hash, block.prev); } catch (e) { if (e.invalidTx || strict || !e.hostFailure) throw e; throw invalid('too_slow'); }
+          try { claimed = this.#claim(tx, read, list, ctx, hash, block.prev, fresh); } catch (e) { if (e.invalidTx || strict || !e.hostFailure) throw e; throw invalid('too_slow'); }
         }
         const free = freeReport || !!claimed;
         const maxFee = free ? 0 : this.maxFee(p, tx.service, tx.method, protocol);
@@ -615,7 +709,7 @@ export class Kernel {
         // versión 3, un adjunto en cualquier otra operación, o que no es el que la operación dice, la invalida: no
         // entra en el bloque. (Antes entraba como operación fallida, con sus megas, pagando solo la comisión mínima.)
         const staged = new Map();
-        let pre = spec ? this.#checkBlob(tx, spec, p, staged, protocol >= 3) : null;
+        let pre = spec ? this.#checkBlob(tx, spec, p, staged, protocol >= 3, fresh) : null;
         if (protocol >= 3 && tx.blob !== undefined && (!spec || pre === 'blob_mismatch' || pre === 'blob_too_big')) throw invalid(spec ? pre : 'bad_tx');
         // Y cada byte que entra en el libro lo paga quien lo firma, salga bien la operación o no: hay que poder
         // pagar el alojamiento del zip además de la comisión.
@@ -650,7 +744,7 @@ export class Kernel {
         try {
           r = claimed ?? (pre
           ? { ok: false, gas: 0, ...(typeof pre === 'string' ? { error: pre } : pre) }
-          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, hard: protocol >= 3, v5: protocol >= 5, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } }));
+          : this.#call((k) => (paid.has(k) ? paid.get(k) : read(k)), { list, fresh, hard: protocol >= 3, v5: protocol >= 5, budgetMs, service: tx.service, method: tx.method, args: tx.args, gasLimit: this.gasLimit(tx.service, p, tx.method, protocol), ctx: { ...ctx, sender: tx.from, tx: hash, seed: sha256(block.prev + hash), value, ...(evidence ? { evidence: true } : {}) } }));
         } catch (e) {
           // El motor falló (no la operación). Al proponer, esa operación no entra y la app queda apartada; al votar
           // o al aplicar, el error sigue hacia arriba: este nodo no vota ese bloque, o se detiene antes de anotar
@@ -681,7 +775,7 @@ export class Kernel {
         }
 
         // Comisión: una parte se destruye y el resto va a quien propone el bloque.
-        if (r.ok) for (const [h, parsed] of staged) this.blobs.set(h, parsed); // el zip se conserva solo si su operación salió bien
+        if (r.ok) for (const [h, parsed] of staged) fresh.set(h, parsed); // el zip se conserva solo si su operación salió bien (y el bloque se confirma: ver `fresh`)
         // Publicar una app ya cobra su alojamiento dentro de las reglas. En los demás casos en que un zip queda en el
         // libro (la operación falló, o era una propuesta de root nuevo) el alojamiento se cobra aquí, con la comisión.
         const hosting = storage && !(r.ok && tx.method === 'deploy') ? Math.min(storage, bal(tx.from)) : 0;
@@ -698,18 +792,27 @@ export class Kernel {
           ...(r.ok ? { result: r.result, events: r.events } : { error: r.error, ...(r.detail ? { detail: r.detail } : {}) }),
           gas: r.gas, fee, burned, tip: fee - burned,
           w: r.ok ? [...r.writes.keys()].filter((k) => !protectedKey(k)).sort() : [], // qué datos de apps escribió
+          ...(protocol >= 7 ? { op: opOf(tx) } : {}), // de quién es: firmado con el resultado del bloque
         });
         included.push(tx);
         if (claimed) claims += 1;
       } catch (e) {
         if (strict || !e.invalidTx) throw e;
+        // Una operación que no entra en el bloque no deja NADA en él. Casi todos los rechazos ocurren antes de anotar
+        // nada, pero uno no: la operación de app que resulta demasiado lenta al proponer se descubre al ejecutarla,
+        // cuando ya se han anotado su número de operación y la comisión apartada. Antes se quedaban escritos, y el
+        // bloque propuesto llevaba un resultado que ningún nodo (ni el que lo proponía) obtenía al validarlo: esa
+        // ronda se perdía. La regla no es «deshacer esos dos apuntes»: es que el rechazo deshace todo lo escrito
+        // desde que empezó la operación, sea lo que sea.
+        W.undo();
         rejected.push(tx);
       }
     }
+    W.begin(); // lo que quede por escribir ya no es de ninguna operación
     const events = tick.ok ? tick.events : [];
     if (this.need) throw needRecord();
     const fx = { writes: [...W].sort(([a], [b]) => (a < b ? -1 : 1)), receipts, rewards, events };
-    return { W, receipts, included, rejected, results: resultsOf(this.results, fx), rewards, events, fx };
+    return { W, receipts, included, rejected, results: resultsOf(this.results, fx), rewards, events, fx, blobs: fresh };
   }
 
   /**
@@ -736,16 +839,43 @@ export class Kernel {
       if (tx.erased && !r.erased) throw bad('acta incoherente');
     });
     if (resultsOf(this.results, fx) !== block.results) throw bad('el acta no coincide con el resultado firmado');
-    // Los zips que sí siguen en el bloque se cargan igual que al ejecutarlo.
+    // Quién envió cada operación y con qué número. De una operación entera lo dice su huella; de una borrada, no (ver
+    // `erasedForm`). Pero el acta, ya contrastada con lo firmado, lleva el número de operación con que queda cada
+    // remitente (`k/nonce:<wallet>`, que no se puede borrar), y el estado, el que tenía: las operaciones del bloque
+    // tienen que ser exactamente las que llevan de uno a otro, en orden. Así nadie puede atribuir una operación
+    // borrada a una wallet que no operó en ese bloque, ni quitársela a la que sí. (Desde la versión 7 el recibo
+    // firmado lleva además el servicio, el método y el pago: ver `receiptCommit`.)
+    // Desde la versión 7 lo dice, entero, el recibo firmado: cada operación del bloque, borrada o no, tiene que ser
+    // la de su recibo en sus cinco campos. Un bloque de la 7 sin eso en un recibo, o uno anterior que lo traiga, no
+    // es lo que firmó la red (el acta ya se ha contrastado: esto solo puede fallar en lo que la operación dice de sí).
+    const signedOp = this.protocolAt(block.height, undefined, block.time) >= 7;
+    block.txs.forEach((tx, i) => {
+      const op = fx.receipts[i].op;
+      if (!signedOp) { if (op !== undefined) throw bad('acta incoherente'); return; }
+      if (!op || typeof op !== 'object' || Object.keys(op).some((key) => !OP_KEYS.includes(key))) throw bad('acta incoherente');
+      for (const key of OP_KEYS) if (op[key] !== tx[key]) throw bad(`una operación no es la de su recibo firmado (${key})`);
+    });
+    const nonces = new Map();
+    for (const tx of block.txs) {
+      if (typeof tx.from !== 'string') throw bad('operación sin remitente');
+      const next = (nonces.get(tx.from) ?? JSON.parse(this.kv.get(`k/nonce:${tx.from}`) ?? '0')) + 1;
+      if (tx.nonce !== next) throw bad('una operación no lleva el número que le toca a su remitente');
+      nonces.set(tx.from, next);
+    }
+    let counted = 0;
+    for (const [k, v] of W) if (k.startsWith('k/nonce:')) { counted += 1; if (v !== JSON.stringify(nonces.get(k.slice(8)))) throw bad('los remitentes de las operaciones no son los que dice el acta'); }
+    if (counted !== nonces.size) throw bad('los remitentes de las operaciones no son los que dice el acta');
+    // Los zips que sí siguen en el bloque se cargan igual que al ejecutarlo (y entran, igual, al confirmarlo).
+    const fresh = new Map();
     for (const [i, tx] of block.txs.entries()) {
       if (!fx.receipts[i]?.ok) continue; // el zip de una operación que falló no se conserva
       const spec = typeof tx.blob === 'string' && !tx.erased ? this.#blobSpec(tx) : null;
-      if (!spec || this.blobs.has(spec.codeHash)) continue;
+      if (!spec || this.blobs.has(spec.codeHash) || fresh.has(spec.codeHash)) continue;
       const buf = Buffer.from(tx.blob, 'base64');
-      if (sha256(buf) === spec.codeHash) try { this.blobs.set(spec.codeHash, parseBlob(buf)); } catch { /* zip inválido: la operación ya falló en su día */ }
+      if (sha256(buf) === spec.codeHash) try { fresh.set(spec.codeHash, parseBlob(buf)); } catch { /* zip inválido: la operación ya falló en su día */ }
     }
     const receipts = fx.receipts.map((r) => (r.erased ? { ...r, events: r.moves } : r));
-    return { W, receipts, included: block.txs, rejected: [], results: block.results, rewards: fx.rewards, events: fx.events, fx, replayed: true };
+    return { W, receipts, included: block.txs, rejected: [], results: block.results, rewards: fx.rewards, events: fx.events, fx, replayed: true, blobs: fresh };
   }
 
   /** Construye un bloque con las operaciones válidas de la cola. */
@@ -768,7 +898,9 @@ export class Kernel {
   }
 
   /** Valida un bloque re-ejecutándolo. Lanza si no es exactamente lo que este nodo habría calculado. */
-  validate(block, { checkTime = true, fx, budgetMs = 0, blockBudgetMs = 0 } = {}) {
+  // `received`: el bloque llega de otro nodo (sincronización), no del libro propio: si hay que aplicarlo por su acta, se
+  // le exige además la forma exacta (`strangeForm`).
+  validate(block, { checkTime = true, fx, budgetMs = 0, blockBudgetMs = 0, received = false } = {}) {
     if (!block || block.chain !== this.chain) throw new Error('bloque de otra red');
     if (block.height !== this.height + 1 || block.prev !== this.lastHash) throw new Error('el bloque no encadena');
     if (!Number.isSafeInteger(block.time) || block.time <= this.time) throw new Error('hora de bloque inválida');
@@ -778,6 +910,15 @@ export class Kernel {
     if (checkTime && block.time < Date.now() - K.MAX_BLOCK_AGE) throw new Error('bloque con hora atrasada');
     if (!this.validators.has(block.proposer)) throw new Error('el proponente no es validador');
     if (!Array.isArray(block.txs) || block.txs.length > K.MAX_BLOCK_TXS) throw new Error('lista de operaciones inválida');
+    // Una operación trae su zip (`blob`) o, si ya no lo tiene, su huella (`blobHash`): nunca las dos cosas, ni un zip
+    // en una operación borrada. La huella del bloque solo cubre una de las dos, así que un bloque servido con ambas
+    // pasaba por auténtico y dejaba en el libro de quien lo recibía un campo que nadie había firmado (ronda 27).
+    for (const t of block.txs) {
+      if (!t || typeof t !== 'object') throw new Error('lista de operaciones inválida');
+      if (t.blobHash !== undefined && (typeof t.blobHash !== 'string' || !RE.hash.test(t.blobHash))) throw new Error('operación con una huella de zip mal formada');
+      if (t.blob !== undefined && (t.blobHash !== undefined || t.erased !== undefined)) throw new Error('operación con un zip y, a la vez, con la marca de que no lo tiene');
+      if (t.erased !== undefined) { const odd = erasedForm(t); if (odd) throw new Error(`operación borrada mal formada: ${odd}`); }
+    }
     const oldForm = this.protocolAt(block.height, undefined, block.time) < 4; // antes de la versión 4 no se exigía la forma exacta de las firmas
     if (block.height === 1 ? block.lastCommit !== null : !this.verifyCommit(this.lastHash, this.height, block.lastCommit, this.prevValidators, oldForm)) {
       throw new Error('firmas del bloque anterior inválidas');
@@ -787,18 +928,30 @@ export class Kernel {
     // Mientras se pueda, el bloque se vuelve a ejecutar entero: es la comprobación más fuerte. Solo si le falta un
     // contenido borrado, o lee uno, se recurre a su acta.
     if (block.txs.every((t) => !t.erased && !t.blobHash)) {
+      this.need = false;
       try {
         const exec = this.#execute(block, block.txs, true, budgetMs, blockBudgetMs);
         if (exec.results !== block.results) throw new Error('el resultado de ejecutar el bloque no coincide');
         return exec;
-      } catch (e) { if (!e.needRecord) throw e; }
+      } catch (e) {
+        // Si la ejecución tocó un contenido que falta (`need`), CUALQUIER fallo suyo puede venir de esa falta, no solo
+        // el aviso del final: una entrega de tokens con las reglas de entonces retiradas falla con «no_logic», y una
+        // operación que solo podía pagar gracias a otra cuya app ya no está, con «cannot_pay_fee». Antes solo se
+        // recurría al acta con el aviso del final, y esos bloques dejaban al nodo sin arrancar (ronda 30). El acta
+        // no es un atajo: se contrasta, huella a huella, con el resultado que firmó el bloque.
+        if (!e.needRecord && !this.need) throw e;
+      }
     }
-    return this.#replay(block, typeof fx === 'function' ? fx() : fx); // quien sincroniza trae el acta sin interpretar: solo se lee si hace falta
+    const acta = typeof fx === 'function' ? fx() : fx; // quien sincroniza trae el acta sin interpretar: solo se lee si hace falta
+    // Antes de la versión 3 una operación podía llevar campos de más y era válida: a esos bloques no se les exige.
+    if (received) { const odd = strangeForm(block, acta, this.protocolAt(block.height, undefined, block.time) < 3); if (odd) throw new Error(`bloque ${block.height}: ${odd}`); }
+    return this.#replay(block, acta);
   }
 
   /** Aplica un bloque ya validado y firmado por más de 2/3 del stake. */
   commit(block, exec, commit) {
     for (const [k, v] of exec.W) { if (v === null) this.kv.delete(k); else this.kv.set(k, v); this.#note(k, v); }
+    for (const [h, parsed] of exec.blobs ?? []) this.blobs.set(h, parsed);
     this.height = block.height;
     this.time = block.time;
     this.lastHash = block.hash;

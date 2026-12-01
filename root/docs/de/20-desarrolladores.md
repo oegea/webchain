@@ -182,7 +182,7 @@ Entwirf in dem Wissen, dass die meisten deiner Besucher nur lesen werden.
 
 - **Der Code einer veröffentlichten Anwendung ist öffentlich** und steht mit seinem Hash im Kontobuch. Jeder kann prüfen, welchen Code genau das Netz ausführt.
 - **Nur die Wallet, die eine Anwendung veröffentlicht hat, kann eine neue Version veröffentlichen.**
-- **Es gibt keinen Vorgang, um eine Veröffentlichung zurückzunehmen.** Du kannst eine neue, inhaltsleere Version veröffentlichen und ihren Namen nicht mehr auf sie zeigen lassen, aber die früheren Versionen bleiben im Kontobuch.
+- **Es gibt keinen Vorgang, um eine Veröffentlichung zurückzunehmen.** Du kannst eine neue, inhaltsleere Version veröffentlichen und ihren Namen nicht mehr auf sie zeigen lassen, aber die früheren Versionen bleiben im Kontobuch. Die Knoten behalten das Zip der geltenden Version und das der vorherigen; von älteren behalten sie nur den Hash. Nimm das nicht als Löschung: Wer das Kontobuch vorher kopiert hat, kann sie noch haben.
 - **Das Netz kann Inhalte sperren oder löschen.** Wer Stake hat, kann dafür stimmen, dass eine Anwendung oder ein Eintrag von ihr nicht mehr ausgeliefert wird, und in schweren Fällen, dass er gelöscht wird. Deine Anwendung muss das verkraften; erklärt wird es in [Die Website, die Unterschrift und die API](22-la-web-y-la-api.md). Das Warum steht in [Warum es das gibt und wofür es steht](10-valores.md).
 - **Die Einstellungen des Netzes ändern sich.** Die Gebühren, die Preise und mehrere Grenzen kann eine Abstimmung ändern. Schreib sie nicht von Hand in deinen Code: Lies sie vom Knoten (`wc.status()` gibt die geltenden in `params` zurück).
 - **Es ist experimentelle Software.** Bau nichts darauf, dessen Verlust du dir nicht leisten kannst.

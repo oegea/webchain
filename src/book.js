@@ -4,6 +4,7 @@
 // de lo que consumía un nodo; aquí solo se recuerda dónde empieza cada una y se leen del fichero cuando hacen falta
 // (al servir bloques a otro nodo, al limpiar un borrado, al comprobar la copia).
 import fs from 'node:fs';
+import { writeAll } from './files.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { parseBlob } from './blobs.js';
@@ -23,6 +24,8 @@ export class Book {
 
   /** Recorre el fichero existente, línea a línea y por partes, llamando a fn(texto) con cada bloque. */
   load(fn) {
+    // Un resto de una reescritura que no terminó (apagón): nunca es el libro, y ocupa hasta lo que él.
+    fs.rmSync(this.file + '.tmp', { force: true });
     if (!fs.existsSync(this.file)) return;
     const fd = fs.openSync(this.file, 'r');
     const chunk = Buffer.alloc(4 * 1024 * 1024);
@@ -67,7 +70,9 @@ export class Book {
     // El fichero se abre una vez y se deja abierto: guardar un bloque no puede depender de que al proceso le
     // quede un descriptor libre en ese momento (se los puede haber agotado el tráfico de fuera).
     if (this.wfd == null) this.wfd = fs.openSync(this.file, 'a');
-    fs.writeSync(this.wfd, buf);
+    // Entera o lanza (`writeAll`): quien guarda un bloque se detiene, y una última línea a medias se descarta al
+    // volver a cargar.
+    writeAll(this.wfd, buf);
     this.off.push(this.size);
     this.len.push(buf.length - 1);
     this.size += buf.length;
@@ -84,6 +89,16 @@ export class Book {
     this.size = this.off[n];
     this.off.length = n;
     this.len.length = n;
+  }
+
+  /**
+   * Abre el fichero para leer y para añadir, y lo deja abierto. Se llama al arrancar, tras cargar: desde entonces
+   * guardar un bloque no abre nada. Antes se abría al añadir la primera línea, y un nodo recién arrancado al que le
+   * agotaban los descriptores desde fuera no podía guardar su primer bloque (ronda 36).
+   */
+  open() {
+    if (this.wfd == null) this.wfd = fs.openSync(this.file, 'a');
+    if (this.fd === null) this.fd = fs.openSync(this.file, 'r');
   }
 
   /** Asegura en disco lo añadido con `append` (que no lo hace en cada línea). */
@@ -122,16 +137,35 @@ export class Book {
     try {
       for (let i = 0; i < this.off.length; i++) {
         const buf = Buffer.from((fn(i) ?? this.get(i)) + '\n', 'utf8');
-        fs.writeSync(out, buf);
+        writeAll(out, buf);
         off.push(size);
         len.push(buf.length - 1);
         size += buf.length;
       }
       fs.fsyncSync(out);
-    } finally { fs.closeSync(out); }
-    if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
-    if (this.wfd != null) { fs.closeSync(this.wfd); this.wfd = null; }
-    fs.renameSync(tmp, this.file);
+    } catch (e) {
+      // Si no se ha podido escribir entero (disco lleno), el fichero a medias no se queda: ocuparía justo el sitio
+      // que falta, y el libro de verdad no se ha tocado.
+      try { fs.closeSync(out); } catch { /* ya cerrado */ }
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
+    // El fichero nuevo queda ABIERTO, para leer y para seguir añadiendo, con descriptores que se toman ahora: si no
+    // hay ninguno libre, falla la reescritura (que se reintenta), no el siguiente bloque. Antes se cerraba todo y el
+    // libro se volvía a abrir al añadir la línea siguiente: guardar un bloque dependía de que quedase un descriptor
+    // libre en ese momento, y dejar a un nodo sin descriptores se puede hacer desde fuera (ronda 35).
+    // (El de añadir se abre en modo «añadir», como siempre: escribe al final del fichero pase lo que pase.)
+    let rd = null, ap = null;
+    try { rd = fs.openSync(tmp, 'r'); ap = fs.openSync(tmp, 'a'); fs.closeSync(out); fs.renameSync(tmp, this.file); } catch (e) {
+      for (const fd of [rd, ap]) if (fd !== null) try { fs.closeSync(fd); } catch { /* ya cerrado */ }
+      try { fs.closeSync(out); } catch { /* ya cerrado */ }
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
+    if (this.fd !== null) fs.closeSync(this.fd);
+    if (this.wfd != null) fs.closeSync(this.wfd);
+    this.fd = rd;
+    this.wfd = ap;
     this.off = off;
     this.len = len;
     this.size = size;
@@ -189,8 +223,7 @@ export class BlobStore {
     if (!have || sha256(have) !== codeHash) {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       const tmp = file + '.tmp';
-      fs.writeFileSync(tmp, buf);
-      fs.renameSync(tmp, file);
+      try { fs.writeFileSync(tmp, buf); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; } // sin dejar el temporal
     }
     blob.files = new LazyFiles(file, codeHash, blob.files.keys());
     return true;

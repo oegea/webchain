@@ -103,6 +103,7 @@ Kontuan izan beharreko lau gauza:
 | `events` | Igorritako oharrak eta token-mugimenduak (`ok` bada bakarrik) |
 | `error`, `detail` | Baztertzearen arrazoia (`ok` ez bada bakarrik) |
 | `gas`, `fee`, `burned`, `tip` | Erabilitako konputazioa, kobratutako komisioa, suntsitutako zatia eta proposatzailearentzat izan zena |
+| `op` | Protokoloaren 7. bertsiotik aurrera: eragiketa norena den (`from`, `service`, `method`, `nonce` eta, egon bazen, `value`). Blokearekin sinatuta doa eta eragiketa ezabatu arren gordetzen da |
 | `from` | Sinatu zuen helbidea |
 
 ### Erantsitako ordainketa batekin

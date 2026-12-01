@@ -39,7 +39,10 @@ export function runApp(job, read, budgetMs = 0) {
   if (!worker) start();
   // El arranque del hilo (cargar el motor) no cuenta en el tiempo de la operación.
   for (let waited = 0; Atomics.load(ctl, 0) === S.BOOT; waited += 1) {
-    if (waited > 300) { kill(); return slowResult(); }
+    // El hilo no arranca (al proceso no le quedan descriptores, o memoria). Eso NO es «la operación es lenta»: es un
+    // fallo del motor, y se dice así. Antes se devolvía «demasiado lenta», y el nodo dejaba de votar ese bloque y
+    // apartaba la app por algo que no tenía que ver con ella (ronda 36).
+    if (waited > 300) { kill(); throw Object.assign(new Error('el hilo del motor no arranca'), { hostFailure: true }); }
     Atomics.wait(ctl, 0, S.BOOT, 100);
   }
   Atomics.store(ctl, 0, S.RUN);

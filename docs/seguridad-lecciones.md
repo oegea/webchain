@@ -1204,3 +1204,519 @@ nombraría el servidor interno, y no hay WebKit en la batería.
 
 **Cómo puede repetirse.** Cualquier cabecera o API del navegador que se use para aislar (CSP, `sandbox`, permisos)
 probada en un solo motor. Y cualquier dato de la petición que acabe dentro de una cabecera de respuesta.
+
+## Ronda 25 · Poda de versiones superadas (ADR 0055): la misma pregunta hecha en dos momentos
+
+Un auditor, sobre copia congelada, solo este cambio.
+
+**Qué falló (grave, demostrado en red real).** La poda quita del libro el zip de una versión cuando «ya no hace
+falta», y al arrancar el nodo comprobaba que cada zip que falta «no hace falta». Era el mismo código, pero preguntado
+en dos momentos: la poda, cuando poda; la comprobación, al final del libro. Si una huella ya podada volvía a hacer
+falta (otra app publica el mismo zip; se vuelve a proponer unas reglas rechazadas, cosa que la web ofrece), el hueco
+antiguo pasaba a ser «injustificado» y **ningún nodo que hubiera podado volvía a arrancar**, ni un nodo nuevo podía
+sincronizarse de ellos. Con cuatro validadores, una wallet sin stake lo consiguió por 0,014 tokens; bastaba esperar
+un día (o a que una actualización automática reiniciara a todos).
+
+**Por qué no se vio antes.** El ADR decía «un solo camino para decidirlo, para que no haya dos reglas que puedan
+separarse», y era cierto para el código y falso para el dato: una decisión que depende del momento se había
+comprobado contra otro momento. Las pruebas propias solo movían las versiones hacia delante. Es una variante de
+«comprobar una lectura y usar otra».
+
+**El arreglo.** Un hueco vale si su huella dejó de hacer falta **en algún momento a partir de su operación**. Es
+exactamente lo que garantiza la poda al quitar un zip, y es una propiedad que, una vez cierta, lo es para siempre:
+ningún bloque posterior puede invalidar una copia que era válida. La comprobación recorre el libro en orden y va
+dando por buenos los huecos de cada huella cuando esa huella muere. Quien vuelve a traer la huella trae su zip, y a
+esa operación sí se le exige.
+
+**Lo demás que halló, y qué se hizo:**
+- *Coste que crecía con apps × huecos* (medido: 100.000 apps, cinco minutos solo en decidir). Decidir si una huella
+  hace falta recorría todos los servicios; ahora se lleva la cuenta por huella y es una consulta.
+- *El borrado ordenado y la poda discrepaban* sobre qué quitar de la carpeta de zips (el borrado solo respetaba la
+  versión vigente de otras apps). Ahora el borrado pregunta a lo mismo que la poda. De paso cierra un caso anterior
+  a este cambio: borrar una app cuyo zip era el de una propuesta de reglas abierta lo quitaba de memoria.
+- *La poda reescribía el libro antes de comprobarlo* al arrancar. Ahora primero se comprueba la copia.
+- *Una operación aceptada con un zip que no es de publicar ni de proponer* (solo posible antes de la versión 3) se
+  podaba y luego se rechazaba. Ahora no se toca.
+- *Dos versiones de una app en un bloque* dejaban la de en medio sin podar nunca. Ahora se quita.
+- *La versión publicada del programa* podía podarse si su app publicaba dos más sin anunciarlas. Ahora cuenta.
+- *Reparación pendiente*: se añadió una guarda para no podar mientras el último bloque pudiera descartarse. No
+  actuaba nunca: lo demostró la ronda 26, que es donde se arregla.
+
+**Lo que queda sin arreglar, en `PENDIENTES.md`:** sincronizarse de un par podado es un tramo «todo o nada» que antes
+solo ocurría tras un borrado y ahora le ocurre a todo nodo nuevo (un corte lo tira entero; el nodo no atiende
+mientras lo incorpora); todos los nodos podan a la vez tras una actualización.
+
+**Verificación.** Los cuatro guiones de red del auditor, repetidos contra el arreglo: los cuatro validadores
+arrancan, el nodo nuevo sincroniza, la propuesta repetida se aprueba y el nodo reinicia. Regresión en `test/poda.js`.
+
+**Cómo puede repetirse.** Cualquier justificación que dependa del estado («esto ya no hace falta», «esto ya caducó»,
+«este validador ya no está») evaluada en un momento distinto de aquel en que se actuó. La justificación de algo
+irreversible tiene que ser un hecho del pasado que el libro conserve, no una condición del presente.
+
+## Ronda 26 · Confirmación de la poda: seguía habiendo dos caminos
+
+Un auditor nuevo, sobre copia congelada, con el encargo de que no saliera limpia. No salió.
+
+**Qué falló (grave, demostrado con tres validadores).** Para comprobar una copia, el nodo releía el libro y solo
+interpretaba las líneas en las que aparecía cierto texto (`"root/svc:`, `"root/prop:`). El arreglo de la ronda 25
+había añadido una tercera clave que cuenta (`root/release`, la versión publicada del programa) al código que decide,
+y no al filtro. La operación que la escribe va sola en su bloque: la poda en vivo la veía, la comprobación se la
+saltaba, y las dos cuentas se separaban. Peor: el filtro miraba texto, no escrituras, así que una transferencia con
+`"root/svc:` en un campo de más hacía que una línea «tuviera fichas». Una wallet sin stake, con dos transferencias,
+dejó a los tres validadores sin poder arrancar tras podar. En sentido contrario (medio): una copia sin el zip de la
+versión publicada se daba por buena.
+
+**Por qué no se vio antes.** El ADR decía «un solo camino» y había dos: el mismo código de decisión, alimentado por
+dos sitios distintos, uno de ellos con un filtro. Es, literalmente, el patrón «dos caminos de código para lo mismo»,
+disfrazado de optimización. Y la ronda 25 corrigió la regla sin preguntarse por dónde le llegaban los datos.
+
+**El arreglo.** Ya no hay segunda lectura ni filtro. Hay una sola cuenta de los zips de un libro (`Zips`), que se
+alimenta con cada bloque en el único punto donde un bloque se da por bueno, y de ella salen las dos cosas: qué se
+poda y qué huecos están sin justificar. Para comprobar un tramo sincronizado se parte de una copia de esa cuenta y se
+le dan los bloques del tramo según se validan.
+
+**Lo otro que halló (medio, demostrado).** La protección «no podar con una reparación pendiente» de la ronda 25 era
+código muerto: la marca se escribe justo antes de salir y se limpia antes de cargar. Un nodo que arrancaba con un
+último bloque que la red no siguió podaba apoyándose en él, lo descartaba al repararse y ya no arrancaba. Arreglo: la
+poda no se apoya nunca en el último bloque, que es el único que un nodo puede llegar a descartar; lo que dependa de
+él se quita cuando tenga otro encima.
+
+**Lo que aguantó:** la regla de la ronda 25 (un hueco vale si su huella dejó de hacer falta después). Con stake
+repartido probó propuestas abiertas, rechazadas, repetidas y aprobadas, borrados ordenados mezclados con poda y
+huellas que mueren y reviven: no consiguió quitar el portador de una segunda vida apoyándose en la muerte de la
+primera, ni dejar a un nodo sin un zip que necesitara.
+
+**Verificación.** Los siete guiones de esta ronda y los de la 25, repetidos contra el arreglo. Regresiones en
+`test/poda.js`: la versión publicada del programa en red, la poda sin apoyarse en la punta, y la cuenta de huecos caso
+a caso (incluido que clonarla a mitad da lo mismo que alimentarla seguida).
+
+**Lo que enseña.** Una frase del ADR que nadie había convertido en prueba («un solo camino», «no se poda si…»)
+resultó falsa dos veces. Y una guarda que se añade al final de un arreglo, sin prueba, hay que suponerla muerta.
+
+**Cómo puede repetirse.** Cualquier prefiltro por texto delante de un intérprete; cualquier lista de «claves que
+importan» escrita en dos sitios; cualquier decisión irreversible tomada con el último bloque.
+
+## Ronda 27 · Tercera sobre la poda: un campo que ninguna huella cubre, y la punta otra vez
+
+Un auditor nuevo, sobre copia congelada. Dos fallos graves, demostrados en red real.
+
+**1. Un par sin stake estropeaba el libro de quien se sincronizaba con él.** La huella de un bloque añade, por cada
+operación, la huella de su zip si lo trae (`t.blob ? …`) o la que dejó al quitarlo (`blobHash`). La pregunta era de
+veracidad, y una cadena vacía es «falsa»: un bloque con `blob: ""` **y** `blobHash` tiene exactamente la misma huella
+que con solo `blobHash`. El par servía los bloques podados con ese campo añadido; pasaban por auténticos, se guardaban
+así, y la poda del nodo honrado —que veía «una cadena, luego hay zip»— sustituía la huella buena por la de la cadena
+vacía. El nodo seguía con el estado correcto, pero su libro ya no cuadraba: no volvía a arrancar y servía bloques
+inválidos. El descuido es anterior a la poda; el daño, no: antes ese campo de más no lo tocaba nadie.
+
+*Arreglo.* En la entrada: una operación trae su zip o la marca de que no lo tiene, nunca las dos cosas
+(`Kernel.validate`). Y dentro: quitar un zip lo hace una sola función, que no toca un zip vacío, y toda reescritura de
+una línea comprueba que el bloque sigue teniendo su huella antes de guardarla.
+
+**2. Una reparación podía dejar al nodo sin arrancar.** La ronda 26 puso «nunca por lo que diga el último bloque» en
+la poda del fichero, y solo ahí. El borrado ordenado limpia el disco en cuanto carga la orden, aunque venga en el
+último bloque; y la comprobación de una copia acepta un hueco cuya única justificación está en ese bloque. Si el nodo
+se repara y descarta ese bloque (`repair.js`), la justificación desaparece. El caso del borrado es anterior a la poda.
+
+*Arreglo.* No se puede aplazar un borrado ordenado hasta que haya otro bloque encima (en una red en reposo serían
+horas, y es lo único urgente de verdad), así que se arregla por el otro lado: si en un arranque se descarta el último
+bloque por reparación y la copia deja de valer, el nodo aparta su fichero, sin borrarlo, y vuelve a pedir el libro
+entero. Es justo la situación en la que hacerlo es seguro: la reparación solo ocurre cuando la red tiene otro bloque
+en esa altura, firmado por más de dos tercios y con otro encima.
+
+**Lo que aguantó.** Caos con hasta 16 nodos: poda cada 250 ms, publicaciones continuas (también tres versiones en un
+bloque), huellas que mueren y reviven, propuestas, borrados, apagones bruscos en bucle y nodos entrando a mitad. Todos
+convergen al mismo estado y arrancan dos veces. Y un nodo sincronizado desde una copia podada, convertido en único
+validador, aprueba él solo una propuesta de reglas abierta y sigue.
+
+**Verificación.** Los guiones del auditor repetidos contra el arreglo: el par malicioso es rechazado y el nodo
+sincroniza de uno honrado; tras la reparación, el nodo aparta su copia y vuelve a arrancar. Regresión en
+`test/poda.js` para el zip vacío. La de la reparación no está en la batería (ver `PENDIENTES.md`).
+
+**Lo que enseña.** Tres rondas, tres clases de fallo distintas: cuándo se decide, por dónde llegan los datos, y qué
+forma se le deja tener a lo que llega. La poda hizo que todo nodo nuevo pase por un camino (sincronizar con huecos)
+que antes solo se usaba tras un borrado, y ese camino tenía descuidos que nadie había pisado.
+
+**Cómo puede repetirse.** Cualquier `if (x)` sobre un dato firmado o encadenado donde `""`, `0` o `[]` signifiquen
+otra cosa que «no está». Cualquier campo que una huella no cubra y que el nodo guarde igualmente. Y toda acción
+irreversible tomada con el último bloque: o no se toma, o hay un camino de vuelta que no dependa de un operador.
+
+## Ronda 28 · Cuarta sobre la poda: la comprobación nueva detenía el nodo
+
+Un auditor nuevo, sobre copia congelada. Un fallo grave, demostrado en red real; no alcanzable en una red nacida en
+la versión 3 del protocolo o posterior.
+
+**Qué falló.** Al limpiar una operación por una orden de borrado (`redactTx`) se quitaba también su zip, si lo traía,
+sin dejar su huella; y la huella del bloque la incluye. El bloque limpiado ya no era el firmado. Solo una operación
+de app anterior a la versión 3 podía traer un zip, así que hacía falta ese historial. El descuido es anterior a la
+poda. Lo que lo hizo grave fue la comprobación añadida en la ronda 27 («toda reescritura comprueba que el bloque
+conserva su huella»): en el borrado ordenado **lanzaba**, y el borrado corre al confirmar el bloque que trae la
+orden. Todos los nodos se detenían a la vez y no volvían a arrancar.
+
+**Por qué no se vio antes.** La comprobación era correcta; la reacción, no. Una comprobación que corre dentro de la
+confirmación de un bloque no puede detener el nodo: es el patrón «poner el control donde se vio el fallo» con el
+agravante de que, ahí, fallar es parar la red.
+
+**El arreglo.** `redactTx` conserva la huella del zip, igual que la poda, y el bloque limpiado sigue siendo el
+firmado. Y si aun así una línea no cuadrara al limpiarla, se deja como está y se avisa en el registro: es preferible
+un contenido sin limpiar, dicho en voz alta, a un libro que no cuadra o a una red parada.
+
+**Lo que revisó sin encontrar nada** (leyendo el código; no llegó a ejecutarlo): otras formas de dos bloques con la
+misma huella (`blob` vacío solo, `blob` que no es texto, `blobHash` vacío, campos de más) y el «apartar el libro»
+tras una reparación (exige una reparación real, con firmas de más de dos tercios; no hay bucle).
+
+**Verificación.** Su guion, repetido contra el arreglo: el nodo limpia el bloque, sigue vivo y vuelve a arrancar.
+Regresión en `test/poda.js`: limpiar una operación conserva la huella de su bloque, traiga o no un zip.
+
+**Cómo puede repetirse.** Cualquier comprobación de coherencia añadida en el camino de confirmar un bloque que
+reaccione lanzando. Y cualquier «forma reducida» de un dato (limpiado, podado, resumido) que no se haya comparado,
+huella a huella, con el original.
+
+## Ronda 29 · Quinta sobre la poda, ejecutada caso a caso: nada grave; un bloque recibido se guardaba como llegaba
+
+Un auditor nuevo, con el encargo de EJECUTAR lo que la ronda 28 solo había leído: 117 alteraciones de un par
+malicioso (cada una aislada: nodo nuevo que sincroniza a través de él, dos reinicios, comparación de libros línea a
+línea y un tercer nodo que sincroniza del segundo), cinco contenidos distintos del bloque descartado en una
+reparación, segunda reparación, sin pares y sin lanzador, un validador minoritario proponiendo bloques raros, y un
+borrado ordenado mezclado con poda y con un bloque anterior a la versión 3.
+
+**Nada grave.** Ningún nodo honrado dejó de arrancar, se bifurcó, entró en bucle ni paró. Lo que toca la huella del
+bloque o el resultado firmado se rechaza; el validador malicioso no consiguió que nadie firmara sus bloques; la
+reparación descarta, aparta cuando debe (solo con un borrado en el bloque descartado) y se recupera, también sin
+pares y sin lanzador.
+
+**Un fallo medio, demostrado.** Un bloque que se aplica por su acta —tras la poda, casi todos los que publican algo—
+se guardaba con lo que traía. La huella del bloque y el resultado firmado no miran los campos de más de una operación
+ni los de un recibo, así que un par sin stake podía hacer que el nodo que sincronizaba de él guardara y sirviera
+datos que nadie firmó: un resultado inventado en un recibo, datos vueltos a meter en una operación borrada por
+orden, o megas de relleno (un libro de 7 MB guardado como 271 MB, tan grande que ese nodo ya no podía servir a otro).
+Saldos, stake y estado, intactos. Es la lección que ya estaba escrita («lo que se guarda lo escribe el nodo tras
+validarlo, no es copia de lo recibido»), incumplida en el único camino donde el nodo no vuelve a producir el dato.
+
+**El arreglo.** A un bloque RECIBIDO que va a aplicarse por su acta se le exige la forma exacta (`strangeForm`, en
+`Kernel.validate` con `received`): los campos de un bloque, los de una operación tal como se firmó (más la huella de
+su zip), los de una operación borrada, y los de un recibo entero o los de uno borrado; un recibo va sin su contenido
+solo si su operación también. Se rechaza, no se recorta: el par que lo sirve está mintiendo. Lo que queda dentro de
+esas formas sí lo cubren las huellas firmadas. El libro propio no pasa por esta comprobación (lo escribió este nodo).
+
+**Lo que queda, en `PENDIENTES.md`:** un `blob: ""` añadido a una operación sin zip se sigue guardando (nueve bytes,
+la huella lo trata como ausente, y no se puede rechazar sin rechazar también un caso legítimo); de una operación
+borrada, quién la envió y a qué servicio no lo cubre ninguna huella (es así desde el ADR 0036); los ficheros apartados
+tras una reparación no se limpian solos.
+
+**Verificación.** Los treinta casos que se incorporaban con diferencias, repetidos contra el arreglo: rechazados con
+su motivo; los que no cambian nada (claves en otro orden) siguen sincronizando al mismo estado. Regresión en
+`test/poda.js`.
+
+**Lo que enseña.** Pedir que se ejecute, caso por caso y con tabla, encontró en una ronda lo que cuatro rondas de
+«busca fallos» no habían mirado. Y un camino poco usado (aplicar por acta) que pasa a ser el normal hereda de golpe
+todas las comprobaciones que nunca le hicieron falta.
+
+## Ronda 30 · Confirmación final de la poda: habría roto la red real. La poda NO se publica
+
+Un auditor nuevo, ejecutando: una red honrada con todos los tipos de operación, libros escritos por el programa
+anterior, la actualización automática real con varias versiones seguidas, y caos.
+
+**Qué falló (grave, demostrado; alcanzable en la red real).** Una entrega de tokens (`handout_claim`, gratuita, de uso
+normal) hecha con unas reglas que no son las del génesis, más dos versiones de reglas aprobadas después, más la poda:
+el bloque de la entrega no se puede volver a ejecutar porque faltan las reglas de entonces, y en vez de aplicarse por
+su acta lanzaba `no_logic`. Ningún nodo volvía a arrancar ni un nodo nuevo podía sincronizar. Con el lanzador y la
+actualización automática cayeron los tres validadores. La red real tiene entregas así en su libro.
+
+**La causa de fondo.** El núcleo decidía recurrir al acta al FINAL de la ejecución (un aviso que se lanza al acabar si
+se tocó algo que falta). Pero la ejecución puede abortar antes, y precisamente por lo que falta: la entrega gratuita
+convierte el fallo de la lógica en una operación inválida; una operación que solo podía pagar gracias a otra del
+mismo bloque, cuya app ya no está, falla por no poder pagar. Este segundo caso, con una orden de borrado, es anterior
+a la poda.
+
+**El arreglo (en la rama, sin publicar).** Si la ejecución tocó un contenido que falta, cualquier fallo suyo lleva al
+acta, que se contrasta con el resultado firmado. Y a los bloques anteriores a la versión 3 no se les exige la forma
+exacta de las operaciones (entonces un campo de más era válido).
+
+**Lo que salió bien.** Ningún libro honrado de esta versión trae nada que la comprobación de forma rechace (3.360
+líneas de 16 nodos, más las de la batería y el caos). Un libro del programa anterior arranca con el nuevo, poda y
+sirve a nodos nuevos. La actualización automática encadenada funciona sin entregas de por medio. El caos, limpio.
+
+**La decisión.** Seis rondas seguidas han encontrado algo grave, de seis clases distintas, y la última habría dejado
+la red real sin arrancar en su siguiente cambio de reglas. Cada arreglo es correcto y pequeño, pero el patrón es
+claro: la poda convierte en camino normal uno (aplicar un bloque por su acta, ejecutar con contenido que falta) que
+el núcleo solo recorría tras un borrado ordenado, y ese camino no está endurecido. Ganar 45 MB no vale ese riesgo. La
+poda se queda en la rama `poda-versiones`, con todo lo aprendido, y no se publica hasta que ese camino tenga su
+propia batería (todos los tipos de operación ejecutados con las reglas y las apps retiradas) y dos rondas seguidas
+sin nada grave.
+
+**Cómo puede repetirse.** Cualquier cambio que vuelva habitual un camino de excepción. Antes de hacerlo, ese camino
+necesita la misma batería que el camino normal, no solo las pruebas del cambio.
+
+
+## Fuera de ronda · La batería del camino del acta (`test/acta.js`): tres fallos anteriores a la poda, en lo publicado
+
+Tras la ronda 30 se escribió lo que faltaba: una batería propia de «quitar contenido del libro y aplicar bloques por
+su acta». No prueba combinaciones elegidas: genera libros enteros al azar (todas las operaciones de las reglas y de
+las apps, varias por bloque, versiones que se superan, órdenes de borrado, redes nacidas en versiones anteriores),
+los pasa por nodos de verdad a trozos y exige que el estado sea el de la red en cada punto. En su primera hora
+encontró tres fallos. **Ninguno es de la poda: los tres están en el programa publicado.**
+
+**1. Grave: una escritura detrás de una orden de borrado, en su mismo bloque, dejaba a todos los nodos sin arrancar.**
+La limpieza (`scrub`) alcanzaba al bloque de la orden ENTERO. El núcleo, en cambio, saca del estado lo que hay en el
+momento de la orden: una operación posterior del mismo bloque que escribe sobre el dato señalado deja contenido nuevo
+y vivo. El nodo lo limpiaba de su libro, y al recargar le quedaba un dato «borrado» que ninguna orden posterior
+retiraba: «hay datos borrados sin una orden que lo justifique», y no arrancaba; tampoco podía servir su copia a un
+nodo nuevo. Cualquiera podía provocarlo: basta enviar una escritura sobre el dato mientras la orden se vota.
+*Causa de fondo:* dos piezas (núcleo y nodo) con dos ideas distintas de a qué alcanza una orden. *Arreglo:* una
+sola regla, escrita en las dos: una orden alcanza a lo escrito ANTES de ella —los bloques anteriores enteros y, en
+el suyo, las operaciones que van delante— y a nada más.
+
+**2. La misma regla, en la comprobación de huecos.** Al razonar el arreglo anterior salió su reverso: `unjustified`
+daba por justificado cualquier hueco en un dato sobre el que existiera una orden, fuera de cuando fuera. Tras una
+orden, un nodo sin stake podía servir una copia sin contenido escrito DESPUÉS de ella (y luego sobrescrito) y pasaba
+por buena. Es el fallo de la ronda 25 con otro objeto: justificar con un hecho de otro momento. *Arreglo:* un hueco
+lo justifica una orden posterior a él (por la hora que la orden deja anotada, que es la de su bloque; en su mismo
+bloque, por su lugar). La batería lleva el ataque.
+
+**3. Menor: una operación de app lenta al proponer dejaba su rastro en el bloque.** La operación se descartaba al
+descubrir que tardaba demasiado, cuando ya se habían anotado su número de operación y la comisión apartada. El bloque
+propuesto llevaba un resultado que nadie obtenía al validarlo y esa ronda se perdía (con una app lenta a propósito,
+una ronda por validador cada diez minutos). Salió porque la batería corría con la máquina cargada. *Causa de fondo:*
+«rechazar» no deshacía lo escrito; se daba por hecho que todo rechazo ocurre antes de escribir. *Arreglo:* las
+escrituras de cada operación se apuntan con marcha atrás (`Journal`), y el rechazo las deshace todas, sean las que
+sean. No cambia el resultado de ningún bloque válido: solo afecta a lo que un nodo propone.
+
+**Cómo puede repetirse.** (a) Una regla de alcance («hasta dónde llega esto») escrita en dos sitios con distinta
+granularidad: bloque en uno, operación en otro. (b) Una justificación que mira si algo existe y no cuándo. (c) Un
+camino de salida —un rechazo, un error— que deja a medias lo que el camino normal completa. Y la lección de método:
+seis rondas de ataque dirigidas no vieron el primero, que es el más grave; una batería generativa con nodos reales lo
+vio en una hora. Los caminos de excepción se prueban generando, no eligiendo casos.
+
+## Ronda 31 · Dos auditores sobre el borrado y la poda: la regla aguantó; lo que la rodea, no del todo
+
+Sobre la rama con la batería nueva y sus tres arreglos. Un auditor contra el borrado y la aplicación por acta; otro
+contra la poda, la sincronización y la actualización automática.
+
+**Lo que aguantó.** El alcance de una orden (24 combinaciones dirigidas y 12 libros generados con unas 130 órdenes,
+claves raras y almacenes compartidos); la comprobación de huecos (unas 50 copias manipuladas, todas rechazadas con su
+motivo, y las legítimas aceptadas); la aplicación por acta; la marcha atrás de operaciones rechazadas (321 rechazos
+en 200 bloques); la regla de la poda (640 patrones de zips quitados, ninguno aceptado al que le falte algo); 30
+apagones a mitad de reescribir un libro de 71 MB; la reparación.
+
+**Qué falló.**
+
+- *Grave, sin stake, anterior a la poda:* de una operación borrada, cinco campos (remitente, servicio, método, número,
+  pago) no los cubre ninguna huella. La defensa de la ronda 29 miraba que no hubiera campos de más, no qué había en
+  los permitidos: 5 MB en `method` convertían un libro de 14 KB en uno de 15 MB que se guardaba y se propagaba. Y,
+  visto al razonar el arreglo con el autor: se podía poner otra wallet como remitente. **Causa de fondo:** se
+  guardaban junto a algo firmado unos datos que nada firmado respaldaba, y la comprobación se hizo por nombres de
+  campo. **Arreglo:** forma exacta de cada campo; remitente y número contrastados con el acta firmada; y, desde la
+  versión 7, los cinco campos dentro del recibo firmado (ADR 0056).
+- *Medio, validador minoritario, anterior a la poda:* ejecutar un bloque guardaba sus zips en el núcleo en el acto,
+  fuera de las escrituras que se aplican al confirmar. El zip de cada propuesta válida y nunca confirmada se quedaba
+  en memoria para siempre, gratis. **Causa de fondo:** una escritura que no pasaba por el mismo camino que las demás.
+  **Arreglo:** los zips de un bloque se apuntan con él y entran al confirmarlo.
+- *Medio:* la poda empezaba en el primer arranque del programa nuevo y es irreversible: si esa versión fallaba, el
+  programa anterior no sabía leer el libro, y la vuelta atrás del lanzador dejaba el nodo parado. **Causa de fondo:**
+  un cambio de formato sin un momento acordado. **Arreglo:** la poda empieza con la versión 7, por votación.
+- *Condicionado a un cambio de protocolo futuro:* un nodo atrasado con pares podados no se actualiza solo al cruzar
+  el cambio. Se deja como límite conocido, con su arreglo de fondo descrito (`PENDIENTES.md`).
+- *Menores:* una orden de borrado no alcanzaba al zip de la versión publicada del programa (quedaba en disco en unos
+  nodos y en otros no); «las dos últimas versiones» cuenta por bloque, no por operación (el código era coherente, el
+  enunciado y la batería no); el acta guardada de un bloque re-ejecutado no la comprobaba nadie hasta que la poda la
+  volvía imprescindible. Los tres, arreglados.
+
+**Cómo puede repetirse.** Una comprobación de forma que enumera qué campos se admiten y no qué puede haber dentro.
+Un dato guardado «al lado» de lo firmado. Un efecto de ejecutar que no pasa por donde pasan los demás efectos. Y un
+cambio irreversible en disco que empieza cuando cada nodo quiere en vez de cuando la red lo acuerda.
+
+## Ronda 32 · La versión 7 y el ensayo del paso real: aguantó; la condición estaba en un lado de la frontera
+
+Dos auditores sobre la versión 7 (ADR 0056). Uno contra la autoría firmada y los cambios del núcleo; otro ensayando,
+con el programa publicado y el nuevo, el paso entero de una red como la real.
+
+**Lo que aguantó.** La autoría de una operación borrada en la 7 (92 copias manipuladas en el núcleo, 12 con un
+servidor falso contra un nodo real, 6.000 mutaciones al azar de la línea recibida): nadie cambió remitente, servicio,
+método, número ni pago. La cuenta de números de operación no rechazó ningún libro honrado (nacidos en la 1 a la 7).
+La convivencia en la 6 del programa publicado y el nuevo (1.386 bloques propuestos y validados por turnos, idénticos;
+y con nodos reales). El ensayo completo: instalación automática del programa nuevo sin tocar el libro, vuelta atrás,
+votación, frontera con operaciones en cola, rezagados, poda (79 MB → 21 MB), 16 apagones durante la primera poda,
+nodos nuevos por pares podados y sin podar. Los arreglos de la ronda 31, verificados.
+
+**Qué falló.**
+
+- *Medio-grave, sin stake:* antes de la votación, un par podía servir una copia ya recortada (el zip de una operación
+  fallida, o una copia podada entera) y el nodo la incorporaba. Su estado era correcto, pero su libro ya no lo leía
+  el programa anterior: sin vuelta atrás, y sin haber votado nadie. **Causa de fondo:** la condición «solo desde la
+  7» se puso donde se produce la poda y no en la frontera por la que entra una copia; el propio ADR lo decía. Es el
+  primer patrón de la lista de CLAUDE.md, repetido. **Arreglo:** la misma condición al aceptar.
+- *Sospecha leída, cerrada:* con plazo 0 la poda podía empezar apoyándose en el último bloque. Ahora «estar en la 7»
+  exige un bloque de la 7 con otro encima.
+- *Medio, anterior a todo esto, solo en redes con bloques de protocolo 1 y 2:* una operación con un campo de más era
+  válida entonces, y el nodo la guardaba y la servía con él: megas que ninguna huella cubre. **Causa de fondo:** el
+  ADR 0051 afirmaba que de las operaciones «responde la huella», y de esos campos no. **Arreglo:** de una operación
+  se guarda lo que cubre su huella y nada más.
+- *Menor, introducido por la 7:* el recibo repetía un nombre de servicio que solo se exigía que fuera texto (32 KB),
+  sin que nadie lo pagase. **Arreglo:** desde la 7 el servicio tiene forma de servicio.
+- Un documento prometía un aviso que el programa anterior no da; corregido. Y el ADR 0056 afirmaba más de lo que su
+  prueba hacía; corregido.
+
+**Cómo puede repetirse.** Atar una regla a una versión (o a cualquier condición) en el sitio que hace la cosa y no
+en todos los sitios por los que la cosa puede llegar hecha. Copiar a un sitio firmado un dato cuya forma nunca se
+exigió. Y escribir en un ADR «en cada…» cuando la prueba dice «en los seis primeros».
+
+## Ronda 33 · Confirmación que no confirmó del todo: el margen era un ajuste, y la cola solo pasaba por su puerta una vez
+
+Dos auditores nuevos. El ensayo del paso real salió limpio otra vez (83 MB → 21 MB, 12 nodos iguales; 132 copias
+recortadas rechazadas antes de la 7; seis reparaciones con bifurcación real; actas dañadas a mano repuestas; varias
+versiones de una app en un bloque). La batería generativa, con 156 libros más en el núcleo y 18 con nodos reales,
+limpia. Dos hallazgos, los dos en lo añadido en la ronda 32.
+
+- *Grave pero dormido (se demostró con una versión 8 simulada):* «estar en la 7» se leía de `root/protocol`, que dice
+  cuándo empezó la versión VIGENTE. Con una versión 8, durante su primer bloque, un libro honrado y podado se
+  rechazaba: los nodos no arrancaban ni podían sincronizar hasta que saliera otro bloque, y la red no produce bloques
+  en reposo. **Causa de fondo:** leer de un dato una propiedad que nadie garantiza; y el margen de un bloque añadido
+  en la ronda 32 era un número puesto sobre esa lectura, justo lo que la regla principal dice que no se haga.
+  **Arreglo:** el hecho se anota donde ocurre: la cuenta de los zips registra, al verlo pasar, el primer bloque de la
+  versión en que se poda, y no cambia.
+- *Medio-alto, usuario normal, en el momento del paso:* la regla nueva de la 7 (el servicio tiene forma de servicio)
+  deja sin validez operaciones ya admitidas. El nodo que propone las descarta; los demás se las quedaban para siempre.
+  Enviando muchas justo antes de la hora se llenaba gratis la cola de un nodo, que dejaba de admitir operaciones.
+  **Causa de fondo:** una puerta que solo se pasa al entrar, con las reglas de ese instante. **Arreglo:** la cola
+  vuelve a pasar entera por esa misma puerta cuando cambia la versión que regirá en el bloque siguiente.
+- *Menor:* una reescritura del libro que fallaba por disco lleno dejaba su fichero a medias ocupando lo que quedaba;
+  y tras incorporar un tramo, limpiar y podar iban antes de recolocar el consenso. Arreglados.
+
+**Cómo puede repetirse.** Una condición sobre el pasado («ya ocurrió X») leída de un registro que describe el
+presente. Un arreglo que añade un margen. Una regla nueva que invalida algo ya aceptado, sin volver a pasar lo
+aceptado por la puerta. La pregunta que faltó al añadir la regla del servicio: ¿qué pasa con lo que ya estaba dentro?
+
+## Ronda 34 · Lo de la 33 aguantó; con el disco lleno, guardar un bloque se quedaba a medias (anterior a todo, en lo publicado)
+
+Dos auditores. Uno contra los arreglos de la 33 y los arranques; otro, el ensayo completo del paso real por tercera
+vez. El ensayo, limpio (10 nodos iguales, unos 150 arranques sin un fallo, 108 copias recortadas rechazadas, 8
+reparaciones con bifurcación real, un validador sin actualizar al llegar la hora, una propuesta de reglas abierta
+durante la poda). La batería, con 124 libros más en el núcleo y 13 con nodos reales, limpia. `since`/`prunes`
+(1.217 copias contra un oráculo, la versión 8 simulada) y la revisión de la cola, sin fallo.
+
+**Qué falló (ADR 0057).** Se pidió expresamente provocar fallos de escritura, y con un disco lleno de verdad:
+
+- *Grave condicionado:* guardar un bloque eran varios pasos que podían lanzar, y quien atendía los mensajes de otros
+  nodos trataba cualquier fallo como «mensaje mal formado». El mismo bloque se confirmaba dos veces: línea repetida
+  en el libro, turno de proponer descuadrado, el nodo sin firmar y sin avisar, y sin poder arrancar después. El caso
+  más probable, una orden de borrado, que reescribe el libro en todos los nodos a la vez.
+- *Medio:* una limpieza de borrado fallida al ponerse al día no se reintentaba; el contenido seguía en disco y se
+  servía a otros nodos.
+- *Menores:* la revisión de la cola quitaba una operación y dejaba sin sitio a las que esa wallet tenía detrás hasta
+  el bloque siguiente (dos condiciones, dos sitios que las restablecían); un temporal huérfano no se retiraba al
+  arrancar; una escritura corta en el libro no se detectaba.
+
+**La causa de fondo.** Una operación con varios efectos sin una única salida para el fallo: cada llamador decidía,
+y uno decidía ignorar. Y dentro de «guardar» había trabajo que no era guardar (reescribir el libro entero), con sus
+propios motivos para fallar. **Arreglo:** una sola salida (parar y decirlo), el libro antes que el estado, y limpiar
+y podar fuera, como obligaciones que se apuntan y se reintentan.
+
+**Y un fallo mío, cazado antes de salir.** El arreglo de la cola de la ronda 33 usaba una variable antes de
+declararla en el camino de carga: un nodo con libro ya escrito no arrancaba. Lo vio `test/poda.js`. La prueba que
+escribí para ese arreglo (`test/cola.js`) arrancaba siempre con el libro vacío.
+
+**Cómo puede repetirse.** Un `catch` que da nombre a lo que espera («mensaje mal formado») y se traga lo demás.
+Una función que hace varias cosas con efectos y deja que cada llamador trate su fallo. Un cambio probado solo desde
+el estado inicial. Y, de método: los fallos de disco no los encuentra nadie que no los provoque.
+
+## Ronda 35 · El arreglo de la 34 aguantó por dentro y falló por los bordes: dos de los fallos los puse yo
+
+Un auditor inyectando fallos de escritura en cada punto; otro con una red viva de cuatro validadores bajo carga
+(4.975 bloques, 11.426 operaciones, unas 40 caídas provocadas, seis órdenes de borrado) y el ensayo del paso real
+por cuarta vez. La red viva y el ensayo, limpios: ni una línea repetida, ni un nodo que deje de firmar sin causa, ni
+una discrepancia entre libros. La convivencia con el programa publicado, 2.200 bloques idénticos.
+
+**Qué falló.**
+
+- *Grave, sin stake, introducido en la ronda 34:* «cualquier fallo al guardar detiene el nodo» incluía pasar un zip
+  a disco, que necesita un descriptor libre. Con conexiones vacías a los dos puertos de un nodo con HTTPS propio se
+  agotaban todos, y la siguiente publicación de app lo apagaba. **Causa de fondo:** una regla de parada sin
+  preguntarse quién más puede provocar lo que la dispara (punto 3 de la regla principal: «un cambio que relaja o
+  endurece algo exige preguntarse quién más puede usar ahora esa puerta»).
+- *Grave, por disco lleno, anterior:* el registro de firmas daba por apuntado un voto escrito a medias. Doble firma
+  y red parada, con un disco lleno de verdad (1 de 57 llenados). **Causa de fondo:** la escritura corta se arregló
+  en la ronda 34 donde se vio y no en cada sitio que no puede quedar a medias. Es el primer patrón de la lista, y
+  la segunda vez en tres rondas.
+- *Medio-alto, introducido en la ronda 34:* la parada salía con el código de «programa roto»; el lanzador marcaba
+  la versión nueva como fallida y volvía a la anterior, que con el disco lleno se estropea. Lo vieron los dos
+  auditores por separado. **Causa de fondo:** se cambió lo que hace un proceso sin mirar quién interpreta su salida,
+  y ese alguien (el lanzador) es la pieza que no se actualiza sola.
+- *Medios, anteriores:* la reescritura del libro tampoco comprobaba la escritura corta; y un fallo al quitar una
+  marca tras incorporar un tramo dejaba a un validador en marcha, al día y sin firmar.
+
+**Arreglo (ADR 0057, revisión).** Una función de escritura para todo lo que no puede quedar a medias. Detenerse solo
+por lo imprescindible (la línea del libro y el apunte del voto, en ficheros ya abiertos). Parar con el código que el
+lanzador publicado ya entiende.
+
+**Lo que queda como límite.** Si más de dos tercios no pueden guardar un mismo bloque y el único que lo guardó no
+está al volver, ese bloque se pierde: es el límite del compromiso no guardado en disco, ya escrito.
+
+**Cómo puede repetirse.** Arreglar en un sitio lo que es de una clase. Endurecer una regla («ante la duda, parar»)
+sin mirar si alguien de fuera puede sembrar la duda. Cambiar un código de salida, un mensaje o un formato que lee
+otro programa que no se despliega a la vez. Y, de método: desde la ronda 32 la lógica de la poda, del borrado y de
+la versión 7 no ha dado un solo fallo; lo que sale es lo que hace el nodo cuando el sistema le falla, que nunca se
+había atacado. Cada arreglo ahí necesita su propia ronda.
+
+## Ronda 36 · Tres afirmaciones del ADR 0057 que no eran del todo ciertas
+
+La doble firma por disco lleno ya no sale (14 llenados de un disco real). El apagado con conexiones vacías, tampoco.
+Red viva de cuatro validadores, 4.002 bloques con 14 órdenes de borrado y 56 reescrituras del libro: sin un defecto,
+con los descriptores de cada nodo clavados en 25–27. Tres validadores en un mismo disco, 22 llenados reales: 0
+bloques distintos, 0 dobles firmas. El ensayo del paso real, limpio por quinta vez.
+
+**Qué falló: lo que el ADR decía y el código no hacía del todo.**
+
+- *Grave, sin stake (1 de 4 intentos, con límite de 4096 descriptores):* «la línea del libro va a un fichero ya
+  abierto» no valía para el primer bloque tras arrancar; y «el tope de conexiones es del nodo entero» no contaba las
+  salientes. Un extraño registrado como 59 pares que no contestan, más conexiones vacías, detuvo a un validador
+  recién reiniciado.
+- *Grave condicionado, anterior:* «detenerse no culpa a la versión» valía en marcha y no al arrancar. Con el disco
+  aún lleno al reiniciar, el lanzador marcó como fallida una versión buena (5 de 12 rearranques con tres nodos en un
+  disco). Lo vieron los dos auditores.
+- *Medio, anterior:* sin descriptores, el hilo de las apps no arranca y se tomaba por «operación lenta».
+
+**Causa de fondo.** Las tres veces, una regla enunciada en general y puesta en un sitio: en la escritura y no en la
+apertura; en las conexiones que llegan y no en las que salen; en la parada en marcha y no en la del arranque. Es
+«poner el control donde se vio el fallo y no en la frontera» por tercera ronda seguida en la misma pieza.
+
+**Cómo puede repetirse.** Escribir en un ADR una frase universal («ya está abierto», «del nodo entero», «no culpa a
+la versión») sin recorrer todos los sitios a los que alcanza. La prueba de una frase así no es el caso que la
+motivó: es buscar el caso que la desmiente.
+
+### Fuera de ronda · el arreglo de la 36 descartaba votos, y se retiró (lo encontró `npm test`, no un auditor)
+
+- **Qué falló.** El tope de conexiones salientes (dos en curso por par) descartaba lo que no cabía. El consenso
+  repite sus mensajes en ráfaga: de tres, el tercero —el precommit de quien propone— no se repetía nunca.
+- **Por qué pasó.** Un arreglo de «agotamiento» escrito mirando solo al atacante: se midió lo que cuesta un par que
+  no contesta y no lo que pierde un par honrado. Y la frase «se volverá a anunciar» no tenía una prueba con ese
+  enunciado (patrón ya listado en CLAUDE.md).
+- **Qué se hizo.** Dos intentos de rehacerlo (cola por par; carril propio para los votos) siguieron rompiendo
+  pruebas de red. Se retiró entero: el envío entre nodos es el de lo publicado, y el ataque original (anterior,
+  de disponibilidad, solo demostrado con pocos descriptores) queda como límite conocido. ADR 0057, última revisión.
+- **Cómo puede repetirse.** Todo límite que *descarta* necesita que alguien demuestre quién reintenta y que ese
+  reintento no pasa por el mismo límite en las mismas condiciones. Y un arreglo de una pieza central metido en el
+  lote de otra cosa: si hay que rehacerlo dos veces, no es de ese lote.
+
+## Ronda 37 · Lo que se publica aguantó; lo más serio era anterior y estaba en el consenso
+
+Dos auditores sobre `daaedbf` (poda, borrado, versión 7, ADR 0057 sin el tope de salientes).
+
+- *Aguantó:* el plan entero 6 → votar la 7 → podar, con 24 apagones durante la primera poda, nodos nuevos desde
+  cero por pares podados, 20 vueltas de carga con apagones de validadores, fallos de disco inyectados con el
+  lanzador, 31 copias manipuladas contra un nodo real y la convivencia de los dos núcleos en la 6 (134
+  comprobaciones). El envío entre nodos es idéntico al publicado.
+- *Grave condicionado, del lote:* el programa nuevo rechaza libros que el publicado limpió «de más» tras una orden
+  de borrado. **Por qué pasó:** se endureció la regla con que se lee una copia sin pasar por ella lo que el
+  programa anterior ya había podido dejar en disco, y sin atarla a una versión de protocolo. Es la lección de la
+  ronda 33 (una regla nueva que invalida algo ya aceptado) aplicada al libro en vez de a la cola. **Cómo puede
+  repetirse:** todo cambio en «qué libro vale» necesita la prueba «un libro escrito por el programa anterior, en
+  el caso que el cambio corrige, arranca con el nuevo». Queda como límite con regla operativa (PENDIENTES_MEDIO).
+- *Grave condicionado, anterior (publicado):* el registro de firmas solo recuerda la altura en curso; un validador
+  cuyo libro retrocede vuelve a firmar alturas ya firmadas. Demostrado con multa a un validador honrado y con una
+  bifurcación permanente con un nodo dominante. **Por qué se pudo abusar:** el control estaba donde se vio el fallo
+  (`votes.mute` tras una reparación) y no en la frontera (`guard`); y el libro no se asegura en disco y el voto sí.
+  **Cómo puede repetirse:** cualquier registro «de la altura en curso» que proteja algo irreversible tiene que ser
+  monótono. No se arregla en este lote: va a PENDIENTES_URGENTE, solo y con su ronda.
+- *Corrección propia:* se había anotado que «instalar una versión ocupa el hilo del nodo»; es falso (proceso
+  aparte). Era una explicación sin prueba para un fallo de la prueba de actualización cuya causa era el tope
+  retirado: con la prueba en su forma estricta, 3 de 3.

@@ -242,6 +242,9 @@ export function createUpdater({ dir, kernel, blobStore, enabled, settings = () =
     const release = kernel.get(K.ROOT, 'release');
     const publisher = kernel.get(K.ROOT, 'publisher');
     // Lo barato primero: leer `bad.json` solo tiene sentido si lo demás se cumple.
+    // Una versión publicada desde una app que después se borró por orden de los stakers ya no se instala: su zip no
+    // se conserva en ningún nodo (src/versions.js), y lo borrado por orden no vuelve a usarse.
+    if (typeof release?.service === 'string' && kernel.get(K.ROOT, 'svc:' + release.service)?.erased) return { release, why: 'la app de la que salía fue borrada por orden de los stakers' };
     const first = updateVerdict({ release, publisher, running, blockTime: kernel.time, bad: [] });
     return { release, why: first ?? updateVerdict({ release, publisher, running, blockTime: kernel.time, bad: readBad(dir) }) };
   };

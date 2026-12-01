@@ -182,7 +182,7 @@ Conçois en pensant que la plupart de tes visiteurs se contenteront de lire.
 
 - **Le code d’une application publiée est public** et reste dans le registre avec son empreinte. N’importe qui peut vérifier quel code exact le réseau exécute.
 - **Seul le portefeuille qui a publié une application peut en publier une nouvelle version.**
-- **Il n’existe pas d’opération pour dépublier.** Tu peux publier une nouvelle version vide de contenu et cesser de faire pointer son nom vers elle, mais les versions précédentes restent dans le registre.
+- **Il n’existe pas d’opération pour dépublier.** Tu peux publier une nouvelle version vide de contenu et cesser de faire pointer son nom vers elle, mais les versions précédentes restent dans le registre. Les nœuds conservent le zip de la version en vigueur et celui de la précédente ; des plus anciennes, ils ne gardent que l’empreinte. Ne le prends pas pour un effacement : qui a copié le registre avant peut les avoir conservées.
 - **Le réseau peut retirer ou effacer du contenu.** Ceux qui ont du stake peuvent voter qu’une application ou l’une de ses données cesse d’être servie et, dans les cas graves, qu’elle soit effacée. Ton application doit le tolérer ; c’est expliqué dans [Le site, la signature et l’API](22-la-web-y-la-api.md). Le pourquoi se trouve dans [Pourquoi il existe et ce qu’il défend](10-valores.md).
 - **Les réglages du réseau changent.** Les frais, les prix et plusieurs limites peuvent être changés par un vote. Ne les écris pas en dur dans ton code : lis-les depuis le nœud (`wc.status()` renvoie ceux en vigueur dans `params`).
 - **C’est un logiciel expérimental.** Ne construis rien dessus que tu ne puisses te permettre de perdre.

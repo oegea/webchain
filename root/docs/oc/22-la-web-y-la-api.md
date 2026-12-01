@@ -103,6 +103,7 @@ Quate causes a tier en compde:
 | `events` | Es avisi emetudi e es movements de tokens (sonque se `ok`) |
 | `error`, `detail` | Eth motiu deth refús (sonque se non `ok`) |
 | `gas`, `fee`, `burned`, `tip` | Eth calcul utilizat, era comission cobrada, era part destruïda e era qu’anèc entath proponent |
+| `op` | Dempuèi la version 7 del protocòl: de qual es l'operacion (`from`, `service`, `method`, `nonce` e, se n'i aguèt, `value`). Es signat amb lo blòt e se consèrva quitament se l'operacion s'escafa |
 | `from` | Era adreça que signèc |
 
 ### Damb un pagament adjunt

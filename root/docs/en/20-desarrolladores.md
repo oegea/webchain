@@ -182,7 +182,7 @@ Design on the assumption that most of your visitors will only read.
 
 - **The code of a published application is public** and stays in the ledger with its fingerprint. Anyone can check exactly which code the network executes.
 - **Only the wallet that published an application can publish a new version.**
-- **There is no operation for unpublishing.** You can publish a new version empty of content and stop pointing its name at it, but the earlier versions remain in the ledger.
+- **There is no operation for unpublishing.** You can publish a new version empty of content and stop pointing its name at it, but the earlier versions remain in the ledger. Nodes keep the zip of the current version and of the one before it; of older ones they keep only the hash. Do not take that as a deletion: whoever copied the ledger earlier may still have them.
 - **The network can withdraw or erase content.** Those who have stake can vote for an application or an entry of its data to stop being served, and in serious cases for it to be erased. Your application has to tolerate this; it is explained in [The web, signing and the API](22-la-web-y-la-api.md). The reason is in [Why it exists and what it stands for](10-valores.md).
 - **The network’s settings change.** Fees, prices and several limits can be changed by a vote. Do not write them by hand in your code: read them from the node (`wc.status()` returns the ones in force in `params`).
 - **It is experimental software.** Do not build on it anything you cannot afford to lose.
