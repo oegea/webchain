@@ -712,6 +712,7 @@ export default {
   'cli.founder': 'Кошелёк основателя: {address}',
   'cli.next_start': 'Запустите узел командой "webchain start" и откройте сайт. Чтобы пользоваться кошельком основателя на сайте, добавьте его по приватному ключу из "webchain wallet export founder".',
   'cli.no_genesis': 'не удаётся получить генезис от {peer}',
+  'cli.node_old': 'требуется Node.js {need} или новее, а это {have}',
   'cli.join_ready': 'Узел подготовлен для сети {chain}.',
   'cli.node_address': 'Адрес узла: {address}',
   'cli.join_next': 'Запустите его командой "webchain start". Он сразу начнёт обслуживать сеть; чтобы он ещё и валидировал, внесите стейк на его адрес.',

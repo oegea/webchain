@@ -712,6 +712,7 @@ export default {
   'cli.founder': '創設者ウォレット: {address}',
   'cli.next_start': '"webchain start" でノードを起動し、ウェブを開いてください。創設者ウォレットをウェブで使うには、"webchain wallet export founder" で表示される秘密鍵で追加します。',
   'cli.no_genesis': '{peer} からジェネシスを取得できません',
+  'cli.node_old': 'Node.js {need} 以降が必要ですが、これは {have} です',
   'cli.join_ready': 'ネットワーク {chain} 用のノードを準備しました。',
   'cli.node_address': 'ノードのアドレス: {address}',
   'cli.join_next': '"webchain start" で起動してください。すぐにネットワークの配信を始めます。検証も行うには、ノードのアドレスにステークしてください。',

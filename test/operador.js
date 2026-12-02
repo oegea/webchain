@@ -270,6 +270,30 @@ try {
   assert.ok(cli(['https', 'mal_nombre', '--proxy']).status !== 0);
   good(['https', 'WWW.Ejemplo.com', 'ejemplo.com', '--proxy']);
   assert.deepEqual(read('config.json').aliases, ['ejemplo.com']); ok('webchain https solo admite nombres de máquina bien formados');
+
+  console.log('Unirse a una red');
+  {
+    // Un par que no responde: el mensaje dice POR QUÉ no se ha podido (aquí, un nombre que no existe), y no se crea nada.
+    const nuevo = path.join(S, 'nuevo');
+    const sinPar = spawnSync('node', [BIN, '--dir', nuevo, '--lang', 'es', 'join', 'http://no-existe.invalid'], { encoding: 'utf8' });
+    assert.notEqual(sinPar.status, 0);
+    assert.match(sinPar.stderr, /no se puede obtener el génesis de http:\/\/no-existe\.invalid \(\S.*\)/, sinPar.stderr);
+    assert.ok(!fs.existsSync(nuevo)); ok('webchain join contra un par que no responde dice la causa y no crea nada');
+
+    // Un Node más viejo que el que pide package.json: se simula con una copia del programa que pide uno más nuevo que
+    // el que hay. La orden no llega a empezar (ni pide el génesis) y el mensaje nombra las dos versiones.
+    const raiz = fileURLToPath(new URL('..', import.meta.url)), copia = path.join(S, 'copia');
+    fs.mkdirSync(copia);
+    for (const d of ['bin', 'src', 'root']) fs.cpSync(path.join(raiz, d), path.join(copia, d), { recursive: true });
+    if (fs.existsSync(path.join(raiz, 'node_modules'))) fs.symlinkSync(path.join(raiz, 'node_modules'), path.join(copia, 'node_modules'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8'));
+    assert.match(pkg.engines.node, /^>=\d+\.\d+$/, 'engines.node tiene que ser «>=mayor.menor»: es lo que lee la CLI');
+    fs.writeFileSync(path.join(copia, 'package.json'), JSON.stringify({ ...pkg, engines: { node: '>=999.1' } }));
+    const viejo = spawnSync('node', [path.join(copia, 'bin', 'webchain.js'), '--dir', nuevo, '--lang', 'es', 'join', 'http://no-existe.invalid'], { encoding: 'utf8' });
+    assert.notEqual(viejo.status, 0);
+    assert.ok(viejo.stderr.includes(`hace falta Node.js 999.1 o superior, y este es ${process.versions.node}`), viejo.stderr);
+    assert.ok(!/génesis/.test(viejo.stderr) && !fs.existsSync(nuevo)); ok('con un Node más viejo que el que pide package.json, la CLI lo dice y no empieza nada');
+  }
   console.log(`\noperador: ${n} comprobaciones, TODO CORRECTO`);
 } finally {
   try { await requestStop(dir); } catch { /* no hay nodo */ } // si algo falló a medias: al nodo se le pide que pare, por su canal

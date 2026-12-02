@@ -713,6 +713,7 @@ export default {
   'cli.founder': '创始钱包：{address}',
   'cli.next_start': '用 "webchain start" 启动节点并打开网页。要在网页上使用创始钱包，请用 "webchain wallet export founder" 给出的私钥添加它。',
   'cli.no_genesis': '无法从 {peer} 获取创世区块',
+  'cli.node_old': '需要 Node.js {need} 或更高版本，当前为 {have}',
   'cli.join_ready': '节点已为网络 {chain} 准备就绪。',
   'cli.node_address': '节点地址：{address}',
   'cli.join_next': '用 "webchain start" 启动它。它会立刻为网络提供服务；如果还想让它参与验证，请向它的地址质押。',

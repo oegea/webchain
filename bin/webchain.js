@@ -11,7 +11,7 @@ import { seal, unseal, isSealed, prepareRekey, finishRekey } from '../src/keysto
 import { writeJson, environmentFailure, environmentHint } from '../src/files.js';
 import { t, setLang, getLocale, errorText } from '../root/i18n.js';
 import { protocolRule } from '../root/offers.js';
-import { softwareVersion, isNewer } from '../src/version.js';
+import { softwareVersion, isNewer, ROOT } from '../src/version.js';
 
 const argv = process.argv.slice(2);
 // La versión del programa, y nada más: es lo que comprueba el nodo antes de dar por buena una versión recién
@@ -27,6 +27,14 @@ await setLang(typeof flags.lang === 'string' ? flags.lang : null, process.env.WE
 
 const dir = path.resolve(flags.dir ?? '.webchain');
 const die = (msg) => { console.error('Error: ' + msg); process.exit(1); };
+// Con un Node más viejo que el que pide `package.json` (`engines.node`, «>=mayor.menor») no se empieza nada: sin esto,
+// cada orden falla donde le toca y con un mensaje que no nombra la causa (un Node sin `fetch` daba «no se puede
+// obtener el génesis»). El mínimo se lee de `package.json`: está escrito en un solo sitio.
+{
+  const pide = /^>=(\d+)\.(\d+)$/.exec(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).engines?.node ?? '');
+  const [mayor, menor] = process.versions.node.split('.').map(Number);
+  if (pide && (mayor < +pide[1] || (mayor === +pide[1] && menor < +pide[2]))) die(t('cli.node_old', { need: `${pide[1]}.${pide[2]}`, have: process.versions.node }));
+}
 // Un cambio de contraseña que se interrumpió después de quedar decidido se termina antes de leer ninguna clave.
 if (fs.existsSync(dir)) finishRekey(dir);
 const say = (key, vars) => console.log(t(key, vars));
@@ -196,7 +204,11 @@ if (!cmd || flags.help) {
   if (hasNode()) die(t('cli.net_exists', { dir }));
   const peer = need(sub, 'peer').replace(/\/$/, '');
   let genesis;
-  try { genesis = await (await fetch(`${peer}/_/p2p/genesis`)).json(); } catch { die(t('cli.no_genesis', { peer })); }
+  try { genesis = await (await fetch(`${peer}/_/p2p/genesis`)).json(); } catch (e) {
+    // Con la causa: sin ella, un DNS que no resuelve, un certificado rechazado y un Node sin `fetch` dan el mismo mensaje.
+    const causa = e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(e);
+    die(`${t('cli.no_genesis', { peer })} (${causa})`);
+  }
   const node = keep(file('node.json'), newWallet);
   await saveWallet(file('node.json'), node);
   saveJson(file('genesis.json'), genesis);
